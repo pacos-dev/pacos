@@ -5,7 +5,6 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.icon.Icon;
-import com.vaadin.flow.component.icon.SvgIcon;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import java.time.Instant;
 
@@ -22,6 +21,7 @@ import org.pacos.core.system.event.ShowLogoutWindowEvent;
 import org.pacos.core.system.proxy.AppProxy;
 import org.pacos.theme.PacosIconVariant;
 import org.pacos.theme.PacosStyle;
+import org.pacos.theme.PacosSvgIcon;
 
 /** Builds the desktop toolbar with application, session, user and system actions. */
 public class MenuSystem extends Div {
@@ -71,7 +71,7 @@ public class MenuSystem extends Div {
         userPanel.setTarget(userPanelButton);
         add(userPanelButton, userPanel);
 
-        ButtonUtils buttonUtils = new ButtonUtils(new SvgIcon("icons/variable.svg", "Variable")).withClassName(btnClassName)
+        ButtonUtils buttonUtils = new ButtonUtils(PacosSvgIcon.VARIABLE.create()).withClassName(btnClassName)
                 .floatRight()
                 .withTooltip("User variables");
         add(buttonUtils);
