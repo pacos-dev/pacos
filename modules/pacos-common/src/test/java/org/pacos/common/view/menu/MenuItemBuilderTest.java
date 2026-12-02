@@ -4,20 +4,17 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.IconFactory;
 import com.vaadin.flow.component.icon.VaadinIcon;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.pacos.base.component.Color;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 class MenuItemBuilderTest {
 
@@ -28,17 +25,15 @@ class MenuItemBuilderTest {
     @BeforeEach
     void setup() {
         builder = new MenuItemBuilder();
-        iconFactory = mock(IconFactory.class);
-        icon = spy(VaadinIcon.MENU.create());
-        when(iconFactory.create()).thenReturn(icon);
-
+        icon = VaadinIcon.MENU.create();
+        iconFactory = () -> icon;
     }
 
     @Test
     void whenBuildWithColorThenColorSetOnIconAndTextShadow() {
         Span item = builder.withColor(Color.RED).withIconFactory(iconFactory).withLabel("Test Label").build();
 
-        verify(icon).setColor(Color.RED.getColor());
+        assertEquals(Color.RED.getColor(), icon.getColor());
         Span labelSpan = (Span) item.getChildren().filter(Span.class::isInstance).findFirst().orElse(null);
         assertNotNull(labelSpan);
         assertEquals("Test Label", labelSpan.getText());

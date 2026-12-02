@@ -1,564 +1,143 @@
-[![Quality Gate Status](https://sonarqube.pacos.dev//api/project_badges/measure?project=PacOS&metric=alert_status&token=sqb_b1a73e4872c91df8ee63703bc6f6fcd42a876575)](https://sonarqube.pacos.dev/t/dashboard?id=PacOS)
+[![Quality Gate Status](https://sonarqube.pacos.dev/api/project_badges/measure?project=PacOS&metric=alert_status&token=sqb_b1a73e4872c91df8ee63703bc6f6fcd42a876575)](https://sonarqube.pacos.dev/dashboard?id=PacOS)
 [![Lines of Code](https://sonarqube.pacos.dev/api/project_badges/measure?project=PacOS&metric=ncloc&token=sqb_b1a73e4872c91df8ee63703bc6f6fcd42a876575)](https://sonarqube.pacos.dev/dashboard?id=PacOS)
 [![Security Rating](https://sonarqube.pacos.dev/api/project_badges/measure?project=PacOS&metric=software_quality_security_rating&token=sqb_b1a73e4872c91df8ee63703bc6f6fcd42a876575)](https://sonarqube.pacos.dev/dashboard?id=PacOS)
 [![Security Issues](https://sonarqube.pacos.dev/api/project_badges/measure?project=PacOS&metric=software_quality_security_issues&token=sqb_b1a73e4872c91df8ee63703bc6f6fcd42a876575)](https://sonarqube.pacos.dev/dashboard?id=PacOS)
+
 # PacOS
 
-> A modular, web-based operating system for Java applications.
+PacOS is a web platform for Java applications built with Spring Boot and Vaadin. It provides a window-based desktop for single-user and multi-user deployments, with a setup wizard
+for the initial configuration.
 
-PacOS is a modern web application built with **Java**, **Spring Boot** and **Vaadin**.
-
-It provides a desktop-like web environment where application functionality is delivered through independently managed plugins. Plugins can be installed, removed and updated at
-runtime without restarting the PacOS system.
-
-PacOS was originally designed with testing environments in mind, but its modular architecture makes it suitable for building extensible web-based applications and internal
-platforms.
-
-![PacOS Architecture](module-diagram.jpg)
-
-## Why PacOS?
-
-Traditional web applications usually grow into a single large application where every new feature becomes part of the core.
-
-PacOS takes a different approach:
-
-- the core provides the platform and common functionality
-- features can be delivered as independent plugins
-- plugins are loaded into separate contexts
-- plugins can be installed and removed at runtime
-- the system does not need to restart when plugins change
-- plugins can be distributed through a remote repository or uploaded manually
-- plugins can communicate with others plugins and system
-- system modules and plugins can be updated automatically
-- the UI provides an operating-system-like window environment
-
-This makes PacOS a good fit for applications that need to be **modular, extensible and dynamically configurable**.
-
----
+[Website](https://pacos.dev) · [Documentation](https://pacos.dev/docs/user) · [Docker image](https://hub.docker.com/r/pacosdev/webos) · [Plugin skeleton](https://github.com/pacos-dev/skeleton)
 
 ## Features
 
-### 🧩 Plugin Architecture
+- **Desktop UI** with separate windows for plugin applications.
+- **Runtime plugin management** with an isolated context for each plugin. Plugins can be installed, updated, or removed without restarting PacOS.
+- **App Center** for discovering and installing plugins from a Maven-compatible repository or uploading them manually.
+- **Automatic update checks** for system modules and plugins.
 
-PacOS is built around a plugin-based architecture.
+## Architecture
 
-Each plugin represents an independent part of the system and is integrated through the PacOS plugin API.
+![PacOS Architecture](module-diagram.jpg)
 
-Plugins can provide:
+The starter resolves the engine and system modules from the configured repository at startup. The engine initializes the Spring Boot application and hosts the Vaadin desktop. The
+core manages the lifecycle of plugin applications, which use the interfaces in `pacos-base` to integrate with the platform.
 
-- backend functionality
-- frontend views
-- system events and listeners
-- security permissions
-- database configuration
-- REST API documentation
-- additional services and components
+| Module                | Responsibility                                                   |
+|-----------------------|------------------------------------------------------------------|
+| `starter`             | Resolves system modules and launches the engine                  |
+| `engine`              | Initializes and runs the Spring Boot application                 |
+| `pacos-core`          | Desktop, security, and plugin lifecycle management               |
+| `pacos-base`          | Plugin API and SPI                                               |
+| `pacos-common`        | Shared implementations for system modules and plugins            |
+| `pacos-config`        | Shared configuration, repository access, and JDBC utilities      |
+| `pacos-theme`         | Shared UI theme and styling                                      |
+| `pacos-bom`           | Aligns shared dependency versions                                |
+| `pacos-plugin-parent` | Defines the Maven baseline for plugins                           |
+| `e2e-tests`           | Exercises installation, authentication, and the plugin lifecycle |
 
-Plugins are loaded in their own context, helping prevent a plugin from affecting the startup and stability of the main system.
+PacOS uses HSQLDB for the core database by default. Plugins can define their own database configuration.
 
-### 🔄 Runtime Plugin Management
+## Run locally
 
-Plugins can be:
+### From source
 
-- installed from a remote repository
-- uploaded manually
-- updated
-- removed
+1. Use Java 21 and import the root `pom.xml` as a Maven project.
+2. Run `org.pacos.core.Application` from the [engine module](engine/README.md) in your IDE.
+3. Open the configured local URL and complete the setup wizard on first launch.
 
-Plugin management does not require restarting PacOS.
+### With Docker
 
-### 🪟 Window-Based User Interface
-
-Each plugin can be represented as a separate window inside the PacOS desktop environment.
-
-This provides a familiar operating-system-like experience while keeping functionality modular.
-
-### 👤 Single-user and Multi-user Modes
-
-PacOS supports:
-
-- local single-user environments
-- multi-user, server-based environments
-
-### 🛒 Built-in Marketplace
-
-PacOS includes an integrated marketplace for managing modules and plugins.
-
-Users can discover, install and update available modules directly from the application.
-
-### ⚡ Automatic Updates
-
-PacOS can automatically detect newer versions of system modules and plugins.
-
-Updates can be provided through a remote Maven-compatible artifact repository.
-
-### 🧙 Installation and Configuration Wizard
-
-PacOS provides an installation and configuration wizard that guides users through the initial setup of the system.
-
-### 🛠️ Developer Skeleton
-
-A dedicated skeleton project is available for creating new PacOS plugins.
-
-The skeleton provides examples for:
-
-- frontend views
-- backend components
-- Spring configuration
-- security
-- events and listeners
-- database configuration
-- API documentation
-- plugin packaging
-
----
-
-# Architecture
-
-PacOS is composed of several layers responsible for bootstrapping the application, providing the core platform and integrating external plugins.
-
-## Core Modules
-
-| Module | Responsibility |
-| --- | --- |
-| `starter` | Application entry point; resolves selected system modules and launches the engine |
-| `engine` | Spring Boot runtime and platform initialization |
-| `e2e-tests` | End-to-end integration tests for installer, authentication, plugin lifecycle and browser flows; separate from production modules |
-| `pacos-config` | Shared configuration, repository access, JDBC and runtime utilities |
-| `modules` | Maven aggregator for the PacOS system modules below |
-| `pacos-core` | Core functionality, plugin management, security and user-facing features |
-| `pacos-base` | Plugin API / SPI and integration foundation |
-| `pacos-common` | Shared implementations used by system modules and plugins |
-| `pacos-theme` | Shared theme and UI styling components |
-| `pacos-bom` | Dependency version alignment for the PacOS build |
-| `pacos-plugin-parent` | Shared Maven parent for third-party PacOS plugin projects |
-
-### `starter`
-
-The `starter` module is the entry point of the PacOS application.
-
-It manages dependencies required by the complete system and is responsible for starting the application with all required components.
-
-### `pacos-config`
-
-`pacos-config` contains global configuration shared by the starter and the PacOS core.
-
-It provides common system configuration and settings required across the application.
-
-### `engine`
-
-The `engine` module contains the basic runtime components required to initialize PacOS.
-
-It prepares the environment and launches the services required by the core system.
-
-For local development, the `starter` module is not required. The Spring Boot application from the `engine` module can be launched directly.
-
-### `pacos-core`
-
-`pacos-core` is the heart of the PacOS platform.
-
-It contains:
-
-- core business logic
-- system functionality
-- user-facing functionality
-- plugin management
-- platform services
-- desktop/window functionality
-
-### `pacos-common`
-
-`pacos-common` contains implementations and components commonly used by PacOS system plugins.
-
-It provides shared functionality that can be reused by modules running inside the PacOS environment.
-
-### `pacos-base`
-
-`pacos-base` provides the foundation for plugin integration.
-
-It contains the interfaces, classes and tools required for plugins to communicate with and extend the PacOS system.
-
-Conceptually, `pacos-base` acts as the **Plugin API / SPI** between the PacOS platform and external modules.
-
----
-
-# Plugin Architecture
-
-The main extension point of PacOS is the plugin layer.
-
-Each plugin is loaded into a separate context.
-
-This allows PacOS to dynamically extend the system without requiring all functionality to be part of the core application.
-
-A plugin can be installed from:
-
-- a configured remote repository
-- a manually uploaded artifact
-
-Once installed, the plugin becomes part of the running PacOS environment without requiring a system restart.
-
----
-
-# Plugin Development
-
-PacOS provides a skeleton project that can be used as the starting point for new modules.
-
-**Skeleton project:**
-
-https://github.com/pacos-dev/skeleton
-
-The skeleton is a template for applications that run inside PacOS. It inherits the platform baseline from `org.pacos:pacos-plugin-parent:3.4.1`: Java 21, Spring Boot 4.1.1 and Vaadin 25.3.3. The plugin's own version is separate from the PacOS platform version.
-
-## Create a Plugin
-
-The recommended workflow is:
-
-```text
-PacOS Skeleton
-      │
-      ▼
-Implement plugin functionality
-      │
-      ├── Backend
-      ├── Frontend
-      ├── Security
-      ├── Events / Listeners
-      ├── Configuration
-      └── Database
-      │
-      ▼
-Build plugin
-      │
-      ▼
-Create shaded JAR
-      │
-      ▼
-Install into PacOS
-      │
-      ├── Upload through UI
-      └── Maven repository
-```
-
-A plugin can be packaged as a shaded JAR containing the additional dependencies required by the module.
+Run the published image with a persistent data volume.
 
 ```bash
-mvn clean package
+docker run --rm -p 8086:8086 -v pacos-data:/pacos pacosdev/webos:latest
 ```
 
-The resulting artifact can then be imported into an existing PacOS instance through the UI or from a configured Maven repository.
+Open [localhost:8086](http://localhost:8086). The named volume stores the PacOS home directory mounted at `/pacos`. See the [starter documentation](starter/README.md) for
+deployment settings.
 
----
+To store the files in a specific host directory, use a bind mount. Create the host directory before running the container.
 
-# Plugin Project Structure
-
-The skeleton project provides the following basic structure:
-
-```text
-org.pacos.plugin.<module>
-│
-├── config
-│   └── Spring and database configuration
-│
-├── backend
-│   └── Backend components
-│
-├── security
-│   └── Permissions and security configuration
-│
-├── system
-│   └── Events and listeners
-│
-└── view
-    └── Frontend views
+```bash
+docker run --rm -p 8086:8086 \
+  --mount type=bind,source=/path/to/pacos-data,target=/pacos \
+  pacosdev/webos:latest
 ```
 
-Spring scans the following package:
+## Build and test
 
-```text
-org.pacos.plugin.<your.module.name>.config
-```
-
-This allows the plugin's Spring configuration to be integrated into the PacOS environment.
-
-Static frontend resources such as JavaScript, CSS and images should be placed under:
-
-```text
-META-INF/resources
-```
-
-These resources are exposed by PacOS as static web resources.
-
----
-
-# Database
-
-PacOS modules can have their own independent database configuration.
-
-The core system uses **HSQLDB** as the default database configuration.
-
-This allows modules to keep their persistence concerns separated from the rest of the system rather than forcing every module to share the same database configuration.
-
----
-
-# API Documentation
-
-PacOS supports automatic API documentation for plugins.
-
-The skeleton project generates API documentation during the integration-test phase.
-
-The generated documentation is aggregated by PacOS and exposed through:
-
-```text
-/swagger-ui/index.html
-```
-
-This makes APIs provided by individual plugins discoverable from the running PacOS instance.
-
----
-
-# Development
-
-## Local Development
-
-PacOS is based on Spring Boot.
-
-For local development, the `starter` module is not required.
-
-Run the main application class from the `engine` module:
-
-```text
-org.pacos.core.Application
-```
-
-This is the recommended approach when developing the PacOS system locally.
-
----
-
-## Production Build
-
-To create a production build:
+Run Maven commands from the repository root. Build the production artifacts with the `production` profile.
 
 ```bash
 mvn clean install -DworkingDir=/path/to/working/dir -Pproduction
 ```
 
----
-
-## E2E Tests
-
-The `e2e-tests` module is a dedicated Maven module for end-to-end integration tests. It contains tests that start the PacOS Spring Boot application and, optionally, exercise complete browser flows with Playwright and Chromium. It is test infrastructure only and is not part of the production runtime. SonarQube excludes the entire `e2e-tests` module from source analysis and coverage metrics.
-
-Run these tests in **production mode** when testing without a browser/UI. Without the production profile, Vaadin may try to initialize its development server and fail if `vaadin-dev-server` is not available.
-
-Run E2E tests without opening a browser:
+Run verification with the coverage profile to generate reports.
 
 ```bash
-mvn -pl e2e-tests -am test \
+mvn clean verify -DworkingDir=/path/to/working/dir -Pcoverage-create-reports
+```
+
+### E2E Tests
+
+End-to-end tests are opt-in. The application-level scenarios boot Spring against an isolated HSQLDB database and exercise setup, authentication, and plugin lifecycle operations.
+Use the production profile for these tests.
+
+```bash
+mvn -pl e2e-tests -am -Pproduction test -Dpacos.e2e.skip=false
+```
+
+The browser scenario uses Playwright to complete setup, sign in, and install, launch, and remove a plugin through the UI. Install Chromium using
+the [E2E test guide](e2e-tests/README.md), then run:
+
+```bash
+mvn -pl e2e-tests -am -Pproduction test \
   -Dpacos.e2e.skip=false \
-  -Pproduction
+  -Dpacos.e2e.browser=true
 ```
 
-The browser-based E2E scenario is opt-in. To run it headlessly, enable the browser property as well:
+Add `-Dpacos.e2e.headed=true` to watch the browser run. SonarQube excludes this module from source analysis and coverage metrics. See the [CI/CD guide](docs/ci-cd.md) for the
+Jenkins and SonarQube setup.
+
+## Build a plugin
+
+Start with the [plugin skeleton](https://github.com/pacos-dev/skeleton). Choose the `org.pacos:pacos-plugin-parent` version published for the PacOS release where the plugin will
+run. The parent aligns Spring Boot, Vaadin, and PacOS dependencies. The host supplies these shared libraries at runtime, so the shaded JAR should contain the plugin and its own
+runtime dependencies. See the [plugin parent documentation](pacos-plugin-parent/README.md) for dependency scopes and local builds.
+
+The skeleton organizes code under `org.pacos.plugin.<module>`.
+
+| Package    | Contents                                |
+|------------|-----------------------------------------|
+| `config`   | Spring beans and database configuration |
+| `backend`  | Services and persistence code           |
+| `security` | Permissions and security configuration  |
+| `system`   | System events and listeners             |
+| `view`     | Vaadin views                            |
+
+PacOS scans the plugin's `config` package for Spring configuration. Put static assets such as JavaScript, CSS, and images under `META-INF/resources`.
+
+Run this in the plugin project to build the shaded JAR.
 
 ```bash
-mvn -pl e2e-tests -am test \
-  -Dpacos.e2e.skip=false \
-  -Dpacos.e2e.browser=true \
-  -Pproduction
+mvn clean package
 ```
 
-To show the browser while the scenario runs, add `-Dpacos.e2e.headed=true`.
+Upload the JAR through App Center or publish the plugin artifact and metadata to a Maven-compatible repository for installation through the catalog. Once installed, open the plugin
+from the desktop to verify that its UI and services load.
 
-## Test and Coverage Report
+The skeleton generates API documentation during Maven's integration-test phase. PacOS aggregates the generated documentation at `/swagger-ui/index.html`.
 
-To run verification and generate coverage reports:
+## Repositories and updates
 
-```bash
-mvn clean verify \
-  -DworkingDir=/path/to/working/dir \
-  -Pcoverage-create-reports
-```
+Users with plugin installation permission can add, select, and remove Maven-compatible repositories in App Center. The selected repository applies to the whole instance and
+supplies the catalog, plugin details, installation artifacts, and plugin update information. The core database migration seeds the initial repository.
 
----
+The starter uses `module.list.repo.url` to resolve the engine and system modules before the core database is available. The update mechanism reads `modules.json` for system modules
+and `plugin.json` for plugins. When a newer version is available, the marketplace can offer the update.
 
-# Docker
-
-PacOS can also be packaged and run as a Docker image.
-
-## Build the Image
-
-Build PacOS in production mode:
-
-```bash
-mvn clean install -Pproduction
-```
-
-Go to the `starter` directory:
-
-```bash
-cd starter
-```
-
-Export the Docker image:
-
-```bash
-docker save pacos > pacos.tar
-```
-
-Compress the image:
-
-```bash
-gzip pacos.tar
-```
-
-The image can later be loaded into Docker with:
-
-```bash
-gunzip -c pacos.tar.gz | docker load
-```
-
----
-
-## PacOS Home Directory
-
-By default, PacOS uses:
-
-```text
-/pacos
-```
-
-inside the Docker container as its home directory.
-
-To persist the PacOS home directory outside the container, mount a host directory:
-
-```bash
-docker run \
-  --mount type=bind,source=/path/to/file/on/host,target=/pacos \
-  -ti \
-  -p 8086:8086 \
-  pacosdev/webos:latest
-```
-
----
-
-# Automatic Updates
-
-PacOS supports automatic updates for both system modules and plugins.
-
-To enable this functionality, a remote **Maven-compatible artifact repository** must be configured.
-
-Examples include:
-
-- JFrog
-- Nexus
-- other Maven-compatible repositories
-
-The repository needs to contain the PacOS system artifacts and plugins that should be available for installation and updates.
-
-## Update Configuration
-
-The update mechanism uses:
-
-```text
-modules.json
-plugin.json
-```
-
-### `modules.json`
-
-Contains configuration and version information for the PacOS system modules.
-
-### `plugin.json`
-
-Contains configuration and version information for plugins.
-
-PacOS uses these files together with the configured remote repository to determine which versions are available.
-
-When a newer version is available, the marketplace can offer the corresponding update.
-
----
-
-# Marketplace
-
-The PacOS marketplace provides a central place for managing system modules and plugins.
-
-Depending on the configured repository, users can:
-
-- discover modules
-- install plugins
-- upload plugins
-- update installed modules
-- update plugins
-
-The marketplace uses the configured artifact repository and module/plugin metadata to determine available versions.
-
-The App Center allows users with plugin-install permission to add, select and remove Maven-compatible plugin repositories. The selected repository is saved system-wide and controls the marketplace list, plugin details, installations and plugin update checks. The first plugin repository is inserted by the core database migration, using PacOS's built-in Maven repository URL. The `module.list.repo.url` property remains configurable because the starter must resolve the engine and system modules before the core database and repository selector are available.
-
----
-
-# Technology Stack
-
-PacOS is built primarily with:
-
-- **Java**
-- **Spring Boot**
-- **Vaadin**
-- **Maven**
-- **HSQLDB** as the default core database
-- **Docker** for containerized deployments
-
-The current PacOS source on `main` declares Java 21, Spring Boot 4.1.1 and Vaadin 25.3.3. The source and BOM Maven version is `3.4.1-SNAPSHOT`; the skeleton currently selects the separate `org.pacos:pacos-plugin-parent:3.4.1` coordinate. Verify the matching platform artifacts have been built and published before treating the release as available to plugin developers.
-
----
-
-# Project Structure
-
-The main repository is organized into the following modules:
-
-```text
-pacos/
-│
-├── engine/
-├── modules/
-│   ├── pacos-common/
-│   ├── pacos-base/
-│   ├── pacos-core/
-│   └── pacos-theme/
-├── pacos-bom/
-├── pacos-plugin-parent/
-├── pacos-config/
-├── starter/
-├── podman/
-│
-├── module-diagram.jpg
-├── pom.xml
-├── Jenkinsfile
-├── Jenkinsfile-deploy
-└── README.md
-```
-
-The repository also contains CI/CD configuration and deployment-related files.
-
----
-
-# Useful Links
-
-- **PacOS:** https://pacos.dev
-- **PacOS GitHub:** https://github.com/pacos-dev/pacos
-- **Plugin Skeleton:** https://github.com/pacos-dev/skeleton
-- **Vaadin Documentation:** https://vaadin.com/docs
-- **Vaadin Tutorials:** https://vaadin.com/tutorials
-
----
-
-# Docker Image
-
-The PacOS Docker image is available on Docker Hub:
-
-https://hub.docker.com/r/pacosdev/webos
-
----
-
-# License
+## License
 
 See [LICENSE.md](LICENSE.md).
