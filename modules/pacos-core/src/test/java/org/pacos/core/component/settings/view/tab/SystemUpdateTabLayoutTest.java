@@ -1,24 +1,41 @@
 package org.pacos.core.component.settings.view.tab;
 
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.function.SerializableRunnable;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+
 import org.config.VaadinMock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
-import org.mockito.Mockito;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
+import org.pacos.base.session.UserSession;
+import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.notification.NotificationUtils;
+import org.pacos.core.component.plugin.dto.PluginDTO;
+import org.pacos.core.component.plugin.service.data.PluginUpdateResult;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
+import org.pacos.core.component.security.SystemPermissions;
 import org.pacos.core.system.service.AutoUpdateService;
 import org.pacos.core.system.service.data.SystemUpdateResult;
-
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class SystemUpdateTabLayoutTest {
 
@@ -27,8 +44,8 @@ class SystemUpdateTabLayoutTest {
 
     @BeforeEach
     void setUp() {
-        this.registryProxy = Mockito.mock(RegistryProxy.class);
-        this.autoUpdateService = Mockito.mock(AutoUpdateService.class);
+        this.registryProxy = mock(RegistryProxy.class);
+        this.autoUpdateService = mock(AutoUpdateService.class);
 
         when(registryProxy.readBoolean(RegistryName.AUTO_UPDATE_ENABLED, false)).thenReturn(false);
         when(registryProxy.readRegistry(RegistryName.AVAILABLE_PLUGINS_COUNT_TO_UPDATE, Integer.class, 0)).thenReturn(0);
@@ -122,6 +139,40 @@ class SystemUpdateTabLayoutTest {
             utils.verify(() -> NotificationUtils.info(any()));
         }
 
+    }
+
+    @Test
+    void whenManualUpdateIsPendingThenReturnImmediatelyAndReportFailureInUi() {
+        VaadinMock.mockSystem();
+        when(UserSession.getCurrent().hasPermission(SystemPermissions.SYSTEM_AUTO_UPDATE)).thenReturn(true);
+        when(registryProxy.readRegistry(RegistryName.AVAILABLE_PLUGINS_COUNT_TO_UPDATE, Integer.class, 0)).thenReturn(1);
+        var result = new CompletableFuture<Optional<PluginUpdateResult>>();
+        when(autoUpdateService.updatePluginsInBackground(true)).thenReturn(result);
+        UI ui = UI.getCurrent();
+        var commands = new ArrayList<SerializableRunnable>();
+        doAnswer(invocation -> (SerializableRunnable) () -> commands.add(invocation.getArgument(0)))
+                .when(ui).accessLater(any(SerializableRunnable.class), any(SerializableRunnable.class));
+        var layout = spy(new SystemUpdateTabLayout(registryProxy, autoUpdateService));
+        doReturn(Optional.of(ui)).when(layout).getUI();
+        ButtonUtils button = layout.getChildren().flatMap(component -> component.getChildren())
+                .filter(ButtonUtils.class::isInstance).map(ButtonUtils.class::cast)
+                .filter(candidate -> "Update plugins".equals(candidate.getText())).findFirst().orElseThrow();
+
+        layout.updatePluginBtnClickEvent();
+        layout.updatePluginBtnClickEvent();
+
+        assertFalse(button.isEnabled());
+        assertFalse(result.isDone());
+        verify(autoUpdateService).updatePluginsInBackground(true);
+
+        result.complete(Optional.of(new PluginUpdateResult(List.of(), List.of(new PluginDTO()))));
+
+        assertFalse(button.isEnabled());
+        try (MockedStatic<NotificationUtils> notification = mockStatic(NotificationUtils.class)) {
+            commands.getFirst().run();
+            notification.verify(() -> NotificationUtils.error("Failed plugin updates: 1"));
+        }
+        assertTrue(button.isEnabled());
     }
 
     @Test

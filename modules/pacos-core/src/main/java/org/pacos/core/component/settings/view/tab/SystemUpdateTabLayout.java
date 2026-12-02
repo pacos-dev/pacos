@@ -1,7 +1,10 @@
 package org.pacos.core.component.settings.view.tab;
 
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.html.Hr;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import java.util.Optional;
+
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
@@ -21,8 +24,6 @@ import org.pacos.core.system.service.AutoUpdateService;
 import org.pacos.core.system.service.data.SystemUpdateResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.util.Optional;
 
 public class SystemUpdateTabLayout extends SettingPageLayout {
 
@@ -105,18 +106,44 @@ public class SystemUpdateTabLayout extends SettingPageLayout {
     }
 
     void updatePluginBtnClickEvent() {
-        Optional<PluginUpdateResult> result = autoUpdateService.updatePlugins(true);
-        if (result.isPresent()) {
-            if (!result.get().updated().isEmpty()) {
-                NotificationUtils.info("Updated " + result.get().updated().size() + " plugin");
+        UI ui = getUI().orElse(null);
+        if (ui == null || !updatePluginBtn.isEnabled()) {
+            return;
+        }
+        updatePluginBtn.setEnabled(false);
+        try {
+            autoUpdateService.updatePluginsInBackground(true).whenComplete((result, failure) -> {
+                if (failure != null) {
+                    LOG.error("Manual plugin update failed", failure);
+                }
+                ui.accessLater(() -> {
+                    if (getUI().orElse(null) == ui) {
+                        showPluginUpdateResult(result, failure);
+                    }
+                }, () -> {}).run();
+            });
+        } catch (RuntimeException failure) {
+            LOG.error("Could not schedule manual plugin update", failure);
+            showPluginUpdateResult(Optional.empty(), failure);
+        }
+    }
+
+    private void showPluginUpdateResult(Optional<PluginUpdateResult> result, Throwable failure) {
+        updatePluginBtn.setEnabled(true);
+        if (failure != null) {
+            NotificationUtils.error("Plugin update failed");
+            return;
+        }
+        result.ifPresent(update -> {
+            if (!update.updated().isEmpty()) {
+                NotificationUtils.info("Updated plugins: " + update.updated().size());
                 updatePluginBtn.setVisible(false);
             }
-            if (!result.get().failed().isEmpty()) {
-                NotificationUtils.error("Failed to updated " + result.get().updated().size() + " plugin");
+            if (!update.failed().isEmpty()) {
+                NotificationUtils.error("Failed plugin updates: " + update.failed().size());
             }
             refreshInfoContent(registryProxy, infoContent);
-        }
-
+        });
     }
 
     void updateSystemBtnClickEvent() {

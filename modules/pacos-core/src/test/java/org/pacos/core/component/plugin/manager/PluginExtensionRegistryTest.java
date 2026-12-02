@@ -1,14 +1,7 @@
 package org.pacos.core.component.plugin.manager;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
+import com.vaadin.flow.server.RequestHandler;
+import com.vaadin.flow.shared.Registration;
 import java.util.Collections;
 import java.util.Set;
 
@@ -20,8 +13,14 @@ import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.RequestHandlerRegistration;
 import org.pacos.core.component.session.service.ServiceListener;
 
-import com.vaadin.flow.server.RequestHandler;
-import com.vaadin.flow.shared.Registration;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class PluginExtensionRegistryTest {
 
@@ -69,8 +68,6 @@ class PluginExtensionRegistryTest {
 
         try (MockedStatic<ServiceListener> serviceListener = mockStatic(ServiceListener.class)) {
             new PluginExtensionRegistry().unregister(pluginData);
-            serviceListener.verify(() -> ServiceListener.removeRequestHandler(firstHandler));
-            serviceListener.verify(() -> ServiceListener.removeRequestHandler(secondHandler));
             serviceListener.verify(() -> ServiceListener.removeVariableProviders(Collections.emptySet()));
             verify(firstRegistration).remove();
             verify(secondRegistration).remove();
@@ -128,8 +125,6 @@ class PluginExtensionRegistryTest {
             thrown = assertThrows(RuntimeException.class,
                     () -> extensionRegistry.unregister(pluginData));
             serviceListener.verify(() -> ServiceListener.removeVariableProviders(Collections.emptySet()));
-            serviceListener.verify(() -> ServiceListener.removeRequestHandler(firstHandler));
-            serviceListener.verify(() -> ServiceListener.removeRequestHandler(secondHandler));
         }
 
         assertTrue(thrown == firstFailure || thrown == secondFailure);

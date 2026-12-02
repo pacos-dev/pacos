@@ -28,7 +28,11 @@ public class UpdateCheckerWorker {
     @Scheduled(cron = "0 0 2 * * *")// set to 2 o clock
     public void runCheckTask() {
         LOG.info("Start auto update task");
-        autoUpdateService.updatePlugins(false);
+        try {
+            autoUpdateService.updatePluginsInBackground(false).join();
+        } catch (RuntimeException exception) {
+            LOG.error("Scheduled plugin update failed", exception);
+        }
         Optional<SystemUpdateResult> result = autoUpdateService.updateSystem(false);
         if (result.isPresent() && result.get().isToUpdate()) {
             RestartSystemEvent.fireEvent();

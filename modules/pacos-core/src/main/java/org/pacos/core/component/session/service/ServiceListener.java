@@ -1,7 +1,19 @@
 package org.pacos.core.component.session.service;
 
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.server.FutureAccess;
+import com.vaadin.flow.server.RequestHandler;
+import com.vaadin.flow.server.ServiceInitEvent;
+import com.vaadin.flow.server.VaadinRequest;
+import com.vaadin.flow.server.VaadinResponse;
+import com.vaadin.flow.server.VaadinService;
+import com.vaadin.flow.server.VaadinServiceInitListener;
+import com.vaadin.flow.server.VaadinSession;
+import com.vaadin.flow.shared.Registration;
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.function.Consumer;
 
@@ -14,14 +26,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.vaadin.addons.variablefield.provider.VariableProvider;
 
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.server.RequestHandler;
-import com.vaadin.flow.server.ServiceInitEvent;
-import com.vaadin.flow.server.VaadinService;
-import com.vaadin.flow.server.VaadinServiceInitListener;
-import com.vaadin.flow.server.VaadinSession;
-import com.vaadin.flow.shared.Registration;
-
 /**
  * Configured in file 'com.vaadin.flow.server.VaadinServiceInitListener' and initialized by vaadin engine
  * This class collect all vaadin session and allows operation on top of it
@@ -29,23 +33,19 @@ import com.vaadin.flow.shared.Registration;
 public class ServiceListener implements VaadinServiceInitListener {
 
     static final Set<VaadinSession> allSessions = new CopyOnWriteArraySet<>();
+    private static final CopyOnWriteArrayList<RequestHandler> pluginRequestHandlers = new CopyOnWriteArrayList<>();
 
     private static final Logger LOG = LoggerFactory.getLogger(ServiceListener.class);
-    private static VaadinService vaadinService;
 
     @Override
     public void serviceInit(ServiceInitEvent event) {
-        setVaadinService(event.getSource());
+        event.addRequestHandler(ServiceListener::handlePluginRequest);
         event.getSource().addSessionInitListener(initEvent -> sessionInitListener());
         event.getSource().addSessionDestroyListener(destroyEvent -> sessionDestroyListener());
     }
 
-    private static void setVaadinService(VaadinService vaadinService) {
-        ServiceListener.vaadinService = vaadinService;
-    }
-
     public static void notifyAll(ModuleEvent event, Object value) {
-        forEachSessionLocked("notify UI systems about " + event, session -> {
+        enqueueForSessions("notify UI systems about " + event, session -> {
             UserSession userSession = session.getAttribute(UserSession.class);
             if (userSession == null) {
                 return;
@@ -61,15 +61,27 @@ public class ServiceListener implements VaadinServiceInitListener {
         });
     }
 
+    /** Registers a plugin handler for current and future authenticated or anonymous Vaadin sessions. */
     public static Registration addRequestHandler(RequestHandler requestHandler) {
-        Registration registration = vaadinService.addSessionInitListener(event ->
-                event.getSession().addRequestHandler(requestHandler));
-        forEachSessionLocked("add request handler", session -> session.addRequestHandler(requestHandler));
-        return registration;
+        pluginRequestHandlers.addFirst(requestHandler);
+        return Registration.once(() -> removeRequestHandler(requestHandler));
     }
 
     public static void removeRequestHandler(RequestHandler requestHandler) {
-        forEachSessionLocked("remove request handler", session -> session.removeRequestHandler(requestHandler));
+        pluginRequestHandlers.remove(requestHandler);
+    }
+
+    private static boolean handlePluginRequest(VaadinSession session, VaadinRequest request, VaadinResponse response)
+            throws IOException {
+        if (session == null) {
+            return false;
+        }
+        for (RequestHandler handler : pluginRequestHandlers) {
+            if (pluginRequestHandlers.contains(handler) && handler.handleRequest(session, request, response)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void addVaadinSession(VaadinSession current) {
@@ -77,7 +89,10 @@ public class ServiceListener implements VaadinServiceInitListener {
     }
 
     public static void addVariableProviders(Set<VariableProvider> variableProviders) {
-        forEachSessionLocked("add variable providers", session -> {
+        if (variableProviders.isEmpty()) {
+            return;
+        }
+        enqueueForSessions("add variable providers", session -> {
             UserSession userSession = session.getAttribute(UserSession.class);
             if (userSession == null) {
                 return;
@@ -100,7 +115,10 @@ public class ServiceListener implements VaadinServiceInitListener {
     }
 
     public static void removeVariableProviders(Set<VariableProvider> variableProviders) {
-        forEachSessionLocked("schedule variable provider removal", session -> {
+        if (variableProviders.isEmpty()) {
+            return;
+        }
+        enqueueForSessions("schedule variable provider removal", session -> {
             UserSession userSession = session.getAttribute(UserSession.class);
             if (userSession == null) {
                 return;
@@ -145,23 +163,24 @@ public class ServiceListener implements VaadinServiceInitListener {
         }
     }
 
-    private static void forEachSessionLocked(String operation, Consumer<VaadinSession> action) {
+    private static void enqueueForSessions(String operation, Consumer<VaadinSession> action) {
         for (VaadinSession session : allSessions) {
-            boolean locked = false;
             try {
-                session.lock();
-                locked = true;
-                action.accept(session);
-            } catch (RuntimeException exception) {
-                LOG.error("Failed to {} for Vaadin session {}", operation, session, exception);
-            } finally {
-                if (locked) {
-                    try {
-                        session.unlock();
-                    } catch (RuntimeException exception) {
-                        LOG.error("Failed to unlock Vaadin session {} after {}", session, operation, exception);
+                // VaadinSession.access can drain the queue on the publishing thread. Enqueue first
+                // to preserve FIFO order, then let Vaadin's executor wake an idle session.
+                session.getPendingAccessQueue().add(new FutureAccess(session, () -> {
+                    if (allSessions.contains(session)) {
+                        try {
+                            action.accept(session);
+                        } catch (RuntimeException exception) {
+                            LOG.error("Failed to {} for Vaadin session {}", operation, session, exception);
+                        }
                     }
-                }
+                }));
+                VaadinService service = session.getService();
+                service.getExecutor().execute(() -> service.ensureAccessQueuePurged(session));
+            } catch (RuntimeException exception) {
+                LOG.error("Failed to schedule {} for Vaadin session {}", operation, session, exception);
             }
         }
     }

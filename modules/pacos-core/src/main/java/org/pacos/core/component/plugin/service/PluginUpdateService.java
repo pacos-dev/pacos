@@ -50,6 +50,8 @@ public class PluginUpdateService {
                                         List<PluginDTO> updatedPlugins, List<PluginDTO> failedPlugins) {
         PluginDTO downloadedPlugin = downloadPlugin(request, requestedPlugin, failedPlugins);
         if (downloadedPlugin == null || downloadedPlugin.getErrMsg() != null) {
+            LOG.warn("Plugin update stopped during download for {}: {}", requestedPlugin.toArtifact(),
+                    requestedPlugin.getErrMsg());
             if (downloadedPlugin != null && !failedPlugins.contains(downloadedPlugin)) {
                 failedPlugins.add(downloadedPlugin);
             }
@@ -62,7 +64,7 @@ public class PluginUpdateService {
             replacePlugin(downloadedPlugin, previousVersions);
             updatedPlugins.add(downloadedPlugin);
         } catch (RuntimeException exception) {
-            LOG.error("Failed to install updated plugin {}", downloadedPlugin, exception);
+            LOG.error("Failed to replace plugin {}", downloadedPlugin.toArtifact(), exception);
             failedPlugins.add(downloadedPlugin);
         }
     }

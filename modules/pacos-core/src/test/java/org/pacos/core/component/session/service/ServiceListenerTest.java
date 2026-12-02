@@ -1,36 +1,78 @@
 package org.pacos.core.component.session.service;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.any;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.internal.CurrentInstance;
+import com.vaadin.flow.server.RequestHandler;
+import com.vaadin.flow.server.ServiceInitEvent;
+import com.vaadin.flow.server.VaadinRequest;
+import com.vaadin.flow.server.VaadinResponse;
+import com.vaadin.flow.server.VaadinService;
+import com.vaadin.flow.server.VaadinSession;
+import com.vaadin.flow.server.WebBrowser;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.ReentrantLock;
 
 import org.config.VaadinMock;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.window.manager.VariableManager;
+import org.pacos.config.repository.data.AppRepository;
+import org.pacos.core.component.plugin.dto.PluginDTO;
+import org.pacos.core.component.plugin.manager.PluginLifecycle;
+import org.pacos.core.component.plugin.manager.PluginManager;
+import org.pacos.core.component.plugin.manager.PluginResource;
+import org.pacos.core.component.plugin.manager.PluginState;
+import org.pacos.core.component.plugin.manager.SwaggerUIConfigReload;
+import org.pacos.core.component.plugin.manager.data.PluginStatus;
+import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
+import org.pacos.core.component.plugin.service.PluginDownloadService;
+import org.pacos.core.component.plugin.service.PluginInstallService;
+import org.pacos.core.component.plugin.service.PluginService;
+import org.pacos.core.component.plugin.service.PluginUpdateService;
+import org.pacos.core.component.plugin.service.PluginVersionChecker;
+import org.pacos.core.component.plugin.service.data.PluginsToUpdate;
+import org.pacos.core.component.registry.proxy.RegistryProxy;
+import org.pacos.core.component.registry.service.RegistryName;
+import org.pacos.core.system.service.AutoUpdateService;
+import org.pacos.core.system.service.SystemUpdateService;
+import org.springframework.context.ApplicationContext;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.vaadin.addons.variablefield.provider.VariableProvider;
 
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.server.RequestHandler;
-import com.vaadin.flow.server.ServiceInitEvent;
-import com.vaadin.flow.server.VaadinService;
-import com.vaadin.flow.server.VaadinSession;
-import com.vaadin.flow.server.WebBrowser;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class ServiceListenerTest {
+
+    private final List<Runnable> wakeups = new ArrayList<>();
 
     @BeforeEach
     void init() {
@@ -40,6 +82,16 @@ class ServiceListenerTest {
         doReturn(mock(WebBrowser.class)).when(session).getBrowser();
         doNothing().when(session).setAttribute(any(String.class), any(Object.class));
         doNothing().when(session).setAttribute(UserSession.class, null);
+        VaadinService service = mock(VaadinService.class);
+        when(session.getService()).thenReturn(service);
+        when(session.getPendingAccessQueue()).thenReturn(new ConcurrentLinkedQueue<>());
+        when(service.getExecutor()).thenReturn((Executor) wakeups::add);
+    }
+
+    @AfterEach
+    void tearDown() {
+        ServiceListener.allSessions.clear();
+        CurrentInstance.clearAll();
     }
 
     @Test
@@ -79,53 +131,50 @@ class ServiceListenerTest {
         ServiceListener.sessionInitListener();
         //when
         ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALLED, null);
-        //then
+        verify(UISystem.getCurrent(), never()).notify(ModuleEvent.PLUGIN_INSTALLED, null);
+        assertEquals(1, wakeups.size());
+        drainSessionQueue(session);
+
         verify(UISystem.getCurrent()).notify(ModuleEvent.PLUGIN_INSTALLED, null);
         assertTrue(ServiceListener.allSessions.contains(session));
     }
 
     @Test
-    void whenAddRequestHandlerThenExtendVaadinSession() {
-        VaadinSession session = VaadinSession.getCurrent();
+    void whenRequestHandlerIsRegisteredThenDispatchForExistingAndNewSessionsUntilRemoval() throws Exception {
         ServiceInitEvent initEvent = mock(ServiceInitEvent.class);
-        VaadinService vaadinService = mock(VaadinService.class);
-        when(initEvent.getSource()).thenReturn(vaadinService);
-
+        when(initEvent.getSource()).thenReturn(mock(VaadinService.class));
         new ServiceListener().serviceInit(initEvent);
-        ServiceListener.sessionInitListener();
+        var dispatcher = ArgumentCaptor.forClass(RequestHandler.class);
+        verify(initEvent).addRequestHandler(dispatcher.capture());
 
-        RequestHandler requestHandler = mock(RequestHandler.class);
-        //when
-        ServiceListener.addRequestHandler(requestHandler);
-        //then
-        verify(session).addRequestHandler(requestHandler);
+        VaadinSession existingSession = VaadinSession.getCurrent();
+        VaadinSession newSession = mock(VaadinSession.class);
+        VaadinRequest request = mock(VaadinRequest.class);
+        VaadinResponse response = mock(VaadinResponse.class);
+        RequestHandler handler = mock(RequestHandler.class);
+        when(handler.handleRequest(any(), any(), any())).thenReturn(true);
+        var registration = ServiceListener.addRequestHandler(handler);
+        try {
+            assertFalse(dispatcher.getValue().handleRequest(null, request, response));
+            assertTrue(dispatcher.getValue().handleRequest(existingSession, request, response));
+            assertTrue(dispatcher.getValue().handleRequest(newSession, request, response));
+        } finally {
+            registration.remove();
+        }
+
+        assertFalse(dispatcher.getValue().handleRequest(existingSession, request, response));
     }
-
-    @Test
-    void whenRemoveRequestHandlerThenRemoveFromSession() {
-        VaadinSession session = VaadinSession.getCurrent();
-        ServiceListener.sessionInitListener();
-        RequestHandler requestHandler = mock(RequestHandler.class);
-        //when
-        ServiceListener.removeRequestHandler(requestHandler);
-        //then
-        verify(session).removeRequestHandler(requestHandler);
-    }
-
 
     @Test
     void whenAddVariableProviderThenAddToVariableManager() {
-        ServiceInitEvent initEvent = mock(ServiceInitEvent.class);
-        VaadinService vaadinService = mock(VaadinService.class);
-        when(initEvent.getSource()).thenReturn(vaadinService);
-
-        new ServiceListener().serviceInit(initEvent);
+        VaadinSession session = VaadinSession.getCurrent();
         ServiceListener.sessionInitListener();
 
         VariableProvider variableProvider = mock(VariableProvider.class);
         Set<VariableProvider> providerSet = Set.of(variableProvider);
         //when
         ServiceListener.addVariableProviders(providerSet);
+        drainSessionQueue(session);
         //then
         verify(UISystem.getCurrent().getVariableManager()).addProvider(variableProvider);
     }
@@ -133,53 +182,21 @@ class ServiceListenerTest {
 
     @Test
     void whenRemoveVariableProviderThenRemoveFromVariableManager() {
-        ServiceInitEvent initEvent = mock(ServiceInitEvent.class);
-        VaadinService vaadinService = mock(VaadinService.class);
-        when(initEvent.getSource()).thenReturn(vaadinService);
-
-        new ServiceListener().serviceInit(initEvent);
+        VaadinSession session = VaadinSession.getCurrent();
         ServiceListener.sessionInitListener();
 
         VariableProvider variableProvider = mock(VariableProvider.class);
         Set<VariableProvider> providerSet = Set.of(variableProvider);
         //when
         ServiceListener.removeVariableProviders(providerSet);
+        drainSessionQueue(session);
         VaadinMock.executeAllUiCommands();
         //then
         verify(UISystem.getCurrent().getVariableManager()).removeProvider(variableProvider);
     }
 
     @Test
-    void whenAddRequestHandlerFailsThenUnlockSessionAndContinue() {
-        VaadinSession session = VaadinSession.getCurrent();
-        ServiceInitEvent initEvent = mock(ServiceInitEvent.class);
-        VaadinService vaadinService = mock(VaadinService.class);
-        when(initEvent.getSource()).thenReturn(vaadinService);
-        new ServiceListener().serviceInit(initEvent);
-        ServiceListener.sessionInitListener();
-
-        RequestHandler requestHandler = mock(RequestHandler.class);
-        doThrow(new IllegalStateException("registration failed")).when(session).addRequestHandler(requestHandler);
-
-        assertDoesNotThrow(() -> ServiceListener.addRequestHandler(requestHandler));
-
-        verify(session).unlock();
-    }
-
-    @Test
-    void whenRemoveRequestHandlerFailsThenUnlockSessionAndContinue() {
-        VaadinSession session = VaadinSession.getCurrent();
-        ServiceListener.sessionInitListener();
-        RequestHandler requestHandler = mock(RequestHandler.class);
-        doThrow(new IllegalStateException("removal failed")).when(session).removeRequestHandler(requestHandler);
-
-        assertDoesNotThrow(() -> ServiceListener.removeRequestHandler(requestHandler));
-
-        verify(session).unlock();
-    }
-
-    @Test
-    void whenAddVariableProviderFailsThenUnlockSessionAndContinue() {
+    void whenAddVariableProviderFailsThenContinueWithNextProvider() {
         VaadinSession session = VaadinSession.getCurrent();
         ServiceListener.sessionInitListener();
         VariableProvider variableProvider = mock(VariableProvider.class);
@@ -187,21 +204,25 @@ class ServiceListenerTest {
         doThrow(new IllegalStateException("provider registration failed"))
                 .when(variableManager).addProvider(variableProvider);
 
-        assertDoesNotThrow(() -> ServiceListener.addVariableProviders(Set.of(variableProvider)));
+        VariableProvider other = mock(VariableProvider.class);
+        ServiceListener.addVariableProviders(Set.of(variableProvider, other));
+        drainSessionQueue(session);
 
-        verify(session).unlock();
+        verify(variableManager).addProvider(other);
     }
 
     @Test
-    void whenSchedulingVariableProviderRemovalFailsThenUnlockSessionAndContinue() {
+    void whenSchedulingVariableProviderRemovalFailsThenContinueWithNextNotification() {
         VaadinSession session = VaadinSession.getCurrent();
         UI ui = UI.getCurrent();
         ServiceListener.sessionInitListener();
         doThrow(new IllegalStateException("UI access failed")).when(ui).access(any());
 
-        assertDoesNotThrow(() -> ServiceListener.removeVariableProviders(Set.of(mock(VariableProvider.class))));
+        ServiceListener.removeVariableProviders(Set.of(mock(VariableProvider.class)));
+        ServiceListener.notifyAll(ModuleEvent.PLUGIN_UNINSTALLED, null);
+        drainSessionQueue(session);
 
-        verify(session).unlock();
+        verify(UISystem.getCurrent()).notify(ModuleEvent.PLUGIN_UNINSTALLED, null);
     }
 
     @Test
@@ -210,5 +231,126 @@ class ServiceListenerTest {
         ServiceListener.addVaadinSession(VaadinSession.getCurrent());
         //then
         assertTrue(ServiceListener.allSessions.contains(VaadinSession.getCurrent()));
+    }
+
+    @Test
+    void whenAutomaticUpdateIsSlowThenBothSessionsRespondAndPluginStopsWhileFirstSessionIsBusy() throws Exception {
+        var firstEvents = new LinkedBlockingQueue<PluginStatusEnum>();
+        var secondEvents = new LinkedBlockingQueue<PluginStatusEnum>();
+        var downloadStarted = new CountDownLatch(1);
+        var releaseDownload = new CountDownLatch(1);
+        try (var accessExecutor = Executors.newFixedThreadPool(2);
+             var updateExecutor = Executors.newSingleThreadExecutor();
+             var lifecycleExecutor = Executors.newSingleThreadExecutor()) {
+            VaadinSession first = sessionWithRealLock(accessExecutor, firstEvents);
+            VaadinSession second = sessionWithRealLock(accessExecutor, secondEvents);
+            ServiceListener.addVaadinSession(first);
+            ServiceListener.addVaadinSession(second);
+
+            PluginDTO installed = databasePlugin("3.0");
+            PluginDTO candidate = databasePlugin("3.1");
+            AppRepository repository = AppRepository.pluginRepo();
+            PluginState state = new PluginState();
+            state.setState(installed, PluginStatusEnum.ON);
+            AutoUpdateService updates = automaticUpdates(installed, candidate, repository, state, lifecycleExecutor);
+            var update = updateExecutor.submit(() -> {
+                try (var download = mockStatic(PluginDownloadService.class)) {
+                    download.when(() -> PluginDownloadService.downloadPlugin(repository, candidate.toArtifact(), candidate))
+                            .thenAnswer(invocation -> {
+                                downloadStarted.countDown();
+                                assertTrue(releaseDownload.await(5, TimeUnit.SECONDS));
+                                return candidate;
+                            });
+                    return updates.updatePluginsInBackground(false).join().orElseThrow();
+                }
+            });
+            try {
+                assertTrue(downloadStarted.await(3, TimeUnit.SECONDS));
+                var activity = new AtomicInteger();
+                first.access(activity::incrementAndGet).get(3, TimeUnit.SECONDS);
+                second.access(activity::incrementAndGet).get(3, TimeUnit.SECONDS);
+                assertEquals(2, activity.get());
+                assertFalse(update.isDone());
+
+                first.lock();
+                try {
+                    releaseDownload.countDown();
+                    assertEquals(List.of(candidate), update.get(3, TimeUnit.SECONDS).updated());
+                    assertEquals(Set.of(candidate), state.getPlugins());
+                    assertEquals(PluginStatusEnum.SHUTDOWN, secondEvents.poll(3, TimeUnit.SECONDS));
+                    assertEquals(PluginStatusEnum.OFF, secondEvents.poll(3, TimeUnit.SECONDS));
+                    assertTrue(firstEvents.isEmpty());
+                } finally {
+                    first.unlock();
+                }
+            } finally {
+                releaseDownload.countDown();
+            }
+            assertEquals(PluginStatusEnum.SHUTDOWN, firstEvents.poll(3, TimeUnit.SECONDS));
+            assertEquals(PluginStatusEnum.OFF, firstEvents.poll(3, TimeUnit.SECONDS));
+        }
+    }
+
+    private static AutoUpdateService automaticUpdates(PluginDTO installed, PluginDTO candidate,
+                                                      AppRepository repository, PluginState state, Executor lifecycleExecutor) {
+        var lifecycle = new PluginLifecycle(mock(SwaggerUIConfigReload.class), mock(ApplicationContext.class), state);
+        ReflectionTestUtils.setField(lifecycle, "pluginResource", mock(PluginResource.class));
+        PluginManager manager = mock(PluginManager.class);
+        when(manager.stopPlugin(installed)).thenAnswer(invocation ->
+                CompletableFuture.supplyAsync(() -> lifecycle.stopPlugin(installed).join(), lifecycleExecutor));
+        doAnswer(invocation -> state.removePlugin(installed)).when(manager).removePlugin(installed);
+        when(manager.startPlugin(candidate)).thenAnswer(invocation -> {
+            state.setState(candidate, PluginStatusEnum.ON);
+            return CompletableFuture.completedFuture(true);
+        });
+
+        PluginService plugins = mock(PluginService.class);
+        when(plugins.findByArtifactNameAndGroupId("database", "org.pacos.plugin")).thenReturn(List.of(installed));
+        PluginVersionChecker checker = mock(PluginVersionChecker.class);
+        when(checker.checkPluginsToUpdate()).thenReturn(new PluginsToUpdate(List.of(candidate), repository));
+        RegistryProxy registry = mock(RegistryProxy.class);
+        when(registry.readBoolean(RegistryName.AUTO_UPDATE_PLUGIN_ENABLED, false)).thenReturn(true);
+        var updateService = new PluginUpdateService(mock(PluginInstallService.class), manager, plugins, state);
+        return new AutoUpdateService(mock(SystemUpdateService.class), checker, registry, updateService);
+    }
+
+    private static PluginDTO databasePlugin(String version) {
+        var plugin = new PluginDTO();
+        plugin.setGroupId("org.pacos.plugin");
+        plugin.setArtifactName("database");
+        plugin.setVersion(version);
+        return plugin;
+    }
+
+    private static VaadinSession sessionWithRealLock(Executor executor, LinkedBlockingQueue<PluginStatusEnum> events) {
+        VaadinService service = mock(VaadinService.class);
+        when(service.getExecutor()).thenReturn(executor);
+        doCallRealMethod().when(service).ensureAccessQueuePurged(any(VaadinSession.class));
+        doCallRealMethod().when(service).runPendingAccessTasks(any(VaadinSession.class));
+        doCallRealMethod().when(service).accessSession(any(), any());
+        VaadinSession session = new VaadinSession(service);
+        ReflectionTestUtils.setField(session, "lock", new ReentrantLock());
+        UserSession userSession = mock(UserSession.class);
+        UISystem uiSystem = mock(UISystem.class);
+        when(userSession.getUISystems()).thenReturn(List.of(uiSystem));
+        doAnswer(invocation -> {
+            assertTrue(session.hasLock());
+            events.add(invocation.<PluginStatus>getArgument(1).pluginState());
+            return null;
+        }).when(uiSystem).notify(any(ModuleEvent.class), any());
+        session.lock();
+        try {
+            session.setAttribute(UserSession.class, userSession);
+        } finally {
+            session.unlock();
+        }
+        return session;
+    }
+
+    private static void drainSessionQueue(VaadinSession session) {
+        Runnable pending;
+        while ((pending = session.getPendingAccessQueue().poll()) != null) {
+            pending.run();
+        }
     }
 }
