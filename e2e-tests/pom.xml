@@ -27,7 +27,7 @@
         <dependency>
             <groupId>org.pacos</groupId>
             <artifactId>engine</artifactId>
-            <version>25.3.3</version>
+            <version>25.3.7</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

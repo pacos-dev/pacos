@@ -9,7 +9,7 @@
         <version>3.7.0-SNAPSHOT</version>
     </parent>
 
-    <version>25.3.3</version>
+    <version>25.3.7</version>
     <artifactId>engine</artifactId>
 
     <properties>
