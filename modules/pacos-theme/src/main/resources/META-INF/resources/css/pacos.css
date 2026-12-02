@@ -1,20 +1,40 @@
 @import url('fonts.css');
 @import url('dock.css');
+@import url('variable.css');
+@import url('topmenu.css');
+
+@import url('components/vaadin-icon.css');
 @import url('components/vaadin-popover.css');
+@import url('components/vaadin-button.css');
 /*@import url('./topmenu.css');*/
 
 html{
+    color-scheme: light;
     --vaadin-popover-border-radius: var(--vaadin-radius-s);
     --pacos-green-line-color: #1ed760;
     --pacos-dock-background: rgb(255 255 255 / 20%);
     --pacos-dock-border-color: rgb(255 255 255 / 10%);
     --pacos-dock-shadow-color: rgb(0 0 0 / 30%);
     --pacos-dock-indicator-color: #fff;
-    color-scheme: light;
+    --pacos-top-bar-background: rgb(0 0 0 / 34%);
+    /*--aura-contrast-level: 1;*/
+    --aura-font-size-m: 12px;
+    --vaadin-radius-s: 3px;
+    --vaadin-radius-m: 4px;
+    --vaadin-radius-l: 6px;;
 }
-/*@import url('./common.css');*/
-/*@import url('./spinner.css');*/
-/*@import url('./codemirror.css');*/
+.background {
+    height: 100%;
+    width: 100%;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
 
-/*@import url('./user-panel.css');*/
-/*@import url('./variable.css');*/
+.menu-system {
+    display: inline-block;
+    background-color: var(--pacos-top-bar-background);
+    width: 100%;
+    height: 20px;
+}
+

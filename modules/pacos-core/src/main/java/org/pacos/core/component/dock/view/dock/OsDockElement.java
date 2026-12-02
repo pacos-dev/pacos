@@ -25,7 +25,7 @@ import org.pacos.base.window.manager.WindowManager;
 import org.pacos.core.component.dock.dto.DockConfigurationDTO;
 import org.pacos.core.component.dock.proxy.DockServiceProxy;
 import org.pacos.core.config.session.UserSessionService;
-import org.pacos.core.system.theme.PacosPopoverVariant;
+import org.pacos.theme.PacosPopoverVariant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

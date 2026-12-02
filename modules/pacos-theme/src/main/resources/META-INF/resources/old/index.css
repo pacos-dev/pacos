@@ -92,13 +92,6 @@ html {
     --app-border: hsl(210, 5%, 16%);
     --app-hover: hsl(0 0% 20.47%);
 }
-.background {
-    height: 100%;
-    width: 100%;
-    background-position: center;
-    background-repeat: no-repeat;
-    background-size: cover;
-}
 
 .logo-img{
     width: 160px;

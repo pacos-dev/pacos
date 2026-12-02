@@ -1,9 +1,15 @@
 package org.pacos.core.component.menu;
 
+import com.vaadin.flow.component.ComponentUtil;
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.icon.Icon;
+import com.vaadin.flow.component.icon.SvgIcon;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import java.time.Instant;
 
 import org.pacos.base.component.Style;
-import org.pacos.base.component.icon.IconClass;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
@@ -14,26 +20,21 @@ import org.pacos.core.system.event.OpenSystemInfoEvent;
 import org.pacos.core.system.event.OpenVariablePluginEvent;
 import org.pacos.core.system.event.ShowLogoutWindowEvent;
 import org.pacos.core.system.proxy.AppProxy;
-
-import com.vaadin.flow.component.ComponentUtil;
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.icon.Icon;
-import com.vaadin.flow.component.icon.VaadinIcon;
+import org.pacos.theme.PacosIconVariant;
+import org.pacos.theme.PacosStyle;
 
 /** Builds the desktop toolbar with application, session, user and system actions. */
 public class MenuSystem extends Div {
 
     public MenuSystem(AppProxy appProxy) {
         setWidth("100%");
-        getElement().setAttribute("theme", "menu-system");
+        setClassName(PacosStyle.MENU_SYSTEM.getStyle());
 
         ApplicationsModal modal = new ApplicationsModal(appProxy.getPluginState());
         final Button homeButton = new ButtonUtils("Applications", new Icon(VaadinIcon.SEARCH))
                 .withClickListener(e -> modal.open())
                 .withStyle(Style.USER_SELECT.value(), "none")
-                .withClassName("menu-btn");
+                .withClassName(PacosStyle.MENU_BTN.getStyle());
         UserSession userSession = UserSession.getCurrent();
 
         add(homeButton);
@@ -45,15 +46,15 @@ public class MenuSystem extends Div {
         clock.getElement().setAttribute("title", "Server time");
         add(clock);
 
-        final String btnClassName = "menu-btn";
+        final String btnClassName = PacosStyle.MENU_BTN.getStyle();
 
         UISystem uiSystem = userSession.getUISystem();
         Icon powerOffBtn = VaadinIcon.POWER_OFF.create();
         if (appProxy.getRegistryProxy().isRestartRequired()) {
-            powerOffBtn.addClassName(IconClass.RED_CIRCLE.getName());
+            PacosIconVariant.RED_CIRCLE.applyTo(powerOffBtn);
         } else {
             UISystem.getCurrent().subscribe(ModuleEvent.RESTART_REQUIRED, e ->
-                    getUI().ifPresent(ui -> ui.access(() -> powerOffBtn.addClassName(IconClass.RED_CIRCLE.getName()))));
+                    getUI().ifPresent(ui -> ui.access(() -> PacosIconVariant.RED_CIRCLE.applyTo(powerOffBtn))));
         }
 
         ButtonUtils logoutButton = new ButtonUtils(powerOffBtn).withClassName(btnClassName)
@@ -70,8 +71,8 @@ public class MenuSystem extends Div {
         userPanel.setTarget(userPanelButton);
         add(userPanelButton, userPanel);
 
-        ButtonUtils buttonUtils = new ButtonUtils("{v}").withClassName(btnClassName)
-                .floatRight().withStyle("min-width", "10px").withStyle("height", "19px")
+        ButtonUtils buttonUtils = new ButtonUtils(new SvgIcon("icons/variable.svg", "Variable")).withClassName(btnClassName)
+                .floatRight()
                 .withTooltip("User variables");
         add(buttonUtils);
 
@@ -85,9 +86,9 @@ public class MenuSystem extends Div {
         boolean updateAvailable = appProxy.getRegistryProxy().isSystemToUpdate();
         Icon icon = VaadinIcon.INFO_CIRCLE.create();
         if (updateAvailable) {
-            icon.addClassName(IconClass.RED_CIRCLE.getName());
+            PacosIconVariant.RED_CIRCLE.applyTo(icon);
         }
-        UISystem.getCurrent().subscribe(ModuleEvent.UPDATE_AVAILABLE, e -> icon.addClassName(IconClass.RED_CIRCLE.getName()));
+        UISystem.getCurrent().subscribe(ModuleEvent.UPDATE_AVAILABLE, e -> PacosIconVariant.RED_CIRCLE.applyTo(icon));
         add(new ButtonUtils(icon).withClassName(btnClassName)
                 .floatRight()
                 .withTooltip("About PacOS")

@@ -1,4 +1,4 @@
-package org.pacos.core.system.theme;
+package org.pacos.theme;
 
 import com.vaadin.flow.component.shared.ThemeVariant;
 
