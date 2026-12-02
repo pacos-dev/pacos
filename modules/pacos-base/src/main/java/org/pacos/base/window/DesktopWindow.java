@@ -1,27 +1,5 @@
 package org.pacos.base.window;
 
-import java.io.Serial;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.UUID;
-
-import org.pacos.base.event.ModuleEvent;
-import org.pacos.base.event.UISystem;
-import org.pacos.base.exception.PacosException;
-import org.pacos.base.session.UserSession;
-import org.pacos.base.utils.component.VerticalLayoutUtils;
-import org.pacos.base.window.config.WindowConfig;
-import org.pacos.base.window.config.impl.ModalWindowConfig;
-import org.pacos.base.window.config.impl.WarningWindowConfig;
-import org.pacos.base.window.event.OnConfirmEvent;
-import org.pacos.base.window.manager.WindowManager;
-import org.pacos.base.window.shortcut.Shortcut;
-import org.pacos.base.window.shortcut.ShortcutSequence;
-import org.pacos.base.window.shortcut.ShortcutType;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.DetachEvent;
@@ -38,6 +16,26 @@ import com.vaadin.flow.component.dialog.DialogVariant;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.shared.Registration;
+import java.io.Serial;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+
+import org.pacos.base.event.ModuleEvent;
+import org.pacos.base.event.UISystem;
+import org.pacos.base.exception.PacosException;
+import org.pacos.base.session.UserSession;
+import org.pacos.base.utils.component.VerticalLayoutUtils;
+import org.pacos.base.window.config.WindowConfig;
+import org.pacos.base.window.config.impl.ModalWindowConfig;
+import org.pacos.base.window.config.impl.WarningWindowConfig;
+import org.pacos.base.window.event.OnConfirmEvent;
+import org.pacos.base.window.shortcut.Shortcut;
+import org.pacos.base.window.shortcut.ShortcutSequence;
+import org.pacos.base.window.shortcut.ShortcutType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Route(registerAtStartup = false)
 public abstract class DesktopWindow extends Dialog {
@@ -160,23 +158,34 @@ public abstract class DesktopWindow extends Dialog {
     public void markWindowOnTop() {
         uiSystem.notify(ModuleEvent.ACTIVE_WINDOW,this);
     }
-    /**
-     * Add new {@link ModalWindow} as a child to this window.
-     * Window will be initialized by {@link WindowManager} based on passed {@link WindowConfig}.
-     * All child modules will be close and open automatically with the parent window while minimize or close
-     * use addChildWindow instead which can return created window
-     */
+
+    /** Opens or reuses a managed modal and registers it for shutdown with this window. */
     public DesktopWindow addWindow(ModalWindowConfig config) {
-        final DesktopWindow e = uiSystem.getWindowManager().showModalWindow(config);
-        childWindow.add(e);
-        e.parentWindow = this;
-        return e;
+        DesktopWindow child = uiSystem.getWindowManager().showModalWindow(config);
+        registerChildWindow(child);
+        return child;
     }
 
+    /** Opens a warning and registers it for shutdown with this window. */
     public void addWarningModal(WarningWindowConfig config) {
-        final DesktopWindow e = uiSystem.getWindowManager().showWarningWindow(config);
-        childWindow.add(e);
-        e.parentWindow = this;
+        registerChildWindow(uiSystem.getWindowManager().showWarningWindow(config));
+    }
+
+    private void registerChildWindow(DesktopWindow child) {
+        // A single-instance configuration may return an already registered window.
+        if (child.parentWindow == this) {
+            return;
+        }
+        child.detachFromParentWindow();
+        childWindow.add(child);
+        child.parentWindow = this;
+    }
+
+    private void detachFromParentWindow() {
+        if (parentWindow != null) {
+            parentWindow.childWindow.remove(this);
+            parentWindow = null;
+        }
     }
 
     /**
@@ -194,6 +203,7 @@ public abstract class DesktopWindow extends Dialog {
      */
     @Override
     public void close() {
+        detachFromParentWindow();
         super.close();
         getElement().removeFromTree();
 
@@ -201,9 +211,6 @@ public abstract class DesktopWindow extends Dialog {
         clonedChildList.forEach(ch -> uiSystem.notify(ModuleEvent.MODULE_SHUTDOWN, ch));
 
         childWindow.clear();
-        if (parentWindow != null) {
-            parentWindow.childWindow.remove(this);
-        }
         uiSystem.getShortcutManager().unregisterAll(this);
     }
 
