@@ -1,9 +1,9 @@
 package org.pacos.core.component.plugin.manager;
 
+import com.vaadin.flow.server.RequestHandler;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.vaadin.flow.server.RequestHandler;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.RequestHandlerRegistration;
@@ -34,11 +34,6 @@ public class PluginExtensionRegistry {
     public void unregister(PluginDataLoader pluginData) {
         List<RuntimeException> failures = new ArrayList<>();
         for (RequestHandlerRegistration handler : pluginData.getRequestHandlerRegistration()) {
-            try {
-                ServiceListener.removeRequestHandler(handler.resourceHandler());
-            } catch (RuntimeException e) {
-                failures.add(e);
-            }
             try {
                 handler.registration().remove();
             } catch (RuntimeException e) {

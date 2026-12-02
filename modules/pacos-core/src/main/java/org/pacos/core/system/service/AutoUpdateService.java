@@ -1,6 +1,7 @@
 package org.pacos.core.system.service;
 
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
 import org.pacos.config.repository.data.ModuleConfiguration;
 import org.pacos.core.component.plugin.event.CheckAvailableSystemUpdateEvent;
@@ -14,6 +15,7 @@ import org.pacos.core.system.service.data.SystemUpdateResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -65,7 +67,13 @@ public class AutoUpdateService {
         return !new SemanticVersion(installedVersion).isTheSameMajor(new SemanticVersion(availableVersion));
     }
 
-    @Transactional("coreTransactionManager")
+    /** Shares the App Store's download executor so competing updates run in order. */
+    @Async("pluginDownloadExecutor")
+    public CompletableFuture<Optional<PluginUpdateResult>> updatePluginsInBackground(boolean force) {
+        return CompletableFuture.completedFuture(updatePlugins(force));
+    }
+
+    /** Checks for and applies plugin updates synchronously. UI callers use the background entry point. */
     public Optional<PluginUpdateResult> updatePlugins(boolean force) {
         LOG.info("Checking plugins to update");
         PluginsToUpdate pluginsToUpdate = pluginVersionChecker.checkPluginsToUpdate();

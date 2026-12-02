@@ -1,15 +1,14 @@
 package org.pacos.base.window;
 
-import java.util.ArrayList;
-import java.util.List;
-
-import org.pacos.base.window.event.OnConfirmEvent;
-
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.ModalityMode;
 import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.pacos.base.window.event.OnConfirmEvent;
 
 /**
  * Contains the physical configuration of the window such as size, position and behavior configuration.
@@ -96,7 +95,11 @@ public class WindowState {
      */
     public void apply(DesktopWindow dialog) {
         dialog.setResizable(resizable);
-        dialog.setModality(ModalityMode.STRICT);
+        if (modal) {
+            dialog.setModality(ModalityMode.STRICT);
+        } else {
+            dialog.setModality(ModalityMode.MODELESS);
+        }
         dialog.setDraggable(draggable);
 
         dialog.getWindowHeader().getMinimizeBtn().setVisible(minimizeAllowed);

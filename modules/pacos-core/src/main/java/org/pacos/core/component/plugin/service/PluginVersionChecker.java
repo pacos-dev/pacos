@@ -11,13 +11,12 @@ import org.pacos.config.repository.data.AppRepository;
 import org.pacos.config.repository.info.Plugin;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.service.data.PluginsToUpdate;
-import org.pacos.core.component.repository.service.PluginRepositoryService;
 import org.pacos.core.component.registry.service.RegistryName;
 import org.pacos.core.component.registry.service.RegistryService;
+import org.pacos.core.component.repository.service.PluginRepositoryService;
 import org.pacos.core.system.service.SemanticVersion;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * This class is responsible for checking and returning a list of installed plugins that can be updated.
@@ -40,7 +39,6 @@ public class PluginVersionChecker {
     /**
      * Calculates the list of plugins to update. Checks only installed and enabled plugins
      */
-    @Transactional("coreTransactionManager")
     public PluginsToUpdate checkPluginsToUpdate() throws DependencyResolverException {
         List<PluginDTO> pluginDTOList = pluginService.findEnabledPlugin();
         if (pluginDTOList.isEmpty()) {

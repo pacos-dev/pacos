@@ -3,9 +3,11 @@ package org.pacos.base.window;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.ShortcutEventListener;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
+import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.exception.PacosException;
 import org.pacos.base.mock.VaadinMock;
@@ -16,9 +18,19 @@ import org.pacos.base.window.config.impl.WarningWindowConfig;
 import org.pacos.base.window.manager.ShortcutManager;
 import org.pacos.base.window.shortcut.ShortcutType;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class DesktopWindowTest {
 
@@ -185,6 +197,55 @@ class DesktopWindowTest {
         //then
         assertTrue(window.getChildWindow().contains(childModal));
         assertEquals(childModal.getParentWindow(), window);
+    }
+
+    @Test
+    void whenReusedChildClosesThenRemoveBothOwnershipReferences() {
+        ModalWindowConfig modalConfig = new ModalWindowConfig();
+        ModalWindow child = new ModalWindow(modalConfig);
+        when(UISystem.getCurrent().getWindowManager().showModalWindow(modalConfig)).thenReturn(child);
+
+        window.addWindow(modalConfig);
+        window.addWindow(modalConfig);
+        assertEquals(1, window.getChildWindow().size());
+
+        child.minimize();
+        assertSame(window, child.getParentWindow());
+        assertTrue(window.getChildWindow().contains(child));
+
+        child.close();
+        assertNull(child.getParentWindow());
+        assertTrue(window.getChildWindow().isEmpty());
+    }
+
+    @Test
+    void whenReusedChildChangesOwnerThenRemoveItFromPreviousParent() {
+        ModalWindowConfig modalConfig = new ModalWindowConfig();
+        ModalWindow child = new ModalWindow(modalConfig);
+        DesktopWindow newOwner = new DesktopWindowTestImpl(config);
+        when(UISystem.getCurrent().getWindowManager().showModalWindow(modalConfig)).thenReturn(child);
+
+        window.addWindow(modalConfig);
+        newOwner.addWindow(modalConfig);
+
+        assertTrue(window.getChildWindow().isEmpty());
+        assertSame(newOwner, child.getParentWindow());
+        assertTrue(newOwner.getChildWindow().contains(child));
+    }
+
+    @Test
+    void whenParentClosesThenRequestShutdownOnceForEachRegisteredChild() {
+        ModalWindowConfig modalConfig = new ModalWindowConfig();
+        ModalWindow child = new ModalWindow(modalConfig);
+        UISystem uiSystem = UISystem.getCurrent();
+        when(uiSystem.getWindowManager().showModalWindow(modalConfig)).thenReturn(child);
+
+        window.addWindow(modalConfig);
+        window.addWindow(modalConfig);
+        window.close();
+
+        verify(uiSystem).notify(ModuleEvent.MODULE_SHUTDOWN, child);
+        assertTrue(window.getChildWindow().isEmpty());
     }
 
     @Test

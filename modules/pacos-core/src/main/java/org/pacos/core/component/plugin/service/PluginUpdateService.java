@@ -50,6 +50,8 @@ public class PluginUpdateService {
                                         List<PluginDTO> updatedPlugins, List<PluginDTO> failedPlugins) {
         PluginDTO downloadedPlugin = downloadPlugin(request, requestedPlugin, failedPlugins);
         if (downloadedPlugin == null || downloadedPlugin.getErrMsg() != null) {
+            LOG.warn("Plugin update stopped during download for {}: {}", requestedPlugin.toArtifact(),
+                    requestedPlugin.getErrMsg());
             if (downloadedPlugin != null && !failedPlugins.contains(downloadedPlugin)) {
                 failedPlugins.add(downloadedPlugin);
             }
@@ -57,10 +59,12 @@ public class PluginUpdateService {
         }
 
         try {
-            installPlugin(downloadedPlugin);
+            List<PluginDTO> previousVersions = pluginService.findByArtifactNameAndGroupId(
+                    downloadedPlugin.getArtifactName(), downloadedPlugin.getGroupId());
+            replacePlugin(downloadedPlugin, previousVersions);
             updatedPlugins.add(downloadedPlugin);
         } catch (RuntimeException exception) {
-            LOG.error("Failed to install updated plugin {}", downloadedPlugin, exception);
+            LOG.error("Failed to replace plugin {}", downloadedPlugin.toArtifact(), exception);
             failedPlugins.add(downloadedPlugin);
         }
     }
@@ -94,9 +98,8 @@ public class PluginUpdateService {
         }
     }
 
-    private void installPlugin(PluginDTO newPlugin) {
-        List<PluginDTO> oldPlugins =
-                pluginService.findByArtifactNameAndGroupId(newPlugin.getArtifactName(), newPlugin.getGroupId());
+    /** Keeps earlier versions available for rollback until the downloaded replacement starts. */
+    void replacePlugin(PluginDTO newPlugin, List<PluginDTO> oldPlugins) {
         List<PluginSnapshot> previousStates = snapshotOldPlugins(oldPlugins);
 
         stopAndRemoveOldPlugins(oldPlugins, previousStates);

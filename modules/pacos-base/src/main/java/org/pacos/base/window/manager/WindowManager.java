@@ -74,6 +74,10 @@ public interface WindowManager extends Serializable {
      */
     List<DesktopWindow> getInitializedWindows(WindowConfig moduleConfig);
 
+    /**
+     * @param windowClass class of the window
+     * @return list of initialized windows for given type, null otherwise
+     */
     List<DesktopWindow> getInitializedWindowsOfClass(Class<?> windowClass);
 
     /**

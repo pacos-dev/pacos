@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 import org.eclipse.sisu.PostConstruct;
 import org.pacos.base.event.ModuleEvent;
@@ -34,6 +35,7 @@ public class PluginInstallService {
     private final PluginState pluginState;
     private final PluginFileStorageService pluginFileStorageService;
     private final PluginInstallService self;
+    private final PluginUpdateService pluginUpdateService;
 
     @Autowired
     public PluginInstallService(PacosPluginRepository pluginRepository,
@@ -41,13 +43,15 @@ public class PluginInstallService {
                                 PluginState pluginState,
                                 PluginFileStorageService pluginFileStorageService,
                                 ApplicationEventPublisher eventPublisher,
-                                @Lazy PluginInstallService self) {
+                                @Lazy PluginInstallService self,
+                                @Lazy PluginUpdateService pluginUpdateService) {
         this.pluginRepository = pluginRepository;
         this.pluginService = pluginService;
         this.eventPublisher = eventPublisher;
         this.pluginState = pluginState;
         this.pluginFileStorageService = pluginFileStorageService;
         this.self = self;
+        this.pluginUpdateService = pluginUpdateService;
     }
 
     @PostConstruct
@@ -80,8 +84,8 @@ public class PluginInstallService {
         pluginState.addPlugin(plugin);
     }
 
+    /** Downloads an App Store plugin and replaces any installed version through the update lifecycle. */
     @Async("pluginDownloadExecutor")
-    @Transactional("coreTransactionManager")
     public void downloadAndInstallPluginFromRemote(PluginDTO plugin, AppRepository appRepository) {
         PluginKey key = PluginKey.from(plugin);
         boolean acquired = false;
@@ -101,23 +105,41 @@ public class PluginInstallService {
 
         try {
             notifyDownloadState(plugin, DownloadPluginStatus.DOWNLOADING);
+            plugin.setErrMsg(null);
             AppArtifact artifact = new AppArtifact(plugin.getGroupId(), plugin.getArtifactName(), plugin.getVersion());
             PluginDownloadService.downloadPlugin(appRepository, artifact, plugin);
 
             if (plugin.getErrMsg() == null) {
-                persistDownloadedPlugin(plugin);
-                downloadStatus.put(key, DownloadPluginStatus.FINISHED);
-                notifyDownloadState(plugin, DownloadPluginStatus.INSTALLING);
-                eventPublisher.publishEvent(new PluginStartRequestedEvent(plugin));
+                installDownloadedPlugin(plugin, key);
             } else {
                 downloadStatus.remove(key);
                 notifyDownloadState(plugin, DownloadPluginStatus.ERROR);
             }
         } catch (RuntimeException e) {
             downloadStatus.remove(key);
+            plugin.setErrMsg("Could not install " + plugin.getArtifactName() + " " + plugin.getVersion());
             notifyDownloadState(plugin, DownloadPluginStatus.ERROR);
             throw e;
         }
+    }
+
+    private void installDownloadedPlugin(PluginDTO plugin, PluginKey key) {
+        List<PluginDTO> installed = pluginService.findByArtifactNameAndGroupId(
+                plugin.getArtifactName(), plugin.getGroupId());
+        List<PluginDTO> previousVersions = Stream.concat(installed.stream(), pluginState.getPlugins().stream())
+                .filter(plugin::equalsWithoutVersion)
+                .filter(previous -> !previous.equals(plugin))
+                .distinct()
+                .toList();
+        downloadStatus.put(key, DownloadPluginStatus.INSTALLING);
+        notifyDownloadState(plugin, DownloadPluginStatus.INSTALLING);
+        if (previousVersions.isEmpty()) {
+            persistDownloadedPlugin(plugin);
+            eventPublisher.publishEvent(new PluginStartRequestedEvent(plugin));
+        } else {
+            pluginUpdateService.replacePlugin(plugin, previousVersions);
+        }
+        downloadStatus.put(key, DownloadPluginStatus.FINISHED);
     }
 
     private void persistDownloadedPlugin(PluginDTO plugin) {

@@ -15,6 +15,12 @@ WindowConfig controls title, icon, activator class, application visibility, mult
 
 DesktopWindow is a Vaadin Dialog with PacOS lifecycle behavior. Follow the existing prototype-scope pattern for plugin windows.
 
+Open managed windows using `ModalWindowConfig` through the window manager. Use the owning `DesktopWindow.addWindow` for child windows. For confirmations and warnings, use
+`ConfirmationWindowConfig` with `config.setWarning(true)` and `WindowState.withWarningMode(true)` when the confirm button should have warning styling. Reserve a plain Vaadin
+`Dialog` for simple blocking actions such as renaming an item.
+
+For editors that buffer changes, route the header close action, Cancel, and Escape through the same discard check before requesting window-manager shutdown.
+
 ## Session and UI
 
 Resolve session state through UserSession.getCurrent() and the associated UISystem.
