@@ -1,19 +1,9 @@
 package org.pacos.core.component.plugin.service;
 
-import static java.util.List.of;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,15 +13,32 @@ import org.pacos.config.repository.data.AppRepository;
 import org.pacos.config.repository.info.Plugin;
 import org.pacos.core.component.plugin.domain.AppPlugin;
 import org.pacos.core.component.plugin.dto.PluginDTO;
+import org.pacos.core.component.plugin.manager.PluginManager;
 import org.pacos.core.component.plugin.manager.PluginState;
+import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.repository.PacosPluginRepository;
 import org.springframework.context.ApplicationEventPublisher;
+
+import static java.util.List.of;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class PluginInstallLifecycleTest {
 
     private PacosPluginRepository repository;
     private PluginService pluginService;
     private PluginState pluginState;
+    private PluginManager pluginManager;
     private PluginFileStorageService fileStorageService;
     private ApplicationEventPublisher eventPublisher;
     private PluginInstallService installService;
@@ -45,15 +52,23 @@ class PluginInstallLifecycleTest {
         repository = mock(PacosPluginRepository.class);
         pluginService = mock(PluginService.class);
         pluginState = new PluginState();
+        pluginManager = mock(PluginManager.class);
         fileStorageService = mock(PluginFileStorageService.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
         installServiceProxy = mock(PluginInstallService.class);
+        PluginUpdateService updateService = new PluginUpdateService(
+                installServiceProxy, pluginManager, pluginService, pluginState);
         installService = new PluginInstallService(
-                repository, pluginService, pluginState, fileStorageService, eventPublisher, installServiceProxy);
+                repository, pluginService, pluginState, fileStorageService, eventPublisher, installServiceProxy,
+                updateService);
         doAnswer(invocation -> {
             installService.savePlugin(invocation.getArgument(0));
             return null;
         }).when(installServiceProxy).savePlugin(any(PluginDTO.class));
+        doAnswer(invocation -> {
+            installService.savePluginForUpdate(invocation.getArgument(0));
+            return null;
+        }).when(installServiceProxy).savePluginForUpdate(any(PluginDTO.class));
         when(repository.findByArtifactNameAndGroupId(any(), any())).thenReturn(of());
     }
 
@@ -90,13 +105,68 @@ class PluginInstallLifecycleTest {
     }
 
     @Test
-    void failedDownloadClearsInProgressStatusAndDoesNotPersistPlugin() {
+    void whenAppStoreUpdatesPluginThenKeepOnlyTheRunningNewVersion() {
+        PluginDTO installed = plugin();
         PluginDTO requested = plugin();
-        requested.setErrMsg("repository unavailable");
+        requested.setVersion("1.1");
+        keepRunningPluginUntilUpdateStopsIt(installed);
+        when(pluginManager.startPlugin(requested)).thenAnswer(invocation -> {
+            assertEquals(Set.of(requested), pluginState.getPlugins());
+            pluginState.setState(requested, PluginStatusEnum.ON);
+            return CompletableFuture.completedFuture(true);
+        });
 
         try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
             download.when(() -> PluginDownloadService.downloadPlugin(
                     any(AppRepository.class), any(), any(PluginDTO.class))).thenReturn(requested);
+
+            installService.downloadAndInstallPluginFromRemote(requested, AppRepository.pluginRepo());
+        }
+
+        assertEquals(Set.of(requested), pluginState.getPlugins());
+        assertEquals(PluginStatusEnum.ON, pluginState.getState(requested));
+        verify(pluginService).removePluginVersion(installed);
+        verify(eventPublisher, never()).publishEvent(new PluginStartRequestedEvent(requested));
+    }
+
+    @Test
+    void whenAppStoreUpdateCannotStartThenRestoreThePreviousVersion() {
+        PluginDTO installed = plugin();
+        PluginDTO requested = plugin();
+        requested.setVersion("1.1");
+        keepRunningPluginUntilUpdateStopsIt(installed);
+        when(pluginManager.startPlugin(requested)).thenReturn(CompletableFuture.completedFuture(false));
+        when(pluginManager.startPlugin(installed)).thenAnswer(invocation -> {
+            pluginState.setState(installed, PluginStatusEnum.ON);
+            return CompletableFuture.completedFuture(true);
+        });
+
+        try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
+            download.when(() -> PluginDownloadService.downloadPlugin(
+                    any(AppRepository.class), any(), any(PluginDTO.class))).thenReturn(requested);
+            AppRepository appRepository = AppRepository.pluginRepo();
+
+            assertThrows(IllegalStateException.class,
+                    () -> installService.downloadAndInstallPluginFromRemote(requested, appRepository));
+        }
+
+        assertEquals(Set.of(installed), pluginState.getPlugins());
+        assertEquals(PluginStatusEnum.ON, pluginState.getState(installed));
+        assertFalse(installService.isInstallationInProgress());
+        verify(pluginService).removePluginVersion(requested);
+        verify(pluginService, never()).removePluginVersion(installed);
+    }
+
+    @Test
+    void failedDownloadClearsInProgressStatusAndDoesNotPersistPlugin() {
+        PluginDTO requested = plugin();
+
+        try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
+            download.when(() -> PluginDownloadService.downloadPlugin(
+                    any(AppRepository.class), any(), any(PluginDTO.class))).thenAnswer(invocation -> {
+                requested.setErrMsg("repository unavailable");
+                return requested;
+            });
 
             installService.downloadAndInstallPluginFromRemote(requested, AppRepository.pluginRepo());
 
@@ -207,6 +277,22 @@ class PluginInstallLifecycleTest {
         installService.storePluginFile(info);
 
         verify(fileStorageService).storePluginFile(info);
+    }
+
+    private void keepRunningPluginUntilUpdateStopsIt(PluginDTO installed) {
+        pluginState.setState(installed, PluginStatusEnum.ON);
+        when(pluginService.findByArtifactNameAndGroupId(installed.getArtifactName(), installed.getGroupId()))
+                .thenReturn(of(installed));
+        when(pluginManager.stopPlugin(installed)).thenAnswer(invocation -> {
+            pluginState.setState(installed, PluginStatusEnum.OFF);
+            return CompletableFuture.completedFuture(true);
+        });
+        doAnswer(invocation -> pluginState.removePlugin(invocation.getArgument(0)))
+                .when(pluginManager).removePlugin(any(PluginDTO.class));
+        doAnswer(invocation -> {
+            pluginState.addPlugin(invocation.getArgument(0));
+            return null;
+        }).when(pluginManager).addPlugin(installed);
     }
 
     private static PluginDTO plugin() {

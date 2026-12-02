@@ -57,7 +57,9 @@ public class PluginUpdateService {
         }
 
         try {
-            installPlugin(downloadedPlugin);
+            List<PluginDTO> previousVersions = pluginService.findByArtifactNameAndGroupId(
+                    downloadedPlugin.getArtifactName(), downloadedPlugin.getGroupId());
+            replacePlugin(downloadedPlugin, previousVersions);
             updatedPlugins.add(downloadedPlugin);
         } catch (RuntimeException exception) {
             LOG.error("Failed to install updated plugin {}", downloadedPlugin, exception);
@@ -94,9 +96,8 @@ public class PluginUpdateService {
         }
     }
 
-    private void installPlugin(PluginDTO newPlugin) {
-        List<PluginDTO> oldPlugins =
-                pluginService.findByArtifactNameAndGroupId(newPlugin.getArtifactName(), newPlugin.getGroupId());
+    /** Keeps earlier versions available for rollback until the downloaded replacement starts. */
+    void replacePlugin(PluginDTO newPlugin, List<PluginDTO> oldPlugins) {
         List<PluginSnapshot> previousStates = snapshotOldPlugins(oldPlugins);
 
         stopAndRemoveOldPlugins(oldPlugins, previousStates);
