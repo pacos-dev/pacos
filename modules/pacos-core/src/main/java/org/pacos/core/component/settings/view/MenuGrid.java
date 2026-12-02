@@ -1,5 +1,6 @@
 package org.pacos.core.component.settings.view;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -9,6 +10,7 @@ import org.pacos.base.component.Style;
 import org.pacos.base.component.Theme;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.utils.component.TextHighlighter;
+import org.pacos.base.utils.component.TextFieldUtils;
 import org.pacos.common.event.ColumnFilterEvent;
 import org.pacos.common.view.grid.decorator.SearchBarDecorator;
 
@@ -28,6 +30,8 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
     private final MenuData menuData;
     private final HierarchicalConfigurableFilterDataProvider<MenuNode, Void, String> filterProvider;
     private String searchQuery;
+    private final TextFieldUtils searchField;
+    private boolean navigating;
 
     public MenuGrid(List<SettingTab> settingsTab) {
         this.menuData = new MenuData(settingsTab);
@@ -35,7 +39,7 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
 
         var column = addComponentHierarchyColumn(MenuGrid::generateLabel).setSortable(false);
 
-        SearchBarDecorator.configureFor(this, column, this);
+        searchField = SearchBarDecorator.configureFor(this, column, this);
         SerializableBiFunction<Void, String, SerializablePredicate<MenuNode>> filterCombiner =
                 (ignored, query) -> (MenuNode node) -> {
                     if (query == null || query.isBlank()) {
@@ -95,7 +99,9 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
     }
 
     void selectFirstItem() {
-        select(menuData.getRootItems().getFirst());
+        if (!menuData.getRootItems().isEmpty()) {
+            select(menuData.getRootItems().getFirst());
+        }
     }
 
     @Override
@@ -109,10 +115,40 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
         }
         getDataCommunicator().reset();
         getDataProvider().refreshAll();
-        selectFirstFound(query);
+        if (!navigating) {
+            selectFirstFound(query == null ? "" : query);
+        }
         this.getParent().ifPresent(parent->
                 TextHighlighter.highlight(parent, searchQuery));
 
+    }
+
+    boolean selectTab(String tabId) {
+        Optional<MenuNode> target = menuData.findTabById(tabId);
+        if (target.isEmpty()) {
+            return false;
+        }
+        MenuNode node = target.get();
+        navigating = true;
+        try {
+            if (!searchField.isEmpty()) {
+                searchField.clear();
+            } else if (searchQuery != null && !searchQuery.isBlank()) {
+                onFilterSet("");
+            }
+            List<MenuNode> parents = new ArrayList<>();
+            for (MenuNode parent = menuData.getParent(node); parent != null; parent = menuData.getParent(parent)) {
+                parents.addFirst(parent);
+            }
+            parents.forEach(this::expand);
+            select(node);
+            if (isAttached()) {
+                scrollToItem(node);
+            }
+            return true;
+        } finally {
+            navigating = false;
+        }
     }
 
     String getSearchQuery() {

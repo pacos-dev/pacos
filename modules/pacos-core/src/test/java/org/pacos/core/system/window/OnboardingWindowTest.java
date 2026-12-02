@@ -1,5 +1,7 @@
 package org.pacos.core.system.window;
 
+import java.util.List;
+
 import org.config.VaadinMock;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +17,7 @@ import org.pacos.core.component.user.proxy.UserProxyService;
 
 import com.vaadin.flow.internal.CurrentInstance;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -29,6 +32,11 @@ class OnboardingWindowTest {
     @AfterEach
     void clearVaadinContext() {
         CurrentInstance.clearAll();
+    }
+
+    @Test
+    void whenCallStylesheetsThenReturnOnboardingStylesheet() {
+        assertEquals(List.of("/css/element/onboarding.css"), new OnboardingWindowConfig().stylesheets());
     }
 
     @Test

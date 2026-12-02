@@ -1,14 +1,13 @@
 package org.pacos.base.window;
 
-import org.pacos.base.event.ModuleEvent;
-import org.pacos.base.event.UISystem;
-
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.icon.Icon;
-import com.vaadin.flow.component.icon.VaadinIcon;
+
+import org.pacos.base.event.ModuleEvent;
+import org.pacos.base.event.UISystem;
+import org.pacos.theme.PacosSvgIcon;
 
 public class WindowHeader extends Div {
 
@@ -30,16 +29,17 @@ public class WindowHeader extends Div {
 
 
         setClassName("header");
+        addClassName("pacos-window-header");
         this.titleLabel = new Span(title);
         titleLabel.setClassName("header-label");
-        getStyle().set("display", "contents");
         add(left, center, right);
         addToCenter(titleLabel);
         this.desktopWindow = desktopWindow;
 
         addCloseButton(buildCloseButton());
-        addExpandButton(buildExpandButton());
         addMinimizeButton(buildMinimizeButton());
+        addExpandButton(buildExpandButton());
+
     }
 
     public void addToLeftSide(Component component) {
@@ -61,30 +61,33 @@ public class WindowHeader extends Div {
 
     public void addExpandButton(Button expandBtn) {
         this.expandBtn = expandBtn;
-        addToRightSide(expandBtn);
+        addToLeftSide(expandBtn);
     }
 
     public void addMinimizeButton(Button minimizeBtn) {
         this.minimizeBtn = minimizeBtn;
-        addToRightSide(minimizeBtn);
+        addToLeftSide(minimizeBtn);
     }
 
     public void onHeaderDblClick() {
         expandEvent(expandBtn);
     }
     private Button buildExpandButton() {
-        Button btn = new Button(icon(VaadinIcon.EXPAND));
+        Button btn = new Button(PacosSvgIcon.WINDOW_MAXIMIZE.create());
         btn.addClickListener(e -> expandEvent(btn));
         btn.setClassName("header-btn btn-expand");
+        btn.getElement().setAttribute("aria-label", "Maximize window");
         return btn;
     }
 
     private void expandEvent(Button btn) {
         expandOrRestore();
         if (desktopWindow.getExpandInfo().isExpanded()) {
-            btn.setIcon(icon(VaadinIcon.COMPRESS));
+            btn.setIcon(PacosSvgIcon.WINDOW_RESTORE.create());
+            btn.getElement().setAttribute("aria-label", "Restore window");
         } else {
-            btn.setIcon(icon(VaadinIcon.EXPAND));
+            btn.setIcon(PacosSvgIcon.WINDOW_MAXIMIZE.create());
+            btn.getElement().setAttribute("aria-label", "Maximize window");
         }
     }
 
@@ -100,23 +103,20 @@ public class WindowHeader extends Div {
     }
 
     private Button buildMinimizeButton() {
-        var btn = new Button(icon(VaadinIcon.MINUS),
+        var btn = new Button(PacosSvgIcon.MINUS.create(),
                 e -> uiSystem.getWindowManager().showOrHideAlreadyCreatedWindow(desktopWindow, false));
         btn.setClassName("header-btn btn-minimize");
+        btn.getElement().setAttribute("aria-label", "Minimize window");
         return btn;
     }
 
     private Button buildCloseButton() {
-        var btn = new Button(icon(VaadinIcon.CLOSE), e -> uiSystem.notify(ModuleEvent.MODULE_SHUTDOWN, desktopWindow));
+        var btn = new Button(PacosSvgIcon.CLOSE.create(), e -> uiSystem.notify(ModuleEvent.MODULE_SHUTDOWN, desktopWindow));
         btn.setClassName("header-btn btn-close");
+        btn.getElement().setAttribute("aria-label", "Close window");
         return btn;
     }
 
-    private static Icon icon(VaadinIcon vi) {
-        var icon = new Icon(vi);
-        icon.setColor("var(--app-header)");
-        return icon;
-    }
 
     public Div getLeft() {
         return left;

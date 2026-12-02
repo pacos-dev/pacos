@@ -2,6 +2,7 @@ package org.pacos.core.component.installer.view.steps;
 
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.server.VaadinSession;
@@ -19,8 +20,8 @@ public class Step4AdditionalSettings extends Box {
     private final Binder<AdditionalSettings> binder;
 
     public Step4AdditionalSettings(InstallerView installerView) {
-        super(installerView, "Pac OS - Configuration");
-        setProgressBarValue(0.6);
+        super(installerView, "Additional settings");
+        setProgressBarValue(1.0);
         AdditionalSettings settings = installerView.getSettings().getAdditionalSettings();
         BoxContent content = new BoxContent();
         add(content);
@@ -30,18 +31,19 @@ public class Step4AdditionalSettings extends Box {
 
 
         VerticalLayout vl = new VerticalLayout();
+        vl.setPadding(false);
+        vl.setWidthFull();
+        vl.addClassName("installer-settings");
         content.add(vl);
 
         if (installerView.getSettings().getInstallationMode().isMulti()) {
-            vl.add("Additional access");
+            addSection(vl, "User access");
             Checkbox registration = new Checkbox();
-            setMargin(registration);
-            registration.setLabel("Enable registration panel for new users");
+            registration.setLabel("Enable user registration");
             vl.add(registration);
 
             Checkbox guestAccount = new Checkbox();
-            setMargin(guestAccount);
-            guestAccount.setLabel("Enable guest account");
+            guestAccount.setLabel("Enable guest access");
             vl.add(guestAccount);
 
             binder.forField(registration)
@@ -49,21 +51,22 @@ public class Step4AdditionalSettings extends Box {
             binder.forField(guestAccount)
                     .bind(AdditionalSettings::isGuestAccountEnabled, AdditionalSettings::setGuestAccountEnabled);
         }
-        vl.add("Additional permission");
+        addSection(vl, "Diagnostics");
         Checkbox permission = new Checkbox();
-        setMargin(permission);
-        permission.setLabel("Allow to automatically sends logs about the application error");
+        permission.setLabel("Automatically send application error reports");
         vl.add(permission);
 
         binder.forField(permission)
                 .bind(AdditionalSettings::isSendingErrorLogAllowed, AdditionalSettings::setSendingErrorLogAllowed);
 
-        vl.add("Auto update");
+        addSection(vl, "Updates");
         Checkbox autoUpdate = new Checkbox();
-        setMargin(autoUpdate);
-        autoUpdate.setLabel("Enable automatic update - applies to both the system and extensions. " +
-                "The system will check for updates and restart the system after they are performed.");
+        autoUpdate.setLabel("Enable automatic updates");
         vl.add(autoUpdate);
+        Span description = new Span(
+                "Automatically update the system and extensions. The system may restart after updates.");
+        description.addClassName("setting-description");
+        vl.add(description);
 
         binder.forField(autoUpdate)
                 .bind(AdditionalSettings::isAutoUpdateEnabled, AdditionalSettings::setAutoUpdateEnabled);
@@ -97,8 +100,10 @@ public class Step4AdditionalSettings extends Box {
         }
     }
 
-    private void setMargin(Checkbox checkbox) {
-        checkbox.getStyle().set("margin-left", "20px");
+    private void addSection(VerticalLayout layout, String title) {
+        Span heading = new Span(title);
+        heading.addClassName("setting-section");
+        layout.add(heading);
     }
 
 }

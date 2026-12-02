@@ -8,6 +8,7 @@ import org.pacos.base.session.UserSession;
 import org.pacos.base.variable.ScopeDefinition;
 import org.pacos.core.component.user.proxy.UserProxyService;
 import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
+import org.pacos.core.component.variable.system.user.UserVariableEvent;
 
 public class UserVariableCollectionChangeEvent {
 
@@ -23,5 +24,6 @@ public class UserVariableCollectionChangeEvent {
         user.setVariableCollectionId(selectedCollection);
         userProxyService.updateUserVariableCollection(user);
         system.getVariableManager().updateVariablesForScope(ScopeDefinition.userCollection(user.getId()), true);
+        system.notify(UserVariableEvent.ACTIVE_COLLECTION_CHANGED);
     }
 }

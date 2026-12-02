@@ -28,7 +28,7 @@ class SpinnerTest {
         assertEquals("40px", spinner.getHeight());
         assertEquals("30px", spinner.getStyle().get("margin-left"));
         assertEquals("10px", spinner.getStyle().get("margin-bottom"));
-        assertEquals("4px solid var(--lumo-primary-text-color)", spinner.getStyle().get("border"));
+        assertEquals("4px solid var(--pacos-color-info)", spinner.getStyle().get("border"));
         assertEquals("transparent", spinner.getStyle().get("border-bottom-color"));
     }
 }

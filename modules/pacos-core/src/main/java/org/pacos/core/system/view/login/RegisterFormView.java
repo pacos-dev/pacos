@@ -1,10 +1,10 @@
 package org.pacos.core.system.view.login;
 
 import com.vaadin.flow.component.UI;
+import org.pacos.theme.PacosSvgIcon;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.binder.Binder;
@@ -31,11 +31,10 @@ public class RegisterFormView {
                 RegisterEvent.fireEvent(registerFields, binder, userProxyService, UI.getCurrent()));
 
         registerBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        registerBtn.addThemeVariants(ButtonVariant.LUMO_SUCCESS);
         registerBtn.addClassName("login-btn");
 
         Button backBtn = new ButtonUtils("Back to login page")
-                .withThemes(ButtonVariant.LUMO_PRIMARY.getVariantName())
+                .asNeutral()
                 .withClassName("login-invert-btn")
                 .withClickListener(e -> div.getUI().ifPresent(ui -> ui.navigate("login")));
 
@@ -54,14 +53,14 @@ public class RegisterFormView {
     }
 
     private static void stylePasswordField(PasswordField pass, String placeholder) {
-        pass.setPrefixComponent(VaadinIcon.KEY.create());
+        pass.setPrefixComponent(PacosSvgIcon.KEY.create());
         pass.setPlaceholder(placeholder);
         pass.setWidthFull();
         pass.setLabel(null);
     }
 
     private static void styleNameField(TextField userName) {
-        userName.setPrefixComponent(VaadinIcon.USER.create());
+        userName.setPrefixComponent(PacosSvgIcon.USER.create());
         userName.setPlaceholder("Login");
         userName.setLabel(null);
     }

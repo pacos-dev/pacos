@@ -20,7 +20,7 @@ class IconUtilsTest {
     @Test
     void whenTetiaryIconThenSetVariableStyle() {
         Icon icon = IconUtils.tetiaryIcon(VaadinIcon.USER);
-        assertEquals("var(--lumo-tertiary-text-color)", icon.getColor());
+        assertEquals("var(--pacos-color-secondary)", icon.getColor());
     }
 
 }

@@ -1,5 +1,6 @@
 package org.pacos.base.component.filepicker;
 
+import org.pacos.theme.PacosButtonVariant;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -29,7 +30,8 @@ class FilePickerButton extends Button {
         this.startPoint = RootDirsLoader.getRootDirLocation(rootDirs);
         setIcon(VaadinIcon.FILE_TREE.create());
         addClickListener(e -> openDialog());
-        addThemeVariants(ButtonVariant.LUMO_SMALL);
+        addThemeVariants(ButtonVariant.SMALL);
+        addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
     }
 
     void openDialog() {
@@ -37,8 +39,8 @@ class FilePickerButton extends Button {
             filePickerDialog = new FilePickerDialog(startPoint, showOnlyDirs,null);
             filePickerDialog.addValueChangeListener(fileListener);
             filePickerDialog.addValueChangeListener(e -> setSelectedFile(e.getFile().toPath()));
-            filePickerDialog.setSelectedFile(selectedFile);
         }
+        filePickerDialog.setSelectedFile(selectedFile);
         filePickerDialog.open();
     }
 

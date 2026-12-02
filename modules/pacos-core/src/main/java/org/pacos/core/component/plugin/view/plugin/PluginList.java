@@ -1,7 +1,15 @@
 package org.pacos.core.component.plugin.view.plugin;
 
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.server.VaadinSession;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
@@ -11,11 +19,8 @@ import org.pacos.core.component.plugin.PluginPermissions;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.core.component.plugin.service.PluginDownloadState;
-
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.server.VaadinSession;
+import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosSvgIcon;
 
 public class PluginList extends Div {
 
@@ -23,6 +28,9 @@ public class PluginList extends Div {
     private final transient PluginHandler pluginHandler;
     private final Map<PluginDTO, Button> btnMap = new HashMap<>();
     private final PluginDetails details;
+    private final Map<PluginDTO, PluginRowLine> rows = new LinkedHashMap<>();
+    private PluginRowLine selectedRow;
+    private final Map<Button, Span> rowStatuses = new HashMap<>();
     private final boolean installerContext;
 
     PluginList(PluginProxy pluginProxy, PluginHandler pluginHandler, PluginDetails details) {
@@ -40,7 +48,8 @@ public class PluginList extends Div {
             PluginRowLine row = new PluginRowLine(pluginDTO);
             Button button = configureForMarketPlace(pluginDTO, row);
             btnMap.put(pluginDTO, button);
-            row.addClickListener(e -> onPluginRowClickEvent(details, pluginDTO, button));
+            rows.put(pluginDTO, row);
+            row.addClickListener(e -> selectRow(pluginDTO, row, button));
             add(row);
         }
 
@@ -56,6 +65,7 @@ public class PluginList extends Div {
         Button btn = btnMap.get(status.pluginDTO());
         if (btn != null) {
             setBtnStatus(status.pluginDTO(), btn, details, status.status(), installerContext);
+            refreshRowStatus(btn);
         }
     }
 
@@ -66,6 +76,7 @@ public class PluginList extends Div {
             return;
         }
         setBtnStatus(pluginDTO, btn, details, DownloadPluginStatus.FINISHED, installerContext);
+        refreshRowStatus(btn);
     }
 
     private Button configureForMarketPlace(PluginDTO pluginInMarket, PluginRowLine row) {
@@ -87,12 +98,66 @@ public class PluginList extends Div {
         button.addThemeVariants(ButtonVariant.LUMO_SUCCESS);
         button.addClassName("btn-group");
         row.add(button);
+        if (!installerContext) {
+            button.addClassName("app-center-row-action");
+            Span status = new Span();
+            status.addClassName("app-center-row-status");
+            rowStatuses.put(button, status);
+            row.add(status);
+            status.getElement().setAttribute("role", "status");
+            refreshRowStatus(button);
+        }
         return button;
     }
 
+    private void refreshRowStatus(Button button) {
+        Span status = rowStatuses.get(button);
+        if (status != null) {
+            String text = button.getText();
+            boolean installed = "Installed".equals(text);
+            button.setVisible(!installed);
+            status.removeAll();
+            if (installed) {
+                status.add(PacosSvgIcon.CHECK.create(), new Span("Installed"));
+            }
+            status.setClassName("app-center-row-status");
+            if ("Installed".equals(text)) {
+                status.addClassName("installed");
+            }
+            button.removeThemeVariants(ButtonVariant.LUMO_SUCCESS, ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_ERROR);
+            button.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
+        }
+    }
+
     static void onPluginRowClickEvent(PluginDetails details, PluginDTO pluginDTO, Button button) {
-        details.showForPlugin(pluginDTO);
         details.setBtnAndSynchronize(button);
+        details.showForPlugin(pluginDTO);
+    }
+
+    private void selectRow(PluginDTO plugin, PluginRowLine row, Button button) {
+        if (selectedRow != null) {
+            selectedRow.removeClassName("selected");
+        }
+        selectedRow = row;
+        row.addClassName("selected");
+        onPluginRowClickEvent(details, plugin, button);
+    }
+
+    int filter(String query) {
+        String normalized = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+        int visible = 0;
+        for (var entry : rows.entrySet()) {
+            PluginDTO plugin = entry.getKey();
+            String searchable = String.join(" ", Objects.toString(plugin.getName(), ""),
+                            Objects.toString(plugin.getAuthor(), ""), Objects.toString(plugin.getArtifactName(), ""))
+                    .toLowerCase(Locale.ROOT);
+            boolean matches = searchable.contains(normalized);
+            entry.getValue().setVisible(matches);
+            if (matches) {
+                visible++;
+            }
+        }
+        return visible;
     }
 
     void installPlugin(PluginDTO pluginDTO) {
@@ -113,14 +178,14 @@ public class PluginList extends Div {
                 btn.setTooltipText(null);
                 btn.setEnabled(false);
                 btn.setText("Downloading");
-                btn.getStyle().set("color", "var(--lumo-disabled-text-color)");
+                btn.getStyle().set("color", "var(--pacos-color-disabled)");
                 btn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
                 btn.removeThemeVariants(ButtonVariant.LUMO_SUCCESS);
             }
             case INSTALLING -> {
                 btn.setText("Installing ...");
                 btn.setTooltipText("The plugin is started");
-                btn.getStyle().set("color", "var(--lumo-disabled-text-color)");
+                btn.getStyle().set("color", "var(--pacos-color-disabled)");
             }
             case ERROR -> {
                 btn.setText("Error. Try again");
@@ -136,7 +201,7 @@ public class PluginList extends Div {
                 btn.setEnabled(false);
             }
         }
-        details.setBtnAndSynchronize(btn);
+        details.synchronizeIfSelected(btn);
     }
 
     private static boolean hasInstallPermission(boolean installerContext) {

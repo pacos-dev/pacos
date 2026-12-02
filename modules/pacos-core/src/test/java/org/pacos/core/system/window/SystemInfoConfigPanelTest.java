@@ -1,19 +1,18 @@
 package org.pacos.core.system.window;
 
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.html.Anchor;
 import org.config.ProxyMock;
 import org.config.VaadinMock;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
-import org.pacos.base.event.ModuleEvent;
-import org.pacos.base.event.UISystem;
-import org.pacos.base.window.manager.WindowManager;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
-import org.pacos.core.system.window.config.ReleaseNoteConfig;
 import org.pacos.core.system.window.config.SystemInfoConfig;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SystemInfoConfigPanelTest {
 
@@ -25,16 +24,27 @@ class SystemInfoConfigPanelTest {
     }
 
     @Test
-    void whenClickReleaseNoteThenOpenReleaseNoteWindowAndCloseInfoWindow() {
+    void whenInitializeThenRenderCompactSystemInfoLayout() {
         VaadinMock.mockSystem();
-        RegistryProxy registryProxy = ProxyMock.registryProxy();
-        UISystem uiSystem = Mockito.mock(UISystem.class);
-        when(uiSystem.getWindowManager()).thenReturn(Mockito.mock(WindowManager.class));
-        SystemInfoConfigPanel panel = new SystemInfoConfigPanel(new SystemInfoConfig(), registryProxy);
-        //when
-        panel.openReleaseNotWindow(uiSystem);
-        //then
-        verify(uiSystem).notify(ModuleEvent.MODULE_SHUTDOWN, panel);
-        verify(uiSystem.getWindowManager()).showWindow(ReleaseNoteConfig.class);
+        SystemInfoConfigPanel panel = new SystemInfoConfigPanel(new SystemInfoConfig(), ProxyMock.registryProxy());
+
+        VerticalLayout content = assertInstanceOf(VerticalLayout.class, panel.getContent().getComponentAt(0));
+        assertTrue(content.hasClassName("pacos-system-info"));
+        assertEquals(4, content.getComponentCount());
+        assertEquals("auto", panel.getHeight());
+    }
+
+    @Test
+    void whenInitializeThenReleaseNotesOpenExternalPage() {
+        VaadinMock.mockSystem();
+        SystemInfoConfigPanel panel = new SystemInfoConfigPanel(new SystemInfoConfig(), ProxyMock.registryProxy());
+
+        VerticalLayout content = assertInstanceOf(VerticalLayout.class, panel.getContent().getComponentAt(0));
+        HorizontalLayout footer = assertInstanceOf(HorizontalLayout.class, content.getComponentAt(3));
+        Anchor link = assertInstanceOf(Anchor.class, footer.getComponentAt(1));
+
+        assertEquals("https://pacos.dev/whats-new", link.getHref());
+        assertEquals("_blank", link.getElement().getAttribute("target"));
+        assertEquals("noopener noreferrer", link.getElement().getAttribute("rel"));
     }
 }

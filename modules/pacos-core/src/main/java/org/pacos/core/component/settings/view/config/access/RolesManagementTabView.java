@@ -1,5 +1,13 @@
 package org.pacos.core.component.settings.view.config.access;
 
+import com.vaadin.flow.component.Unit;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.dialog.Dialog;
+import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.data.binder.ValidationException;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -19,20 +27,12 @@ import org.pacos.core.component.security.domain.Role;
 import org.pacos.core.component.security.dto.RoleDTO;
 import org.pacos.core.component.security.service.PermissionService;
 import org.pacos.core.component.security.service.RoleService;
+import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosSvgIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
-
-import com.vaadin.flow.component.Unit;
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.dialog.Dialog;
-import com.vaadin.flow.component.grid.Grid;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Paragraph;
-import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.data.binder.ValidationException;
 
 @Component
 @Scope("prototype")
@@ -58,8 +58,8 @@ public class RolesManagementTabView extends SettingPageLayout {
 
         refreshItems();
         gridRoles.setSizeFull();
-        Button addRole = new Button("Add new role", VaadinIcon.PLUS.create());
-        addRole.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        Button addRole = new Button("Add new role", PacosSvgIcon.PLUS.create());
+        addRole.addThemeName(PacosButtonVariant.GRID_BUTTON.getVariantName());
         addRole.addClickListener(e -> showDialogWithFormEvent(null));
         this.gridRoles.appendFooterRow().getCell(labelColumn).setComponent(addRole);
         add(gridRoles);
@@ -71,7 +71,8 @@ public class RolesManagementTabView extends SettingPageLayout {
     }
 
     private Button clonRolesButton(RoleDTO roleDTO) {
-        return new ButtonUtils(VaadinIcon.COPY.create(), e -> cloneEvent(roleDTO))
+        return new ButtonUtils(PacosSvgIcon.COPY.create(), e -> cloneEvent(roleDTO))
+                .withThemes(PacosButtonVariant.GRID_ACTION.getVariantName())
                 .withEnabled(!roleDTO.getId().equals(Role.ROOT_ROLE)).withTooltip("Clone role");
     }
 
@@ -85,10 +86,10 @@ public class RolesManagementTabView extends SettingPageLayout {
     }
 
     private Button editPermissions(RoleDTO roleDTO) {
-        Button btn = new Button(VaadinIcon.LOCK.create());
+        Button btn = new Button(PacosSvgIcon.LOCK.create());
         btn.setTooltipText("Edit permissions");
         btn.setWidth(30, Unit.PIXELS);
-        btn.setThemeVariants(ButtonVariant.LUMO_SUCCESS);
+        btn.addThemeName(PacosButtonVariant.GRID_ACTION.getVariantName());
         btn.setEnabled(!roleDTO.getId().equals(Role.ROOT_ROLE));
         btn.addClickListener(e -> openRolePermissionWindow(roleDTO));
         return btn;
@@ -113,8 +114,8 @@ public class RolesManagementTabView extends SettingPageLayout {
     }
 
     private Button createRemoveButtonForRole(RoleDTO roleDTO) {
-        Button removeBtn = new ButtonUtils(VaadinIcon.TRASH.create(), e -> showConfirmationDialog(roleDTO));
-        removeBtn.addThemeVariants(ButtonVariant.LUMO_ERROR);
+        Button removeBtn = new ButtonUtils(PacosSvgIcon.TRASH.create(), e -> showConfirmationDialog(roleDTO));
+        removeBtn.addThemeNames(PacosButtonVariant.GRID_ACTION.getVariantName(), PacosButtonVariant.DANGER.getVariantName());
         if (Objects.equals(Role.ROOT_ROLE, roleDTO.getId()) || Objects.equals(Role.GUEST_ROLE, roleDTO.getId())) {
             removeBtn.setEnabled(false);
         }
@@ -122,7 +123,8 @@ public class RolesManagementTabView extends SettingPageLayout {
     }
 
     private ButtonUtils createEditButtonForRole(RoleDTO roledDto) {
-        return new ButtonUtils(VaadinIcon.EDIT.create(), e -> showDialogWithFormEvent(roledDto))
+        return new ButtonUtils(PacosSvgIcon.EDIT.create(), e -> showDialogWithFormEvent(roledDto))
+                .withThemes(PacosButtonVariant.GRID_ACTION.getVariantName())
                 .withTooltip("Edit role entry");
     }
 
@@ -138,11 +140,13 @@ public class RolesManagementTabView extends SettingPageLayout {
         config.getWindowState().modal();
         config.setTitle("Remove role " + roleDTO.getLabel());
         config.getWindowState().withClosable(false);
+        config.getWindowState().withHeight(200);
         config.getWindowState().withConfirmationBtnLabel("Yes, remove");
         config.getWindowState().withWarningMode(true);
         config.setContent(VerticalLayoutUtils.defaults(
-                new Paragraph("This role is assignment to '" + count + "' users."),
-                new Paragraph("This operation can't be undone.")
+                new Div("This role is assignment to '" + count + "' users."),
+                new Paragraph(),
+                new Div("This operation can't be undone.")
         ));
         UISystem.getCurrent().getWindowManager().showModalWindow(config);
     }
@@ -160,8 +164,8 @@ public class RolesManagementTabView extends SettingPageLayout {
         RoleForm form = new RoleForm(roleDTO);
         addDialog.add(form);
 
-        addDialog.getFooter().add(new ButtonUtils("Cancel", e -> addDialog.close()));
-        addDialog.getFooter().add(new ButtonUtils("Save", e -> saveRole(form, addDialog)).primaryLayout());
+        addDialog.getFooter().add(new ButtonUtils("Cancel", e -> addDialog.close()).asNeutral());
+        addDialog.getFooter().add(new ButtonUtils("Save", e -> saveRole(form, addDialog)).withVariants(ButtonVariant.PRIMARY));
 
         addDialog.open();
         return addDialog;

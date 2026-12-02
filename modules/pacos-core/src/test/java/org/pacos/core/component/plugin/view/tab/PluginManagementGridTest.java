@@ -70,7 +70,7 @@ class PluginManagementGridTest {
         var recovery = status.getChildren().filter(Popover.class::isInstance).map(Popover.class::cast)
                 .findFirst().orElseThrow();
 
-        assertEquals("Plugin file missing", detail.getText());
+        assertEquals("File missing", detail.getText());
         assertSame(detail, recovery.getTarget());
         assertTrue(recovery.isOpenOnHover());
         assertTrue(recovery.isOpenOnFocus());
@@ -130,4 +130,11 @@ class PluginManagementGridTest {
 
     }
 
+    @Test
+    void whenGridIsInitializedThenActionsAreFrozenAndColumnsAreCompact() {
+        assertEquals(4, pluginGrid.getColumns().size());
+        assertTrue(pluginGrid.getColumns().get(3).isFrozenToEnd());
+        assertEquals("140px", pluginGrid.getColumns().get(3).getWidth());
+        assertEquals(0, pluginGrid.getColumns().get(3).getFlexGrow());
+    }
 }

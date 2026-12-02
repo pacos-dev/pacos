@@ -40,6 +40,10 @@
 
     <dependencies>
         <dependency>
+            <groupId>org.pacos</groupId>
+            <artifactId>pacos-theme</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.apache.ant</groupId>
             <artifactId>ant</artifactId>
         </dependency>

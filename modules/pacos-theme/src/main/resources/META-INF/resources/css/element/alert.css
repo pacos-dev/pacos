@@ -1,0 +1,72 @@
+.alert {
+    --alert-color: var(--pacos-color-info);
+
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    width: 100%;
+    box-sizing: border-box;
+    flex-shrink: 0;
+
+    color: var(--pacos-color-text);
+    background-color: color-mix(
+        in srgb,
+        var(--alert-color) 6%,
+        var(--vaadin-background-color)
+    );
+
+    border: 1px solid color-mix(
+        in srgb,
+        var(--alert-color) 20%,
+        transparent
+    );
+
+    border-radius: var(--vaadin-radius-m);
+    line-height: 1.5;
+}
+
+.alert.info {
+    --alert-color: var(--pacos-color-info);
+}
+
+.alert.warning {
+    --alert-color: var(--pacos-color-warning);
+}
+
+.alert.error {
+    --alert-color: var(--pacos-color-error);
+}
+
+.alert.success {
+    --alert-color: var(--pacos-color-success);
+}
+
+.alert > vaadin-icon {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+
+    color: var(--alert-color);
+
+    --vaadin-icon-size: 18px;
+    --vaadin-icon-visual-size: 18px;
+    --vaadin-icon-stroke-width: 1.75;
+}
+
+.alert > span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.alert a {
+    color: var(--pacos-color-info);
+    text-decoration: none;
+    text-underline-offset: 3px;
+}
+
+.alert a:hover {
+    text-decoration: underline;
+}

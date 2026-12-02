@@ -1,9 +1,20 @@
 package org.pacos.core.component.plugin.view.window.tab;
 
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.dialog.Dialog;
+import com.vaadin.flow.component.formlayout.FormLayout;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.textfield.TextField;
 import java.util.List;
 
+import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.notification.NotificationUtils;
+import org.pacos.base.window.config.impl.ConfirmationWindowConfig;
 import org.pacos.config.repository.data.AppRepository;
 import org.pacos.core.component.plugin.PluginPermissions;
 import org.pacos.core.component.plugin.event.RefreshAvailablePluginEvent;
@@ -11,13 +22,9 @@ import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.core.component.plugin.view.plugin.PluginListView;
 import org.pacos.core.component.repository.domain.PluginRepository;
 import org.pacos.core.component.repository.service.PluginRepositoryService;
-
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.combobox.ComboBox;
-import com.vaadin.flow.component.dialog.Dialog;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-import com.vaadin.flow.component.textfield.TextField;
+import org.pacos.core.component.repository.service.RepositoryFieldException;
+import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosSvgIcon;
 
 public class MarketplaceView extends VerticalLayout {
 
@@ -30,22 +37,38 @@ public class MarketplaceView extends VerticalLayout {
     private Long activeRepositoryId;
 
     public MarketplaceView(PluginProxy pluginProxy) {
+        addRepositoryButton.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
+        removeRepositoryButton.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
         this.pluginProxy = pluginProxy;
         this.repositoryService = pluginProxy.getPluginRepositoryService();
+        addClassName("app-center");
         setSizeFull();
         setPadding(false);
         setSpacing(false);
 
-        repositorySelector.setItemLabelGenerator(p -> p.getName() + " '" + p.getUrl() + "'");
+        repositorySelector.setItemLabelGenerator(PluginRepository::getName);
+        repositorySelector.setAriaLabel("Plugin repository");
+        addRepositoryButton.setIcon(PacosSvgIcon.PLUS.create());
+        addRepositoryButton.setText("");
+        addRepositoryButton.setTooltipText("Add repository");
+        addRepositoryButton.getElement().setAttribute("aria-label", "Add repository");
+        removeRepositoryButton.setIcon(PacosSvgIcon.TRASH.create());
+        removeRepositoryButton.setText("");
+        removeRepositoryButton.setTooltipText("Remove repository");
+        removeRepositoryButton.getElement().setAttribute("aria-label", "Remove repository");
         repositorySelector.setWidthFull();
         addRepositoryButton.addClickListener(event -> openAddRepositoryDialog());
         removeRepositoryButton.addClickListener(event -> removeSelectedRepository());
 
-        HorizontalLayout toolbar = new HorizontalLayout(repositorySelector, addRepositoryButton, removeRepositoryButton);
+        HorizontalLayout repositoryLabel = new HorizontalLayout(PacosSvgIcon.PACKAGE.create(), new Span("Repository"));
+        repositoryLabel.addClassName("app-center-repository-label");
+        repositoryLabel.setAlignItems(Alignment.CENTER);
+        repositoryLabel.setSpacing(false);
+        HorizontalLayout toolbar = new HorizontalLayout(repositoryLabel, repositorySelector, addRepositoryButton, removeRepositoryButton);
         toolbar.setWidthFull();
-        toolbar.setAlignItems(Alignment.BASELINE);
+        toolbar.setAlignItems(Alignment.CENTER);
         toolbar.setFlexGrow(1, repositorySelector);
-        toolbar.addClassName("info");
+        toolbar.addClassName("app-center-toolbar");
         add(toolbar);
 
         boolean canManageRepositories = hasInstallPermission();
@@ -84,6 +107,7 @@ public class MarketplaceView extends VerticalLayout {
 
     private void showRepository(PluginRepository selected) {
         activeRepositoryId = selected.getId();
+        repositorySelector.setTooltipText(selected.getUrl());
         removeRepositoryButton.setEnabled(hasInstallPermission()
                 && repositoryService.findAll().size() > 1);
         AppRepository repository = repositoryService.toAppRepository(selected);
@@ -103,17 +127,23 @@ public class MarketplaceView extends VerticalLayout {
 
         Dialog dialog = new Dialog();
         dialog.setHeaderTitle("Add plugin repository");
+        dialog.setWidth("450px");
         TextField nameField = new TextField("Repository name");
         nameField.setRequiredIndicatorVisible(true);
+        nameField.addValueChangeListener(event -> nameField.setInvalid(false));
         nameField.setMaxLength(120);
         nameField.setWidthFull();
 
         TextField urlField = new TextField("Maven repository URL");
         urlField.setRequiredIndicatorVisible(true);
+        urlField.addValueChangeListener(event -> urlField.setInvalid(false));
         urlField.setPlaceholder("https://repo.example.com/repository/plugins");
         urlField.setWidthFull();
 
         Button saveButton = new Button("Add", event -> {
+            if (!validateRepositoryFields(nameField, urlField)) {
+                return;
+            }
             try {
                 PluginRepository repository = repositoryService.addRepository(
                         nameField.getValue(), urlField.getValue());
@@ -121,13 +151,42 @@ public class MarketplaceView extends VerticalLayout {
                 repositorySelector.setItems(repositoryService.findAll());
                 activeRepositoryId = null;
                 repositorySelector.setValue(repository);
+            } catch (RepositoryFieldException exception) {
+                showRepositoryFieldError(nameField, urlField, exception);
             } catch (RuntimeException exception) {
                 NotificationUtils.error(exception.getMessage());
             }
         });
         Button cancelButton = new Button("Cancel", event -> dialog.close());
-        dialog.add(new VerticalLayout(nameField, urlField, new HorizontalLayout(saveButton, cancelButton)));
+        saveButton.addThemeVariants(ButtonVariant.PRIMARY);
+        cancelButton.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
+        FormLayout form = new FormLayout(nameField, urlField);
+        form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
+        dialog.add(form);
+        dialog.getFooter().add(cancelButton, saveButton);
         dialog.open();
+    }
+
+    static boolean validateRepositoryFields(TextField name, TextField url) {
+        name.setInvalid(false);
+        url.setInvalid(false);
+        if (name.getValue().isBlank()) {
+            showFieldError(name, "Repository name is required");
+        }
+        if (url.getValue().isBlank()) {
+            showFieldError(url, "Repository URL is required");
+        }
+        return !name.isInvalid() && !url.isInvalid();
+    }
+
+    static void showRepositoryFieldError(TextField name, TextField url, RepositoryFieldException exception) {
+        TextField field = exception.getField() == RepositoryFieldException.Field.NAME ? name : url;
+        showFieldError(field, exception.getMessage());
+    }
+
+    private static void showFieldError(TextField field, String message) {
+        field.setErrorMessage(message);
+        field.setInvalid(true);
     }
 
     private void removeSelectedRepository() {
@@ -135,17 +194,34 @@ public class MarketplaceView extends VerticalLayout {
             return;
         }
         PluginRepository selected = repositorySelector.getValue();
-        if (selected == null) {
+        if (selected == null || selected.getId() == null) {
             return;
         }
+        ConfirmationWindowConfig confirmation = new ConfirmationWindowConfig(() -> deleteRepository(selected.getId()));
+        confirmation.setTitle("Remove plugin repository");
+        confirmation.getWindowState().withConfirmationBtnLabel("Remove");
+        confirmation.setWarning(true);
+        confirmation.getWindowState().withHeight(200);
+        confirmation.getWindowState().withWarningMode(true);
+        confirmation.getContent().add(new Span("Remove repository \"" + selected.getName() + "\"?"),
+                new Span("Installed plugins will not be removed."));
+        UISystem.getCurrent().getWindowManager().showModalWindow(confirmation);
+    }
+
+    private boolean deleteRepository(Long repositoryId) {
+        if (!requireRepositoryManagementPermission()) {
+            return false;
+        }
         try {
-            repositoryService.deleteRepository(selected.getId());
+            repositoryService.deleteRepository(repositoryId);
             PluginRepository newSelected = repositoryService.getSelectedRepository();
             repositorySelector.setItems(repositoryService.findAll());
             activeRepositoryId = null;
             repositorySelector.setValue(newSelected);
+            return true;
         } catch (RuntimeException exception) {
             NotificationUtils.error(exception.getMessage());
+            return false;
         }
     }
 

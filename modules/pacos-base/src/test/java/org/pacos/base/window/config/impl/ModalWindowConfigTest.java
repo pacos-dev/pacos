@@ -1,5 +1,8 @@
 package org.pacos.base.window.config.impl;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import org.junit.jupiter.api.Test;
 import org.pacos.base.window.ModalWindow;
@@ -10,6 +13,21 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ModalWindowConfigTest {
+
+    @Test
+    void whenInitializeModalWindowConfigThenStylesheetsAreEmpty() {
+        assertTrue(new ModalWindowConfig().stylesheets().isEmpty());
+    }
+
+    @Test
+    void whenSetStylesheetsThenStoreIndependentOrderedList() {
+        ModalWindowConfig config = new ModalWindowConfig();
+        List<String> stylesheets = new ArrayList<>(List.of("/css/first.css", "/css/second.css"));
+        config.setStylesheets(stylesheets);
+        stylesheets.clear();
+
+        assertEquals(List.of("/css/first.css", "/css/second.css"), config.stylesheets());
+    }
 
     @Test
     void whenInitializeModalWindowConfigThenLayoutIsNotNull() {

@@ -16,4 +16,5 @@ public enum ModuleEvent implements EventType {
     VARIABLE_PROVIDER_ADDED,
     ACTIVE_WINDOW, //DesktopWindow
     BACKGROUND_CHANGED,
+    OPEN_SETTINGS,
 }

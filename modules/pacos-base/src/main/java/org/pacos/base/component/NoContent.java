@@ -4,6 +4,8 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Text;
 import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.html.Span;
 import org.pacos.base.utils.component.DivUtils;
 import org.pacos.base.utils.component.ImageUtils;
 
@@ -24,6 +26,22 @@ public class NoContent extends Div {
 
         add(new Text(line1));
         add(new Text(line2));
+    }
+
+    /**
+     * Creates a centered empty state with a custom illustration and guidance.
+     *
+     * @param illustration image displayed above the text
+     * @param title empty state heading
+     * @param description guidance for the user
+     */
+    public NoContent(Image illustration, String title, String description) {
+        addClassName("no-content-illustrated");
+        Span heading = new Span(title);
+        heading.addClassName("no-content-illustrated-title");
+        Span guidance = new Span(description);
+        guidance.addClassName("no-content-illustrated-description");
+        super.add(illustration, heading, guidance);
     }
 
     public NoContent position(int top, int bottom) {

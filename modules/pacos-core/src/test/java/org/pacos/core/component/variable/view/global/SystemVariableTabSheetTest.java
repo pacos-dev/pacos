@@ -1,9 +1,14 @@
 package org.pacos.core.component.variable.view.global;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.html.Span;
+import java.util.List;
+
 import org.config.VaadinMock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.pacos.base.component.NoContent;
 import org.pacos.base.utils.component.TabSheetUtils;
 import org.pacos.common.view.tab.TabMonitoring;
 import org.pacos.core.component.variable.dto.SystemVariableDTO;
@@ -49,6 +54,30 @@ class SystemVariableTabSheetTest {
 
         assertTrue(noContent.isVisible());
         assertFalse(tabSheet.isVisible());
+    }
+
+    @Test
+    void whenInitializedThenEmptyStateDisplaysVariableEditorHint() {
+        Component emptyState = layout.getChildren()
+                .filter(component -> !(component instanceof TabSheetUtils))
+                .findFirst()
+                .orElseThrow();
+
+        assertTrue(emptyState instanceof NoContent);
+
+        Image illustration = emptyState.getChildren()
+                .filter(Image.class::isInstance)
+                .map(Image.class::cast)
+                .findFirst()
+                .orElseThrow();
+
+        assertEquals("/img/icon/variable-empty-state.svg", illustration.getSrc());
+        assertEquals("120px", illustration.getWidth());
+        assertEquals("120px", illustration.getHeight());
+        assertEquals(List.of("No variable selected",
+                        "Select a variable from the list to open its editor, or create a new one."),
+                emptyState.getChildren().filter(Span.class::isInstance)
+                        .map(Span.class::cast).map(Span::getText).toList());
     }
 
     @Test

@@ -1,4 +1,5 @@
-@import url('./dock.css');
+@import url('../css/element/dock.css');
+@import url('../css/components/vaadin-popover.css');
 @import url('./common.css');
 @import url('./spinner.css');
 @import url('./codemirror.css');
@@ -90,13 +91,6 @@ html {
     --app-header-3: hsl(213, 6%, 22%);
     --app-border: hsl(210, 5%, 16%);
     --app-hover: hsl(0 0% 20.47%);
-}
-.background {
-    height: 100%;
-    width: 100%;
-    background-position: center;
-    background-repeat: no-repeat;
-    background-size: cover;
 }
 
 .logo-img{

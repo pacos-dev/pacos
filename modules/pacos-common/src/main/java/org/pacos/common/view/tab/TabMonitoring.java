@@ -14,11 +14,14 @@ public class TabMonitoring extends Tab {
 
     public TabMonitoring(String labelText) {
         this.label = new Span(labelText);
+        this.label.addClassName("pacos-tab-label");
+        this.label.getElement().setAttribute("title", labelText);
         add(label);
     }
 
     public void updateLabel(String label) {
         this.label.setText(label);
+        this.label.getElement().setAttribute("title", label);
     }
 
     public void markAsChanged() {

@@ -1,70 +1,64 @@
 package org.pacos.core.component.menu;
 
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.SvgIcon;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.popover.Popover;
+import com.vaadin.flow.component.popover.PopoverPosition;
+import com.vaadin.flow.component.popover.PopoverVariant;
+
 import org.pacos.base.component.Style;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
 import org.pacos.core.system.event.OpenUserSettingsEvent;
 import org.pacos.core.system.proxy.AppProxy;
-import org.pacos.core.system.theme.ThemeManager;
-import org.pacos.core.system.theme.UITheme;
 import org.pacos.core.system.window.OnboardingWindow;
-
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.icon.Icon;
-import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-import com.vaadin.flow.component.popover.Popover;
-import com.vaadin.flow.component.popover.PopoverPosition;
+import org.pacos.theme.AppearanceSelector;
+import org.pacos.theme.PacosSvgIcon;
 
 /**
  * Provides a compact entry point for user settings, appearance and help actions.
  */
 public class UserPanelPopover extends Popover {
 
-    private static final String COLOR_STYLE_PROPERTY = "color";
-    private static final String SECONDARY_TEXT_COLOR = "var(--lumo-secondary-text-color)";
-    private final Div appearanceAction;
-    private Span appearanceDescription;
-
     public UserPanelPopover(AppProxy appProxy, UISystem uiSystem) {
-        this.appearanceAction = createAction("Appearance", "Switch between Light and Dark mode", VaadinIcon.PALETTE, this::toggleAppearance);
-
         setWidth("300px");
+        setThemeVariants(PopoverVariant.ARROW);
         setPosition(PopoverPosition.BOTTOM_END);
+        setModal(false);
         setOpenOnClick(true);
         setCloseOnOutsideClick(true);
-        setModal(false);
 
         VerticalLayout content = new VerticalLayout();
-        content.setPadding(true);
+        content.setPadding(false);
         content.setSpacing(false);
-        content.getStyle().set("gap", "var(--lumo-space-xs)");
         content.setWidthFull();
         content.addClassName("user-panel-content");
         content.getStyle().set(Style.USER_SELECT.value(), "none");
 
-        content.add(createAction("Change password", "Update your account password", VaadinIcon.KEY, () -> {
+        content.add(createAction("Change password", "Update your account password", PacosSvgIcon.KEY, () -> {
             setOpened(false);
             OpenUserSettingsEvent.fireEvent(uiSystem, appProxy.getRegistryProxy());
         }));
 
-        content.add(appearanceAction);
-        updateAppearanceStatus();
+        Div appearance = new Div(new Span("Appearance"), new AppearanceSelector(UI.getCurrent()));
+        appearance.addClassName("user-panel-appearance");
+        content.add(appearance);
 
         Div divider = new Div();
         divider.addClassName("user-panel-divider");
         divider.getElement().setAttribute("role", "separator");
         content.add(divider);
 
-        content.add(createAction("Documentation", VaadinIcon.BOOK, () -> {
+        content.add(createAction("Documentation", PacosSvgIcon.DOCUMENTATION, () -> {
             setOpened(false);
             UI.getCurrent().getPage().open("https://pacos.dev/docs/user", "_blank");
         }));
 
         if (OnboardingWindow.isEligibleUser(UserSession.getCurrent())) {
-            content.add(createAction("Getting Started", VaadinIcon.INFO_CIRCLE, () -> {
+            content.add(createAction("Getting Started", PacosSvgIcon.GETTING_STARTED, () -> {
                 setOpened(false);
                 OnboardingWindow.openManuallyForEligibleUser();
             }));
@@ -73,22 +67,13 @@ public class UserPanelPopover extends Popover {
         add(content);
     }
 
-    private Div createAction(String title, VaadinIcon icon, Runnable action) {
+    private Div createAction(String title, PacosSvgIcon icon, Runnable action) {
         Div item = new Div();
         item.setWidthFull();
-        item.getStyle().set(Style.USER_SELECT.value(), "none")
-                .set("display", "flex")
-                .set("align-items", "center")
-                .set("gap", "var(--lumo-space-m)")
-                .set("padding", "var(--lumo-space-xs) var(--lumo-space-s)")
-                .set("border-radius", "var(--lumo-border-radius-m)")
-                .set("cursor", "pointer");
         item.addClassName("user-panel-action");
-        Icon actionIcon = icon.create();
-        actionIcon.getStyle().set("width", "1rem").set("height", "1rem")
-                .set("flex-shrink", "0").set(COLOR_STYLE_PROPERTY, SECONDARY_TEXT_COLOR);
+        SvgIcon actionIcon = icon.create();
         Span titleText = new Span(title);
-        titleText.getStyle().set("font-weight", "600");
+        titleText.addClassName("user-panel-title");
         item.add(actionIcon, titleText);
         item.addClickListener(event -> action.run());
         item.getElement().setAttribute("role", "button");
@@ -97,52 +82,20 @@ public class UserPanelPopover extends Popover {
         return item;
     }
 
-    private Div createAction(String title, String description, VaadinIcon icon, Runnable action) {
+    private Div createAction(String title, String description, PacosSvgIcon icon, Runnable action) {
         Div item = new Div();
         item.setWidthFull();
-        item.getStyle().set(Style.USER_SELECT.value(), "none")
-                .set("display", "flex")
-                .set("align-items", "center")
-                .set("gap", "var(--lumo-space-m)")
-                .set("padding", "var(--lumo-space-xs) var(--lumo-space-s)")
-                .set("border-radius", "var(--lumo-border-radius-m)")
-                .set("cursor", "pointer");
         item.addClassName("user-panel-action");
-        Icon actionIcon = icon.create();
-        actionIcon.getStyle().set("width", "1rem").set("height", "1rem")
-                .set("flex-shrink", "0").set(COLOR_STYLE_PROPERTY, SECONDARY_TEXT_COLOR);
+        SvgIcon actionIcon = icon.create();
         Span titleText = new Span(title);
-        titleText.getStyle().set("font-weight", "600");
+        titleText.addClassName("user-panel-title");
         Span descriptionText = new Span(description);
-        if ("Appearance".equals(title)) {
-            appearanceDescription = descriptionText;
-        }
-        descriptionText.getStyle().set("font-size", "var(--lumo-font-size-s)")
-                .set(COLOR_STYLE_PROPERTY, SECONDARY_TEXT_COLOR);
-        VerticalLayout labels = new VerticalLayout(titleText, descriptionText);
-        labels.setPadding(false);
-        labels.setSpacing(false);
-        labels.setWidthFull();
-        item.add(actionIcon, labels);
+        descriptionText.addClassName("user-panel-description");
+        item.add(actionIcon, titleText, descriptionText);
         item.addClickListener(event -> action.run());
         item.getElement().setAttribute("role", "button");
         item.getElement().setAttribute("tabindex", "0");
         item.getElement().setAttribute("aria-label", title + ". " + description);
         return item;
-    }
-
-    /** Toggles the current UI theme and refreshes the active-theme description. */
-    private void toggleAppearance() {
-        String current = UI.getCurrent().getElement().getAttribute("theme");
-        UITheme next = UITheme.DARK.getThemeName().equals(current) ? UITheme.LIGHT : UITheme.DARK;
-        ThemeManager.setTheme(next);
-        updateAppearanceStatus();
-    }
-
-    /** Updates the appearance action description to match the current UI theme. */
-    private void updateAppearanceStatus() {
-        String current = UI.getCurrent().getElement().getAttribute("theme");
-        appearanceDescription.setText("Currently active: "
-                + (UITheme.DARK.getThemeName().equals(current) ? "Dark" : "Light"));
     }
 }

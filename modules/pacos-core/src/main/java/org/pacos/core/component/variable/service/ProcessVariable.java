@@ -43,10 +43,10 @@ public class ProcessVariable implements VariableProcessor {
                 if (value != null) {
                     line = line.replace("{{" + variable + "}}", value);
                 } else {
-                    LOGGER.debug("Variable {} is not defined {}", variable, scopes);
+                    LOGGER.debug("Variable has no defined value");
                 }
             } else {
-                LOGGER.debug("Variable {} not found in scope {}", variable, scopes);
+                LOGGER.debug("Variable not found in the requested scopes");
             }
         }
         return line;

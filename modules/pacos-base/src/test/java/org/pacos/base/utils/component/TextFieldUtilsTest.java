@@ -1,8 +1,7 @@
 package org.pacos.base.utils.component;
 
-import com.vaadin.flow.component.textfield.TextFieldVariant;
+import com.vaadin.flow.component.textfield.Autocomplete;
 import org.junit.jupiter.api.Test;
-import org.pacos.base.component.Theme;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -17,7 +16,8 @@ class TextFieldUtilsTest {
         String placeholder = "Search...";
         TextFieldUtils searchField = TextFieldUtils.configureSearchField(placeholder);
 
-        assertTrue(searchField.hasThemeName(TextFieldVariant.LUMO_SMALL.getVariantName()));
+        assertEquals("100%", searchField.getWidth());
+        assertEquals(Autocomplete.OFF, searchField.getAutocomplete());
         assertTrue(searchField.getClassNames().contains("search-filter"));
         assertTrue(searchField.isClearButtonVisible());
         assertEquals(placeholder, searchField.getPlaceholder());
@@ -30,8 +30,7 @@ class TextFieldUtilsTest {
         TextFieldUtils field = TextFieldUtils.withPlaceholder(placeholder);
 
         assertEquals(placeholder, field.getPlaceholder());
-        assertTrue(field.hasThemeName(TextFieldVariant.LUMO_SMALL.getVariantName()));
-        assertTrue(field.hasThemeName(Theme.NO_BORDER.getName()));
+        assertEquals("100%", field.getWidth());
     }
 
     @Test

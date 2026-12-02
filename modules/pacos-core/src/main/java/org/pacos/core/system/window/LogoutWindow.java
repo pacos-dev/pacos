@@ -3,9 +3,11 @@ package org.pacos.core.system.window;
 import com.vaadin.flow.component.ModalityMode;
 import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Paragraph;
+import java.util.ArrayList;
+import java.util.List;
+
 import org.pacos.base.component.Theme;
 import org.pacos.base.component.icon.PacosIcon;
 import org.pacos.base.event.ModuleEvent;
@@ -20,10 +22,8 @@ import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.config.session.UserSessionService;
 import org.pacos.core.system.event.RestartSystemEvent;
 import org.pacos.core.system.window.config.LogoutWindowConfig;
+import org.pacos.theme.PacosButtonVariant;
 import org.springframework.context.annotation.Scope;
-
-import java.util.ArrayList;
-import java.util.List;
 
 @Scope("prototype")
 public class LogoutWindow extends DesktopWindow {
@@ -37,18 +37,15 @@ public class LogoutWindow extends DesktopWindow {
         setDraggable(false);
         setResizable(false);
         setModality(ModalityMode.STRICT);
-        setSize(400, 250);
+        setSize(450, 250);
         setCloseOnOutsideClick(false);
 
         Button cancel = new ButtonUtils("Cancel")
-                .infoLayout()
-                .withVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_SMALL)
+                .asNeutral()
                 .withClickListener(e -> onCancel());
 
         Button logOut = new ButtonUtils("Log out")
-                .errorLayout()
-                .withVariants(ButtonVariant.LUMO_PRIMARY,
-                        ButtonVariant.LUMO_SMALL)
+                .withThemes(PacosButtonVariant.DANGER.getVariantName())
                 .withClickListener(e -> {
                     onCancel();
                     UserSessionService.logOut();
@@ -56,8 +53,7 @@ public class LogoutWindow extends DesktopWindow {
 
         if (!UserSession.getCurrent().getUser().isGuestSession() && registryProxy.isRestartRequired()) {
             Button restart = new ButtonUtils("Restart server")
-                    .errorLayout()
-                    .withVariants(ButtonVariant.LUMO_WARNING, ButtonVariant.LUMO_SMALL)
+                    .withThemes(PacosButtonVariant.DANGER.getVariantName())
                     .withClickListener(e -> RestartSystemEvent.fireEvent());
             restart.setTooltipText("Restart server is required to apply configuration changes. " +
                     "Click this button if you want to restart the server now.");
@@ -95,8 +91,8 @@ public class LogoutWindow extends DesktopWindow {
 
     private static Image getImage(String iconPath) {
         final Image icon = new ImageUtils(iconPath, "icon");
-        icon.setWidth(45, Unit.PIXELS);
-        icon.setHeight(45, Unit.PIXELS);
+        icon.setWidth(40, Unit.PIXELS);
+        icon.setHeight(40, Unit.PIXELS);
         icon.getStyle().set("padding-right", "10px");
         return icon;
     }

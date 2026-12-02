@@ -14,6 +14,16 @@ import org.pacos.base.session.UserSession;
 
 public interface SettingTab {
     /**
+     * Stable navigation identifier. Plugins should override it with a unique, namespaced
+     * identifier if the implementation class may change between releases.
+     *
+     * @return the settings page identifier
+     */
+    default String getId() {
+        return getClass().getName();
+    }
+
+    /**
      * Returns the display name of the settings item.
      * This string will be used as the label in the navigation tree menu.
      * @return the menu item title.

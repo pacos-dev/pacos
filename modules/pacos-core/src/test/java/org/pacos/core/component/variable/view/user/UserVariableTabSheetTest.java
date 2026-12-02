@@ -52,8 +52,8 @@ class UserVariableTabSheetTest {
     }
 
     @Test
-    void whenOpenCollectionTabThenTanIsAdded() {
-        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().build();
+    void whenOpenCollectionTabThenTabIsAdded() {
+        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
         //when
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
         //then
@@ -70,12 +70,12 @@ class UserVariableTabSheetTest {
     @Test
     void whenCopyShortcutAndVariableSelectedThenTriggerCopyEvent() {
         //given
-        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().build();
+        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
         UserVariableDTO item = new UserVariableDTO();
         when(userVariableProxy.loadVariables(collectionDTO.getId())).thenReturn(List.of(item));
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
 
-        tabSheet.getSelectedTab().ifPresent(tab -> tab.getVariableGrid().select(item));
+        tabSheet.getSelectedTab().orElseThrow().getVariableGrid().select(item);
         //when
         try (MockedStatic<PasteToClipboardSelectedVariables> mock = Mockito.mockStatic(PasteToClipboardSelectedVariables.class)) {
             variableSystem.notify(UserVariableEvent.COPY_SHORTCUT_EVENT);
@@ -87,7 +87,7 @@ class UserVariableTabSheetTest {
     @Test
     void whenCopyShortcutAndVariableNotSelectedThenDoNotTriggerCopyEvent() {
         //given
-        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().build();
+        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
         UserVariableDTO item = new UserVariableDTO();
         when(userVariableProxy.loadVariables(collectionDTO.getId())).thenReturn(List.of(item));
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
@@ -102,7 +102,7 @@ class UserVariableTabSheetTest {
     @Test
     void whenPasteShortcutThenTriggerPasteEvent() {
         //given
-        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().build();
+        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
 
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
         //when
@@ -116,12 +116,12 @@ class UserVariableTabSheetTest {
     @Test
     void whenSaveShortcutThenTriggerSaveEvent() {
         //given
-        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().build();
+        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
         UserVariableDTO item = new UserVariableDTO();
         when(userVariableProxy.loadVariables(collectionDTO.getId())).thenReturn(List.of(item));
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
 
-        tabSheet.getSelectedTab().ifPresent(tab -> tab.getVariableGrid().select(item));
+        tabSheet.getSelectedTab().orElseThrow().getVariableGrid().select(item);
         //when
         try (MockedStatic<SaveUserVariableEvent> mock = Mockito.mockStatic(SaveUserVariableEvent.class)) {
             variableSystem.notify(UserVariableEvent.SAVE_SHORTCUT_EVENT);
@@ -133,12 +133,12 @@ class UserVariableTabSheetTest {
     @Test
     void whenCloseTabThenTabIsRemoved() {
         //given
-        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().build();
+        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
         UserVariableDTO item = new UserVariableDTO();
         when(userVariableProxy.loadVariables(collectionDTO.getId())).thenReturn(List.of(item));
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
 
-        tabSheet.getSelectedTab().ifPresent(tab -> tab.getVariableGrid().select(item));
+        tabSheet.getSelectedTab().orElseThrow().getVariableGrid().select(item);
         //when
         assertFalse(tabSheet.getSelectedTab().isEmpty());
         variableSystem.notify(UserVariableEvent.CLOSE_TAB, collectionDTO);
@@ -149,12 +149,12 @@ class UserVariableTabSheetTest {
     @Test
     void whenCloseAllThenTabIsRemoved() {
         //given
-        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().build();
+        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
         UserVariableDTO item = new UserVariableDTO();
         when(userVariableProxy.loadVariables(collectionDTO.getId())).thenReturn(List.of(item));
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
 
-        tabSheet.getSelectedTab().ifPresent(tab -> tab.getVariableGrid().select(item));
+        tabSheet.getSelectedTab().orElseThrow().getVariableGrid().select(item);
         //when
         assertFalse(tabSheet.getSelectedTab().isEmpty());
         tabSheet.closeAll();
@@ -165,12 +165,12 @@ class UserVariableTabSheetTest {
     @Test
     void whenDeleteShortcutThenRemoveVariable() {
         //given
-        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().build();
+        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
         UserVariableDTO item = new UserVariableDTO();
         when(userVariableProxy.loadVariables(collectionDTO.getId())).thenReturn(List.of(item));
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
 
-        tabSheet.getSelectedTab().ifPresent(tab -> tab.getVariableGrid().select(item));
+        tabSheet.getSelectedTab().orElseThrow().getVariableGrid().select(item);
         //when
 
         variableSystem.notify(UserVariableEvent.DELETE_SHORTCUT_EVENT);
@@ -180,9 +180,38 @@ class UserVariableTabSheetTest {
     }
 
     @Test
+    void whenSelectTabThenSelectCorrespondingCollection() {
+        UserVariableCollectionGrid grid = Mockito.mock(UserVariableCollectionGrid.class);
+        variableSystem.setCollectionGrid(grid);
+        UserVariableCollectionDTO first = UserVariableCollectionDTO.builder().id(1).name("First").build();
+        UserVariableCollectionDTO second = UserVariableCollectionDTO.builder().id(2).name("Second").build();
+
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, first);
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, second);
+        tabSheet.getTabSheet().setSelectedTab(tabSheet.getTabSheet().getTabAt(0));
+
+        Mockito.verify(grid, Mockito.atLeastOnce()).select(first);
+        Mockito.verify(grid, Mockito.atLeastOnce()).select(second);
+        assertEquals(tabSheet.getTabSheet().getTabAt(0), tabSheet.getTabSheet().getSelectedTab());
+    }
+
+    @Test
+    void whenCloseAllThenDeselectCollection() {
+        UserVariableCollectionGrid grid = Mockito.mock(UserVariableCollectionGrid.class);
+        variableSystem.setCollectionGrid(grid);
+        UserVariableCollectionDTO collection = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collection);
+
+        tabSheet.closeAll();
+
+        Mockito.verify(grid, Mockito.atLeastOnce()).deselectAll();
+        assertTrue(tabSheet.getSelectedTab().isEmpty());
+    }
+
+    @Test
     void whenRefreshTabNameThenUpdateLabel() {
         //given
-        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().build();
+        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
         UserVariableDTO item = new UserVariableDTO();
         item.setName("test");
         when(userVariableProxy.loadVariables(collectionDTO.getId())).thenReturn(List.of(item));

@@ -2,27 +2,27 @@ package org.pacos.core.component.plugin.view.tab;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H4;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Paragraph;
-import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.menubar.MenuBar;
+import com.vaadin.flow.component.contextmenu.MenuItem;
 import com.vaadin.flow.component.popover.Popover;
 import com.vaadin.flow.component.popover.PopoverVariant;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 import java.nio.file.Path;
 
-import org.pacos.base.component.Color;
 import org.pacos.base.component.Spinner;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.file.FileInfo;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.CheckboxUtils;
-import org.pacos.base.utils.component.IconUtils;
 import org.pacos.base.utils.component.ImageUtils;
 import org.pacos.base.utils.notification.NotificationUtils;
 import org.pacos.config.property.WorkingDir;
@@ -32,6 +32,11 @@ import org.pacos.core.component.plugin.event.RemovePluginEvent;
 import org.pacos.core.component.plugin.manager.PluginManager;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
+import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosColor;
+import org.pacos.theme.PacosMenuBarVariant;
+import org.pacos.theme.PacosMenuItemVariant;
+import org.pacos.theme.PacosSvgIcon;
 
 /** Lists installed plugins and offers their lifecycle and recovery actions. */
 public class PluginManagementGrid extends Grid<PluginDTO> {
@@ -45,23 +50,76 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         super(PluginDTO.class, false);
         this.pluginManager = pluginManager;
         this.pluginProxy = pluginProxy;
-        addColumn(new ComponentRenderer<>(this::getImage)).setWidth("64px");
-        addColumn(PluginDTO::getName).setHeader("Name");
-        addColumn(PluginDTO::getVersion).setHeader("Version").setWidth("64px");
-
-        addColumn(new ComponentRenderer<>(plugin -> createCheckboxForAutoStartConfig(pluginProxy, plugin))).
-                setHeader("Automatic startup ");
+        this.setSizeFull();
+        addColumn(new ComponentRenderer<>(this::createPluginCell))
+                .setHeader("Plugin").setWidth("180px").setFlexGrow(1);
+        addColumn(new ComponentRenderer<>(plugin -> createCheckboxForAutoStartConfig(pluginProxy, plugin)))
+                .setHeader("Auto start").setWidth("90px").setFlexGrow(0);
         addColumn(new ComponentRenderer<>(plugin ->
                 createStatusCell(plugin, pluginProxy.getPluginState().getState(plugin))))
-                .setHeader("Status").setAutoWidth(true);
-        addColumn(new ComponentRenderer<>(plugin -> createStartStopButtonForPlugin(plugin,pluginProxy.getPluginState().getState(plugin))))
-                .setHeader("Start/Stop");
-        addColumn(new ComponentRenderer<>(this::createLogsButton))
-                .setHeader("Logs").setWidth("64px");
-        addColumn(new ComponentRenderer<>(this::creatUninstallButtonForPlugin))
-                .setHeader("Uninstall").setWidth("64px");
+                .setHeader("Status").setWidth("130px").setFlexGrow(0);
+        addColumn(new ComponentRenderer<>(this::createActionsCell))
+                .setHeader("Actions").setWidth("140px").setFlexGrow(0).setFrozenToEnd(true);
 
         setItems(pluginProxy.getPluginState().getPlugins());
+    }
+
+    Component createPluginCell(PluginDTO plugin) {
+        Span name = new Span(plugin.getName() == null || plugin.getName().isBlank()
+                ? plugin.getArtifactName() : plugin.getName());
+        Span version = new Span(plugin.getVersion());
+        version.getStyle().set("font-size", "0.85em").set("color", "var(--pacos-color-secondary)");
+        name.getStyle().set("overflow-wrap", "anywhere");
+        Div description = new Div(name, version);
+        description.getStyle().set("display", "flex").set("flex-direction", "column").set("min-width", "0");
+        Image image = getImage(plugin);
+        image.getStyle().set("flex-shrink", "0");
+        HorizontalLayout cell = new HorizontalLayout(image, description);
+        cell.setPadding(false);
+        cell.setAlignItems(HorizontalLayout.Alignment.CENTER);
+        return cell;
+    }
+
+    Component createActionsCell(PluginDTO plugin) {
+        PluginStatusEnum status = pluginProxy.getPluginState().getState(plugin);
+        MenuBar menu = new MenuBar();
+        menu.addThemeName(PacosMenuBarVariant.COMPACT.getVariantName());
+        menu.setWidthFull();
+        menu.getStyle().set("min-width", "max-content");
+        MenuItem root = menu.addItem("Actions");
+        var submenu = root.getSubMenu();
+        MenuItem lifecycle = submenu.addItem(
+                actionLabel(status == PluginStatusEnum.ON ? PacosSvgIcon.POWER_OFF.create() : PacosSvgIcon.PLAY_CIRCLE.create(), getButtonText(status)), event -> {
+                    PluginStatusEnum current = pluginProxy.getPluginState().getState(plugin);
+                    if (current.canProcess() && UserSession.getCurrent().hasPermission(PluginPermissions.LIFECYCLE_PLUGIN)) {
+                        event.getSource().setEnabled(false);
+                        if (current.canRun()) {
+                            pluginManager.startPlugin(plugin);
+                        } else {
+                            pluginManager.stopPlugin(plugin);
+                        }
+                    }
+                });
+        lifecycle.setEnabled(status.canProcess()
+                && UserSession.getCurrent().hasPermission(PluginPermissions.LIFECYCLE_PLUGIN));
+        submenu.addItem(actionLabel(PacosSvgIcon.FILE_TEXT.create(PacosColor.INFO), "View logs"),
+                event -> openLogs(plugin));
+        MenuItem uninstall = submenu.addItem(
+                actionLabel(PacosSvgIcon.TRASH.create(PacosColor.ERROR), "Uninstall plugin"),
+                event -> {
+                    if (UserSession.getCurrent().hasPermission(PluginPermissions.REMOVE_PLUGIN)) {
+                        uninstallPlugin(plugin);
+                    }
+                });
+        uninstall.getElement().getThemeList().add(PacosMenuItemVariant.DESTRUCTIVE.getVariantName());
+        uninstall.setEnabled(UserSession.getCurrent().hasPermission(PluginPermissions.REMOVE_PLUGIN));
+        return menu;
+    }
+
+    private static Span actionLabel(Component icon, String text) {
+        Span label = new Span(icon, new Span(text));
+        label.getElement().getThemeList().add(PacosMenuItemVariant.ACTION.getVariantName());
+        return label;
     }
 
     static Checkbox createCheckboxForAutoStartConfig(PluginProxy pluginProxy, PluginDTO plugin) {
@@ -94,22 +152,23 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
 
     protected static Component getStatusIcon(PluginStatusEnum state) {
         return switch (state) {
-            case ON -> IconUtils.colorIcon(VaadinIcon.PLAY_CIRCLE, Color.GREEN, "Plugin is running");
-            case OFF -> IconUtils.colorIcon(VaadinIcon.STOP, Color.RED, "Plugin is disabled");
-            case ERROR ->
-                    IconUtils.colorIcon(VaadinIcon.REPLY, Color.RED, "An error occurred while starting the plugin");
-            case FILE_MISSING -> IconUtils.colorIcon(VaadinIcon.WARNING, Color.RED, "Plugin file missing");
+            case ON -> PacosSvgIcon.PLAY_CIRCLE.create(PacosColor.SUCCESS, "Plugin is running");
+            case OFF -> PacosSvgIcon.STOP.create(PacosColor.ERROR, "Plugin is disabled");
+            case ERROR -> PacosSvgIcon.ERROR.create(PacosColor.ERROR, "An error occurred while starting the plugin");
+            case FILE_MISSING -> PacosSvgIcon.WARNING.create(PacosColor.ERROR, "Plugin file missing");
             default -> new Spinner();
         };
     }
 
     static Component createStatusCell(PluginDTO plugin, PluginStatusEnum status) {
         if (status != PluginStatusEnum.FILE_MISSING) {
-            return getStatusIcon(status);
+            Component statusIcon = getStatusIcon(status);
+            statusIcon.getStyle().set("margin-left", "5px");
+            return statusIcon;
         }
 
-        Button detail = new Button("Plugin file missing", VaadinIcon.WARNING.create());
-        detail.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_ERROR);
+        Button detail = new Button("File missing", PacosSvgIcon.WARNING.create(PacosColor.WARNING));
+        detail.addThemeName(PacosButtonVariant.GRID_BUTTON.getVariantName());
         Popover recovery = new Popover();
         recovery.setAriaLabel("Missing plugin file and recovery options");
         recovery.addThemeVariants(PopoverVariant.ARROW);
@@ -131,10 +190,14 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
     Button createStartStopButtonForPlugin(PluginDTO plugin, PluginStatusEnum status) {
         ButtonUtils button =
                 new ButtonUtils(getButtonText(status));
+        button.setWidth("108px");
+        button.setTooltipText(getButtonText(status));
+        button.setAriaLabel(getButtonText(status));
         button.addClickListener(e -> startOrStopBtnEvent(plugin, button));
         button.setEnabled(
                 status.canProcess() && UserSession.getCurrent().hasPermission(PluginPermissions.LIFECYCLE_PLUGIN));
         button.withEnabledForPermission(PluginPermissions.LIFECYCLE_PLUGIN);
+        button.withThemes(PacosButtonVariant.GRID_BUTTON.getVariantName());
         return button;
     }
 
@@ -142,43 +205,35 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         if (pluginProxy.getPluginState().getState(plugin).canRun()) {
             button.setEnabled(false);
             button.setText("Waiting");
+            button.setTooltipText("Waiting");
+            button.setAriaLabel("Waiting");
             pluginManager.startPlugin(plugin);
         } else {
             button.setEnabled(false);
             button.setText("Waiting");
+            button.setTooltipText("Waiting");
+            button.setAriaLabel("Waiting");
             pluginManager.stopPlugin(plugin);
         }
     }
 
-    Button creatUninstallButtonForPlugin(PluginDTO plugin) {
-        Button button = new ButtonUtils(VaadinIcon.TRASH.create()).errorLayout()
-                .withEnabledForPermission(PluginPermissions.REMOVE_PLUGIN);
-        button.addClassName("plugin-uninstall-button");
-        button.addClickListener(
-                e -> RemovePluginEvent.fireEvent(pluginProxy, plugin,
-                () -> getUI().ifPresent(ui ->
-                ui.access(() -> {
+    private void uninstallPlugin(PluginDTO plugin) {
+        RemovePluginEvent.fireEvent(pluginProxy, plugin,
+                () -> getUI().ifPresent(ui -> ui.access(() -> {
                     setItems(pluginProxy.getPluginState().getPlugins());
                     NotificationUtils.success("Uninstalled");
                     ui.push();
-                }))));
-        return button;
+                })));
     }
 
-    private Button createLogsButton(PluginDTO plugin) {
-        Button button = new ButtonUtils(VaadinIcon.FILE_TEXT.create()).infoLayout();
+    private void openLogs(PluginDTO plugin) {
         Path logPath = WorkingDir.getModulePath(plugin.getArtifactName()).resolve("log")
                 .resolve("plugin_initialization.log");
-        button.setTooltipText(logPath.toString());
-        button.addClickListener(e -> {
-
-            if (logPath.toFile().exists()) {
-                UISystem.getCurrent().getApplicationManager().open(FileInfo.of(logPath));
-            } else {
-                NotificationUtils.info("Log file from plugin initialization not found");
-            }
-        });
-        return button;
+        if (logPath.toFile().exists()) {
+            UISystem.getCurrent().getApplicationManager().open(FileInfo.of(logPath));
+        } else {
+            NotificationUtils.info("Log file from plugin initialization not found");
+        }
     }
 
     protected static String getButtonText(PluginStatusEnum state) {

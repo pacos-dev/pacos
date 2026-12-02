@@ -1,5 +1,7 @@
 package org.pacos.core.component.plugin.view.config;
 
+import java.util.List;
+
 import org.config.VaadinMock;
 import org.junit.jupiter.api.Test;
 import org.pacos.base.component.icon.PacosIcon;
@@ -12,6 +14,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class AppStoreWindowConfigTest {
 
     private final AppStoreWindowConfig managerAppConfig = new AppStoreWindowConfig();
+
+    @Test
+    void whenCallStylesheetsThenReturnAppStoreStylesheet() {
+        assertEquals(List.of("/css/module.css"), managerAppConfig.stylesheets());
+    }
 
     @Test
     void whenCallTitleThenReturnsAppStore() {

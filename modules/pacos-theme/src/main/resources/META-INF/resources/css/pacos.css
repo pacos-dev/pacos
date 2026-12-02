@@ -1,0 +1,327 @@
+@import '../aura/aura.css';
+@import url('fonts.css');
+@import url('element/brand.css');
+@import url('element/appearance.css');
+@import url('element/dock.css');
+@import url('element/topmenu.css');
+@import url('window.css');
+@import url('element/alert.css');
+@import url('element/token-form.css');
+@import url('element/spinner.css');
+@import url('element/no-content.css');
+@import url('element/codemirror.css');
+@import url('element/variable-f.css');
+
+@import url('components/vaadin-icon.css');
+@import url('components/vaadin-popover.css');
+@import url('components/vaadin-button.css');
+@import url('components/vaadin-progress-bar.css');
+@import url('components/vaadin-menu-bar.css');
+@import url('components/vaadin-tabs.css');
+@import url('components/vaadin-tabsheet.css');
+@import url('components/vaadin-upload.css');
+@import url('components/vaadin-grid.css');
+@import url('components/vaadin-split-layout.css');
+@import url('components/vaadin-tooltip.css');
+@import url('components/vaadin-dialog-overlay.css');
+@import url('components/vaadin-vertical-layout.css');
+@import url('components/vaadin-horizontal-layout.css');
+
+
+html{
+    color-scheme: light dark;
+    font-size: 15px;
+
+    --vaadin-popover-border-radius: var(--vaadin-radius-s);
+    --pacos-green-line-color: #1ed760;
+    --pacos-dock-background: rgb(255 255 255 / 20%);
+    --pacos-dock-border-color: rgb(255 255 255 / 10%);
+    --pacos-dock-shadow-color: rgb(0 0 0 / 30%);
+    --pacos-dock-indicator-color: rgb(255 255 255 / 0.65);
+    --pacos-top-bar-background: rgb(0 0 0 / 34%);
+    --vaadin-focus-ring-width: 1px;
+
+    --aura-font-size-m: 12px;
+    --vaadin-radius-s: 3px;
+    --vaadin-radius-m: 4px;
+    --vaadin-radius-l: 6px;
+
+    --aura-background-color-dark: #2b2d30;
+    --aura-accent-color-dark: #3574f0;
+    --aura-contrast-level: -0.50;
+    --aura-surface-level: 1;
+
+    --pacos-background: light-dark(#ffffff, #2b2d30);
+    --pacos-background-secondary: light-dark(#f5f5f5, #1e1f22);
+    --pacos-background-input: light-dark(#f0f1f2, #393b40);
+    --pacos-border-color: light-dark(#d5d7da, #43454a);
+    --pacos-grid-background: var(--pacos-background);
+    --vaadin-grid-background: var(--pacos-background);
+    --vaadin-grid-row-background-color: var(--pacos-background);
+    --vaadin-grid-row-hover-background-color: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 6%));
+
+    --pacos-color-text: light-dark(#30343b, #efefef);
+    --pacos-color-secondary: light-dark(#656b73, #9da0a8);
+
+    --pacos-color-disabled: light-dark(#9298a0, #707680);
+    --vaadin-text-color-secondary: var(--pacos-color-secondary);
+    --vaadin-text-color-disabled: var(--pacos-color-disabled);
+
+    --pacos-color-error: light-dark(#c62828, #ff7373);
+    --pacos-color-success: light-dark(#237a3b, #6bd88a);
+    --pacos-color-info: light-dark(#0876a5, #70c9f2);
+    --pacos-color-warning: light-dark(#ffa400, #f2c15c);
+    --pacos-color-orange: light-dark(#a94e00, #ffad66);
+
+    scrollbar-width: thin;
+    scrollbar-color:light-dark(#c1c3c6, #55575c) transparent;
+
+    --pacos-input-height: 28px;
+    --pacos-input-height-small: 24px;
+
+    --pacos-launcher-hover: light-dark(rgb(0 0 0 / 4%),rgb(255 255 255 / 7%));
+    --pacos-launcher-search-background: light-dark( rgb(0 0 0 / 4%), rgb(255 255 255 / 5%));
+
+}
+::part(input-field) {
+  --aura-surface-color-solid: var(--pacos-background-input);
+
+    box-sizing: border-box;
+    min-height: var(--pacos-input-height);
+}
+* {
+    scrollbar-width: thin;
+    scrollbar-color: light-dark(#bfc2c7, #55575c) transparent;
+}
+vaadin-dialog::part(overlay),
+vaadin-popover::part(overlay),
+vaadin-date-picker::part(overlay),
+vaadin-time-picker::part(overlay),
+vaadin-combo-box::part(overlay),
+vaadin-multi-select-combo-box::part(overlay),
+vaadin-select::part(overlay),
+vaadin-context-menu::part(overlay),
+vaadin-menu-bar-submenu::part(overlay) {
+    --aura-surface-color-solid: light-dark(#ffffff, #2b2d30);
+    --aura-surface-opacity: 1;
+}
+
+label,
+vaadin-grid-cell-content,
+vaadin-tooltip::part(overlay),
+vaadin-tooltip > [slot="overlay"],
+vaadin-checkbox::part(label),
+vaadin-radio-button::part(label),
+vaadin-text-field::part(label),
+vaadin-text-area::part(label),
+vaadin-password-field::part(label),
+vaadin-number-field::part(label),
+vaadin-integer-field::part(label),
+vaadin-combo-box::part(label),
+vaadin-select::part(label),
+vaadin-date-picker::part(label),
+vaadin-time-picker::part(label) {
+    color: var(--pacos-color-text);
+}
+vaadin-checkbox:not([checked]):not([indeterminate]):not([disabled])::part(checkbox) {
+    --aura-surface-color-solid: var(--pacos-background-input);
+    background-color: var(--pacos-background-input);
+    border-color: var(--pacos-border-color);
+}
+
+vaadin-checkbox[disabled]::part(label),
+vaadin-radio-button[disabled]::part(label) {
+    color: var(--pacos-color-disabled);
+}
+.background {
+    height: 100%;
+    width: 100%;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+/***   Top pacos menu  ***/
+.menu-system {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    background-color: var(--pacos-top-bar-background);
+    width: 100%;
+    height: 20px;
+    user-select: none;
+}
+
+.menu-system > #clock {
+    grid-area: 1 / 2;
+    color: white;
+    font-weight: bold;
+    text-shadow: 1px 1px 1px black;
+    user-select: none;
+}
+
+.menu-system > .menu-actions {
+    position: absolute;
+    inset: 0 0 0 auto;
+    display: flex;
+    align-items: center;
+}
+/*** User menu popover ***/
+.user-panel-content {
+    user-select: none;
+    box-sizing: border-box;
+    gap: 1px;
+}
+
+.user-panel-action {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr);
+    column-gap: 8px;
+    row-gap: 0;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 4px 6px;
+    border-radius: var(--vaadin-radius-s);
+    cursor: pointer;
+}
+
+.user-panel-action:hover {
+    background-color: var(--vaadin-background-container);
+}
+
+.user-panel-action > :nth-child(1) {
+    grid-area: 1 / 1;
+    width: 14px;
+    height: 14px;
+    color: var(--pacos-color-secondary);
+}
+
+.user-panel-action > :nth-child(2) {
+    grid-area: 1 / 2;
+    font-weight: 500;
+    line-height: 18px;
+    color: var(--pacos-color-text);
+}
+
+.user-panel-action > :nth-child(3) {
+    grid-area: 2 / 2;
+    font-size: 0.85em;
+    font-weight: 400;
+    line-height: 14px;
+    color: var(--pacos-color-secondary);
+    margin: 0;
+}
+
+.user-panel-divider {
+    width: 100%;
+    border-bottom: 1px solid var(--vaadin-border-color);
+    margin: 3px 0;
+}
+/** setting background tab **/
+.settings-background-grid img {
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    cursor: pointer;
+    margin: 10px;
+}
+.settings-background-grid span{
+    display: inline-block;
+    text-align: center;
+}
+
+
+/* Keep notification surfaces independent of the desktop wallpaper. */
+vaadin-notification-card::part(overlay) {
+    background: light-dark(#ffffff, #2b2d30);
+    color: var(--pacos-color-text);
+    border: none;
+    outline: none;
+    box-shadow: 0 3px 12px rgb(0 0 0 / 22%);
+    backdrop-filter: none;
+}
+
+vaadin-notification-card[theme~="success"]::part(overlay) {
+    background: color-mix(in srgb, var(--pacos-color-success) 8%, var(--pacos-background));
+    color: var(--pacos-color-text);
+    border: 1px solid var(--pacos-border-color);
+    border-inline-start: 3px solid var(--pacos-color-success);
+    outline: none;
+    box-shadow: 0 3px 12px rgb(0 0 0 / 22%);
+    --vaadin-icon-color: var(--pacos-color-success);
+}
+
+.user-panel-appearance {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    box-sizing: border-box;
+    padding: var(--vaadin-padding-s);
+    gap: var(--vaadin-gap-s);
+}
+
+.user-panel-appearance .theme-selector {
+    margin-inline: 0;
+}
+
+
+/* Desktop context menus share a fixed leading icon column. */
+vaadin-context-menu-item {
+    --pacos-context-menu-icon-size: 14px;
+    --pacos-context-menu-icon-gap: 5px;
+}
+
+vaadin-context-menu-item > .menuitem {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pacos-context-menu-icon-gap);
+    min-width: 0;
+    white-space: nowrap;
+    flex: 1;
+}
+
+vaadin-context-menu-item > .menuitem > :is(vaadin-icon, svg, img):first-child {
+    width: var(--pacos-context-menu-icon-size);
+    height: var(--pacos-context-menu-icon-size);
+    flex: 0 0 var(--pacos-context-menu-icon-size);
+    --vaadin-icon-size: var(--pacos-context-menu-icon-size);
+    --vaadin-icon-visual-size: var(--pacos-context-menu-icon-size);
+}
+
+/* Reserve the same column for entries without an icon, including plain labels. */
+vaadin-context-menu-item:not(:has(> :is(vaadin-icon, svg, img), > .menuitem > :is(vaadin-icon, svg, img):first-child))::part(content) {
+    padding-inline-start: calc(var(--pacos-context-menu-icon-size) + var(--pacos-context-menu-icon-gap));
+}
+
+vaadin-context-menu-item:has(> :is(vaadin-icon, svg, img)) {
+    --vaadin-item-gap: var(--pacos-context-menu-icon-gap);
+}
+
+vaadin-context-menu-item > :is(vaadin-icon, svg, img) {
+    width: var(--pacos-context-menu-icon-size);
+    height: var(--pacos-context-menu-icon-size);
+    flex: 0 0 var(--pacos-context-menu-icon-size);
+}
+
+vaadin-context-menu-item .short_cut {
+    margin-inline-start: auto;
+    padding-inline-start: 5px;
+    font-size: 0.85em;
+    font-weight: 400;
+    color: var(--pacos-color-secondary);
+    white-space: nowrap;
+}
+
+/* Match the neutral desktop palette in light mode, retaining dark mode colors. */
+vaadin-context-menu-item {
+    color: light-dark(#30343b, currentColor);
+}
+
+vaadin-context-menu-item :is(vaadin-icon, svg) {
+    --vaadin-icon-color: currentColor;
+    color: light-dark(#656b73, currentColor);
+}

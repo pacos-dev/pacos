@@ -1,5 +1,7 @@
 package org.pacos.core.component.plugin.view.config;
 
+import java.util.List;
+
 import com.vaadin.flow.server.VaadinSession;
 import org.pacos.base.component.icon.PacosIcon;
 import org.pacos.base.session.UserSession;
@@ -28,6 +30,11 @@ public class AppStoreWindowConfig implements WindowConfig {
     @Override
     public Class<? extends DesktopWindow> activatorClass() {
         return AppStoreWindow.class;
+    }
+
+    @Override
+    public List<String> stylesheets() {
+        return List.of("/css/module.css");
     }
 
     @Override

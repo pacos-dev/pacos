@@ -22,7 +22,7 @@ public class IconUtils extends Icon {
 
     public static Icon tetiaryIcon(VaadinIcon icon) {
         final Icon ic = new Icon(icon);
-        ic.setColor("var(--lumo-tertiary-text-color)");
+        ic.setColor("var(--pacos-color-secondary)");
         return ic;
     }
 }

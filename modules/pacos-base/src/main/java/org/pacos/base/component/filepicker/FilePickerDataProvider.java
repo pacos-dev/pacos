@@ -4,6 +4,9 @@ import com.vaadin.flow.data.provider.hierarchy.AbstractBackEndHierarchicalDataPr
 import com.vaadin.flow.data.provider.hierarchy.HierarchicalQuery;
 import org.pacos.base.file.FileInfo;
 
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -16,23 +19,46 @@ public class FilePickerDataProvider extends AbstractBackEndHierarchicalDataProvi
     private final Set<String> allowedExtensions;
 
     public FilePickerDataProvider(List<FileInfo> rootDir, boolean displayOnlyDir,Set<String> allowedExtensions) {
-        this.rootDirs = rootDir.stream().map(FilePickerRow::new).collect(Collectors.toSet());
+        this.rootDirs = rootDir.stream().map(FilePickerRow::new).collect(Collectors.toCollection(LinkedHashSet::new));
         this.displayOnlyDir = displayOnlyDir;
         this.allowedExtensions = allowedExtensions;
     }
 
     @Override
     protected Stream<FilePickerRow> fetchChildrenFromBackEnd(HierarchicalQuery<FilePickerRow, Long> query) {
-        Stream<FilePickerRow> sourceStream;
-
-        if (query.getParentOptional().isEmpty()) {
-            sourceStream = rootDirs.stream();
-        } else {
-            sourceStream = query.getParent().getChild().filter(this::isToDisplay);
-        }
-        return sourceStream
+        return children(query.getParent())
                 .skip(query.getOffset())
                 .limit(query.getLimit());
+    }
+
+    private Stream<FilePickerRow> children(FilePickerRow parent) {
+        return parent == null ? rootDirs.stream() : parent.getChild().filter(this::isToDisplay);
+    }
+
+    int[] getIndexPath(Path path) {
+        Path target = path.toAbsolutePath().normalize();
+        List<Integer> indexes = new ArrayList<>();
+        FilePickerRow parent = null;
+        while (true) {
+            List<FilePickerRow> rows = children(parent).toList();
+            int index = -1;
+            for (int i = 0; i < rows.size(); i++) {
+                Path candidate = rows.get(i).fileInfo().getFile().toPath().toAbsolutePath().normalize();
+                if (target.startsWith(candidate)
+                        && (index < 0 || candidate.getNameCount() > rows.get(index).fileInfo()
+                        .getFile().toPath().toAbsolutePath().normalize().getNameCount())) {
+                    index = i;
+                }
+            }
+            if (index < 0) {
+                return new int[0];
+            }
+            indexes.add(index);
+            parent = rows.get(index);
+            if (target.equals(parent.fileInfo().getFile().toPath().toAbsolutePath().normalize())) {
+                return indexes.stream().mapToInt(Integer::intValue).toArray();
+            }
+        }
     }
 
     @Override

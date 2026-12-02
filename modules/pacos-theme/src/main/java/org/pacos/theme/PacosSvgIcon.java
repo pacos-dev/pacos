@@ -1,0 +1,104 @@
+package org.pacos.theme;
+
+import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.icon.SvgIcon;
+
+/** SVG icons provided by the PacOS theme. */
+public enum PacosSvgIcon {
+
+    VARIABLE("variable.svg"),
+    KEY("key-round.svg"),
+    APPEARANCE("sun-moon.svg"),
+    DOCUMENTATION("book-open.svg"),
+    GETTING_STARTED("rocket.svg"),
+    USER("user.svg"),
+    USERS("users.svg"),
+    SEARCH("search.svg"),
+    POWER_OFF("power.svg"),
+    INFO("info.svg"),
+    ARROW_CIRCLE_UP("circle-arrow-up.svg"),
+    CHEVRON_RIGHT("chevron-right.svg"),
+    FILE_SEARCH("file-search.svg"),
+    SETTINGS("settings.svg"),
+    PUZZLE("puzzle.svg"),
+    PACKAGE("package.svg"),
+    CHECK("check.svg"),
+    CODE("code.svg"),
+    TRASH("trash.svg"),
+    ARROW_CIRCLE_LEFT("circle-arrow-left.svg"),
+    COPY("copy.svg"),
+    PASTE("clipboard-paste.svg"),
+    PLUS("plus.svg"),
+    PLAY_CIRCLE("circle-play.svg"),
+    STOP("square.svg"),
+    ERROR("circle-exclamation-point.svg"),
+    WARNING("triangle-exclamation-point.svg"),
+    FILE_TEXT("file-text.svg"),
+    HELP("circle-question-mark.svg"),
+    EDIT("pencil.svg"),
+    LOCK("lock.svg"),
+    SUN("sun.svg"),
+    MOON("moon.svg"),
+    MAXIMIZE("maximize.svg"),
+    MINIMIZE("minimize.svg"),
+    MINUS("minus.svg"),
+    CLOSE("x.svg"),
+    WINDOW_MAXIMIZE("window-maximize.svg"),
+    WINDOW_RESTORE("window-restore.svg"),
+    SETTINGS_EMPTY_STATE("img/icon/", "settings-empty-state.svg"),
+    VARIABLE_EMPTY_STATE("img/icon/", "variable-empty-state.svg"),
+    PLUGIN_EMPTY_STATE("img/icon/", "plugin-empty-state.svg");
+
+    private final String resourcePath;
+
+    PacosSvgIcon(String fileName) {
+        this("icons/", fileName);
+    }
+
+    PacosSvgIcon(String directory, String fileName) {
+        this.resourcePath = directory + fileName;
+    }
+
+    /**
+     * Creates a new icon component using the standalone SVG resource.
+     *
+     * @return a new SVG icon
+     */
+    public SvgIcon create() {
+        return new SvgIcon(resourcePath);
+    }
+
+    /**
+     * Creates an image backed by the standalone SVG resource.
+     *
+     * @param alt alternative text for the image
+     * @return a new image component
+     */
+    public Image createImage(String alt) {
+        return new Image("/" + resourcePath, alt);
+    }
+
+    /** Creates an icon with an explicit stroke color. */
+    private SvgIcon create(String color) {
+        SvgIcon icon = create();
+        icon.getElement().getStyle().set("color", color);
+        return icon;
+    }
+
+    /** Creates a colored icon with a tooltip. */
+    private SvgIcon create(String color, String tooltip) {
+        SvgIcon icon = create(color);
+        icon.setTooltipText(tooltip);
+        return icon;
+    }
+
+    /** Creates an icon using a theme-aware color. */
+    public SvgIcon create(PacosColor color) {
+        return create(color.getColor());
+    }
+
+    /** Creates a theme-aware colored icon with a tooltip. */
+    public SvgIcon create(PacosColor color, String tooltip) {
+        return create(color.getColor(), tooltip);
+    }
+}

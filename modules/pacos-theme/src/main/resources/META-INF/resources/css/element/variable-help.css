@@ -1,0 +1,28 @@
+.variable-help-content {
+    gap: var(--vaadin-gap-s);
+    color: var(--pacos-color-text);
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.variable-help-content h2 {
+    margin: var(--vaadin-gap-s) 0 0;
+    font-size: var(--aura-font-size-l, 1.125rem);
+}
+
+.variable-help-content :is(p, ol) {
+    margin-block: 0;
+}
+
+.variable-help-collection {
+    color: var(--pacos-color-secondary);
+}
+
+.variable-help-output {
+    min-height: 9rem;
+}
+
+.variable-help-output textarea {
+    white-space: pre-wrap;
+    user-select: text;
+}

@@ -1,0 +1,115 @@
+/* Applications modal */
+
+vaadin-dialog.applications-modal::part(overlay) {
+    background: light-dark(
+        rgb(245 246 249 / 95%),
+        rgb(43 45 48 / 94%)
+    );
+    backdrop-filter: blur(24px);
+    border: none;
+    border-radius: 10px;
+    box-shadow:
+        0 0 0 1px light-dark(
+            rgb(0 0 0 / 8%),
+            rgb(255 255 255 / 10%)
+        ),
+        0 12px 32px rgb(0 0 0 / 25%);
+}
+
+vaadin-dialog.applications-modal::part(backdrop) {
+    background: rgb(0 0 0 / 10%);
+    backdrop-filter: none;
+}
+
+/* Search field */
+
+.applications-modal .search-filter {
+    --vaadin-focus-ring-width: 0px;
+}
+
+.applications-modal .search-filter::part(input-field) {
+    background: var(--pacos-launcher-search-background);
+    border-radius: 8px;
+    box-shadow: none;
+}
+
+/* Applications board */
+
+.applications-modal .board {
+    margin-top: 14px;
+    user-select: none;
+    color: var(--pacos-color-text);
+}
+
+/* Application tile */
+
+.applications-modal .board .app_icon {
+    display: inline-block;
+    position: relative;
+    isolation: isolate;
+    width: 80px;
+    height: 80px;
+    cursor: pointer;
+}
+
+.applications-modal .board .app_icon::before {
+    content: "";
+    position: absolute;
+    inset: -4px 4px auto;
+    height: 58px;
+    border-radius: 8px;
+    background: transparent;
+    transition: background-color 120ms ease;
+    z-index: -1;
+    pointer-events: none;
+}
+
+.applications-modal .board .app_icon:hover::before {
+    background: var(--pacos-launcher-hover);
+}
+
+.applications-modal .board .app_icon:active::before {
+    background: light-dark(
+        rgb(0 0 0 / 10%),
+        rgb(255 255 255 / 14%)
+    );
+}
+
+/* Application icon */
+
+.applications-modal .board img.appicon {
+    display: block;
+    width: 35px;
+    height: 35px;
+    margin: auto;
+}
+
+/* Application title */
+
+.applications-modal .board span.title {
+    display: block;
+    margin-top: 3px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    letter-spacing: 0.1px;
+    color: var(--pacos-color-text);
+}
+
+/* Application installation animation */
+
+.blink-image {
+    filter: grayscale(100%);
+    animation: blink 1s infinite ease-in-out;
+}
+
+@keyframes blink {
+    0%, 100% {
+        opacity: 0.8;
+    }
+
+    50% {
+        opacity: 0.3;
+    }
+}

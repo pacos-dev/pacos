@@ -11,7 +11,7 @@ import org.pacos.core.component.session.service.ServiceListener;
 public class Step1Welcome extends Box {
 
     public Step1Welcome(InstallerView installerView) {
-        super(installerView, "Pac OS - Welcome");
+        super(installerView, "Welcome");
 
         UserSession session = UserSession.getCurrent();
         if (UserSession.getCurrent() == null) {
@@ -21,8 +21,9 @@ public class Step1Welcome extends Box {
         session.setUiSystem(new UISystem(null, null, null, null, null, null));
         ServiceListener.addVaadinSession(VaadinSession.getCurrent());
         BoxContent content = new BoxContent();
-        content.addTextLine("Thank you for choosing the pacos.");
-        content.addTextLine("Go through all installation steps to configure the pacos according to your requirements.");
+        content.addTextLine("Welcome to PacOS.");
+        content.addTextLine("Set up your workspace in a few simple steps.");
+        content.addTextLine("Choose your installation mode, configure access and updates, and start using PacOS.");
         add(content);
 
         addNextBtn();

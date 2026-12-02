@@ -1,9 +1,9 @@
 package org.pacos.core.component.plugin.view.plugin;
 
-import java.util.List;
-
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
+import java.util.List;
+
 import org.config.ProxyMock;
 import org.config.VaadinMock;
 import org.junit.jupiter.api.Test;
@@ -16,6 +16,7 @@ import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.core.component.plugin.service.PluginInstallService;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.never;
@@ -124,6 +125,23 @@ class PluginListTest {
         for (DownloadPluginStatus status : DownloadPluginStatus.values()) {
             assertDoesNotThrow(() -> PluginList.setBtnStatus(installed, new Button(), details, status));
         }
+    }
+
+    @Test
+    void whenFilterMatchesPluginNameAuthorOrArtifactThenOnlyMatchingRowsAreVisible() {
+        VaadinMock.mockSystem();
+        List<PluginDTO> plugins = prepareMarketList();
+        plugins.getFirst().setName("Data Explorer");
+        plugins.get(1).setAuthor("PacOS Team");
+        PluginList list = new PluginList(ProxyMock.pluginProxyMock(),
+                new PluginHandler(List.of(), plugins, AppRepository.pluginRepo()),
+                Mockito.mock(PluginDetails.class));
+
+        assertEquals(1, list.filter("  TEST2  "));
+        assertEquals(1, list.filter("Data Explorer"));
+        assertEquals(1, list.filter("PacOS Team"));
+        assertEquals(3, list.filter(""));
+        assertEquals(0, list.filter("not found"));
     }
 
     private Button installButton(PluginList pluginList) {

@@ -1,7 +1,6 @@
 package org.pacos.core.component.settings.view.tab;
 
 import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.html.Hr;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import java.util.Optional;
 
@@ -64,29 +63,22 @@ public class SystemUpdateTabLayout extends SettingPageLayout {
         this.infoContent = new ListContent();
         this.updateSystemBtn = new ButtonUtils(UPDATE_AND_RESTART)
                 .withEnabledForPermission(SystemPermissions.SYSTEM_RESTART)
-                .floatRight()
-                .primaryLayout()
+                .asNeutral()
                 .withClickListener(e -> updateSystemBtnClickEvent());
         this.updatePluginBtn = new ButtonUtils(UPDATE_PLUGINS)
                 .withEnabledForPermission(SystemPermissions.SYSTEM_AUTO_UPDATE)
-                .floatRight()
-                .primaryLayout()
+                .asNeutral()
                 .withClickListener(e -> updatePluginBtnClickEvent());
 
         ButtonUtils checkUpdateBtn = new ButtonUtils(CHECK_UPDATES)
-                .floatRight()
+                .asPrimary()
                 .withClickListener(e -> checkUpdateBtnClickEvent());
-
-
 
         add(new InfoBox(INFO));
         add(autoUpdateEnabled);
         add(autoUpdatePluginEnabled);
-        add(new Hr());
         add(infoContent);
-        add(new Hr());
         add(new HorizontalLayout(updateSystemBtn, updatePluginBtn, checkUpdateBtn));
-        add(new Hr());
         refreshContent();
 
     }

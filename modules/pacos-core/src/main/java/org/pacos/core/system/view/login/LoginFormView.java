@@ -1,6 +1,7 @@
 package org.pacos.core.system.view.login;
 
 import org.pacos.base.utils.component.CheckboxUtils;
+import org.pacos.theme.PacosSvgIcon;
 import org.pacos.base.utils.component.DivUtils;
 import org.pacos.core.config.session.UserSessionService;
 import org.pacos.core.system.event.LogInEvent;
@@ -12,7 +13,6 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
-import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.binder.Binder;
@@ -100,7 +100,7 @@ public class LoginFormView {
 
     private static PasswordField buildPasswordField() {
         PasswordField pass = new PasswordField();
-        pass.setPrefixComponent(VaadinIcon.KEY.create());
+        pass.setPrefixComponent(PacosSvgIcon.KEY.create());
         pass.setWidthFull();
         pass.setPlaceholder("Password");
         pass.setId("login-password");
@@ -109,7 +109,7 @@ public class LoginFormView {
 
     private static TextField buildUserNameField() {
         TextField userName = new TextField();
-        userName.setPrefixComponent(VaadinIcon.USER.create());
+        userName.setPrefixComponent(PacosSvgIcon.USER.create());
         userName.setWidthFull();
         userName.setPlaceholder("Username");
         userName.setId("login-username");

@@ -8,6 +8,7 @@ public class AppStoreLayout extends Scroller {
 
     public AppStoreLayout(PluginProxy pluginProxy) {
         setContent(new MarketplaceView(pluginProxy));
+        addClassName("app-center-shell");
         setSizeFull();
     }
 }

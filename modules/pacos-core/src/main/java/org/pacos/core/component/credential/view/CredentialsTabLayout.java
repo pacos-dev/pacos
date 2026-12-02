@@ -1,5 +1,15 @@
 package org.pacos.core.component.credential.view;
 
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.FlexComponent;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.data.value.ValueChangeMode;
 import java.util.List;
 
 import org.pacos.base.component.icon.PacosIcon;
@@ -20,17 +30,9 @@ import org.pacos.core.component.credential.service.CredentialTypeDefinition;
 import org.pacos.core.component.credential.service.CredentialVaultService;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.core.component.security.service.RoleService;
-
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.combobox.ComboBox;
-import com.vaadin.flow.component.grid.Grid;
-import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.component.orderedlayout.FlexComponent;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-import com.vaadin.flow.component.textfield.TextField;
-import com.vaadin.flow.data.value.ValueChangeMode;
+import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosColor;
+import org.pacos.theme.PacosSvgIcon;
 
 /**
  * Displays credentials visible to the current session and exposes only actions allowed by each descriptor.
@@ -81,6 +83,7 @@ public class CredentialsTabLayout extends SettingPageLayout {
         configureGrid();
 
         Button createButton = new Button("Create credential", event -> openEditor(null));
+        createButton.addThemeVariants(ButtonVariant.PRIMARY);
 
         toolbar.add(searchField, typeFilter);
         if (userSession.getUserId() != UserDTO.GUEST_ID) {
@@ -127,10 +130,11 @@ public class CredentialsTabLayout extends SettingPageLayout {
         if (!descriptor.manageable()) {
             return actions;
         }
-        actions.add(new Button("Edit", event -> openEditor(descriptor)));
-        actions.add(new Button("Access", event -> openAccess(descriptor)));
-        Button delete = new ButtonUtils("Delete", VaadinIcon.TRASH.create(),
-                event -> confirmDelete(descriptor)).errorLayout().withTooltip(DELETE_CREDENTIAL);
+        actions.add(new ButtonUtils(PacosSvgIcon.SETTINGS.create(PacosColor.INFO), event -> openAccess(descriptor)).withThemes(PacosButtonVariant.GRID_ACTION.getVariantName()));
+        actions.add(new ButtonUtils(PacosSvgIcon.EDIT.create(PacosColor.SECONDARY), event -> openEditor(descriptor)).withThemes(PacosButtonVariant.GRID_ACTION.getVariantName()));
+        Button delete = new ButtonUtils(PacosSvgIcon.TRASH.create(PacosColor.ERROR),
+                event -> confirmDelete(descriptor)).withThemes(PacosButtonVariant.GRID_ACTION.getVariantName(), PacosButtonVariant.DANGER.getVariantName())
+                .withTooltip(DELETE_CREDENTIAL);
         delete.getElement().setAttribute("aria-label", DELETE_CREDENTIAL);
         actions.add(delete);
         return actions;
@@ -184,7 +188,7 @@ public class CredentialsTabLayout extends SettingPageLayout {
         config.setWarning(true);
         config.setTitle(DELETE_CREDENTIAL);
         config.setContent(new VerticalLayout(
-                new Span("Delete credential '" + descriptor.name() + "'? This action cannot be undone.")));
+                new Span("Delete credential '" + descriptor.name() + "'?"), new Span("This action cannot be undone.")));
         config.getWindowState()
                 .withWidth(440)
                 .withHeight(180)

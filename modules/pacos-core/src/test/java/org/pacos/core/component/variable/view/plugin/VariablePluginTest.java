@@ -1,27 +1,43 @@
 package org.pacos.core.component.variable.view.plugin;
 
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
 import org.config.VaadinMock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
+import org.pacos.base.variable.VariableProcessor;
+import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.user.proxy.UserProxyService;
 import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
 import org.pacos.core.component.variable.event.user.PasteToClipboardSelectedVariables;
+import org.pacos.core.component.variable.event.user.ShowVariableHelpWindowEvent;
 import org.pacos.core.component.variable.proxy.UserVariableCollectionProxy;
 import org.pacos.core.component.variable.proxy.UserVariableProxy;
 import org.pacos.core.component.variable.system.user.UserVariableEvent;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
+import org.pacos.core.component.variable.system.user.UserVariableSystem;
+import org.pacos.core.component.variable.view.config.VariableHelpConfig;
+import org.pacos.core.component.variable.view.help.PanelVariableHelp;
+import org.pacos.core.system.manager.WindowManagerImpl;
+import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
+import org.springframework.context.ApplicationContext;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class VariablePluginTest {
 
@@ -45,6 +61,39 @@ class VariablePluginTest {
         when(collectionProxy.loadUserCollections(anyInt())).thenReturn(List.of(global));
         when(variableProxy.loadVariables(100)).thenReturn(new ArrayList<>());
         this.variablePlugin = new VariablePlugin(collectionProxy, variableProxy, userProxyService);
+    }
+
+    @Test
+    void whenOpenHelpFromBothEntryPointsThenReuseSharedWindow() {
+        UISystem system = UISystem.getCurrent();
+        WindowManagerImpl manager = new WindowManagerImpl();
+        doReturn(manager).when(system).getWindowManager();
+        UserVariableSystem variables = mock(UserVariableSystem.class);
+        when(variables.getUiSystem()).thenReturn(system);
+        VariableHelpConfig config = new VariableHelpConfig();
+        ApplicationContext context = mock(ApplicationContext.class);
+        AutowireCapableBeanFactory factory = mock(AutowireCapableBeanFactory.class);
+        PanelVariableHelp window = new PanelVariableHelp(config, mock(VariableProcessor.class), collectionProxy);
+        when(context.getAutowireCapableBeanFactory()).thenReturn(factory);
+        when(factory.getBean(VariableHelpConfig.class)).thenReturn(config);
+        when(factory.createBean(PanelVariableHelp.class)).thenReturn(window);
+        Button help = variablePlugin.getChildren().filter(HorizontalLayout.class::isInstance)
+                .flatMap(layout -> layout.getChildren())
+                .filter(Button.class::isInstance).map(Button.class::cast)
+                .filter(button -> "Variables help".equals(button.getElement().getAttribute("aria-label")))
+                .findFirst().orElseThrow();
+
+        try (MockedStatic<PluginResource> resources = mockStatic(PluginResource.class)) {
+            resources.when(() -> PluginResource.getModuleContextForWindowConfig(VariableHelpConfig.class))
+                    .thenReturn(context);
+            ShowVariableHelpWindowEvent.fireEvent(variables);
+            help.click();
+        }
+
+        verify(factory, times(2)).getBean(VariableHelpConfig.class);
+        verify(factory).createBean(PanelVariableHelp.class);
+        assertEquals(List.of(window), manager.getAllInitializedWindows());
+        assertTrue(window.isOpened());
     }
 
     @Test

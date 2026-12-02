@@ -1,5 +1,7 @@
 package org.pacos.core.system.window.config;
 
+import java.util.List;
+
 import org.pacos.base.component.icon.PacosIcon;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
@@ -22,6 +24,11 @@ public class SystemInfoConfig implements WindowConfig {
     @Override
     public Class<? extends DesktopWindow> activatorClass() {
         return SystemInfoConfigPanel.class;
+    }
+
+    @Override
+    public List<String> stylesheets() {
+        return List.of("/css/element/system-info.css");
     }
 
     @Override

@@ -1,17 +1,61 @@
+vaadin-tabsheet {
+    --vaadin-tabsheet-gap: 4px;
+    --vaadin-tabsheet-padding: 8px;
+    --vaadin-tabsheet-border-color: var(--pacos-border-color);
+    --vaadin-tabsheet-border-radius: var(--vaadin-radius-m);
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+}
+
 vaadin-tabsheet::part(tabs-container) {
-    padding: 0;
-    border-bottom: solid 1px var(--app-border);
-    gap: 0;
+    min-height: 32px;
+    padding: 4px 4px 0;
+    background: light-dark(#f5f6f7, #242629);
+    border-bottom: 0;
+}
+
+vaadin-tabsheet > vaadin-tabs[slot="tabs"] {
+    margin-inline: 0;
+    min-width: 0;
+    align-self: end;
+}
+
+vaadin-tabsheet > :is([slot="prefix"], [slot="suffix"]) {
+    flex-shrink: 0;
+    align-self: end;
+    margin-bottom: 0;
+}
+
+vaadin-tabsheet > vaadin-button:is([slot="prefix"], [slot="suffix"]) {
+    height: 28px;
+    min-height: 28px;
+    padding: 0 10px;
+    margin: 0;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+vaadin-tabsheet > vaadin-button:is([slot="prefix"], [slot="suffix"]):not([theme~="primary"], [theme~="primary_l"], [theme~="danger"], [theme~="error"], [theme~="error_l"], [theme~="success"], [theme~="success_l"], [theme~="warning"], [theme~="contrast"], [theme~="info_l"]) {
+    color: var(--pacos-color-text);
+    background: light-dark(#eef0f2, #36383c);
+    border: 1px solid light-dark(#c9cdd2, #45484e);
+    box-shadow: none;
+    border-radius: var(--vaadin-radius-s);
+    font-weight: 500;
+}
+
+vaadin-tabsheet > vaadin-button:is([slot="prefix"], [slot="suffix"]):not([theme~="primary"], [theme~="primary_l"], [theme~="danger"], [theme~="error"], [theme~="error_l"], [theme~="success"], [theme~="success_l"], [theme~="warning"], [theme~="contrast"], [theme~="info_l"]):not([disabled]):hover {
+    background: light-dark(#e2e5e9, #41444a);
+    cursor: pointer;
+}
+
+vaadin-tabsheet > vaadin-button:is([slot="prefix"], [slot="suffix"]):not([theme~="primary"], [theme~="primary_l"], [theme~="danger"], [theme~="error"], [theme~="error_l"], [theme~="success"], [theme~="success_l"], [theme~="warning"], [theme~="contrast"], [theme~="info_l"]):not([disabled]):active {
+    background: light-dark(#d5d9de, #303237);
 }
 
 vaadin-tabsheet::part(content) {
-    padding: 0;
-    margin: 0;
-    --vaadin-scroller-padding-block: 0px;
-    --vaadin-scroller-padding-inline: 0px;
-}
-
-vaadin-tabsheet [slot='tabs'] {
-    box-shadow: initial;
-    margin: 0;
+    background: var(--pacos-background);
+    min-height: 0;
+    min-width: 0;
 }

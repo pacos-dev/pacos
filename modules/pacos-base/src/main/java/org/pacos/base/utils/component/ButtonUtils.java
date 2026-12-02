@@ -6,10 +6,11 @@ import com.vaadin.flow.component.ComponentEventListener;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.icon.IconFactory;
-import com.vaadin.flow.component.icon.VaadinIcon;
 import org.pacos.base.component.Theme;
 import org.pacos.base.security.Permission;
 import org.pacos.base.session.UserSession;
+import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosSvgIcon;
 
 public class ButtonUtils extends Button {
 
@@ -45,34 +46,41 @@ public class ButtonUtils extends Button {
     public ButtonUtils() {
     }
 
+    @Deprecated
     public ButtonUtils infoLayout() {
         addThemeName("info_l");
         return this;
     }
 
+    @Deprecated
     public ButtonUtils tabsheetBtn() {
         addThemeName("tab");
         withVariants(ButtonVariant.LUMO_ICON);
         return this;
     }
 
+    @Deprecated
     public ButtonUtils errorLayout() {
         addThemeName("error_l");
         return this;
     }
 
+    @Deprecated
     public ButtonUtils successLayout() {
         addThemeName("success_l");
         return this;
     }
 
+    @Deprecated
     public ButtonUtils primaryLayout() {
-        addThemeName("primary_l");
+        addThemeVariants(ButtonVariant.PRIMARY);
         return this;
     }
 
+    @Deprecated
     public ButtonUtils tabCloseBtn() {
-        setIcon(IconUtils.tetiaryIcon(VaadinIcon.CLOSE));
+        setIcon(PacosSvgIcon.CLOSE.create());
+        getElement().setAttribute("aria-label", "Close tab");
         addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_ICON, ButtonVariant.LUMO_TERTIARY);
         addThemeName(Theme.TAB_CLOSE.getName());
         return this;
@@ -144,6 +152,16 @@ public class ButtonUtils extends Button {
         if (!allowed) {
             setTooltipText("You do not have permission to access this button");
         }
+        return this;
+    }
+
+    public ButtonUtils asNeutral() {
+        addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
+        return this;
+    }
+
+    public ButtonUtils asPrimary() {
+        addThemeVariants(ButtonVariant.PRIMARY);
         return this;
     }
 }

@@ -2,6 +2,7 @@ package org.pacos.core.component.settings.view.config;
 
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.component.setting.SettingTab;
+import org.pacos.base.component.setting.SettingTabId;
 import org.pacos.base.component.setting.SettingTabName;
 import org.pacos.base.session.UserSession;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
@@ -18,6 +19,11 @@ public class SystemUpdateConfig implements SettingTab {
     public SystemUpdateConfig(RegistryProxy registryProxy, AutoUpdateService autoUpdateService) {
         this.registryProxy = registryProxy;
         this.autoUpdateService = autoUpdateService;
+    }
+
+    @Override
+    public String getId() {
+        return SettingTabId.SYSTEM_UPDATE.getId();
     }
 
     @Override

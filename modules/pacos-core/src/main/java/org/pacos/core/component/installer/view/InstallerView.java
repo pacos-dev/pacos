@@ -1,5 +1,12 @@
 package org.pacos.core.component.installer.view;
 
+import com.vaadin.flow.component.html.Anchor;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.router.BeforeEnterEvent;
+import com.vaadin.flow.router.BeforeEnterObserver;
+import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.Route;
 import java.util.Optional;
 
 import org.pacos.core.component.installer.service.InstallerService;
@@ -8,18 +15,11 @@ import org.pacos.core.component.installer.view.steps.Box;
 import org.pacos.core.component.installer.view.steps.Step1Welcome;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
-import org.pacos.core.system.theme.ThemeManager;
-import org.pacos.core.system.theme.UITheme;
 import org.pacos.core.system.view.DesktopView;
+import org.pacos.theme.AppearanceSelector;
 import org.slf4j.LoggerFactory;
 
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.router.BeforeEnterEvent;
-import com.vaadin.flow.router.BeforeEnterObserver;
-import com.vaadin.flow.router.PageTitle;
-import com.vaadin.flow.router.Route;
-
+//@StyleSheet(Aura.STYLESHEET)
 @PageTitle("Pac OS  - Installation")
 @Route("install")
 public class InstallerView extends Div implements BeforeEnterObserver {
@@ -32,12 +32,14 @@ public class InstallerView extends Div implements BeforeEnterObserver {
         this.installerService = installerService;
         this.registryProxy = registryProxy;
 
-        UI.getCurrent().getPage().addStyleSheet("/css/install.css");
-        UI.getCurrent().getPage().addStyleSheet("/css/module.css");
+        addAttachListener(event -> event.getUI().getPage().addStyleSheet("/css/install.css"));
 
-        ThemeManager.setTheme(UITheme.DARK);
         addClassName("installer");
-        add(content);
+        content.addClassName("installer-content");
+        Div footer = new Div(new AppearanceSelector(this), new Span("Powered by"),
+                new Anchor("https://pacos.dev", "pacos.dev"), new Span("· 2026"));
+        footer.addClassName("installer-footer");
+        add(content, footer);
         content.add(new Step1Welcome(this));
     }
 
