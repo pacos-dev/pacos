@@ -10,8 +10,8 @@ class PluginStatusEnumTest {
 
     @ParameterizedTest
     @EnumSource(PluginStatusEnum.class)
-    void whenStatusIsOffOrErrorThenCanRunShouldReturnTrue(PluginStatusEnum status) {
-        if (status == PluginStatusEnum.OFF || status == PluginStatusEnum.ERROR) {
+    void whenStatusAllowsStartupThenCanRunShouldReturnTrue(PluginStatusEnum status) {
+        if (status == PluginStatusEnum.OFF || status == PluginStatusEnum.ERROR || status == PluginStatusEnum.FILE_MISSING) {
             assertTrue(status.canRun());
         } else {
             assertFalse(status.canRun());
@@ -31,8 +31,9 @@ class PluginStatusEnumTest {
 
     @ParameterizedTest
     @EnumSource(PluginStatusEnum.class)
-    void whenStatusIsOnOffOrErrorThenCanProcessShouldReturnTrue(PluginStatusEnum status) {
-        if (status == PluginStatusEnum.ON || status == PluginStatusEnum.OFF || status == PluginStatusEnum.ERROR) {
+    void whenStatusAllowsStartOrStopThenCanProcessShouldReturnTrue(PluginStatusEnum status) {
+        if (status == PluginStatusEnum.ON || status == PluginStatusEnum.OFF || status == PluginStatusEnum.ERROR
+                || status == PluginStatusEnum.FILE_MISSING) {
             assertTrue(status.canProcess());
         } else {
             assertFalse(status.canProcess());

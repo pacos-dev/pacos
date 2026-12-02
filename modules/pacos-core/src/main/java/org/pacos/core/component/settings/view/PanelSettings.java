@@ -1,5 +1,8 @@
 package org.pacos.core.component.settings.view;
 
+import com.vaadin.flow.component.orderedlayout.Scroller;
+import com.vaadin.flow.component.splitlayout.SplitLayout;
+import com.vaadin.flow.component.treegrid.TreeGrid;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -26,10 +29,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
-import com.vaadin.flow.component.orderedlayout.Scroller;
-import com.vaadin.flow.component.splitlayout.SplitLayout;
-import com.vaadin.flow.component.treegrid.TreeGrid;
-
 @Component
 @Scope("prototype")
 public class PanelSettings extends DesktopWindow {
@@ -50,6 +49,7 @@ public class PanelSettings extends DesktopWindow {
         add(new SplitterUtils(menuGrid, content, 25).orientation(SplitLayout.Orientation.HORIZONTAL));
         menuGrid.addSelectionListener(e -> menuItemSelectListener(e.getFirstSelectedItem()));
         menuGrid.selectFirstItem();
+        menuGrid.setSizeFull();
 
         super.registerShortcut(ShortcutType.SAVE, e -> triggerShortcutOnSelectedTab(ShortcutType.SAVE));
         super.registerShortcut(ShortcutType.DELETE, e -> triggerShortcutOnSelectedTab(ShortcutType.DELETE));

@@ -2,6 +2,7 @@ package org.pacos.core.component.plugin.view.tab;
 
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.popover.Popover;
 import org.config.VaadinMock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,8 @@ import org.pacos.core.component.plugin.service.PluginService;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -51,6 +54,33 @@ class PluginManagementGridTest {
         for (PluginStatusEnum status : PluginStatusEnum.values()) {
             assertNotNull(PluginManagementGrid.getButtonText(status));
         }
+    }
+
+    @Test
+    void whenPluginFileIsMissingThenStatusExplainsHowToRecover() {
+        var plugin = new PluginDTO();
+        plugin.setGroupId("org.pacos.plugin");
+        plugin.setArtifactName("database");
+        plugin.setName("Database viewer");
+        plugin.setVersion("3.1");
+
+        var status = PluginManagementGrid.createStatusCell(plugin, PluginStatusEnum.FILE_MISSING);
+        var detail = status.getChildren().filter(Button.class::isInstance).map(Button.class::cast)
+                .findFirst().orElseThrow();
+        var recovery = status.getChildren().filter(Popover.class::isInstance).map(Popover.class::cast)
+                .findFirst().orElseThrow();
+
+        assertEquals("Plugin file missing", detail.getText());
+        assertSame(detail, recovery.getTarget());
+        assertTrue(recovery.isOpenOnHover());
+        assertTrue(recovery.isOpenOnFocus());
+        assertTrue(recovery.isOpenOnClick());
+        String text = recovery.getElement().getTextRecursively();
+        assertTrue(text.contains("Database viewer 3.1"));
+        assertTrue(text.contains("database-3.1.jar"));
+        assertTrue(text.contains("Retry start"));
+        assertTrue(text.contains("Uninstall"));
+        assertTrue(text.contains("App Center"));
     }
 
     @Test

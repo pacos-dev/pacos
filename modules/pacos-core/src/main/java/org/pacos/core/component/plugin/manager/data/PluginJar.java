@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.pacos.config.property.WorkingDir;
@@ -29,6 +30,11 @@ public class PluginJar {
 
     public boolean exists() {
         return path.toFile().exists();
+    }
+
+    /** True when the filesystem confirms the archive is absent. */
+    public boolean isMissing() {
+        return Files.notExists(path);
     }
 
     public URLClassLoader getPluginClassLoader() throws MalformedURLException {

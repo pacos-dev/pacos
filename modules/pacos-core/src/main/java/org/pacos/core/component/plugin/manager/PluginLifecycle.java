@@ -152,9 +152,10 @@ public class PluginLifecycle {
             changePluginStatus(plugin, PluginStatusEnum.INITIALIZATION);
             jarPath = new PluginJar(plugin);
             if (!jarPath.exists()) {
-                LOG.error("Can't find jar file {}", jarPath);
+                boolean missing = jarPath.isMissing();
+                LOG.error("Plugin JAR is {}: {}", missing ? "missing" : "unavailable", jarPath);
                 jarPath.closeClassLoader();
-                changePluginStatus(plugin, PluginStatusEnum.ERROR);
+                changePluginStatus(plugin, missing ? PluginStatusEnum.FILE_MISSING : PluginStatusEnum.ERROR);
                 return CompletableFuture.completedFuture(false);
             }
             pluginData = initializePluginContext(plugin, jarPath);

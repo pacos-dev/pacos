@@ -1,31 +1,14 @@
 package org.pacos.core.component.plugin.manager;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockConstruction;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-
+import com.vaadin.flow.server.RequestHandler;
+import com.vaadin.flow.shared.Registration;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -48,6 +31,7 @@ import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.pacos.core.component.plugin.manager.data.PluginStatus;
 import org.pacos.core.component.plugin.manager.data.RequestHandlerRegistration;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
+import org.pacos.core.component.plugin.service.PluginService;
 import org.pacos.core.component.session.service.ServiceListener;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -58,8 +42,25 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.vaadin.addons.variablefield.provider.VariableProvider;
 
-import com.vaadin.flow.server.RequestHandler;
-import com.vaadin.flow.shared.Registration;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @Isolated("Shares JVM-wide system properties or other global test resources; keep isolated during parallel runs.")
 class PluginLifecycleTest {
@@ -118,14 +119,54 @@ class PluginLifecycleTest {
     }
 
     @Test
-    void whenCallStartPluginWithMissingJarThenSetStatusErrorAndReturnFalse() throws Exception {
+    void whenCallStartPluginWithMissingJarThenKeepEntryAndReportMissingFile() throws Exception {
         PluginDTO pluginDTO = createPlugin("1.4");
         pluginState.addPlugin(pluginDTO);
 
         CompletableFuture<Boolean> result = lifecycle.startPlugin(pluginDTO);
 
         assertFalse(result.get());
-        assertEquals(PluginStatusEnum.ERROR, pluginState.getState(pluginDTO));
+        assertEquals(PluginStatusEnum.FILE_MISSING, pluginState.getState(pluginDTO));
+        assertTrue(pluginState.getPlugins().contains(pluginDTO));
+        assertNull(pluginResource.get(pluginDTO));
+    }
+
+    @Test
+    void whenJarIsUnavailableWithoutConfirmedAbsenceThenReportGenericError() {
+        PluginDTO plugin = createPlugin("1.4");
+        pluginState.addPlugin(plugin);
+
+        try (var jars = mockConstruction(PluginJar.class)) {
+            assertFalse(lifecycle.startPlugin(plugin).join());
+            verify(jars.constructed().getFirst()).isMissing();
+            assertEquals(PluginStatusEnum.ERROR, pluginState.getState(plugin));
+        }
+    }
+
+    @Test
+    void whenStartupFindsAMissingJarThenStartOtherPluginsAndAllowRetryAfterRestoringJar() throws Exception {
+        PluginDTO missing = createPlugin("1.4");
+        missing.setArtifactName("missing");
+        PluginDTO available = createPlugin("1.0");
+        copyPluginJar(available.getVersion());
+        PluginService service = mock(PluginService.class);
+        when(service.findNotRemovedPlugin()).thenReturn(List.of(missing, available));
+        when(service.findEnabledPlugin()).thenReturn(List.of(missing, available));
+        PluginManager manager = new PluginManager(service, pluginState, lifecycle);
+
+        manager.initializePluginsOnApplicationReadyEvent();
+
+        assertEquals(PluginStatusEnum.FILE_MISSING, pluginState.getState(missing));
+        assertEquals(PluginStatusEnum.ON, pluginState.getState(available));
+        Path restoredJar = new PluginJar(missing).getLibPath();
+        Files.createDirectories(restoredJar.getParent());
+        Files.copy(new PluginJar(available).getLibPath(), restoredJar);
+
+        assertTrue(manager.startPlugin(missing).join());
+        assertEquals(PluginStatusEnum.ON, pluginState.getState(missing));
+        assertEquals(PluginStatusEnum.ON, pluginState.getState(available));
+        assertTrue(manager.stopPlugin(missing).join());
+        assertTrue(manager.stopPlugin(available).join());
     }
 
     @Test

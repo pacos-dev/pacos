@@ -1,11 +1,18 @@
 package org.pacos.core.component.plugin.manager.type;
 
+/** Runtime status shown in Plugin Management and used to gate lifecycle actions. */
 public enum PluginStatusEnum {
 
-    OFF, INITIALIZATION, ERROR, ON, SHUTDOWN;
+    OFF,
+    INITIALIZATION,
+    ERROR,
+    ON,
+    SHUTDOWN,
+    /** The installed entry is intact and its archive can be restored before retrying startup. */
+    FILE_MISSING;
 
     public boolean canRun() {
-        return this == ERROR || this == OFF;
+        return this == ERROR || this == OFF || this == FILE_MISSING;
     }
 
     public boolean canStop() {
@@ -13,7 +20,7 @@ public enum PluginStatusEnum {
     }
 
     public boolean canProcess() {
-        return this == ON || this == OFF || this == ERROR;
+        return this == ON || canRun();
     }
 
     public boolean isInitialized() {

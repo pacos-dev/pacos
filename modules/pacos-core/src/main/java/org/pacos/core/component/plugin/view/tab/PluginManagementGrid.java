@@ -1,5 +1,18 @@
 package org.pacos.core.component.plugin.view.tab;
 
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.H4;
+import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.popover.Popover;
+import com.vaadin.flow.component.popover.PopoverVariant;
+import com.vaadin.flow.data.renderer.ComponentRenderer;
 import java.nio.file.Path;
 
 import org.pacos.base.component.Color;
@@ -20,14 +33,7 @@ import org.pacos.core.component.plugin.manager.PluginManager;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
 
-import com.vaadin.flow.component.Component;
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.checkbox.Checkbox;
-import com.vaadin.flow.component.grid.Grid;
-import com.vaadin.flow.component.html.Image;
-import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.data.renderer.ComponentRenderer;
-
+/** Lists installed plugins and offers their lifecycle and recovery actions. */
 public class PluginManagementGrid extends Grid<PluginDTO> {
 
     @SuppressWarnings("java:S1948")
@@ -46,7 +52,8 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         addColumn(new ComponentRenderer<>(plugin -> createCheckboxForAutoStartConfig(pluginProxy, plugin))).
                 setHeader("Automatic startup ");
         addColumn(new ComponentRenderer<>(plugin ->
-                getStatusIcon(pluginProxy.getPluginState().getState(plugin)))).setHeader("Status");
+                createStatusCell(plugin, pluginProxy.getPluginState().getState(plugin))))
+                .setHeader("Status").setAutoWidth(true);
         addColumn(new ComponentRenderer<>(plugin -> createStartStopButtonForPlugin(plugin,pluginProxy.getPluginState().getState(plugin))))
                 .setHeader("Start/Stop");
         addColumn(new ComponentRenderer<>(this::createLogsButton))
@@ -91,8 +98,34 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
             case OFF -> IconUtils.colorIcon(VaadinIcon.STOP, Color.RED, "Plugin is disabled");
             case ERROR ->
                     IconUtils.colorIcon(VaadinIcon.REPLY, Color.RED, "An error occurred while starting the plugin");
+            case FILE_MISSING -> IconUtils.colorIcon(VaadinIcon.WARNING, Color.RED, "Plugin file missing");
             default -> new Spinner();
         };
+    }
+
+    static Component createStatusCell(PluginDTO plugin, PluginStatusEnum status) {
+        if (status != PluginStatusEnum.FILE_MISSING) {
+            return getStatusIcon(status);
+        }
+
+        Button detail = new Button("Plugin file missing", VaadinIcon.WARNING.create());
+        detail.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_ERROR);
+        Popover recovery = new Popover();
+        recovery.setAriaLabel("Missing plugin file and recovery options");
+        recovery.addThemeVariants(PopoverVariant.ARROW);
+        recovery.setWidth("min(24rem, calc(100vw - 2rem))");
+        recovery.setOpenOnHover(true);
+        recovery.setOpenOnFocus(true);
+        recovery.setOpenOnClick(true);
+        recovery.setTarget(detail);
+        String pluginName = plugin.getName() == null || plugin.getName().isBlank()
+                ? plugin.getArtifactName() : plugin.getName();
+        recovery.add(new H4(pluginName + " " + plugin.getVersion()),
+                new Paragraph("The installed file " + plugin.toArtifact().getJarFileName() + " is missing."),
+                new Paragraph("Restore the original JAR in the PacOS plugin library, then select Retry start."),
+                new Paragraph("To reinstall the same version, use Uninstall first. Then upload the JAR in Plugin Management "
+                        + "or install it from App Center if it is listed there. Uninstall keeps the plugin data."));
+        return new Div(detail, recovery);
     }
 
     Button createStartStopButtonForPlugin(PluginDTO plugin, PluginStatusEnum status) {
@@ -153,6 +186,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
             case ON -> "Turn off";
             case OFF -> "Turn on";
             case ERROR -> "Error. Try again";
+            case FILE_MISSING -> "Retry start";
             case SHUTDOWN -> "Stopping";
             case INITIALIZATION -> "Initializing";
         };
