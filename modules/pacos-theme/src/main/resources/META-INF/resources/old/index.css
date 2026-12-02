@@ -1,4 +1,5 @@
-@import url('./dock.css');
+@import url('../css/dock.css');
+@import url('../css/components/vaadin-popover.css');
 @import url('./common.css');
 @import url('./spinner.css');
 @import url('./codemirror.css');

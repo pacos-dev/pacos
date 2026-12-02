@@ -1,33 +1,33 @@
 package org.pacos.core.component.dock.view.dock;
 
+import com.vaadin.flow.component.ClickNotifier;
+import com.vaadin.flow.component.HtmlContainer;
+import com.vaadin.flow.component.Tag;
+import com.vaadin.flow.component.Text;
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.dnd.DragSource;
+import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.popover.Popover;
+import com.vaadin.flow.component.popover.PopoverPosition;
+import com.vaadin.flow.component.popover.PopoverVariant;
+import com.vaadin.flow.dom.Element;
+import com.vaadin.flow.dom.ElementFactory;
+import com.vaadin.flow.server.VaadinSession;
 import java.util.ArrayList;
 import java.util.List;
 
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
-import org.pacos.base.window.manager.WindowManager;
-import org.pacos.core.config.session.UserSessionService;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
+import org.pacos.base.window.manager.WindowManager;
 import org.pacos.core.component.dock.dto.DockConfigurationDTO;
 import org.pacos.core.component.dock.proxy.DockServiceProxy;
+import org.pacos.core.config.session.UserSessionService;
+import org.pacos.core.system.theme.PacosPopoverVariant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import com.vaadin.flow.component.ClickNotifier;
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.HtmlContainer;
-import com.vaadin.flow.component.Tag;
-import com.vaadin.flow.component.Text;
-import com.vaadin.flow.component.dnd.DragSource;
-import com.vaadin.flow.component.html.Image;
-import com.vaadin.flow.component.popover.Popover;
-import com.vaadin.flow.component.popover.PopoverPosition;
-import com.vaadin.flow.component.popover.PopoverVariant;
-import com.vaadin.flow.server.VaadinSession;
-import com.vaadin.flow.dom.Element;
-import com.vaadin.flow.dom.ElementFactory;
 
 @Tag("li")
 public class OsDockElement extends HtmlContainer implements ClickNotifier<OsDockElement>, DragSource<OsDockElement> {
@@ -72,7 +72,7 @@ public class OsDockElement extends HtmlContainer implements ClickNotifier<OsDock
     private void createPopover(WindowConfig config) {
         Popover namePopover = new Popover();
         namePopover.addThemeVariants(PopoverVariant.ARROW);
-        namePopover.addThemeName("dock");
+        namePopover.addThemeName(PacosPopoverVariant.DOCK.getVariantName());
         namePopover.setPosition(PopoverPosition.END_TOP);
         namePopover.setOpenOnHover(true);
         namePopover.setHideDelay(10);

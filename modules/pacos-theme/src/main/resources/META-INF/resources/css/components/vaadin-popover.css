@@ -1,0 +1,19 @@
+vaadin-popover[theme~="dock"] {
+    /*--pacos-dock-popover-background: rgb(0 0 0 / 75%);*/
+    /*--pacos-dock-popover-color: #fff;*/
+
+    /*--vaadin-popover-background: var(--pacos-dock-popover-background);*/
+    /*--vaadin-popover-text-color: var(--pacos-dock-popover-color);*/
+    /*--vaadin-popover-padding: 4px 8px;*/
+    /*--vaadin-popover-border-radius: 3px 3px 3px 0;*/
+    /*--vaadin-popover-arrow-inset: 14px;*/
+    color-scheme: dark;
+   --vaadin-text-color: white;
+
+}
+
+/*vaadin-popover[theme~="dock"]::part(content) {*/
+/*    font-size: 10px;*/
+/*    font-weight: bold;*/
+/*    white-space: nowrap;*/
+/*}*/

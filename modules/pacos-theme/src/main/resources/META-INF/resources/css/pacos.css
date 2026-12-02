@@ -1,0 +1,19 @@
+@import url('dock.css');
+@import url('components/vaadin-popover.css');
+/*@import url('./topmenu.css');*/
+
+html{
+    --vaadin-popover-border-radius: var(--vaadin-radius-s);
+    --pacos-green-line-color: #1ed760;
+    --pacos-dock-background: rgb(255 255 255 / 20%);
+    --pacos-dock-border-color: rgb(255 255 255 / 10%);
+    --pacos-dock-shadow-color: rgb(0 0 0 / 30%);
+    --pacos-dock-indicator-color: #fff;
+    color-scheme: light;
+}
+/*@import url('./common.css');*/
+/*@import url('./spinner.css');*/
+/*@import url('./codemirror.css');*/
+
+/*@import url('./user-panel.css');*/
+/*@import url('./variable.css');*/

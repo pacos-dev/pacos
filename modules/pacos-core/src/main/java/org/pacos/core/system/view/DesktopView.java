@@ -1,5 +1,34 @@
 package org.pacos.core.system.view;
 
+import com.vaadin.flow.component.DetachEvent;
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.dependency.StyleSheet;
+import com.vaadin.flow.component.dependency.Uses;
+import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.menubar.MenuBar;
+import com.vaadin.flow.component.notification.Notification;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.Scroller;
+import com.vaadin.flow.component.progressbar.ProgressBar;
+import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
+import com.vaadin.flow.component.select.Select;
+import com.vaadin.flow.component.splitlayout.SplitLayout;
+import com.vaadin.flow.component.tabs.TabSheet;
+import com.vaadin.flow.component.textfield.IntegerField;
+import com.vaadin.flow.component.textfield.NumberField;
+import com.vaadin.flow.component.textfield.TextArea;
+import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.component.treegrid.TreeGrid;
+import com.vaadin.flow.router.BeforeEnterEvent;
+import com.vaadin.flow.router.BeforeEnterObserver;
+import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.PreserveOnRefresh;
+import com.vaadin.flow.router.Route;
+import com.vaadin.flow.theme.aura.Aura;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
@@ -40,36 +69,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.vaadin.addons.variablefield.field.VariableTextField;
 import org.vaadin.addons.variablefield.modal.VariableModal;
 
-import com.vaadin.flow.component.DetachEvent;
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.checkbox.Checkbox;
-import com.vaadin.flow.component.combobox.ComboBox;
-import com.vaadin.flow.component.dependency.StyleSheet;
-import com.vaadin.flow.component.dependency.Uses;
-import com.vaadin.flow.component.grid.Grid;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.menubar.MenuBar;
-import com.vaadin.flow.component.notification.Notification;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
-import com.vaadin.flow.component.orderedlayout.Scroller;
-import com.vaadin.flow.component.progressbar.ProgressBar;
-import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
-import com.vaadin.flow.component.select.Select;
-import com.vaadin.flow.component.splitlayout.SplitLayout;
-import com.vaadin.flow.component.tabs.TabSheet;
-import com.vaadin.flow.component.textfield.IntegerField;
-import com.vaadin.flow.component.textfield.NumberField;
-import com.vaadin.flow.component.textfield.TextArea;
-import com.vaadin.flow.component.textfield.TextField;
-import com.vaadin.flow.component.treegrid.TreeGrid;
-import com.vaadin.flow.router.BeforeEnterEvent;
-import com.vaadin.flow.router.BeforeEnterObserver;
-import com.vaadin.flow.router.PageTitle;
-import com.vaadin.flow.router.PreserveOnRefresh;
-import com.vaadin.flow.router.Route;
-import com.vaadin.flow.theme.lumo.Lumo;
-
 @PageTitle("Pac OS")
 @Route(value = "desktop")
 @PreserveOnRefresh
@@ -94,8 +93,10 @@ import com.vaadin.flow.theme.lumo.Lumo;
 @Uses(NativeCodeMirror.class)
 @Uses(RadioButtonGroup.class)
 
-@StyleSheet(Lumo.STYLESHEET)
-@StyleSheet("css/styles.css")
+@StyleSheet(Aura.STYLESHEET)
+//@StyleSheet("css/styles.css")
+//@StyleSheet("css/index.css")
+@StyleSheet("css/pacos.css")
 public class DesktopView extends Div implements BeforeEnterObserver {
 
     private static final Logger LOG = LoggerFactory.getLogger(DesktopView.class);
@@ -193,7 +194,6 @@ public class DesktopView extends Div implements BeforeEnterObserver {
     }
 
     private static void importEagerResources() {
-        UI.getCurrent().getPage().addStyleSheet("/css/index.css");
         UI.getCurrent().getPage().addJavaScript("/js/system.js");
         UI.getCurrent().getPage().addJavaScript("/js/clock/clock.js");
         UI.getCurrent().getPage().addJavaScript("/js/drag/dragscript.js");
