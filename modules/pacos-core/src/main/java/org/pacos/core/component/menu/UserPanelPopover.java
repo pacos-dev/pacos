@@ -3,8 +3,7 @@ package org.pacos.core.component.menu;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.icon.Icon;
-import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.icon.SvgIcon;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.popover.Popover;
 import com.vaadin.flow.component.popover.PopoverPosition;
@@ -18,6 +17,7 @@ import org.pacos.core.system.proxy.AppProxy;
 import org.pacos.core.system.theme.ThemeManager;
 import org.pacos.core.system.theme.UITheme;
 import org.pacos.core.system.window.OnboardingWindow;
+import org.pacos.theme.PacosSvgIcon;
 
 /**
  * Provides a compact entry point for user settings, appearance and help actions.
@@ -28,7 +28,7 @@ public class UserPanelPopover extends Popover {
     private Span appearanceDescription;
 
     public UserPanelPopover(AppProxy appProxy, UISystem uiSystem) {
-        this.appearanceAction = createAction("Appearance", "Switch between Light and Dark mode", VaadinIcon.PALETTE, this::toggleAppearance);
+        this.appearanceAction = createAction("Appearance", "Switch between Light and Dark mode", PacosSvgIcon.APPEARANCE, this::toggleAppearance);
 
         setWidth("300px");
         setThemeVariants(PopoverVariant.ARROW);
@@ -44,7 +44,7 @@ public class UserPanelPopover extends Popover {
         content.addClassName("user-panel-content");
         content.getStyle().set(Style.USER_SELECT.value(), "none");
 
-        content.add(createAction("Change password", "Update your account password", VaadinIcon.KEY, () -> {
+        content.add(createAction("Change password", "Update your account password", PacosSvgIcon.KEY, () -> {
             setOpened(false);
             OpenUserSettingsEvent.fireEvent(uiSystem, appProxy.getRegistryProxy());
         }));
@@ -57,13 +57,13 @@ public class UserPanelPopover extends Popover {
         divider.getElement().setAttribute("role", "separator");
         content.add(divider);
 
-        content.add(createAction("Documentation", VaadinIcon.BOOK, () -> {
+        content.add(createAction("Documentation", PacosSvgIcon.DOCUMENTATION, () -> {
             setOpened(false);
             UI.getCurrent().getPage().open("https://pacos.dev/docs/user", "_blank");
         }));
 
         if (OnboardingWindow.isEligibleUser(UserSession.getCurrent())) {
-            content.add(createAction("Getting Started", VaadinIcon.INFO_CIRCLE, () -> {
+            content.add(createAction("Getting Started", PacosSvgIcon.GETTING_STARTED, () -> {
                 setOpened(false);
                 OnboardingWindow.openManuallyForEligibleUser();
             }));
@@ -72,11 +72,11 @@ public class UserPanelPopover extends Popover {
         add(content);
     }
 
-    private Div createAction(String title, VaadinIcon icon, Runnable action) {
+    private Div createAction(String title, PacosSvgIcon icon, Runnable action) {
         Div item = new Div();
         item.setWidthFull();
         item.addClassName("user-panel-action");
-        Icon actionIcon = icon.create();
+        SvgIcon actionIcon = icon.create();
         Span titleText = new Span(title);
         titleText.addClassName("user-panel-title");
         item.add(actionIcon, titleText);
@@ -87,11 +87,11 @@ public class UserPanelPopover extends Popover {
         return item;
     }
 
-    private Div createAction(String title, String description, VaadinIcon icon, Runnable action) {
+    private Div createAction(String title, String description, PacosSvgIcon icon, Runnable action) {
         Div item = new Div();
         item.setWidthFull();
         item.addClassName("user-panel-action");
-        Icon actionIcon = icon.create();
+        SvgIcon actionIcon = icon.create();
         Span titleText = new Span(title);
         titleText.addClassName("user-panel-title");
         Span descriptionText = new Span(description);

@@ -5,7 +5,11 @@ import com.vaadin.flow.component.icon.SvgIcon;
 /** SVG icons provided by the PacOS theme. */
 public enum PacosSvgIcon {
 
-    VARIABLE("variable.svg");
+    VARIABLE("variable.svg"),
+    KEY("key-round.svg"),
+    APPEARANCE("sun-moon.svg"),
+    DOCUMENTATION("book-open.svg"),
+    GETTING_STARTED("rocket.svg");
 
     private final String fileName;
 
