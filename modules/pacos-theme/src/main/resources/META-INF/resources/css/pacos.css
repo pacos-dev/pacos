@@ -1,4 +1,5 @@
 @import url('fonts.css');
+@import url('colors.css');
 @import url('element/dock.css');
 @import url('variable.css');
 @import url('topmenu.css');
@@ -67,8 +68,8 @@ html{
 /***   User menu popover ***/
 /*** User menu popover ***/
 .user-panel-content {
-    --user-panel-text-color: light-dark(#202733, #dfe1e5);
-    --user-panel-secondary-color: light-dark(#69778b, #aab5c4);
+    --user-panel-text-color: var(--pacos-color-text);
+    --user-panel-secondary-color: var(--pacos-color-secondary);
 
     user-select: none;
     box-sizing: border-box;

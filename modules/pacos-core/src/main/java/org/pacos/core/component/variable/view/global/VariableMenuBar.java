@@ -2,7 +2,7 @@ package org.pacos.core.component.variable.view.global;
 
 import com.vaadin.flow.component.contextmenu.MenuItem;
 import org.pacos.theme.PacosSvgIcon;
-import org.pacos.base.component.Color;
+import org.pacos.theme.PacosColor;
 import org.pacos.base.session.UserSession;
 import org.pacos.common.view.menu.ModuleMenuBar;
 import org.pacos.core.component.variable.VariablePermissions;
@@ -16,10 +16,10 @@ public class VariableMenuBar extends ModuleMenuBar {
         super();
 
         MenuItem addItem = addMenuItem(MenuElementsEnum.ADD,
-                PacosSvgIcon.PLUS.create(Color.GREEN.getColor()),
+                PacosSvgIcon.PLUS.create(PacosColor.SUCCESS),
                 e -> AddNewGlobalVariableEvent.fireEvent(system));
 
-        MenuItem removeItem = addMenuItem(MenuElementsEnum.REMOVE, PacosSvgIcon.TRASH.create(Color.RED.getColor()),
+        MenuItem removeItem = addMenuItem(MenuElementsEnum.REMOVE, PacosSvgIcon.TRASH.create(PacosColor.ERROR),
                 e -> RemoveGlobalVariableEvent.fireEvent(system));
 
         if (!UserSession.getCurrent().hasPermission(VariablePermissions.EDIT_GLOBAL_VARIABLE)) {

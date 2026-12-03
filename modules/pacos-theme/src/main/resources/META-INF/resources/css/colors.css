@@ -1,0 +1,10 @@
+html {
+    --pacos-color-error: light-dark(#c62828, #ff7373);
+    --pacos-color-success: light-dark(#237a3b, #6bd88a);
+    --pacos-color-text: light-dark(#202733, #dfe1e5);
+    --pacos-color-secondary: light-dark(#69778b, #aab5c4);
+    --pacos-color-info: light-dark(#0876a5, #70c9f2);
+    --pacos-color-warning: light-dark(#956000, #f2c15c);
+    --pacos-color-orange: light-dark(#a94e00, #ffad66);
+    --pacos-color-header: light-dark(#202733, #dfe1e5);
+}

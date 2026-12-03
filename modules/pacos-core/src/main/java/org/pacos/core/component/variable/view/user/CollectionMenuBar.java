@@ -1,6 +1,6 @@
 package org.pacos.core.component.variable.view.user;
 
-import org.pacos.base.component.Color;
+import org.pacos.theme.PacosColor;
 import org.pacos.theme.PacosSvgIcon;
 import org.pacos.common.view.menu.ModuleMenuBar;
 import org.pacos.core.component.variable.event.user.AddNewCollectionEvent;
@@ -16,19 +16,19 @@ public class CollectionMenuBar extends ModuleMenuBar {
         super();
 
         addMenuItem(() -> "Add new collection",
-                PacosSvgIcon.PLUS.create(Color.GREEN.getColor()),
+                PacosSvgIcon.PLUS.create(PacosColor.SUCCESS),
                 e -> AddNewCollectionEvent.fireEvent(system));
 
         addMenuItem(() -> "Clone collection",
-                PacosSvgIcon.COPY.create(Color.BLACK_LITGHT.getColor()),
+                PacosSvgIcon.COPY.create(PacosColor.TEXT),
                 e -> CloneCollectionEvent.fireEvent(system));
 
 
         addMenuItem(() -> "Remove collection [del]",
-                PacosSvgIcon.TRASH.create(Color.RED.getColor()),
+                PacosSvgIcon.TRASH.create(PacosColor.ERROR),
                 e -> RemoveCollectionEvent.fireEvent(system));
         addMenuItem(() -> "About variables",
-                PacosSvgIcon.HELP.create(Color.YELLOW.getColor()),
+                PacosSvgIcon.HELP.create(PacosColor.WARNING),
                 e -> ShowVariableHelpWindowEvent.fireEvent(system));
     }
 }

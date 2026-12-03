@@ -62,4 +62,14 @@ public enum PacosSvgIcon {
         icon.setTooltipText(tooltip);
         return icon;
     }
+
+    /** Creates an icon using a theme-aware color. */
+    public SvgIcon create(PacosColor color) {
+        return create(color.getColor());
+    }
+
+    /** Creates a theme-aware colored icon with a tooltip. */
+    public SvgIcon create(PacosColor color, String tooltip) {
+        return create(color.getColor(), tooltip);
+    }
 }

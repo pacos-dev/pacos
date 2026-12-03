@@ -15,7 +15,7 @@ import com.vaadin.flow.component.popover.PopoverVariant;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 import java.nio.file.Path;
 
-import org.pacos.base.component.Color;
+import org.pacos.theme.PacosColor;
 import org.pacos.base.component.Spinner;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.file.FileInfo;
@@ -93,11 +93,11 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
 
     protected static Component getStatusIcon(PluginStatusEnum state) {
         return switch (state) {
-            case ON -> PacosSvgIcon.PLAY_CIRCLE.create(Color.GREEN.getColor(), "Plugin is running");
-            case OFF -> PacosSvgIcon.STOP.create(Color.RED.getColor(), "Plugin is disabled");
+            case ON -> PacosSvgIcon.PLAY_CIRCLE.create(PacosColor.SUCCESS, "Plugin is running");
+            case OFF -> PacosSvgIcon.STOP.create(PacosColor.ERROR, "Plugin is disabled");
             case ERROR ->
-                    PacosSvgIcon.ERROR.create(Color.RED.getColor(), "An error occurred while starting the plugin");
-            case FILE_MISSING -> PacosSvgIcon.WARNING.create(Color.RED.getColor(), "Plugin file missing");
+                    PacosSvgIcon.ERROR.create(PacosColor.ERROR, "An error occurred while starting the plugin");
+            case FILE_MISSING -> PacosSvgIcon.WARNING.create(PacosColor.ERROR, "Plugin file missing");
             default -> new Spinner();
         };
     }
