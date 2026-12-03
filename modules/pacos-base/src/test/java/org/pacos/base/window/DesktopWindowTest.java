@@ -296,19 +296,22 @@ class DesktopWindowTest {
     void whenInitializeWindowHeaderThenControlsArePlacedOnCorrectSides() {
         WindowHeader header = window.getWindowHeader();
         assertSame(header.getLeft(), header.getCloseBtn().getParent().orElseThrow());
-        assertSame(header.getRight(), header.getExpandBtn().getParent().orElseThrow());
-        assertSame(header.getRight(), header.getMinimizeBtn().getParent().orElseThrow());
+        assertSame(header.getLeft(), header.getExpandBtn().getParent().orElseThrow());
+        assertSame(header.getLeft(), header.getMinimizeBtn().getParent().orElseThrow());
         assertSame(header.getCenter(), header.getTitleLabel().getParent().orElseThrow());
+        assertSame(header.getCloseBtn(), header.getLeft().getComponentAt(0));
+        assertSame(header.getMinimizeBtn(), header.getLeft().getComponentAt(1));
+        assertSame(header.getExpandBtn(), header.getLeft().getComponentAt(2));
     }
 
     @Test
     void whenToggleExpandedWindowThenChangeControlIcon() {
         WindowHeader header = window.getWindowHeader();
-        assertEquals("icons/maximize.svg", ((SvgIcon) header.getExpandBtn().getIcon()).getSrc());
+        assertEquals("icons/window-maximize.svg", ((SvgIcon) header.getExpandBtn().getIcon()).getSrc());
         header.onHeaderDblClick();
-        assertEquals("icons/minimize.svg", ((SvgIcon) header.getExpandBtn().getIcon()).getSrc());
+        assertEquals("icons/window-restore.svg", ((SvgIcon) header.getExpandBtn().getIcon()).getSrc());
         header.onHeaderDblClick();
-        assertEquals("icons/maximize.svg", ((SvgIcon) header.getExpandBtn().getIcon()).getSrc());
+        assertEquals("icons/window-maximize.svg", ((SvgIcon) header.getExpandBtn().getIcon()).getSrc());
     }
 
     static class WindowConfigTest implements WindowConfig {

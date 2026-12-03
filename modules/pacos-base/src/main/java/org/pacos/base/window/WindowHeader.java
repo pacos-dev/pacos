@@ -73,7 +73,7 @@ public class WindowHeader extends Div {
         expandEvent(expandBtn);
     }
     private Button buildExpandButton() {
-        Button btn = new Button(PacosSvgIcon.MAXIMIZE.create());
+        Button btn = new Button(PacosSvgIcon.WINDOW_MAXIMIZE.create());
         btn.addClickListener(e -> expandEvent(btn));
         btn.setClassName("header-btn btn-expand");
         btn.getElement().setAttribute("aria-label", "Maximize window");
@@ -83,10 +83,10 @@ public class WindowHeader extends Div {
     private void expandEvent(Button btn) {
         expandOrRestore();
         if (desktopWindow.getExpandInfo().isExpanded()) {
-            btn.setIcon(PacosSvgIcon.MINIMIZE.create());
+            btn.setIcon(PacosSvgIcon.WINDOW_RESTORE.create());
             btn.getElement().setAttribute("aria-label", "Restore window");
         } else {
-            btn.setIcon(PacosSvgIcon.MAXIMIZE.create());
+            btn.setIcon(PacosSvgIcon.WINDOW_MAXIMIZE.create());
             btn.getElement().setAttribute("aria-label", "Maximize window");
         }
     }

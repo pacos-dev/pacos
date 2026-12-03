@@ -36,7 +36,9 @@ public enum PacosSvgIcon {
     MAXIMIZE("maximize.svg"),
     MINIMIZE("minimize.svg"),
     MINUS("minus.svg"),
-    CLOSE("x.svg");
+    CLOSE("x.svg"),
+    WINDOW_MAXIMIZE("window-maximize.svg"),
+    WINDOW_RESTORE("window-restore.svg");
 
     private final String fileName;
 
