@@ -9,30 +9,33 @@ vaadin-tabsheet {
 
 vaadin-tabsheet::part(tabs-container) {
     min-height: 36px;
-    padding: 3px 4px;
+    padding: 4px 4px 0;
     background: light-dark(#f5f6f7, #242629);
-    border-bottom: 1px solid var(--pacos-border-color);
+    border-bottom: 0;
 }
 
 vaadin-tabsheet > vaadin-tabs[slot="tabs"] {
     min-width: 0;
-    align-self: center;
+    align-self: end;
 }
 
 vaadin-tabsheet > :is([slot="prefix"], [slot="suffix"]) {
     flex-shrink: 0;
+    align-self: center;
+    margin-bottom: 4px;
 }
 
 vaadin-tabsheet > vaadin-button:is([slot="prefix"], [slot="suffix"]) {
     height: 28px;
     min-height: 28px;
     padding: 0 10px;
-    margin: 0;
+    margin: 0 0 4px;
     font-size: 12px;
     white-space: nowrap;
 }
 
 vaadin-tabsheet::part(content) {
+    background: var(--pacos-background);
     min-height: 0;
     min-width: 0;
 }

@@ -91,3 +91,41 @@ vaadin-tab vaadin-button[theme~="tab-close"]:not([disabled]):hover {
     background: light-dark(#d5d9de, #45484e);
     color: var(--pacos-color-text);
 }
+
+vaadin-tabs:not([orientation="vertical"]) {
+    --pacos-tab-inactive-background: light-dark(#e2e5e9, #303236);
+    --pacos-tab-indicator: light-dark(#4875dc, #548af7);
+    --vaadin-tabs-gap: 2px;
+}
+
+vaadin-tabs:not([orientation="vertical"])::part(tabs) {
+    align-items: end;
+}
+
+vaadin-tabs:not([orientation="vertical"]) > vaadin-tab {
+    --vaadin-tab-border-radius: 0px;
+    border-radius: var(--vaadin-radius-m) var(--vaadin-radius-m) 0 0;
+    background: var(--pacos-tab-inactive-background);
+    border: 1px solid transparent;
+    border-bottom: 0;
+    color: var(--pacos-color-secondary);
+    cursor: pointer;
+}
+
+vaadin-tabs:not([orientation="vertical"]) > vaadin-tab:not([selected], [disabled]):hover {
+    background: light-dark(#dce0e5, #393b40);
+    color: var(--pacos-color-text);
+}
+
+vaadin-tabs:not([orientation="vertical"]) > vaadin-tab[selected] {
+    background: var(--pacos-background);
+    border-color: var(--pacos-border-color);
+    border-top-color: var(--pacos-tab-indicator);
+    box-shadow: inset 0 1px 0 var(--pacos-tab-indicator);
+    color: var(--pacos-tab-selected-text);
+}
+
+vaadin-tabs:not([orientation="vertical"]) > vaadin-tab[disabled] {
+    cursor: default;
+    color: var(--pacos-color-disabled);
+}
