@@ -1,6 +1,7 @@
 package org.pacos.core.component.settings.view.tab;
 
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Hr;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import java.util.Optional;
@@ -75,9 +76,8 @@ public class SystemUpdateTabLayout extends SettingPageLayout {
 
         ButtonUtils checkUpdateBtn = new ButtonUtils(CHECK_UPDATES)
                 .floatRight()
+                .withVariants(ButtonVariant.PRIMARY)
                 .withClickListener(e -> checkUpdateBtnClickEvent());
-
-
 
         add(new InfoBox(INFO));
         add(autoUpdateEnabled);

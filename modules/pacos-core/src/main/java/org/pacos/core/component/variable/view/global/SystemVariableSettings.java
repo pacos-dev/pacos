@@ -20,6 +20,7 @@ public class SystemVariableSettings extends SettingPageLayout {
 
     public SystemVariableSettings(SystemVariableProxy globalVariableProxy) {
         setSizeFull();
+
         GlobalVariableSystem system = new GlobalVariableSystem(globalVariableProxy);
 
         SystemVariableGrid variableGrid = new SystemVariableGrid(system);
@@ -27,9 +28,31 @@ public class SystemVariableSettings extends SettingPageLayout {
         this.tabSheet = new SystemVariableTabSheet(system);
 
         InfoBox infoBox = new InfoBox(INFO);
-        add(infoBox, VerticalLayoutUtils.defaults(menu, new SplitterUtils(variableGrid,
-                tabSheet,
-                30).orientation(SplitLayout.Orientation.HORIZONTAL)));
+
+        SplitterUtils splitter = new SplitterUtils(variableGrid, tabSheet, 30)
+                .orientation(SplitLayout.Orientation.HORIZONTAL);
+
+        splitter.setWidthFull();
+        splitter.getStyle().set("min-height", "0");
+
+        variableGrid.setSizeFull();
+        tabSheet.setSizeFull();
+
+        VerticalLayoutUtils layout = VerticalLayoutUtils.defaults(menu, splitter);
+        layout.setWidthFull();
+        layout.getStyle()
+                .set("min-height", "0")
+                .set("overflow", "hidden");
+
+        layout.setFlexGrow(1, splitter);
+        layout.setFlexShrink(0, menu);
+
+        add(infoBox, layout);
+
+        setFlexGrow(1, layout);
+        setFlexShrink(0, infoBox);
+
+        getStyle().set("min-height", "0");
     }
 
     public static String getSearchIndex() {

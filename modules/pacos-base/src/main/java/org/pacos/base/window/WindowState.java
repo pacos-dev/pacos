@@ -25,7 +25,7 @@ public class WindowState {
     protected boolean warning = false;
     protected OnConfirmEvent confirmEvent;
     protected int width = 400;
-    protected int height = 190;
+    protected int height = 240;
 
     protected final List<Component> footerComponent = new ArrayList<>();
     private String confirmationBtnLabel = "Ok";

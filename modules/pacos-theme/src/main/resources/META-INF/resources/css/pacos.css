@@ -22,6 +22,7 @@
 html{
     color-scheme: light;
     font-size: 14px;
+
     --vaadin-popover-border-radius: var(--vaadin-radius-s);
     --pacos-green-line-color: #1ed760;
     --pacos-dock-background: rgb(255 255 255 / 20%);
