@@ -10,7 +10,6 @@ import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.DivUtils;
-import org.pacos.base.utils.component.SpanUtils;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.DialogJS;
 import org.pacos.common.view.grid.decorator.BlurAndFocusDecorator;
@@ -28,6 +27,9 @@ import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.dialog.DialogVariant;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.Scroller;
 import com.vaadin.flow.component.select.Select;
@@ -57,13 +59,10 @@ public class VariablePlugin extends Dialog {
         setTop("15px");
         addThemeVariants(DialogVariant.LUMO_NO_PADDING);
 
-        SpanUtils link = buildLink();
-        SpanUtils link2 = buildLink();
-
-        var globalGridNoContent = new NoContent("You don't have configured global variables", " Let's change that!")
-                .add(link).paddingTop(20);
-        var variableGridNoContent = new NoContent("You don't have configured scope variables", " Let's change that!")
-                .add(link2).paddingTop(20);
+        var globalGridNoContent = createEmptyState("No global variables",
+                "Configure global variables to share values across applications.", "Manage global variables");
+        var variableGridNoContent = createEmptyState("No collection variables",
+                "Create variables in a collection to reuse values across your workspace.", "Manage collections");
 
         this.variableGrid = new PluginVariableGrid(userVariableProxy, userVariableCollectionProxy);
         this.variableGrid.setHeight(200, Unit.PIXELS);
@@ -174,14 +173,18 @@ public class VariablePlugin extends Dialog {
         }
     }
 
-    private SpanUtils buildLink() {
-        SpanUtils openVariableBtn = new SpanUtils("[Click here!]").withStyle("color", "var(--app-link)")
-                .withStyle("font-style", "italic");
-        openVariableBtn.addClickListener(e -> {
+    private NoContent createEmptyState(String title, String description, String actionLabel) {
+        Image illustration = new Image("/img/icon/variable-empty-state.png", "");
+        illustration.setWidth("80px");
+        illustration.setHeight("80px");
+
+        Button action = new Button(actionLabel, e -> {
             UISystem.getCurrent().getWindowManager().showWindow(VariableConfig.class);
             close();
         });
-        return openVariableBtn;
+        action.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+
+        return new NoContent(illustration, title, description).add(action);
     }
 
     private void refreshCollectionList(Select<UserVariableCollectionDTO> collectionDTOSelect, Integer variableCollectionId) {
