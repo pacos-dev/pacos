@@ -1,3 +1,10 @@
+vaadin-dialog::part(backdrop) {
+    background: light-dark(
+        rgb(0 0 0 / 20%),
+        rgb(0 0 0 / 30%)
+    );
+    backdrop-filter: none;
+}
 vaadin-dialog::part(overlay) {
     --aura-surface-color-solid: light-dark(#ffffff, #2b2d30);
     --aura-surface-opacity: 1;
