@@ -9,6 +9,7 @@ import org.pacos.base.component.Theme;
 import org.pacos.base.mock.VaadinMock;
 import org.pacos.base.window.config.impl.ModalWindowConfig;
 
+import com.vaadin.flow.component.icon.SvgIcon;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 
 class ModalWindowTest {
@@ -38,5 +39,16 @@ class ModalWindowTest {
         ModalWindow modalWindow = new ModalWindow(windowConfig);
         //then
         assertTrue(modalWindow.getThemeName().contains(Theme.BLACK_WINDOW.getName()));
+    }
+
+    @Test
+    void whenCreateWarningWindowThenSvgIconIsDisplayed() {
+        ModalWindowConfig windowConfig = new ModalWindowConfig();
+        windowConfig.setWarning(true);
+        ModalWindow modalWindow = new ModalWindow(windowConfig);
+
+        assertTrue(modalWindow.getContent().getChildren()
+                .flatMap(component -> component.getChildren())
+                .anyMatch(SvgIcon.class::isInstance));
     }
 }
