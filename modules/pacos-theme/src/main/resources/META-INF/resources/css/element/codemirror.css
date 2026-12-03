@@ -1,0 +1,85 @@
+.cm-editor {
+    --pacos-editor-background: var(--pacos-background);
+    --pacos-editor-gutter: light-dark(#f5f5f5, #26282b);
+    --pacos-editor-active-line: light-dark(#f0f3f6, #323438);
+    --pacos-editor-active-gutter: light-dark(#e4e8ed, #393b40);
+    --pacos-editor-line-number: light-dark(#9298a0, #737780);
+    --pacos-editor-selection: light-dark(#d4e2fa, #344b70);
+    --pacos-editor-caret: light-dark(#30343b, #bcbec4);
+    --pacos-editor-tooltip: light-dark(#ffffff, #36383c);
+
+    background-color: var(--pacos-editor-background);
+    color: var(--pacos-color-text);
+    font-family: var(--pacos-font-family-mono);
+}
+
+.cm-editor .cm-scroller {
+    font-family: var(--pacos-font-family-mono);
+}
+
+.cm-editor .cm-gutters {
+    background-color: var(--pacos-editor-gutter);
+    color: var(--pacos-editor-line-number);
+    border-right: 1px solid var(--pacos-border-color);
+}
+
+.cm-editor .cm-content {
+    caret-color: var(--pacos-editor-caret);
+    background-color: transparent;
+}
+
+.cm-editor .cm-activeLineGutter {
+    background-color: var(--pacos-editor-active-gutter);
+    color: var(--pacos-color-text);
+}
+
+.cm-editor .cm-activeLine {
+    background-color: var(--pacos-editor-active-line);
+}
+
+.cm-editor .cm-cursor,
+.cm-editor .cm-dropCursor {
+    border-left: 1.2px solid var(--pacos-editor-caret);
+}
+
+.cm-editor .cm-tooltip {
+    border: 1px solid var(--pacos-border-color);
+    border-radius: var(--vaadin-radius-m);
+    background-color: var(--pacos-editor-tooltip);
+    color: var(--pacos-color-text);
+}
+
+.cm-editor .cm-selectionBackground,
+.cm-editor.cm-focused .cm-selectionBackground {
+    background-color: var(--pacos-editor-selection);
+}
+
+.cm-editor .cm-content ::selection {
+    background-color: var(--pacos-editor-selection);
+}
+
+.cm-editor.cm-focused {
+    outline: none;
+}
+
+/* Syntax highlighting */
+
+.cm-editor .ͼa {
+    color: light-dark(#8c368c, #cf8e6d);
+}
+
+.cm-editor .ͼb {
+    color: light-dark(#795e26, #c77dbb);
+}
+
+.cm-editor .ͼc {
+    color: light-dark(#1750a8, #56a8f5);
+}
+
+.cm-editor .ͼd {
+    color: light-dark(#287b38, #6aab73);
+}
+
+.cm-editor .ͼe {
+    color: light-dark(#267f99, #2aacb8);
+}

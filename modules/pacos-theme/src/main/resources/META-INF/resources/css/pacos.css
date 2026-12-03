@@ -1,13 +1,14 @@
 @import url('fonts.css');
 @import url('element/dock.css');
 @import url('variable.css');
-@import url('topmenu.css');
+@import url('element/topmenu.css');
 @import url('window.css');
 @import url('element/onboarding.css');
 @import url('element/alert.css');
 @import url('element/token-form.css');
 @import url('element/spinner.css');
 @import url('element/no-content.css');
+@import url('element/codemirror.css');
 
 @import url('components/vaadin-icon.css');
 @import url('components/vaadin-popover.css');
