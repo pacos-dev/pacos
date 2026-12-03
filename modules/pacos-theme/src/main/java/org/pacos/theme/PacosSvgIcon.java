@@ -32,7 +32,11 @@ public enum PacosSvgIcon {
     EDIT("pencil.svg"),
     LOCK("lock.svg"),
     SUN("sun.svg"),
-    MOON("moon.svg");
+    MOON("moon.svg"),
+    MAXIMIZE("maximize.svg"),
+    MINIMIZE("minimize.svg"),
+    MINUS("minus.svg"),
+    CLOSE("x.svg");
 
     private final String fileName;
 

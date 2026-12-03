@@ -49,3 +49,81 @@ vaadin-dialog.app-window[theme~='black']::part(overlay) {
 /*    text-shadow: var(--lumo-base-color) 1px 1px 1px;*/
 /*    top: 6px;*/
 /*}*/
+
+vaadin-dialog.app-window[theme~="app-dialog"]::part(header-content) {
+    width: 100%;
+    flex: 1;
+    min-width: 0;
+}
+
+.pacos-window-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    gap: 8px;
+}
+
+.pacos-window-header > .header-left,
+.pacos-window-header > .header-center,
+.pacos-window-header > .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.pacos-window-header > .header-right {
+    justify-content: flex-end;
+}
+
+.pacos-window-header > .header-center {
+    justify-content: center;
+}
+
+.pacos-window-header .header-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--pacos-color-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pacos-window-header vaadin-button.header-btn:is(.btn-close, .btn-expand, .btn-minimize) {
+    width: 12px;
+    height: 12px;
+    min-width: 12px;
+    min-height: 12px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 50%;
+    box-shadow: none;
+    color: #242424;
+    --vaadin-icon-size: 9px;
+    --vaadin-icon-visual-size: 9px;
+    --vaadin-icon-stroke-width: 2;
+}
+
+.pacos-window-header vaadin-button.btn-close {
+    background: var(--pacos-window-close-color, #ff5f57);
+}
+
+.pacos-window-header vaadin-button.btn-minimize {
+    background: var(--pacos-window-minimize-color, #febc2e);
+}
+
+.pacos-window-header vaadin-button.btn-expand {
+    background: var(--pacos-window-maximize-color, #28c840);
+}
+
+.pacos-window-header vaadin-button.header-btn:is(.btn-close, .btn-expand, .btn-minimize) vaadin-icon {
+    opacity: 0;
+    transition: opacity 100ms ease;
+}
+
+.pacos-window-header vaadin-button.header-btn:is(.btn-close, .btn-expand, .btn-minimize):is(:hover, :focus-visible, [focus-ring]) vaadin-icon {
+    opacity: 1;
+}

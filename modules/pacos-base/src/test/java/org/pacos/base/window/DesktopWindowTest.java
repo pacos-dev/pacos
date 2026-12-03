@@ -1,6 +1,7 @@
 package org.pacos.base.window;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.icon.SvgIcon;
 import com.vaadin.flow.component.ShortcutEventListener;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 
@@ -289,6 +290,25 @@ class DesktopWindowTest {
             //then
             mock.verify(()->DialogJS.cleanUpWindowOnFront(window));
         }
+    }
+
+    @Test
+    void whenInitializeWindowHeaderThenControlsArePlacedOnCorrectSides() {
+        WindowHeader header = window.getWindowHeader();
+        assertSame(header.getLeft(), header.getCloseBtn().getParent().orElseThrow());
+        assertSame(header.getRight(), header.getExpandBtn().getParent().orElseThrow());
+        assertSame(header.getRight(), header.getMinimizeBtn().getParent().orElseThrow());
+        assertSame(header.getCenter(), header.getTitleLabel().getParent().orElseThrow());
+    }
+
+    @Test
+    void whenToggleExpandedWindowThenChangeControlIcon() {
+        WindowHeader header = window.getWindowHeader();
+        assertEquals("icons/maximize.svg", ((SvgIcon) header.getExpandBtn().getIcon()).getSrc());
+        header.onHeaderDblClick();
+        assertEquals("icons/minimize.svg", ((SvgIcon) header.getExpandBtn().getIcon()).getSrc());
+        header.onHeaderDblClick();
+        assertEquals("icons/maximize.svg", ((SvgIcon) header.getExpandBtn().getIcon()).getSrc());
     }
 
     static class WindowConfigTest implements WindowConfig {

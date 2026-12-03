@@ -7,8 +7,7 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.icon.Icon;
-import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.icon.SvgIcon;
 
 public class WindowHeader extends Div {
 
@@ -30,9 +29,9 @@ public class WindowHeader extends Div {
 
 
         setClassName("header");
+        addClassName("pacos-window-header");
         this.titleLabel = new Span(title);
         titleLabel.setClassName("header-label");
-        getStyle().set("display", "contents");
         add(left, center, right);
         addToCenter(titleLabel);
         this.desktopWindow = desktopWindow;
@@ -73,16 +72,18 @@ public class WindowHeader extends Div {
         expandEvent(expandBtn);
     }
     private Button buildExpandButton() {
-        Button btn = new Button(icon(VaadinIcon.EXPAND));
+        Button btn = new Button(icon("maximize"));
         btn.addClickListener(e -> expandEvent(btn));
         btn.setClassName("header-btn btn-expand");
+        btn.getElement().setAttribute("aria-label", "Maximize window");
         return btn;
     }
 
     private void expandEvent(Button btn) {
         expandOrRestore();
         if (desktopWindow.getExpandInfo().isExpanded()) {
-            btn.setIcon(icon(VaadinIcon.COMPRESS));
+            btn.setIcon(icon("minimize"));
+            btn.getElement().setAttribute("aria-label", "Restore window");
         } else {
             btn.setIcon(icon(VaadinIcon.EXPAND));
         }
@@ -100,22 +101,22 @@ public class WindowHeader extends Div {
     }
 
     private Button buildMinimizeButton() {
-        var btn = new Button(icon(VaadinIcon.MINUS),
+        var btn = new Button(icon("minus"),
                 e -> uiSystem.getWindowManager().showOrHideAlreadyCreatedWindow(desktopWindow, false));
         btn.setClassName("header-btn btn-minimize");
+        btn.getElement().setAttribute("aria-label", "Minimize window");
         return btn;
     }
 
     private Button buildCloseButton() {
-        var btn = new Button(icon(VaadinIcon.CLOSE), e -> uiSystem.notify(ModuleEvent.MODULE_SHUTDOWN, desktopWindow));
+        var btn = new Button(icon("x"), e -> uiSystem.notify(ModuleEvent.MODULE_SHUTDOWN, desktopWindow));
         btn.setClassName("header-btn btn-close");
+        btn.getElement().setAttribute("aria-label", "Close window");
         return btn;
     }
 
-    private static Icon icon(VaadinIcon vi) {
-        var icon = new Icon(vi);
-        icon.setColor("var(--app-header)");
-        return icon;
+    private static SvgIcon icon(String name) {
+        return new SvgIcon("icons/" + name + ".svg");
     }
 
     public Div getLeft() {
