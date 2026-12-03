@@ -1,12 +1,12 @@
 package org.pacos.base.window;
 
-import org.pacos.base.event.ModuleEvent;
-import org.pacos.base.event.UISystem;
-
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
+
+import org.pacos.base.event.ModuleEvent;
+import org.pacos.base.event.UISystem;
 import org.pacos.theme.PacosSvgIcon;
 
 public class WindowHeader extends Div {
@@ -37,8 +37,9 @@ public class WindowHeader extends Div {
         this.desktopWindow = desktopWindow;
 
         addCloseButton(buildCloseButton());
-        addExpandButton(buildExpandButton());
         addMinimizeButton(buildMinimizeButton());
+        addExpandButton(buildExpandButton());
+
     }
 
     public void addToLeftSide(Component component) {
@@ -60,12 +61,12 @@ public class WindowHeader extends Div {
 
     public void addExpandButton(Button expandBtn) {
         this.expandBtn = expandBtn;
-        addToRightSide(expandBtn);
+        addToLeftSide(expandBtn);
     }
 
     public void addMinimizeButton(Button minimizeBtn) {
         this.minimizeBtn = minimizeBtn;
-        addToRightSide(minimizeBtn);
+        addToLeftSide(minimizeBtn);
     }
 
     public void onHeaderDblClick() {

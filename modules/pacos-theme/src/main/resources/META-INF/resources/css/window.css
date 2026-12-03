@@ -1,0 +1,28 @@
+/** allow move window by catching header */
+.pacos-window-header,
+.pacos-window-header > .header-left,
+.pacos-window-header > .header-center,
+.pacos-window-header > .header-right {
+    pointer-events: none;
+}
+
+.pacos-window-header vaadin-button {
+    pointer-events: auto;
+}
+.pacos-window-header vaadin-button.header-btn {
+    color: #fff;
+    --vaadin-icon-stroke-width: 2.5;
+}
+
+.pacos-window-header vaadin-button.header-btn vaadin-icon {
+    color: #fff;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 100ms ease;
+}
+
+.pacos-window-header .header-left:hover vaadin-button.header-btn vaadin-icon,
+.pacos-window-header vaadin-button.header-btn[focus-ring] vaadin-icon,
+.pacos-window-header vaadin-button.header-btn:focus-visible vaadin-icon {
+    opacity: 1;
+}

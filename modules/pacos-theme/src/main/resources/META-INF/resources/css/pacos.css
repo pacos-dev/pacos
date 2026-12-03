@@ -3,6 +3,7 @@
 @import url('element/dock.css');
 @import url('variable.css');
 @import url('topmenu.css');
+@import url('window.css');
 @import url('element/onboarding.css');
 
 @import url('components/vaadin-icon.css');
@@ -128,3 +129,4 @@ html{
     border-bottom: 1px solid var(--vaadin-border-color);
     margin: 3px 0;
 }
+

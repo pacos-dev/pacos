@@ -34,6 +34,7 @@ vaadin-dialog[theme~="app-dialog"]::part(header-content) {
     align-items: center;
     gap: 8px;
 }
+
 /*vaadin-dialog.app-window[theme~='expanded_window']::part(overlay) {*/
 /*    top: 12px;*/
 /*    left: 32px;*/
