@@ -3,7 +3,6 @@ package org.pacos.core.component.variable.view.global;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.pacos.base.component.NoContent;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.TabSheetUtils;
@@ -16,6 +15,8 @@ import org.pacos.core.component.variable.system.global.GlobalVariableSystem;
 
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.tabs.Tab;
 
 public class SystemVariableTabSheet extends Div {
@@ -23,12 +24,12 @@ public class SystemVariableTabSheet extends Div {
     private final Map<SystemVariableDTO, TabMonitoring> globalVariableDTOTabMap = new HashMap<>();
     private final transient GlobalVariableSystem system;
     private final TabSheetUtils tabSheet;
-    private final NoContent noContent;
+    private final Div noContent;
 
     public SystemVariableTabSheet(GlobalVariableSystem system) {
         this.system = system;
         tabSheet = new TabSheetUtils();
-        noContent = new NoContent();
+        noContent = createEmptyState();
         Button saveBtn = new ButtonUtils("Save", e -> save()).tabsheetBtn()
                 .withEnabledForPermission(VariablePermissions.EDIT_GLOBAL_VARIABLE);
         saveBtn.setTooltipText("Ctrl + S");
@@ -46,6 +47,22 @@ public class SystemVariableTabSheet extends Div {
         add(noContent);
         add(tabSheet);
         refreshState();
+    }
+
+    private Div createEmptyState() {
+        Image illustration = new Image("/img/icon/variable-empty-state.png", "");
+        illustration.setWidth("120px");
+        illustration.setHeight("120px");
+
+        Span title = new Span("No variable selected");
+        title.addClassName("variable-empty-state-title");
+
+        Span description = new Span("Select a variable from the list to open its editor, or create a new one.");
+        description.addClassName("variable-empty-state-description");
+
+        Div emptyState = new Div(illustration, title, description);
+        emptyState.addClassName("variable-empty-state");
+        return emptyState;
     }
 
     private void openTab(SystemVariableDTO e) {
