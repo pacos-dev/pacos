@@ -9,7 +9,31 @@ vaadin-dialog.app-window[theme~='black']::part(overlay) {
     color-scheme: dark;
     user-select: none;
 }
+vaadin-dialog[theme~="app-dialog"]::part(header) {
+    background: var(--pacos-window-header-background);
+    border-bottom: 1px solid var(--pacos-window-border);
+    padding: 6px 10px;
+    min-height: 32px;
+    box-sizing: border-box;
+    line-height: 14px;
+}
 
+vaadin-dialog[theme~="app-dialog"]::part(overlay) {
+    border: 1px solid var(--pacos-window-border);
+    border-radius: var(--vaadin-radius-l);
+}
+
+vaadin-dialog[theme~="app-dialog"] .header-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--pacos-color-text);
+}
+
+vaadin-dialog[theme~="app-dialog"]::part(header-content) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
 /*vaadin-dialog.app-window[theme~='expanded_window']::part(overlay) {*/
 /*    top: 12px;*/
 /*    left: 32px;*/

@@ -11,15 +11,15 @@ import com.vaadin.flow.component.grid.GridVariant;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.treegrid.TreeGrid;
 import com.vaadin.flow.data.selection.SelectionEvent;
-import org.pacos.base.exception.PacosException;
-import org.pacos.base.file.FileInfo;
-import org.pacos.base.window.DialogJS;
-
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+
+import org.pacos.base.exception.PacosException;
+import org.pacos.base.file.FileInfo;
+import org.pacos.base.window.DialogJS;
 
 public class FilePickerDialog extends Dialog {
 
@@ -46,7 +46,6 @@ public class FilePickerDialog extends Dialog {
             throw new PacosException("Root dirs not configured");
         }
         addThemeVariants(DialogVariant.LUMO_NO_PADDING);
-        addThemeName("app-modal");
         addThemeName("app-dialog");
         addClassName("app-window");
 

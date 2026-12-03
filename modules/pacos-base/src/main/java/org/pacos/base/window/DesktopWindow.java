@@ -78,7 +78,6 @@ public abstract class DesktopWindow extends Dialog {
         this.moduleConfig = moduleConfig;
         this.session = UserSession.getCurrent();
         this.addClassName("app-window");
-        this.addThemeName("app-modal");
         this.addThemeName("app-dialog");
         String id = "dlg-" + UUID.randomUUID();
         setId(id);
