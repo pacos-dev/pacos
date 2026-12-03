@@ -5,7 +5,7 @@ public enum PacosStyle {
     BACKGROUND("background"),
     MENU_SYSTEM("menu-system"),
     MENU_ACTIONS("menu-actions"),
-    MENU_BTN("menu-btn");
+    SETTINGS_BACKGROUND_GRID("settings-background-grid");
 
     private final String style;
 

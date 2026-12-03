@@ -44,7 +44,6 @@ public class ApiConfigTabLayout extends SettingPageLayout {
         Anchor anchor = new Anchor("/swagger-ui/index.html", "/swagger-ui/index.html");
         anchor.setRouterIgnore(true);
         anchor.setTarget("_blank");
-        anchor.getStyle().set("color", "blue");
         InfoBox infoBox = new InfoBox(new Text(
                 INFO),
                 anchor);

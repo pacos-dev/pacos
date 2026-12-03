@@ -4,12 +4,20 @@
 @import url('topmenu.css');
 @import url('window.css');
 @import url('element/onboarding.css');
+@import url('element/alert.css');
+@import url('element/token-form.css');
+@import url('element/spinner.css');
 
 @import url('components/vaadin-icon.css');
 @import url('components/vaadin-popover.css');
 @import url('components/vaadin-button.css');
+@import url('components/vaadin-upload.css');
+@import url('components/vaadin-grid.css');
 @import url('components/vaadin-dialog-overlay.css');
+@import url('components/vaadin-vertical-layout.css');
+@import url('components/vaadin-horizontal-layout.css');
 /*@import url('./topmenu.css');*/
+
 
 html{
     color-scheme: light;
@@ -21,7 +29,6 @@ html{
     --pacos-dock-shadow-color: rgb(0 0 0 / 30%);
     --pacos-dock-indicator-color: var(--pacos-green-line-color);
     --pacos-top-bar-background: rgb(0 0 0 / 34%);
-    --vaadin-focus-ring-color: #00a641;
     --vaadin-focus-ring-width: 1px;
 
     --aura-font-size-m: 12px;
@@ -29,20 +36,57 @@ html{
     --vaadin-radius-m: 4px;
     --vaadin-radius-l: 6px;
 
-    --vaadin-text-color: light-dark(#30343b, #c5c8ce);
-    --vaadin-text-color-secondary: light-dark(#656b73, #9da3ad);
-    --vaadin-text-color-disabled: light-dark(#9298a0, #707680);
+    --aura-background-color-dark: #2b2d30;
+    --aura-accent-color-dark: #3574f0;
+    --aura-contrast-level: -0.50;
+    --aura-surface-level: 1;
+
+    --pacos-background: light-dark(#ffffff, #2b2d30);
+    --pacos-background-secondary: light-dark(#f5f5f5, #1e1f22);
+    --pacos-background-input: light-dark(#f0f1f2, #393b40);
+    --pacos-border-color: light-dark(#d5d7da, #43454a);
+
+    --pacos-grid-background: var(--pacos-background);
+    --vaadin-grid-background: var(--pacos-background);
+    --vaadin-grid-row-background-color: var(--pacos-background);
+
+    --pacos-color-text: light-dark(#30343b, #bcbec4);
+    --pacos-color-secondary: light-dark(#656b73, #9da0a8);
+
+    --pacos-color-disabled: light-dark(#9298a0, #707680);
+    --vaadin-text-color-secondary: var(--pacos-color-secondary);
+    --vaadin-text-color-disabled: var(--pacos-color-disabled);
 
     --pacos-color-error: light-dark(#c62828, #ff7373);
     --pacos-color-success: light-dark(#237a3b, #6bd88a);
-    --pacos-color-text: var(--vaadin-text-color);
-    --pacos-color-secondary: var(--vaadin-text-color-secondary);
     --pacos-color-info: light-dark(#0876a5, #70c9f2);
     --pacos-color-warning: light-dark(#956000, #f2c15c);
     --pacos-color-orange: light-dark(#a94e00, #ffad66);
-    --pacos-color-header: var(--vaadin-text-color);
-}
 
+
+    scrollbar-width: thin;
+    scrollbar-color:light-dark(#c1c3c6, #55575c) transparent;
+
+}
+::part(input-field) {
+    --aura-surface-color-solid: light-dark(#f0f1f2, #393b40);
+}
+* {
+    scrollbar-width: thin;
+    scrollbar-color: light-dark(#bfc2c7, #55575c) transparent;
+}
+vaadin-dialog::part(overlay),
+vaadin-popover::part(overlay),
+vaadin-date-picker::part(overlay),
+vaadin-time-picker::part(overlay),
+vaadin-combo-box::part(overlay),
+vaadin-multi-select-combo-box::part(overlay),
+vaadin-select::part(overlay),
+vaadin-context-menu::part(overlay),
+vaadin-menu-bar-submenu::part(overlay) {
+    --aura-surface-color-solid: light-dark(#ffffff, #2b2d30);
+    --aura-surface-opacity: 1;
+}
 .background {
     height: 100%;
     width: 100%;
@@ -131,3 +175,14 @@ html{
     margin: 3px 0;
 }
 
+.settings-background-grid img {
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    cursor: pointer;
+    margin: 10px;
+}
+.settings-background-grid span{
+    display: inline-block;
+    text-align: center;
+}

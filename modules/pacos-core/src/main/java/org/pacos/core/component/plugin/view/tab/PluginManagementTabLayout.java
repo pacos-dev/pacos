@@ -43,6 +43,7 @@ public class PluginManagementTabLayout extends SettingPageLayout {
         UISystem.getCurrent().subscribeOnAttached(this, ModuleEvent.PLUGIN_DOWNLOAD_STATE_CHANGED, this::pluginDownloadedStatusChanged);
 
         InfoBox box = new InfoBox(INFO);
+        box.getStyle().set("margin-bottom", "10px");
 
         Details details2 = new Details(new Text(PLUGIN_MANAGEMENT), new DivUtils().withComponents(box, pluginsGrid));
         details2.setSizeFull();

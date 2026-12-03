@@ -1,7 +1,7 @@
 package org.pacos.core.component.token.view;
 
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.textfield.Autocomplete;
 import com.vaadin.flow.component.textfield.TextField;
 import org.pacos.base.api.AccessToken;
 import org.pacos.base.utils.component.ButtonUtils;
@@ -9,35 +9,62 @@ import org.pacos.base.utils.notification.NotificationUtils;
 import org.pacos.core.component.token.ApiPermissions;
 import org.pacos.core.component.token.dto.ApiTokenForm;
 import org.pacos.core.component.token.service.ApiTokenService;
+import org.pacos.theme.PacosLayoutVariant;
+import org.pacos.theme.PacosSvgIcon;
 
-public class ApiTokenFormLayout extends VerticalLayout {
+public class ApiTokenFormLayout extends HorizontalLayout {
 
     private static final String TOKEN = "Token";
-    private static final String TOKEN_HELP = "Generated access token. Save it because you won't be able to view it later";
-    private static final String BTN_GENERATE = "Generated token";
+    private static final String TOKEN_HELP = "Save this access token. You won't be able to view it again.";
+    private static final String BTN_GENERATE = "Generate token";
+
     private final ApiTokenFormBinder formBinder;
+
     @SuppressWarnings("java:S1948")
     private final ApiTokenService tokenService;
+
     private final ApiTokenGridView tokenListView;
     private final TextField tokenField;
 
-    public ApiTokenFormLayout(ApiTokenService tokenService, ApiTokenGridView tokenListView) {
+    public ApiTokenFormLayout(ApiTokenService tokenService,
+                              ApiTokenGridView tokenListView) {
         this.tokenService = tokenService;
         this.tokenListView = tokenListView;
         this.formBinder = new ApiTokenFormBinder();
 
-        HorizontalLayout newTokenForm =
-                new HorizontalLayout(formBinder.getTokenName(), formBinder.getExpires(), formBinder.getNeverExpires());
+        addThemeName(PacosLayoutVariant.INLINE_FORM.getVariantName());
+        setWidthFull();
 
-        this.tokenField = new TextField(TOKEN);
-        this.tokenField.setVisible(false);
-        this.tokenField.setWidthFull();
-        this.tokenField.setHelperText(TOKEN_HELP);
+        formBinder.getTokenName().setHelperText(null);
+        formBinder.getTokenName().setPlaceholder("e.g. Jenkins");
+        formBinder.getTokenName().setAutocomplete(Autocomplete.OFF);
 
-        add(newTokenForm);
-        add(tokenField);
-        add(new ButtonUtils(BTN_GENERATE, e -> saveTokenEvent())
-                .withEnabledForPermission(ApiPermissions.GENERATE_TOKEN));
+        ButtonUtils generateButton =
+                new ButtonUtils(BTN_GENERATE, e -> saveTokenEvent())
+                        .withEnabledForPermission(ApiPermissions.GENERATE_TOKEN);
+
+        generateButton.setIcon(PacosSvgIcon.KEY.create());
+
+        this.tokenField = createTokenField();
+
+        add(
+                formBinder.getTokenName(),
+                formBinder.getExpires(),
+                formBinder.getNeverExpires(),
+                generateButton,
+                tokenField
+        );
+    }
+
+    private TextField createTokenField() {
+        TextField field = new TextField(TOKEN);
+        field.setVisible(false);
+        field.setWidthFull();
+        field.setReadOnly(true);
+        field.setHelperText(TOKEN_HELP);
+        field.setAutocomplete(Autocomplete.OFF);
+        field.getStyle().set("flex", "0 0 100%");
+        return field;
     }
 
     void saveTokenEvent() {
@@ -45,8 +72,10 @@ public class ApiTokenFormLayout extends VerticalLayout {
             try {
                 ApiTokenForm tokenForm = formBinder.writeRecord();
                 AccessToken accessToken = tokenService.createToken(tokenForm);
-                this.tokenField.setVisible(true);
-                this.tokenField.setValue(accessToken.token());
+
+                tokenField.setValue(accessToken.token());
+                tokenField.setVisible(true);
+
                 tokenListView.refresh();
             } catch (Exception e) {
                 NotificationUtils.error(e.getMessage());
@@ -59,6 +88,7 @@ public class ApiTokenFormLayout extends VerticalLayout {
     }
 
     static String getSearchIndex() {
-        return String.join(" ", TOKEN, TOKEN_HELP, BTN_GENERATE, ApiTokenFormBinder.getSearchIndex());
+        return String.join(" ", TOKEN, TOKEN_HELP, BTN_GENERATE,
+                ApiTokenFormBinder.getSearchIndex());
     }
 }

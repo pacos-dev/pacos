@@ -45,32 +45,38 @@ public class ButtonUtils extends Button {
     public ButtonUtils() {
     }
 
+    @Deprecated
     public ButtonUtils infoLayout() {
         addThemeName("info_l");
         return this;
     }
 
+    @Deprecated
     public ButtonUtils tabsheetBtn() {
         addThemeName("tab");
         withVariants(ButtonVariant.LUMO_ICON);
         return this;
     }
 
+    @Deprecated
     public ButtonUtils errorLayout() {
         addThemeName("error_l");
         return this;
     }
 
+    @Deprecated
     public ButtonUtils successLayout() {
         addThemeName("success_l");
         return this;
     }
 
+    @Deprecated
     public ButtonUtils primaryLayout() {
         addThemeName("primary_l");
         return this;
     }
 
+    @Deprecated
     public ButtonUtils tabCloseBtn() {
         setIcon(IconUtils.tetiaryIcon(VaadinIcon.CLOSE));
         addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_ICON, ButtonVariant.LUMO_TERTIARY);

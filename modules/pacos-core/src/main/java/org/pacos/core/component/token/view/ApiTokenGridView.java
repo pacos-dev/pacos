@@ -1,51 +1,87 @@
 package org.pacos.core.component.token.view;
 
+import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.data.renderer.ComponentRenderer;
+
 import org.pacos.base.event.UISystem;
-import org.pacos.theme.PacosSvgIcon;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.VerticalLayoutUtils;
 import org.pacos.base.window.config.impl.ConfirmationWindowConfig;
 import org.pacos.core.component.token.ApiPermissions;
 import org.pacos.core.component.token.dto.ApiTokenDTO;
 import org.pacos.core.component.token.service.ApiTokenService;
-
-import com.vaadin.flow.component.grid.Grid;
-import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.data.renderer.ComponentRenderer;
+import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosSvgIcon;
 
 public class ApiTokenGridView extends Grid<ApiTokenDTO> {
 
     private static final String HEADER_NAME = "Name";
     private static final String HEADER_TOKEN = "Token";
     private static final String HEADER_STATUS = "Status";
-    private static final String HEADER_EXPIRED = "Expired";
-    private static final String BTN_REVOKE= "Revoke";
-    private static final String BTN_DELETE= "Delete";
+    private static final String HEADER_EXPIRED = "Expires";
+    private static final String HEADER_ACTIONS = "Actions";
+    private static final String BTN_REVOKE = "Revoke";
+    private static final String BTN_DELETE = "Delete";
 
     @SuppressWarnings("java:S1948")
     private final ApiTokenService tokenService;
 
     public ApiTokenGridView(ApiTokenService tokenService) {
         this.tokenService = tokenService;
+
         addColumn(ApiTokenDTO::name).setHeader(HEADER_NAME);
         addColumn(ApiTokenDTO::getHashToken).setHeader(HEADER_TOKEN);
         addColumn(ApiTokenDTO::status).setHeader(HEADER_STATUS);
         addColumn(ApiTokenDTO::getExpiredValue).setHeader(HEADER_EXPIRED);
-        addColumn(new ComponentRenderer<>(ButtonUtils::new, this::buildRevokeBtn)).setWidth("20px").setHeader(BTN_REVOKE);
-        addColumn(new ComponentRenderer<>(ButtonUtils::new, this::buildDeleteBtn)).setWidth("20px").setHeader(BTN_DELETE);
+
+        addColumn(new ComponentRenderer<>(this::buildActions))
+                .setHeader(HEADER_ACTIONS)
+                .setWidth("90px")
+                .setFlexGrow(0);
 
         refresh();
         setWidthFull();
     }
-    static String getSearchIndex() {
-        return String.join(" ", HEADER_NAME, HEADER_STATUS, HEADER_TOKEN, HEADER_EXPIRED, BTN_REVOKE, BTN_DELETE);
+
+    private HorizontalLayout buildActions(ApiTokenDTO apiTokenDTO) {
+        ButtonUtils revokeButton = new ButtonUtils();
+        ButtonUtils deleteButton = new ButtonUtils();
+
+        buildRevokeBtn(revokeButton, apiTokenDTO);
+        buildDeleteBtn(deleteButton, apiTokenDTO);
+
+        HorizontalLayout actions = new HorizontalLayout(
+                revokeButton,
+                deleteButton
+        );
+
+        actions.setPadding(false);
+        actions.setSpacing(false);
+        actions.setAlignItems(HorizontalLayout.Alignment.CENTER);
+
+        return actions;
     }
+
     void buildDeleteBtn(ButtonUtils btn, ApiTokenDTO apiTokenDTO) {
         btn.setIcon(PacosSvgIcon.TRASH.create());
-        btn.setClassName("btn btn-error");
+        btn.setTooltipText(BTN_DELETE);
+        btn.setAriaLabel(BTN_DELETE);
+
+        btn.addThemeNames(
+                PacosButtonVariant.GRID_ACTION.getVariantName(),
+                PacosButtonVariant.DANGER.getVariantName()
+        );
+
         btn.withEnabledForPermission(ApiPermissions.REMOVE_TOKEN);
+
         btn.addClickListener(event -> {
-            final ConfirmationWindowConfig config = new ConfirmationWindowConfig(() -> removeTokenEvent(apiTokenDTO));
+            final ConfirmationWindowConfig config =
+                    new ConfirmationWindowConfig(
+                            () -> removeTokenEvent(apiTokenDTO)
+                    );
+
             config.setTitle("Remove token " + apiTokenDTO.name());
             config.getWindowState().withClosable(false);
             config.setWarning(true);
@@ -54,14 +90,31 @@ public class ApiTokenGridView extends Grid<ApiTokenDTO> {
             config.setContent(VerticalLayoutUtils.defaults(
                     new Span("This token will be removed.")
             ));
-            UISystem.getCurrent().getWindowManager().showModalWindow(config);
+
+            UISystem.getCurrent()
+                    .getWindowManager()
+                    .showModalWindow(config);
         });
     }
 
     void buildRevokeBtn(ButtonUtils btn, ApiTokenDTO apiTokenDTO) {
         btn.setIcon(PacosSvgIcon.ARROW_CIRCLE_LEFT.create());
+        btn.setTooltipText(BTN_REVOKE);
+        btn.setAriaLabel(BTN_REVOKE);
+
+        btn.addThemeName(
+                PacosButtonVariant.GRID_ACTION.getVariantName()
+        );
+
+        btn.withEnabledForPermission(ApiPermissions.REVOKE_TOKEN);
+        btn.setEnabled(btn.isEnabled() && apiTokenDTO.status().isActive());
+
         btn.addClickListener(event -> {
-            final ConfirmationWindowConfig config = new ConfirmationWindowConfig(() -> revokeTokenEvent(apiTokenDTO));
+            final ConfirmationWindowConfig config =
+                    new ConfirmationWindowConfig(
+                            () -> revokeTokenEvent(apiTokenDTO)
+                    );
+
             config.setTitle("Revoke token " + apiTokenDTO.name());
             config.getWindowState().withClosable(false);
             config.setWarning(true);
@@ -69,11 +122,11 @@ public class ApiTokenGridView extends Grid<ApiTokenDTO> {
             config.setContent(VerticalLayoutUtils.defaults(
                     new Span("Are you sure? This operation can't be undone.")
             ));
-            UISystem.getCurrent().getWindowManager().showModalWindow(config);
 
+            UISystem.getCurrent()
+                    .getWindowManager()
+                    .showModalWindow(config);
         });
-        btn.setEnabled(apiTokenDTO.status().isActive());
-        btn.withEnabledForPermission(ApiPermissions.REVOKE_TOKEN);
     }
 
     boolean removeTokenEvent(ApiTokenDTO apiTokenDTO) {
@@ -90,5 +143,18 @@ public class ApiTokenGridView extends Grid<ApiTokenDTO> {
 
     public void refresh() {
         setItems(tokenService.findAll());
+    }
+
+    static String getSearchIndex() {
+        return String.join(
+                " ",
+                HEADER_NAME,
+                HEADER_STATUS,
+                HEADER_TOKEN,
+                HEADER_EXPIRED,
+                HEADER_ACTIONS,
+                BTN_REVOKE,
+                BTN_DELETE
+        );
     }
 }

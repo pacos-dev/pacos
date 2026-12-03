@@ -14,3 +14,71 @@ vaadin-button[theme~="menu-btn"] {
     --vaadin-icon-size: 15px;
     --vaadin-icon-stroke-width: 3;
 }
+vaadin-button[theme~="grid-action"] {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    min-height: 26px;
+    padding: 0;
+    margin: 0;
+
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    border-radius: var(--vaadin-radius-s);
+
+    color: var(--pacos-color-secondary);
+
+    --vaadin-icon-size: 16px;
+    --vaadin-icon-visual-size: 16px;
+    --vaadin-icon-stroke-width: 1.75;
+
+    cursor: pointer;
+}
+
+vaadin-button[theme~="grid-action"]:not([disabled]):hover {
+    background: var(--vaadin-background-container-strong);
+    color: var(--pacos-color-text);
+}
+
+vaadin-button[theme~="danger"]:not([disabled]):hover {
+    color: var(--pacos-color-error);
+    background: color-mix(
+        in srgb,
+        var(--pacos-color-error) 10%,
+        transparent
+    );
+}
+vaadin-button[theme~="grid-button"] {
+    height: 26px;
+    min-height: 26px;
+    padding: 0 10px;
+    margin: 0;
+
+    font-size: inherit;
+    font-weight: 500;
+    white-space: nowrap;
+
+    border-radius: var(--vaadin-radius-s);
+  border: 1px solid light-dark(#b9bdc4, #4b4e52);
+
+  background: linear-gradient(
+      180deg,
+      light-dark(#fafbfc, #3c3f43),
+      light-dark(#e9eaec, #343639)
+  );
+
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+    color: var(--pacos-color-text);
+    cursor: pointer;
+}
+
+vaadin-button[theme~="grid-button"]:not([disabled]):hover {
+    background: light-dark(#e2e5e9, #45484d);
+    border-color: light-dark(#a0a5ad, #606369);
+}
+
+vaadin-button[theme~="grid-button"]:not([disabled]):active {
+    background: light-dark(#d5d9de, #303237);
+    box-shadow: inset 0 1px 3px rgb(0 0 0 / 15%);
+}

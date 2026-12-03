@@ -1,9 +1,7 @@
 package org.pacos.core.component.plugin.view.tab;
 
 import com.vaadin.flow.component.Component;
-import org.pacos.theme.PacosSvgIcon;
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Div;
@@ -15,7 +13,6 @@ import com.vaadin.flow.component.popover.PopoverVariant;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 import java.nio.file.Path;
 
-import org.pacos.theme.PacosColor;
 import org.pacos.base.component.Spinner;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.file.FileInfo;
@@ -31,6 +28,9 @@ import org.pacos.core.component.plugin.event.RemovePluginEvent;
 import org.pacos.core.component.plugin.manager.PluginManager;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
+import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosColor;
+import org.pacos.theme.PacosSvgIcon;
 
 /** Lists installed plugins and offers their lifecycle and recovery actions. */
 public class PluginManagementGrid extends Grid<PluginDTO> {
@@ -44,16 +44,17 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         super(PluginDTO.class, false);
         this.pluginManager = pluginManager;
         this.pluginProxy = pluginProxy;
+        this.setSizeFull();
         addColumn(new ComponentRenderer<>(this::getImage)).setWidth("64px");
         addColumn(PluginDTO::getName).setHeader("Name");
         addColumn(PluginDTO::getVersion).setHeader("Version").setWidth("64px");
 
         addColumn(new ComponentRenderer<>(plugin -> createCheckboxForAutoStartConfig(pluginProxy, plugin))).
-                setHeader("Automatic startup ");
+                setHeader("Auto startup ");
         addColumn(new ComponentRenderer<>(plugin ->
                 createStatusCell(plugin, pluginProxy.getPluginState().getState(plugin))))
                 .setHeader("Status").setAutoWidth(true);
-        addColumn(new ComponentRenderer<>(plugin -> createStartStopButtonForPlugin(plugin,pluginProxy.getPluginState().getState(plugin))))
+        addColumn(new ComponentRenderer<>(plugin -> createStartStopButtonForPlugin(plugin, pluginProxy.getPluginState().getState(plugin))))
                 .setHeader("Start/Stop");
         addColumn(new ComponentRenderer<>(this::createLogsButton))
                 .setHeader("Logs").setWidth("64px");
@@ -95,8 +96,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         return switch (state) {
             case ON -> PacosSvgIcon.PLAY_CIRCLE.create(PacosColor.SUCCESS, "Plugin is running");
             case OFF -> PacosSvgIcon.STOP.create(PacosColor.ERROR, "Plugin is disabled");
-            case ERROR ->
-                    PacosSvgIcon.ERROR.create(PacosColor.ERROR, "An error occurred while starting the plugin");
+            case ERROR -> PacosSvgIcon.ERROR.create(PacosColor.ERROR, "An error occurred while starting the plugin");
             case FILE_MISSING -> PacosSvgIcon.WARNING.create(PacosColor.ERROR, "Plugin file missing");
             default -> new Spinner();
         };
@@ -104,11 +104,13 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
 
     static Component createStatusCell(PluginDTO plugin, PluginStatusEnum status) {
         if (status != PluginStatusEnum.FILE_MISSING) {
-            return getStatusIcon(status);
+            Component statusIcon = getStatusIcon(status);
+            statusIcon.getStyle().set("margin-left", "5px");
+            return statusIcon;
         }
 
         Button detail = new Button("Plugin file missing", PacosSvgIcon.WARNING.create());
-        detail.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_ERROR);
+        detail.addThemeNames(PacosButtonVariant.GRID_ACTION.getVariantName(), PacosButtonVariant.DANGER.getVariantName());
         Popover recovery = new Popover();
         recovery.setAriaLabel("Missing plugin file and recovery options");
         recovery.addThemeVariants(PopoverVariant.ARROW);
@@ -134,6 +136,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         button.setEnabled(
                 status.canProcess() && UserSession.getCurrent().hasPermission(PluginPermissions.LIFECYCLE_PLUGIN));
         button.withEnabledForPermission(PluginPermissions.LIFECYCLE_PLUGIN);
+        button.withThemes(PacosButtonVariant.GRID_BUTTON.getVariantName());
         return button;
     }
 
@@ -150,22 +153,25 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
     }
 
     Button creatUninstallButtonForPlugin(PluginDTO plugin) {
-        Button button = new ButtonUtils(PacosSvgIcon.TRASH.create()).errorLayout()
+        Button button = new ButtonUtils(PacosSvgIcon.TRASH.create())
                 .withEnabledForPermission(PluginPermissions.REMOVE_PLUGIN);
         button.addClassName("plugin-uninstall-button");
+        button.addThemeName(PacosButtonVariant.GRID_ACTION.getVariantName());
+        button.addThemeName(PacosButtonVariant.DANGER.getVariantName());
         button.addClickListener(
                 e -> RemovePluginEvent.fireEvent(pluginProxy, plugin,
-                () -> getUI().ifPresent(ui ->
-                ui.access(() -> {
-                    setItems(pluginProxy.getPluginState().getPlugins());
-                    NotificationUtils.success("Uninstalled");
-                    ui.push();
-                }))));
+                        () -> getUI().ifPresent(ui ->
+                                ui.access(() -> {
+                                    setItems(pluginProxy.getPluginState().getPlugins());
+                                    NotificationUtils.success("Uninstalled");
+                                    ui.push();
+                                }))));
         return button;
     }
 
     private Button createLogsButton(PluginDTO plugin) {
-        Button button = new ButtonUtils(PacosSvgIcon.FILE_TEXT.create()).infoLayout();
+        Button button = new ButtonUtils(PacosSvgIcon.FILE_TEXT.create());
+        button.addThemeName(PacosButtonVariant.GRID_ACTION.getVariantName());
         Path logPath = WorkingDir.getModulePath(plugin.getArtifactName()).resolve("log")
                 .resolve("plugin_initialization.log");
         button.setTooltipText(logPath.toString());

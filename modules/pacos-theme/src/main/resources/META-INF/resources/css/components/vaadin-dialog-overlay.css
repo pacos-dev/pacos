@@ -1,3 +1,7 @@
+vaadin-dialog::part(overlay) {
+    --aura-surface-color-solid: light-dark(#ffffff, #2b2d30);
+    --aura-surface-opacity: 1;
+}
 vaadin-dialog.app-window[theme~='black']::part(overlay) {
     background: rgb(27 27 27 / 78%);
     color: white;
@@ -10,7 +14,7 @@ vaadin-dialog.app-window[theme~='black']::part(overlay) {
     user-select: none;
 }
 vaadin-dialog[theme~="app-dialog"]::part(header) {
-    background: var(--pacos-window-header-background);
+    background: light-dark(#f2f3f5, #242629);
     border-bottom: 1px solid var(--pacos-window-border);
     padding: 6px 10px;
     min-height: 32px;

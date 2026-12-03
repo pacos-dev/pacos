@@ -1,0 +1,14 @@
+vaadin-grid vaadin-grid-cell-content vaadin-text-field {
+    padding: 0;
+    margin: 0;
+    font-size: inherit;
+}
+
+vaadin-grid vaadin-text-field > vaadin-button:is([slot="prefix"], [slot="suffix"]) {
+    padding: 0;
+    margin: 0 2px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    color: var(--pacos-color-secondary);
+}

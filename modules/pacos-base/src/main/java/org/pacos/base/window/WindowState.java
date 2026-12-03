@@ -24,8 +24,8 @@ public class WindowState {
     protected boolean cancellable = false;
     protected boolean warning = false;
     protected OnConfirmEvent confirmEvent;
-    protected int width;
-    protected int height;
+    protected int width = 400;
+    protected int height = 190;
 
     protected final List<Component> footerComponent = new ArrayList<>();
     private String confirmationBtnLabel = "Ok";
@@ -105,8 +105,10 @@ public class WindowState {
         dialog.getWindowHeader().getMinimizeBtn().setVisible(minimizeAllowed);
         dialog.getWindowHeader().getExpandBtn().setVisible(resizable);
         dialog.getWindowHeader().getCloseBtn().setVisible(closable);
-        dialog.setWidth(width, Unit.PIXELS);
-        dialog.setHeight(height, Unit.PIXELS);
+        if (width > 0 && height > 0) {
+            dialog.setWidth(width, Unit.PIXELS);
+            dialog.setHeight(height, Unit.PIXELS);
+        }
 
         dialog.getFooter().removeAll();
         if (!footerComponent.isEmpty()) {

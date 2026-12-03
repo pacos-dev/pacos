@@ -1,0 +1,53 @@
+vaadin-upload {
+    background: color-mix(
+        in srgb,
+        var(--pacos-grid-background) 96%,
+        var(--pacos-color-text)
+    );
+
+    border: 1px dashed color-mix(
+        in srgb,
+        var(--pacos-color-text) 25%,
+        transparent
+    );
+
+    border-radius: var(--vaadin-radius-m);
+    padding: 10px;
+    color: var(--pacos-color-text);
+    box-shadow: none;
+}
+
+vaadin-upload[dragover] {
+    border-color: var(--pacos-color-info);
+    background: color-mix(
+        in srgb,
+        var(--pacos-color-info) 8%,
+        var(--pacos-grid-background)
+    );
+}
+
+vaadin-upload::part(drop-label),
+vaadin-upload::part(drop-label-icon) {
+    color: var(--pacos-color-secondary);
+}
+
+vaadin-upload-file {
+    color: var(--pacos-color-text);
+    background: transparent;
+}
+
+vaadin-upload-file::part(done-icon) {
+    color: var(--pacos-color-success);
+}
+
+vaadin-upload-file::part(error-icon) {
+    color: var(--pacos-color-error);
+}
+
+vaadin-upload-file::part(remove-button) {
+    color: var(--pacos-color-secondary);
+}
+
+vaadin-upload-file::part(remove-button):hover {
+    color: var(--pacos-color-error);
+}

@@ -3,7 +3,10 @@ package org.pacos.theme;
 import com.vaadin.flow.component.shared.ThemeVariant;
 
 public enum PacosButtonVariant implements ThemeVariant {
-    MENU_BTN("menu-btn");
+    MENU_BTN("menu-btn"),
+    GRID_ACTION("grid-action"),
+    GRID_BUTTON("grid-button"),
+    DANGER("danger");
 
     private final String variantName;
 
