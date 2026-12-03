@@ -85,6 +85,7 @@ public class ApiTokenGridView extends Grid<ApiTokenDTO> {
             config.setTitle("Remove token " + apiTokenDTO.name());
             config.getWindowState().withClosable(false);
             config.setWarning(true);
+            config.getWindowState().withHeight(180);
             config.getWindowState().withConfirmationBtnLabel("Yes, remove");
             config.getWindowState().withWarningMode(true);
             config.setContent(VerticalLayoutUtils.defaults(
@@ -118,6 +119,7 @@ public class ApiTokenGridView extends Grid<ApiTokenDTO> {
             config.setTitle("Revoke token " + apiTokenDTO.name());
             config.getWindowState().withClosable(false);
             config.setWarning(true);
+            config.getWindowState().withHeight(180);
             config.getWindowState().withConfirmationBtnLabel("Yes, revoke");
             config.setContent(VerticalLayoutUtils.defaults(
                     new Span("Are you sure? This operation can't be undone.")
