@@ -1,5 +1,7 @@
 div.board {
     margin-top: 14px;
+    user-select: none;
+    color: var(--pacos-color-text);
 }
 
 div.board .app_icon {

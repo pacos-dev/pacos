@@ -3,6 +3,7 @@ package org.pacos.base.utils.component;
 import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.textfield.Autocomplete;
 import com.vaadin.flow.component.textfield.TextField;
 
 @SuppressWarnings("squid:S110")
@@ -12,7 +13,9 @@ public class TextFieldUtils extends TextField {
         TextFieldUtils searchField = new TextFieldUtils();
         searchField.setClassName("search-filter");
         searchField.setClearButtonVisible(true);
+        searchField.setAutocomplete(Autocomplete.OFF);
         searchField.setPlaceholder(placeholder);
+        searchField.setWidthFull();
         searchField.setPrefixComponent(new Icon(VaadinIcon.SEARCH));
         return searchField;
     }
