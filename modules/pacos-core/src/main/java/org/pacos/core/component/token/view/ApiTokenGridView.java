@@ -1,6 +1,7 @@
 package org.pacos.core.component.token.view;
 
 import org.pacos.base.event.UISystem;
+import org.pacos.theme.PacosSvgIcon;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.VerticalLayoutUtils;
 import org.pacos.base.window.config.impl.ConfirmationWindowConfig;
@@ -10,7 +11,6 @@ import org.pacos.core.component.token.service.ApiTokenService;
 
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 
 public class ApiTokenGridView extends Grid<ApiTokenDTO> {
@@ -41,7 +41,7 @@ public class ApiTokenGridView extends Grid<ApiTokenDTO> {
         return String.join(" ", HEADER_NAME, HEADER_STATUS, HEADER_TOKEN, HEADER_EXPIRED, BTN_REVOKE, BTN_DELETE);
     }
     void buildDeleteBtn(ButtonUtils btn, ApiTokenDTO apiTokenDTO) {
-        btn.setIcon(VaadinIcon.TRASH.create());
+        btn.setIcon(PacosSvgIcon.TRASH.create());
         btn.setClassName("btn btn-error");
         btn.withEnabledForPermission(ApiPermissions.REMOVE_TOKEN);
         btn.addClickListener(event -> {
@@ -59,7 +59,7 @@ public class ApiTokenGridView extends Grid<ApiTokenDTO> {
     }
 
     void buildRevokeBtn(ButtonUtils btn, ApiTokenDTO apiTokenDTO) {
-        btn.setIcon(VaadinIcon.ARROW_CIRCLE_LEFT.create());
+        btn.setIcon(PacosSvgIcon.ARROW_CIRCLE_LEFT.create());
         btn.addClickListener(event -> {
             final ConfirmationWindowConfig config = new ConfirmationWindowConfig(() -> revokeTokenEvent(apiTokenDTO));
             config.setTitle("Revoke token " + apiTokenDTO.name());

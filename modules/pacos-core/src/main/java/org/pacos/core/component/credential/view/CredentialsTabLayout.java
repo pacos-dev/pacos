@@ -1,6 +1,7 @@
 package org.pacos.core.component.credential.view;
 
 import java.util.List;
+import org.pacos.theme.PacosSvgIcon;
 
 import org.pacos.base.component.icon.PacosIcon;
 import org.pacos.base.component.setting.SettingPageLayout;
@@ -25,7 +26,6 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -129,7 +129,7 @@ public class CredentialsTabLayout extends SettingPageLayout {
         }
         actions.add(new Button("Edit", event -> openEditor(descriptor)));
         actions.add(new Button("Access", event -> openAccess(descriptor)));
-        Button delete = new ButtonUtils("Delete", VaadinIcon.TRASH.create(),
+        Button delete = new ButtonUtils("Delete", PacosSvgIcon.TRASH.create(),
                 event -> confirmDelete(descriptor)).errorLayout().withTooltip(DELETE_CREDENTIAL);
         delete.getElement().setAttribute("aria-label", DELETE_CREDENTIAL);
         actions.add(delete);

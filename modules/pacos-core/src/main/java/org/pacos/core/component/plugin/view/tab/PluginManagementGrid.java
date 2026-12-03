@@ -1,6 +1,7 @@
 package org.pacos.core.component.plugin.view.tab;
 
 import com.vaadin.flow.component.Component;
+import org.pacos.theme.PacosSvgIcon;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
@@ -9,7 +10,6 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H4;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Paragraph;
-import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.popover.Popover;
 import com.vaadin.flow.component.popover.PopoverVariant;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
@@ -22,7 +22,6 @@ import org.pacos.base.file.FileInfo;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.CheckboxUtils;
-import org.pacos.base.utils.component.IconUtils;
 import org.pacos.base.utils.component.ImageUtils;
 import org.pacos.base.utils.notification.NotificationUtils;
 import org.pacos.config.property.WorkingDir;
@@ -94,11 +93,11 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
 
     protected static Component getStatusIcon(PluginStatusEnum state) {
         return switch (state) {
-            case ON -> IconUtils.colorIcon(VaadinIcon.PLAY_CIRCLE, Color.GREEN, "Plugin is running");
-            case OFF -> IconUtils.colorIcon(VaadinIcon.STOP, Color.RED, "Plugin is disabled");
+            case ON -> PacosSvgIcon.PLAY_CIRCLE.create(Color.GREEN.getColor(), "Plugin is running");
+            case OFF -> PacosSvgIcon.STOP.create(Color.RED.getColor(), "Plugin is disabled");
             case ERROR ->
-                    IconUtils.colorIcon(VaadinIcon.REPLY, Color.RED, "An error occurred while starting the plugin");
-            case FILE_MISSING -> IconUtils.colorIcon(VaadinIcon.WARNING, Color.RED, "Plugin file missing");
+                    PacosSvgIcon.ERROR.create(Color.RED.getColor(), "An error occurred while starting the plugin");
+            case FILE_MISSING -> PacosSvgIcon.WARNING.create(Color.RED.getColor(), "Plugin file missing");
             default -> new Spinner();
         };
     }
@@ -108,7 +107,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
             return getStatusIcon(status);
         }
 
-        Button detail = new Button("Plugin file missing", VaadinIcon.WARNING.create());
+        Button detail = new Button("Plugin file missing", PacosSvgIcon.WARNING.create());
         detail.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_ERROR);
         Popover recovery = new Popover();
         recovery.setAriaLabel("Missing plugin file and recovery options");
@@ -151,7 +150,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
     }
 
     Button creatUninstallButtonForPlugin(PluginDTO plugin) {
-        Button button = new ButtonUtils(VaadinIcon.TRASH.create()).errorLayout()
+        Button button = new ButtonUtils(PacosSvgIcon.TRASH.create()).errorLayout()
                 .withEnabledForPermission(PluginPermissions.REMOVE_PLUGIN);
         button.addClassName("plugin-uninstall-button");
         button.addClickListener(
@@ -166,7 +165,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
     }
 
     private Button createLogsButton(PluginDTO plugin) {
-        Button button = new ButtonUtils(VaadinIcon.FILE_TEXT.create()).infoLayout();
+        Button button = new ButtonUtils(PacosSvgIcon.FILE_TEXT.create()).infoLayout();
         Path logPath = WorkingDir.getModulePath(plugin.getArtifactName()).resolve("log")
                 .resolve("plugin_initialization.log");
         button.setTooltipText(logPath.toString());

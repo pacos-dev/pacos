@@ -1,6 +1,7 @@
 package org.pacos.core.component.settings.view.config.access;
 
 import org.pacos.base.component.setting.SettingPageLayout;
+import org.pacos.theme.PacosSvgIcon;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.ShortUserDTO;
 import org.pacos.base.session.UserDTO;
@@ -11,7 +12,6 @@ import org.springframework.stereotype.Component;
 
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.grid.Grid;
-import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 
 @Component
@@ -51,7 +51,7 @@ public class UserAccountsTabLayout extends SettingPageLayout {
 
     void createEditRolesButton(Button button, ShortUserDTO user) {
         button.setText(ROLES);
-        button.setIcon(VaadinIcon.EDIT.create());
+        button.setIcon(PacosSvgIcon.EDIT.create());
         if (user.id() == UserDTO.ADMIN_ID) {
             button.setEnabled(false);
         } else {

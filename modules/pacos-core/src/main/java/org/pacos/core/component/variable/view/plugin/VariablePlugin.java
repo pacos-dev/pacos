@@ -1,6 +1,7 @@
 package org.pacos.core.component.variable.view.plugin;
 
 import java.util.ArrayList;
+import org.pacos.theme.PacosSvgIcon;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,7 +28,6 @@ import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.dialog.DialogVariant;
-import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.Scroller;
 import com.vaadin.flow.component.select.Select;
@@ -89,7 +89,7 @@ public class VariablePlugin extends Dialog {
         ButtonUtils manageCollectionBtn = new ButtonUtils("Manage collections", e ->
                 openWindowAndMoveToFront(UISystem.getCurrent().getWindowManager().showWindow(VariableConfig.class))).primaryLayout().floatRight();
 
-        ButtonUtils helpBtn = new ButtonUtils(VaadinIcon.QUESTION_CIRCLE.create(), e ->
+        ButtonUtils helpBtn = new ButtonUtils(PacosSvgIcon.HELP.create(), e ->
                 openWindowAndMoveToFront(UISystem.getCurrent().getWindowManager().showWindow(VariablePluginHelpConfig.class))).infoLayout().floatRight();
 
         HorizontalLayout content = new HorizontalLayout(new DivUtils()

@@ -9,7 +9,30 @@ public enum PacosSvgIcon {
     KEY("key-round.svg"),
     APPEARANCE("sun-moon.svg"),
     DOCUMENTATION("book-open.svg"),
-    GETTING_STARTED("rocket.svg");
+    GETTING_STARTED("rocket.svg"),
+    USER("user.svg"),
+    SEARCH("search.svg"),
+    POWER_OFF("power.svg"),
+    INFO("info.svg"),
+    FILE_SEARCH("file-search.svg"),
+    SETTINGS("settings.svg"),
+    PUZZLE("puzzle.svg"),
+    CODE("code.svg"),
+    TRASH("trash.svg"),
+    ARROW_CIRCLE_LEFT("circle-arrow-left.svg"),
+    COPY("copy.svg"),
+    PASTE("clipboard-paste.svg"),
+    PLUS("plus.svg"),
+    PLAY_CIRCLE("circle-play.svg"),
+    STOP("square.svg"),
+    ERROR("circle-exclamation-point.svg"),
+    WARNING("triangle-exclamation-point.svg"),
+    FILE_TEXT("file-text.svg"),
+    HELP("circle-question-mark.svg"),
+    EDIT("pencil.svg"),
+    LOCK("lock.svg"),
+    SUN("sun.svg"),
+    MOON("moon.svg");
 
     private final String fileName;
 
@@ -24,5 +47,19 @@ public enum PacosSvgIcon {
      */
     public SvgIcon create() {
         return new SvgIcon("icons/" + fileName);
+    }
+
+    /** Creates an icon with an explicit stroke color. */
+    public SvgIcon create(String color) {
+        SvgIcon icon = create();
+        icon.getElement().getStyle().set("color", color);
+        return icon;
+    }
+
+    /** Creates a colored icon with a tooltip. */
+    public SvgIcon create(String color, String tooltip) {
+        SvgIcon icon = create(color);
+        icon.setTooltipText(tooltip);
+        return icon;
     }
 }

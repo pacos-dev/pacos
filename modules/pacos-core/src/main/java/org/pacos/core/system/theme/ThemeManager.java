@@ -3,6 +3,7 @@ package org.pacos.core.system.theme;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import java.util.Objects;
+import org.pacos.theme.PacosSvgIcon;
 
 /**
  * Change app theme for current user session
@@ -18,7 +19,7 @@ public class ThemeManager {
         String current = UI.getCurrent().getElement().getStyle().get("color-scheme");
 
         UITheme next = Objects.equals(current, UITheme.DARK.getThemeName()) ? UITheme.LIGHT : UITheme.DARK;
-        button.setIcon(next.getIcon().create());
+        button.setIcon((next == UITheme.DARK ? PacosSvgIcon.MOON : PacosSvgIcon.SUN).create());
         setTheme(next);
     }
 

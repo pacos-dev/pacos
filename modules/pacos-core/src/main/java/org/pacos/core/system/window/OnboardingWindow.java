@@ -1,6 +1,8 @@
 package org.pacos.core.system.window;
 
 import com.vaadin.flow.component.ComponentUtil;
+import org.pacos.theme.PacosSvgIcon;
+import com.vaadin.flow.component.icon.SvgIcon;
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.Unit;
@@ -9,8 +11,6 @@ import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.icon.Icon;
-import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
@@ -106,24 +106,24 @@ public class OnboardingWindow extends DesktopWindow {
         Div tiles = new Div();
         tiles.addClassName("onboarding-tiles");
         tiles.setWidthFull();
-        tiles.add(createTile(VaadinIcon.FILE_SEARCH, "Explore applications", "01",
+        tiles.add(createTile(PacosSvgIcon.FILE_SEARCH, "Explore applications", "01",
                 "Discover the tools available in your PacOS workspace.",
                 "Open the application launcher and see what's available.",
                 () -> new ApplicationsModal(pluginState).open()));
-        tiles.add(createTile(VaadinIcon.COGS, "System settings", "02",
+        tiles.add(createTile(PacosSvgIcon.SETTINGS, "System settings", "02",
                 "Configure your PacOS environment and application preferences.",
                 "Manage your system settings and preferences.", () -> showWindow(SettingsConfig.class)));
-        tiles.add(createTile(VaadinIcon.PUZZLE_PIECE, "Extend PacOS", "03",
+        tiles.add(createTile(PacosSvgIcon.PUZZLE, "Extend PacOS", "03",
                 "Add the tools that fit your workflow and your team.",
                 "Browse and install extensions in App Center.", () -> showWindow(AppStoreWindowConfig.class)));
-        tiles.add(createTile(VaadinIcon.PALETTE, "Make it yours", "04",
+        tiles.add(createTile(PacosSvgIcon.APPEARANCE, "Make it yours", "04",
                 "Choose the appearance that works best for you.",
                 "Switch between light and dark mode.", this::toggleAppearance));
-        tiles.add(createTile(VaadinIcon.CODE, "User variables", "05",
+        tiles.add(createTile(PacosSvgIcon.CODE, "User variables", "05",
                 "Reuse values across your work and keep them in one place.",
                 "Open the {v} shortcut in the desktop toolbar.",
                 this::openVariablePlugin));
-        tiles.add(createTile(VaadinIcon.BOOK, "Documentation", "06",
+        tiles.add(createTile(PacosSvgIcon.DOCUMENTATION, "Documentation", "06",
                 "Find practical guides and detailed information about PacOS.",
                 "Open the online documentation.",
                 () -> UI.getCurrent().getPage().open("https://pacos.dev/docs/user", "_blank")));
@@ -146,7 +146,7 @@ public class OnboardingWindow extends DesktopWindow {
         };
     }
 
-    private Div createTile(VaadinIcon iconType, String title, String number,
+    private Div createTile(PacosSvgIcon iconType, String title, String number,
                            String description, String actionHint, Runnable action) {
         String accent = tileAccent(title);
 
@@ -158,7 +158,7 @@ public class OnboardingWindow extends DesktopWindow {
         tile.getElement().setAttribute("tabindex", "0");
         tile.getElement().setAttribute("aria-label", title + ". " + actionHint);
 
-        Icon watermarkIcon = iconType.create();
+        SvgIcon watermarkIcon = iconType.create();
         watermarkIcon.addClassName("onboarding-tile-watermark");
         tile.add(watermarkIcon);
 
@@ -167,7 +167,7 @@ public class OnboardingWindow extends DesktopWindow {
         heading.setWidthFull();
         heading.setAlignItems(FlexComponent.Alignment.CENTER);
 
-        Icon icon = iconType.create();
+        SvgIcon icon = iconType.create();
         icon.addClassName("onboarding-tile-icon");
         Div iconBadge = new Div(icon);
         iconBadge.addClassName("onboarding-tile-icon-badge");
