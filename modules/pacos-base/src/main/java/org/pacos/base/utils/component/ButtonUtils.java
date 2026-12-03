@@ -10,6 +10,7 @@ import com.vaadin.flow.component.icon.VaadinIcon;
 import org.pacos.base.component.Theme;
 import org.pacos.base.security.Permission;
 import org.pacos.base.session.UserSession;
+import org.pacos.theme.PacosButtonVariant;
 
 public class ButtonUtils extends Button {
 
@@ -150,6 +151,11 @@ public class ButtonUtils extends Button {
         if (!allowed) {
             setTooltipText("You do not have permission to access this button");
         }
+        return this;
+    }
+
+    public ButtonUtils asNeutral() {
+        addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
         return this;
     }
 }

@@ -1,5 +1,9 @@
 package org.pacos.core.component.settings.view.tab;
 
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Paragraph;
+
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.utils.component.ButtonUtils;
@@ -11,9 +15,6 @@ import org.pacos.core.component.security.SystemPermissions;
 import org.pacos.core.system.event.RestartSystemEvent;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
-
-import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.html.Paragraph;
 
 @Component
 @Scope("prototype")
@@ -45,8 +46,8 @@ public class SystemRestartLayout extends SettingPageLayout {
         config.getWindowState().withConfirmationBtnLabel("Yes, restart now");
         config.getWindowState().withWarningMode(true);
         config.setContent(VerticalLayoutUtils.defaults(
-                new Paragraph("Are you sure?"),
-                new Paragraph("PacOS will be restarted immediately.")
+                new Div("Are you sure?"), new Paragraph(),
+                new Div("PacOS will be restarted immediately.")
         ));
         UISystem.getCurrent().getWindowManager().showModalWindow(config);
     }

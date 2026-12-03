@@ -65,12 +65,12 @@ public class SystemUpdateTabLayout extends SettingPageLayout {
         this.updateSystemBtn = new ButtonUtils(UPDATE_AND_RESTART)
                 .withEnabledForPermission(SystemPermissions.SYSTEM_RESTART)
                 .floatRight()
-                .primaryLayout()
+                .asNeutral()
                 .withClickListener(e -> updateSystemBtnClickEvent());
         this.updatePluginBtn = new ButtonUtils(UPDATE_PLUGINS)
                 .withEnabledForPermission(SystemPermissions.SYSTEM_AUTO_UPDATE)
                 .floatRight()
-                .primaryLayout()
+                .asNeutral()
                 .withClickListener(e -> updatePluginBtnClickEvent());
 
         ButtonUtils checkUpdateBtn = new ButtonUtils(CHECK_UPDATES)

@@ -41,7 +41,8 @@ public class ApiTokenFormLayout extends HorizontalLayout {
 
         ButtonUtils generateButton =
                 new ButtonUtils(BTN_GENERATE, e -> saveTokenEvent())
-                        .withEnabledForPermission(ApiPermissions.GENERATE_TOKEN);
+                        .withEnabledForPermission(ApiPermissions.GENERATE_TOKEN)
+                        .asNeutral();
 
         generateButton.setIcon(PacosSvgIcon.KEY.create());
 

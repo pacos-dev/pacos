@@ -1,7 +1,15 @@
 package org.pacos.core.component.credential.view;
 
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.FlexComponent;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.data.value.ValueChangeMode;
 import java.util.List;
-import org.pacos.theme.PacosSvgIcon;
 
 import org.pacos.base.component.icon.PacosIcon;
 import org.pacos.base.component.setting.SettingPageLayout;
@@ -21,16 +29,8 @@ import org.pacos.core.component.credential.service.CredentialTypeDefinition;
 import org.pacos.core.component.credential.service.CredentialVaultService;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.core.component.security.service.RoleService;
-
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.combobox.ComboBox;
-import com.vaadin.flow.component.grid.Grid;
-import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.orderedlayout.FlexComponent;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-import com.vaadin.flow.component.textfield.TextField;
-import com.vaadin.flow.data.value.ValueChangeMode;
+import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosSvgIcon;
 
 /**
  * Displays credentials visible to the current session and exposes only actions allowed by each descriptor.
@@ -81,6 +81,7 @@ public class CredentialsTabLayout extends SettingPageLayout {
         configureGrid();
 
         Button createButton = new Button("Create credential", event -> openEditor(null));
+        createButton.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
 
         toolbar.add(searchField, typeFilter);
         if (userSession.getUserId() != UserDTO.GUEST_ID) {
