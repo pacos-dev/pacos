@@ -23,13 +23,12 @@ public class RegisterFormLayout {
         RegisterForm registerFields = RegisterForm.create();
         Binder<UserForm> binder = registerFields.prepareBinder(userProxyService);
         Button ok = new ButtonUtils("Create account and log out")
-                .primaryLayout()
                 .withVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_SMALL)
                 .withClickListener(e -> registerFields.createAccount(binder, userProxyService));
 
         Button cancel = new ButtonUtils("Cancel")
-                .infoLayout()
-                .withVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_SMALL)
+                .asNeutral()
+                .withVariants(ButtonVariant.LUMO_SMALL)
                 .withClickListener(e -> uiSystem.notify(ModuleEvent.MODULE_SHUTDOWN, desktopWindow));
 
         FormLayout formLayout = new FormLayout();

@@ -14,7 +14,7 @@ import org.pacos.common.view.param.event.PasteToClipboardSelectedParam;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Text;
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
+import org.pacos.theme.PacosButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridVariant;
@@ -122,8 +122,8 @@ public class GridParam extends Grid<Param> {
         if (isLast(param)) {
             button.setVisible(false);
         }
-        button.addThemeVariants(ButtonVariant.LUMO_ICON,
-                ButtonVariant.LUMO_TERTIARY);
+        button.addThemeNames(PacosButtonVariant.GRID_ACTION.getVariantName(),
+                    PacosButtonVariant.DANGER.getVariantName());
         button.addClassName("grid");
         button.setTooltipText("Remove [del]");
         button.addClickListener(e -> removeParam(param));

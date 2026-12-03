@@ -60,7 +60,7 @@ public class VariableForm extends VerticalLayout {
         TextFieldUtils generationResult = new TextFieldUtils();
         generationResult.setEnabled(false);
 
-        ButtonUtils testBtn = new ButtonUtils("Test").primaryLayout().withClickListener(e -> {
+        ButtonUtils testBtn = new ButtonUtils("Test").asNeutral().withClickListener(e -> {
             try {
                 generationResult.setValue(DynamicJavaScriptRunner.runCode(transformClass.getValue()));
             } catch (DynamicJavaScriptException error) {

@@ -110,7 +110,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         }
 
         Button detail = new Button("Plugin file missing", PacosSvgIcon.WARNING.create());
-        detail.addThemeNames(PacosButtonVariant.GRID_ACTION.getVariantName(), PacosButtonVariant.DANGER.getVariantName());
+        detail.addThemeName(PacosButtonVariant.GRID_BUTTON.getVariantName());
         Popover recovery = new Popover();
         recovery.setAriaLabel("Missing plugin file and recovery options");
         recovery.addThemeVariants(PopoverVariant.ARROW);

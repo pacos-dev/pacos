@@ -31,11 +31,10 @@ public class RegisterFormView {
                 RegisterEvent.fireEvent(registerFields, binder, userProxyService, UI.getCurrent()));
 
         registerBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        registerBtn.addThemeVariants(ButtonVariant.LUMO_SUCCESS);
         registerBtn.addClassName("login-btn");
 
         Button backBtn = new ButtonUtils("Back to login page")
-                .withThemes(ButtonVariant.LUMO_PRIMARY.getVariantName())
+                .asNeutral()
                 .withClassName("login-invert-btn")
                 .withClickListener(e -> div.getUI().ifPresent(ui -> ui.navigate("login")));
 

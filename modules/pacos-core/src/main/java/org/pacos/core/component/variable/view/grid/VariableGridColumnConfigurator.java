@@ -2,7 +2,7 @@ package org.pacos.core.component.variable.view.grid;
 
 import com.vaadin.flow.component.button.Button;
 import org.pacos.theme.PacosSvgIcon;
-import com.vaadin.flow.component.button.ButtonVariant;
+import org.pacos.theme.PacosButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
@@ -74,8 +74,8 @@ public class VariableGridColumnConfigurator {
             if (variableGrid.isLast(param)) {
                 button.setVisible(false);
             }
-            button.addThemeVariants(ButtonVariant.LUMO_ICON,
-                    ButtonVariant.LUMO_TERTIARY);
+            button.addThemeNames(PacosButtonVariant.GRID_ACTION.getVariantName(),
+                    PacosButtonVariant.DANGER.getVariantName());
             button.addClassName("grid");
             button.addClickListener(e -> variableGrid.removeParam(param));
             button.setIcon(PacosSvgIcon.TRASH.create());
