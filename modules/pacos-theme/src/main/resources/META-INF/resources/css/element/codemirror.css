@@ -4,28 +4,47 @@
     --pacos-editor-active-line: light-dark(#f0f3f6, #323438);
     --pacos-editor-active-gutter: light-dark(#e4e8ed, #393b40);
     --pacos-editor-line-number: light-dark(#9298a0, #737780);
-    --pacos-editor-selection: light-dark(#d4e2fa, #344b70);
-    --pacos-editor-caret: light-dark(#30343b, #bcbec4);
+    --pacos-editor-caret: var(--pacos-color-text);
     --pacos-editor-tooltip: light-dark(#ffffff, #36383c);
+
+    --pacos-editor-selection: light-dark(#cddff8, #344b70);
+    --pacos-editor-selection-match: light-dark(#e2e8ef, #414b57);
+    --pacos-editor-bracket-match: light-dark(#dce9df, #394b40);
+
+    --pacos-editor-keyword: light-dark(#0033b3, #cf8e6d);
+    --pacos-editor-string: light-dark(#067d17, #6aab73);
+    --pacos-editor-number: light-dark(#1750eb, #2aacb8);
+    --pacos-editor-comment: light-dark(#808080, #7a8b78);
+    --pacos-editor-variable: var(--pacos-color-text);
+    --pacos-editor-function: light-dark(#00627a, #56a8f5);
+    --pacos-editor-property: light-dark(#871094, #c77dbb);
 
     background-color: var(--pacos-editor-background);
     color: var(--pacos-color-text);
     font-family: var(--pacos-font-family-mono);
 }
 
+/* Editor */
+
 .cm-editor .cm-scroller {
     font-family: var(--pacos-font-family-mono);
-}
-
-.cm-editor .cm-gutters {
-    background-color: var(--pacos-editor-gutter);
-    color: var(--pacos-editor-line-number);
-    border-right: 1px solid var(--pacos-border-color);
 }
 
 .cm-editor .cm-content {
     caret-color: var(--pacos-editor-caret);
     background-color: transparent;
+}
+
+.cm-editor.cm-focused {
+    outline: none;
+}
+
+/* Gutter */
+
+.cm-editor .cm-gutters {
+    background-color: var(--pacos-editor-gutter);
+    color: var(--pacos-editor-line-number);
+    border-right: 1px solid var(--pacos-border-color);
 }
 
 .cm-editor .cm-activeLineGutter {
@@ -37,10 +56,14 @@
     background-color: var(--pacos-editor-active-line);
 }
 
+/* Cursor */
+
 .cm-editor .cm-cursor,
 .cm-editor .cm-dropCursor {
     border-left: 1.2px solid var(--pacos-editor-caret);
 }
+
+/* Tooltip */
 
 .cm-editor .cm-tooltip {
     border: 1px solid var(--pacos-border-color);
@@ -49,37 +72,78 @@
     color: var(--pacos-color-text);
 }
 
-.cm-editor .cm-selectionBackground,
-.cm-editor.cm-focused .cm-selectionBackground {
-    background-color: var(--pacos-editor-selection);
+.cm-editor .cm-tooltip-autocomplete ul li {
+    color: var(--pacos-color-text);
 }
 
-.cm-editor .cm-content ::selection {
+.cm-editor .cm-tooltip-autocomplete ul li[aria-selected="true"] {
     background-color: var(--pacos-editor-selection);
+    color: var(--pacos-color-text);
 }
 
-.cm-editor.cm-focused {
+/* Text selection */
+
+.cm-editor .cm-selectionLayer .cm-selectionBackground,
+.cm-editor.cm-focused .cm-selectionLayer .cm-selectionBackground {
+    background-color: var(--pacos-editor-selection) !important;
+}
+
+.cm-editor .cm-content::selection,
+.cm-editor .cm-content *::selection {
+    background-color: var(--pacos-editor-selection) !important;
+}
+
+/* Selection occurrences */
+
+.cm-editor .cm-selectionMatch {
+    background-color: var(--pacos-editor-selection-match);
+    border-radius: 2px;
+}
+
+/* Bracket matching */
+
+.cm-editor .cm-matchingBracket {
+    background-color: var(--pacos-editor-bracket-match);
+    outline: none;
+    border-radius: 2px;
+}
+
+.cm-editor .cm-nonmatchingBracket {
+    background-color: color-mix(
+        in srgb,
+        var(--pacos-color-error) 20%,
+        transparent
+    );
+    color: var(--pacos-color-error);
     outline: none;
 }
 
 /* Syntax highlighting */
 
 .cm-editor .ͼa {
-    color: light-dark(#8c368c, #cf8e6d);
+    color: var(--pacos-editor-comment);
 }
 
 .cm-editor .ͼb {
-    color: light-dark(#795e26, #c77dbb);
+    color: var(--pacos-editor-keyword);
 }
 
 .cm-editor .ͼc {
-    color: light-dark(#1750a8, #56a8f5);
+    color: var(--pacos-editor-function);
 }
 
 .cm-editor .ͼd {
-    color: light-dark(#287b38, #6aab73);
+    color: var(--pacos-editor-number);
 }
 
 .cm-editor .ͼe {
-    color: light-dark(#267f99, #2aacb8);
+    color: var(--pacos-editor-string);
+}
+
+.cm-editor .ͼg {
+    color: var(--pacos-editor-variable);
+}
+
+.cm-editor .ͼm {
+    color: var(--pacos-editor-comment);
 }
