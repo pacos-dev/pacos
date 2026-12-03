@@ -1,6 +1,7 @@
 package org.pacos.base.window;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +32,14 @@ class ModalWindowTest {
     }
 
     @Test
+    void whenCreateRegularModalThenDefaultWindowThemeIsRetained() {
+        ModalWindow modalWindow = new ModalWindow(new ModalWindowConfig());
+
+        assertTrue(modalWindow.getThemeNames().contains("app-dialog"));
+        assertFalse(modalWindow.getThemeNames().contains(Theme.BLACK_WINDOW.getName()));
+    }
+
+    @Test
     void whenCreateWarningWindowThenThemIsAdded() {
         ModalWindowConfig windowConfig = new ModalWindowConfig();
         windowConfig.setContent(new VerticalLayout());
@@ -39,6 +48,7 @@ class ModalWindowTest {
         ModalWindow modalWindow = new ModalWindow(windowConfig);
         //then
         assertTrue(modalWindow.getThemeName().contains(Theme.BLACK_WINDOW.getName()));
+        assertFalse(modalWindow.getThemeNames().contains("app-dialog"));
     }
 
     @Test

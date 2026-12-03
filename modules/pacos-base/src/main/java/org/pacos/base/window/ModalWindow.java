@@ -17,8 +17,8 @@ public class ModalWindow extends DesktopWindow {
         super(moduleConfig);
         if (moduleConfig.isWarning()) {
             this.addThemeName(Theme.BLACK_WINDOW.getName());
+            this.removeThemeName("app-dialog");
         }
-        this.removeThemeName("app-dialog");
         moduleConfig.getContent().setPadding(true);
         allowCloseOnEsc();
         moduleConfig.getWindowState().apply(this);

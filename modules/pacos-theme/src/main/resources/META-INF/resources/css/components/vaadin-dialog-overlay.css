@@ -31,8 +31,8 @@ vaadin-dialog.app-window[theme~="black"]::part(backdrop) {
     backdrop-filter: none;
 }
 
-vaadin-dialog[theme~="app-dialog"]::part(header) {
-    background: light-dark(#f2f3f5, #242629);
+vaadin-dialog:is(.app-window, [theme~="app-dialog"]):not([theme~="black"])::part(header) {
+    background: var(--pacos-window-header-background);
     border-bottom: 1px solid var(--pacos-window-border);
     padding: 6px 10px;
     min-height: 32px;
@@ -40,18 +40,18 @@ vaadin-dialog[theme~="app-dialog"]::part(header) {
     line-height: 14px;
 }
 
-vaadin-dialog[theme~="app-dialog"]::part(overlay) {
+vaadin-dialog:is(.app-window, [theme~="app-dialog"]):not([theme~="black"])::part(overlay) {
     border: 1px solid var(--pacos-window-border);
     border-radius: var(--vaadin-radius-l);
 }
 
-vaadin-dialog[theme~="app-dialog"] .header-label {
+vaadin-dialog:is(.app-window, [theme~="app-dialog"]):not([theme~="black"]) .header-label {
     font-size: 13px;
     font-weight: 500;
     color: var(--pacos-color-text);
 }
 
-vaadin-dialog[theme~="app-dialog"]::part(header-content) {
+vaadin-dialog:is(.app-window, [theme~="app-dialog"]):not([theme~="black"])::part(header-content) {
     display: flex;
     align-items: center;
     gap: 8px;
