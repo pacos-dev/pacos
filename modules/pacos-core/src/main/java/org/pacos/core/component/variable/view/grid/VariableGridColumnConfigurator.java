@@ -3,6 +3,7 @@ package org.pacos.core.component.variable.view.grid;
 import com.vaadin.flow.component.button.Button;
 import org.pacos.theme.PacosSvgIcon;
 import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosColor;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
@@ -78,7 +79,7 @@ public class VariableGridColumnConfigurator {
                     PacosButtonVariant.DANGER.getVariantName());
             button.addClassName("grid");
             button.addClickListener(e -> variableGrid.removeParam(param));
-            button.setIcon(PacosSvgIcon.TRASH.create());
+            button.setIcon(PacosSvgIcon.TRASH.create(PacosColor.ERROR));
         })).setWidth("20px").setHeader("");
         return this;
     }

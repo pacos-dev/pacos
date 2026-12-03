@@ -75,3 +75,11 @@ vaadin-button[theme~="grid-button"] {
     font-size: inherit;
     white-space: nowrap;
 }
+
+vaadin-button[theme~="grid-action"][theme~="danger"]:not([disabled]) {
+    color: var(--pacos-color-error);
+}
+
+vaadin-button[theme~="grid-action"][disabled] vaadin-icon {
+    color: var(--pacos-color-disabled) !important;
+}

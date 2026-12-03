@@ -15,12 +15,12 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Text;
 import com.vaadin.flow.component.button.Button;
 import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosColor;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridVariant;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.icon.Icon;
-import com.vaadin.flow.component.icon.VaadinIcon;
+import org.pacos.theme.PacosSvgIcon;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 
 /**
@@ -127,7 +127,7 @@ public class GridParam extends Grid<Param> {
         button.addClassName("grid");
         button.setTooltipText("Remove [del]");
         button.addClickListener(e -> removeParam(param));
-        button.setIcon(new Icon(VaadinIcon.TRASH));
+        button.setIcon(PacosSvgIcon.TRASH.create(PacosColor.ERROR));
     }
 
     public void editorCloseListener(Param param) {

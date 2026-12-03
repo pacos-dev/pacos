@@ -13,6 +13,7 @@ import org.pacos.core.component.token.ApiPermissions;
 import org.pacos.core.component.token.dto.ApiTokenDTO;
 import org.pacos.core.component.token.service.ApiTokenService;
 import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosColor;
 import org.pacos.theme.PacosSvgIcon;
 
 public class ApiTokenGridView extends Grid<ApiTokenDTO> {
@@ -64,7 +65,7 @@ public class ApiTokenGridView extends Grid<ApiTokenDTO> {
     }
 
     void buildDeleteBtn(ButtonUtils btn, ApiTokenDTO apiTokenDTO) {
-        btn.setIcon(PacosSvgIcon.TRASH.create());
+        btn.setIcon(PacosSvgIcon.TRASH.create(PacosColor.ERROR));
         btn.setTooltipText(BTN_DELETE);
         btn.setAriaLabel(BTN_DELETE);
 
@@ -97,7 +98,7 @@ public class ApiTokenGridView extends Grid<ApiTokenDTO> {
     }
 
     void buildRevokeBtn(ButtonUtils btn, ApiTokenDTO apiTokenDTO) {
-        btn.setIcon(PacosSvgIcon.ARROW_CIRCLE_LEFT.create());
+        btn.setIcon(PacosSvgIcon.ARROW_CIRCLE_LEFT.create(PacosColor.WARNING));
         btn.setTooltipText(BTN_REVOKE);
         btn.setAriaLabel(BTN_REVOKE);
 

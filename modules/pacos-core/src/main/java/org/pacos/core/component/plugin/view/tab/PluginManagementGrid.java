@@ -109,7 +109,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
             return statusIcon;
         }
 
-        Button detail = new Button("Plugin file missing", PacosSvgIcon.WARNING.create());
+        Button detail = new Button("Plugin file missing", PacosSvgIcon.WARNING.create(PacosColor.WARNING));
         detail.addThemeName(PacosButtonVariant.GRID_BUTTON.getVariantName());
         Popover recovery = new Popover();
         recovery.setAriaLabel("Missing plugin file and recovery options");
@@ -153,7 +153,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
     }
 
     Button creatUninstallButtonForPlugin(PluginDTO plugin) {
-        Button button = new ButtonUtils(PacosSvgIcon.TRASH.create())
+        Button button = new ButtonUtils(PacosSvgIcon.TRASH.create(PacosColor.ERROR))
                 .withEnabledForPermission(PluginPermissions.REMOVE_PLUGIN);
         button.addClassName("plugin-uninstall-button");
         button.addThemeName(PacosButtonVariant.GRID_ACTION.getVariantName());
@@ -170,7 +170,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
     }
 
     private Button createLogsButton(PluginDTO plugin) {
-        Button button = new ButtonUtils(PacosSvgIcon.FILE_TEXT.create());
+        Button button = new ButtonUtils(PacosSvgIcon.FILE_TEXT.create(PacosColor.INFO));
         button.addThemeName(PacosButtonVariant.GRID_ACTION.getVariantName());
         Path logPath = WorkingDir.getModulePath(plugin.getArtifactName()).resolve("log")
                 .resolve("plugin_initialization.log");
