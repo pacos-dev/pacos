@@ -30,7 +30,7 @@ public class ApiTokenGridView extends Grid<ApiTokenDTO> {
 
     public ApiTokenGridView(ApiTokenService tokenService) {
         this.tokenService = tokenService;
-
+        setSizeFull();
         addColumn(ApiTokenDTO::name).setHeader(HEADER_NAME);
         addColumn(ApiTokenDTO::getHashToken).setHeader(HEADER_TOKEN);
         addColumn(ApiTokenDTO::status).setHeader(HEADER_STATUS);
@@ -42,7 +42,6 @@ public class ApiTokenGridView extends Grid<ApiTokenDTO> {
                 .setFlexGrow(0);
 
         refresh();
-        setWidthFull();
     }
 
     private HorizontalLayout buildActions(ApiTokenDTO apiTokenDTO) {
