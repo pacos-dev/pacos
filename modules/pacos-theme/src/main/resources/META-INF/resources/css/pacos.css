@@ -80,9 +80,6 @@ html{
 }
 /*** User menu popover ***/
 .user-panel-content {
-    --user-panel-text-color: var(--pacos-color-text);
-    --user-panel-secondary-color: var(--pacos-color-secondary);
-
     user-select: none;
     box-sizing: border-box;
     gap: 1px;
@@ -109,14 +106,14 @@ html{
     grid-area: 1 / 1;
     width: 14px;
     height: 14px;
-    color: var(--user-panel-secondary-color);
+    color: var(--pacos-color-secondary);
 }
 
 .user-panel-action > :nth-child(2) {
     grid-area: 1 / 2;
     font-weight: 500;
     line-height: 18px;
-    color: var(--user-panel-text-color);
+    color: var(--pacos-color-text);
 }
 
 .user-panel-action > :nth-child(3) {
@@ -124,7 +121,7 @@ html{
     font-size: 0.85em;
     font-weight: 400;
     line-height: 14px;
-    color: var(--user-panel-secondary-color);
+    color: var(--pacos-color-secondary);
     margin: 0;
 }
 
