@@ -1,3 +1,9 @@
+/* Vaadin applies this property to the SVG inside its shadow root. */
+html {
+    --pacos-icon-stroke-width: 1.75;
+    --vaadin-icon-stroke-width: var(--pacos-icon-stroke-width);
+}
+
 vaadin-icon[theme~="red-circle"]::after,
 vaadin-icon.red-circle::after {
     content: ' ';
