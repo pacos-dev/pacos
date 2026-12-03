@@ -56,14 +56,14 @@ public enum PacosSvgIcon {
     }
 
     /** Creates an icon with an explicit stroke color. */
-    public SvgIcon create(String color) {
+    private SvgIcon create(String color) {
         SvgIcon icon = create();
         icon.getElement().getStyle().set("color", color);
         return icon;
     }
 
     /** Creates a colored icon with a tooltip. */
-    public SvgIcon create(String color, String tooltip) {
+    private SvgIcon create(String color, String tooltip) {
         SvgIcon icon = create(color);
         icon.setTooltipText(tooltip);
         return icon;

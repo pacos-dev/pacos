@@ -7,6 +7,7 @@ public enum PacosColor {
     TEXT("--pacos-color-text"),
     SECONDARY("--pacos-color-secondary"),
     INFO("--pacos-color-info"),
+    PRIMARY("--pacos-color-info"),
     WARNING("--pacos-color-warning"),
     ORANGE("--pacos-color-orange"),
     HEADER("--pacos-color-header");

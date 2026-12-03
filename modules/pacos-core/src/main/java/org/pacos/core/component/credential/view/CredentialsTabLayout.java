@@ -30,6 +30,7 @@ import org.pacos.core.component.credential.service.CredentialVaultService;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.core.component.security.service.RoleService;
 import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosColor;
 import org.pacos.theme.PacosSvgIcon;
 
 /**
@@ -128,10 +129,11 @@ public class CredentialsTabLayout extends SettingPageLayout {
         if (!descriptor.manageable()) {
             return actions;
         }
-        actions.add(new ButtonUtils("Edit", event -> openEditor(descriptor)).withThemes(PacosButtonVariant.GRID_BUTTON.getVariantName()));
-        actions.add(new ButtonUtils("Access", event -> openAccess(descriptor)).withThemes(PacosButtonVariant.GRID_BUTTON.getVariantName()));
-        Button delete = new ButtonUtils("Delete", PacosSvgIcon.TRASH.create(),
-                event -> confirmDelete(descriptor)).withThemes(PacosButtonVariant.GRID_BUTTON.getVariantName(), PacosButtonVariant.DANGER.getVariantName()).withTooltip(DELETE_CREDENTIAL);
+        actions.add(new ButtonUtils(PacosSvgIcon.SETTINGS.create(PacosColor.INFO), event -> openAccess(descriptor)).withThemes(PacosButtonVariant.GRID_ACTION.getVariantName()));
+        actions.add(new ButtonUtils(PacosSvgIcon.EDIT.create(PacosColor.SECONDARY), event -> openEditor(descriptor)).withThemes(PacosButtonVariant.GRID_ACTION.getVariantName()));
+        Button delete = new ButtonUtils(PacosSvgIcon.TRASH.create(PacosColor.ERROR),
+                event -> confirmDelete(descriptor)).withThemes(PacosButtonVariant.GRID_ACTION.getVariantName(), PacosButtonVariant.DANGER.getVariantName())
+                .withTooltip(DELETE_CREDENTIAL);
         delete.getElement().setAttribute("aria-label", DELETE_CREDENTIAL);
         actions.add(delete);
         return actions;
@@ -185,7 +187,7 @@ public class CredentialsTabLayout extends SettingPageLayout {
         config.setWarning(true);
         config.setTitle(DELETE_CREDENTIAL);
         config.setContent(new VerticalLayout(
-                new Span("Delete credential '" + descriptor.name() + "'? This action cannot be undone.")));
+                new Span("Delete credential '" + descriptor.name() + "'?"), new Span("This action cannot be undone.")));
         config.getWindowState()
                 .withWidth(440)
                 .withHeight(180)
