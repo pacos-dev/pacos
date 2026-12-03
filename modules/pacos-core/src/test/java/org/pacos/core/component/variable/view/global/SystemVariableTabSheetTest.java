@@ -8,6 +8,7 @@ import com.vaadin.flow.component.html.Span;
 import org.config.VaadinMock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.pacos.base.component.NoContent;
 import org.pacos.base.utils.component.TabSheetUtils;
 import org.pacos.common.view.tab.TabMonitoring;
 import org.pacos.core.component.variable.dto.SystemVariableDTO;
@@ -61,6 +62,8 @@ class SystemVariableTabSheetTest {
                 .filter(component -> !(component instanceof TabSheetUtils))
                 .findFirst()
                 .orElseThrow();
+
+        assertTrue(emptyState instanceof NoContent);
 
         Image illustration = emptyState.getChildren()
                 .filter(Image.class::isInstance)
