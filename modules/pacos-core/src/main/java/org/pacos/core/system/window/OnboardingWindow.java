@@ -1,25 +1,5 @@
 package org.pacos.core.system.window;
 
-import org.pacos.base.component.Style;
-import org.pacos.base.event.UISystem;
-import org.pacos.base.session.UserSession;
-import org.pacos.base.window.DesktopWindow;
-import org.pacos.base.window.config.WindowConfig;
-import org.pacos.core.component.menu.ApplicationsModal;
-import org.pacos.core.component.plugin.manager.PluginState;
-import org.pacos.core.component.plugin.view.config.AppStoreWindowConfig;
-import org.pacos.core.component.registry.proxy.RegistryProxy;
-import org.pacos.core.component.settings.view.config.OnboardingWindowConfig;
-import org.pacos.core.component.user.proxy.UserProxyService;
-import org.pacos.core.component.settings.view.config.SettingsConfig;
-import org.pacos.core.component.variable.view.plugin.VariablePlugin;
-import org.pacos.core.system.event.OpenVariablePluginEvent;
-import org.pacos.core.system.theme.ThemeManager;
-import org.pacos.core.system.theme.UITheme;
-import org.pacos.core.component.security.domain.Role;
-import org.springframework.context.annotation.Scope;
-import org.springframework.stereotype.Component;
-
 import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.UI;
@@ -35,6 +15,26 @@ import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+
+import org.pacos.base.component.Style;
+import org.pacos.base.event.UISystem;
+import org.pacos.base.session.UserSession;
+import org.pacos.base.window.DesktopWindow;
+import org.pacos.base.window.config.WindowConfig;
+import org.pacos.core.component.menu.ApplicationsModal;
+import org.pacos.core.component.plugin.manager.PluginState;
+import org.pacos.core.component.plugin.view.config.AppStoreWindowConfig;
+import org.pacos.core.component.registry.proxy.RegistryProxy;
+import org.pacos.core.component.security.domain.Role;
+import org.pacos.core.component.settings.view.config.OnboardingWindowConfig;
+import org.pacos.core.component.settings.view.config.SettingsConfig;
+import org.pacos.core.component.user.proxy.UserProxyService;
+import org.pacos.core.component.variable.view.plugin.VariablePlugin;
+import org.pacos.core.system.event.OpenVariablePluginEvent;
+import org.pacos.core.system.theme.ThemeManager;
+import org.pacos.core.system.theme.UITheme;
+import org.springframework.context.annotation.Scope;
+import org.springframework.stereotype.Component;
 
 /**
  * Presents the first-run guide to administrators and users with the root role.
@@ -207,9 +207,7 @@ public class OnboardingWindow extends DesktopWindow {
     }
 
     private void toggleAppearance() {
-        String currentTheme = UI.getCurrent().getElement().getAttribute("theme");
-        UITheme nextTheme = UITheme.DARK.getThemeName().equals(currentTheme) ? UITheme.LIGHT : UITheme.DARK;
-        ThemeManager.setTheme(nextTheme);
+        UITheme nextTheme = ThemeManager.switchTheme();
         Notification.show("Appearance changed to " + nextTheme.getThemeName() + " mode.");
     }
 

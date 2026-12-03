@@ -1,40 +1,122 @@
 @import url('fonts.css');
-@import url('dock.css');
+@import url('element/dock.css');
 @import url('variable.css');
 @import url('topmenu.css');
+@import url('element/onboarding.css');
 
 @import url('components/vaadin-icon.css');
 @import url('components/vaadin-popover.css');
 @import url('components/vaadin-button.css');
+@import url('components/vaadin-dialog-overlay.css');
 /*@import url('./topmenu.css');*/
 
 html{
     color-scheme: light;
+    font-size: 14px;
     --vaadin-popover-border-radius: var(--vaadin-radius-s);
     --pacos-green-line-color: #1ed760;
     --pacos-dock-background: rgb(255 255 255 / 20%);
     --pacos-dock-border-color: rgb(255 255 255 / 10%);
     --pacos-dock-shadow-color: rgb(0 0 0 / 30%);
-    --pacos-dock-indicator-color: #fff;
+    --pacos-dock-indicator-color: var(--pacos-green-line-color);
     --pacos-top-bar-background: rgb(0 0 0 / 34%);
+    --vaadin-focus-ring-color: #00a641;
+    --vaadin-focus-ring-width: 1px;
     /*--aura-contrast-level: 1;*/
     --aura-font-size-m: 12px;
     --vaadin-radius-s: 3px;
     --vaadin-radius-m: 4px;
-    --vaadin-radius-l: 6px;;
+    --vaadin-radius-l: 6px;
 }
+
 .background {
     height: 100%;
     width: 100%;
     background-position: center;
     background-repeat: no-repeat;
     background-size: cover;
+    overflow: hidden;
+    overscroll-behavior: none;
 }
-
+/***   Top pacos menu  ***/
 .menu-system {
-    display: inline-block;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
     background-color: var(--pacos-top-bar-background);
     width: 100%;
     height: 20px;
+    user-select: none;
 }
 
+.menu-system > #clock {
+    grid-area: 1 / 2;
+    color: white;
+    font-weight: bold;
+    text-shadow: 1px 1px 1px black;
+    user-select: none;
+}
+
+.menu-system > .menu-actions {
+    position: absolute;
+    inset: 0 0 0 auto;
+    display: flex;
+    align-items: center;
+}
+/***   User menu popover ***/
+/*** User menu popover ***/
+.user-panel-content {
+    --user-panel-text-color: light-dark(#202733, #dfe1e5);
+    --user-panel-secondary-color: light-dark(#69778b, #aab5c4);
+
+    user-select: none;
+    box-sizing: border-box;
+    gap: 1px;
+}
+
+.user-panel-action {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr);
+    column-gap: 8px;
+    row-gap: 0;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 4px 6px;
+    border-radius: var(--vaadin-radius-s);
+    cursor: pointer;
+}
+
+.user-panel-action:hover {
+    background-color: var(--vaadin-background-container);
+}
+
+.user-panel-action > :nth-child(1) {
+    grid-area: 1 / 1;
+    width: 14px;
+    height: 14px;
+    color: var(--user-panel-secondary-color);
+}
+
+.user-panel-action > :nth-child(2) {
+    grid-area: 1 / 2;
+    font-weight: 500;
+    line-height: 18px;
+    color: var(--user-panel-text-color);
+}
+
+.user-panel-action > :nth-child(3) {
+    grid-area: 2 / 2;
+    font-size: 0.85em;
+    font-weight: 400;
+    line-height: 14px;
+    color: var(--user-panel-secondary-color);
+    margin: 0;
+}
+
+.user-panel-divider {
+    width: 100%;
+    border-bottom: 1px solid var(--vaadin-border-color);
+    margin: 3px 0;
+}

@@ -8,7 +8,6 @@ import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import java.time.Instant;
 
-import org.pacos.base.component.Style;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
@@ -19,6 +18,7 @@ import org.pacos.core.system.event.OpenSystemInfoEvent;
 import org.pacos.core.system.event.OpenVariablePluginEvent;
 import org.pacos.core.system.event.ShowLogoutWindowEvent;
 import org.pacos.core.system.proxy.AppProxy;
+import org.pacos.theme.PacosButtonVariant;
 import org.pacos.theme.PacosIconVariant;
 import org.pacos.theme.PacosStyle;
 import org.pacos.theme.PacosSvgIcon;
@@ -33,8 +33,7 @@ public class MenuSystem extends Div {
         ApplicationsModal modal = new ApplicationsModal(appProxy.getPluginState());
         final Button homeButton = new ButtonUtils("Applications", new Icon(VaadinIcon.SEARCH))
                 .withClickListener(e -> modal.open())
-                .withStyle(Style.USER_SELECT.value(), "none")
-                .withClassName(PacosStyle.MENU_BTN.getStyle());
+                .withThemes(PacosButtonVariant.MENU_BTN.getVariantName());
         UserSession userSession = UserSession.getCurrent();
 
         add(homeButton);
@@ -46,8 +45,6 @@ public class MenuSystem extends Div {
         clock.getElement().setAttribute("title", "Server time");
         add(clock);
 
-        final String btnClassName = PacosStyle.MENU_BTN.getStyle();
-
         UISystem uiSystem = userSession.getUISystem();
         Icon powerOffBtn = VaadinIcon.POWER_OFF.create();
         if (appProxy.getRegistryProxy().isRestartRequired()) {
@@ -57,29 +54,25 @@ public class MenuSystem extends Div {
                     getUI().ifPresent(ui -> ui.access(() -> PacosIconVariant.RED_CIRCLE.applyTo(powerOffBtn))));
         }
 
-        ButtonUtils logoutButton = new ButtonUtils(powerOffBtn).withClassName(btnClassName)
-                .floatRight()
+        ButtonUtils logoutButton = new ButtonUtils(powerOffBtn)
+                .withThemes(PacosButtonVariant.MENU_BTN.getVariantName())
                 .withTooltip("Logout")
                 .withClickListener(e -> ShowLogoutWindowEvent.fireEvent(uiSystem));
         logoutButton.setId("logout-button");
-        add(logoutButton);
 
-        ButtonUtils userPanelButton = new ButtonUtils(VaadinIcon.USER.create()).withClassName(btnClassName)
-                .floatRight()
+        ButtonUtils userPanelButton = new ButtonUtils(VaadinIcon.USER.create())
+                .withThemes(PacosButtonVariant.MENU_BTN.getVariantName())
                 .withTooltip("User panel");
         UserPanelPopover userPanel = new UserPanelPopover(appProxy, uiSystem);
         userPanel.setTarget(userPanelButton);
-        add(userPanelButton, userPanel);
 
-        ButtonUtils buttonUtils = new ButtonUtils(PacosSvgIcon.VARIABLE.create()).withClassName(btnClassName)
-                .floatRight()
+        ButtonUtils buttonUtils = new ButtonUtils(PacosSvgIcon.VARIABLE.create())
+                .withThemes(PacosButtonVariant.MENU_BTN.getVariantName())
                 .withTooltip("User variables");
-        add(buttonUtils);
 
         VariablePlugin variablePlugin = new VariablePlugin(appProxy.getUserVariableCollectionProxy(),
                 appProxy.getUserVariableProxy(), appProxy.getUserProxyService());
         ComponentUtil.setData(UI.getCurrent(), VariablePlugin.class, variablePlugin);
-        add(variablePlugin);
 
         buttonUtils.addClickListener(e -> OpenVariablePluginEvent.fireEvent(uiSystem, variablePlugin, appProxy.getRegistryProxy()));
 
@@ -89,10 +82,14 @@ public class MenuSystem extends Div {
             PacosIconVariant.RED_CIRCLE.applyTo(icon);
         }
         UISystem.getCurrent().subscribe(ModuleEvent.UPDATE_AVAILABLE, e -> PacosIconVariant.RED_CIRCLE.applyTo(icon));
-        add(new ButtonUtils(icon).withClassName(btnClassName)
-                .floatRight()
+        ButtonUtils aboutButton = new ButtonUtils(icon)
+                .withThemes(PacosButtonVariant.MENU_BTN.getVariantName())
                 .withTooltip("About PacOS")
-                .withClickListener(e -> OpenSystemInfoEvent.fireEvent(uiSystem)));
+                .withClickListener(e -> OpenSystemInfoEvent.fireEvent(uiSystem));
+
+        Div actions = new Div(aboutButton, buttonUtils, userPanelButton, logoutButton);
+        actions.addClassName(PacosStyle.MENU_ACTIONS.getStyle());
+        add(actions, userPanel, variablePlugin);
     }
 
 }
