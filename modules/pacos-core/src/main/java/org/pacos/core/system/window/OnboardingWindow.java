@@ -1,17 +1,16 @@
 package org.pacos.core.system.window;
 
-import org.pacos.theme.PacosButtonVariant;
 import com.vaadin.flow.component.ComponentUtil;
-import org.pacos.theme.PacosSvgIcon;
-import com.vaadin.flow.component.icon.SvgIcon;
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.SvgIcon;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
@@ -34,6 +33,8 @@ import org.pacos.core.component.variable.view.plugin.VariablePlugin;
 import org.pacos.core.system.event.OpenVariablePluginEvent;
 import org.pacos.core.system.theme.ThemeManager;
 import org.pacos.core.system.theme.UITheme;
+import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosSvgIcon;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
@@ -229,7 +230,7 @@ public class OnboardingWindow extends DesktopWindow {
             confirmation.close();
             shutDown();
         });
-        confirm.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
+        confirm.addThemeVariants(ButtonVariant.PRIMARY);
         confirmation.getFooter().add(cancel, confirm);
         confirmation.open();
     }

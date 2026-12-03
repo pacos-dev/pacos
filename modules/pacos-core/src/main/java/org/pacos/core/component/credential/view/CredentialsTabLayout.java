@@ -1,6 +1,7 @@
 package org.pacos.core.component.credential.view;
 
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Span;
@@ -82,7 +83,7 @@ public class CredentialsTabLayout extends SettingPageLayout {
         configureGrid();
 
         Button createButton = new Button("Create credential", event -> openEditor(null));
-        createButton.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
+        createButton.addThemeVariants(ButtonVariant.PRIMARY);
 
         toolbar.add(searchField, typeFilter);
         if (userSession.getUserId() != UserDTO.GUEST_ID) {

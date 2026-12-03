@@ -1,10 +1,8 @@
 package org.pacos.core.system.window;
 
-import org.pacos.theme.PacosButtonVariant;
 import com.vaadin.flow.component.ModalityMode;
 import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Paragraph;
 import java.util.ArrayList;
@@ -24,6 +22,7 @@ import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.config.session.UserSessionService;
 import org.pacos.core.system.event.RestartSystemEvent;
 import org.pacos.core.system.window.config.LogoutWindowConfig;
+import org.pacos.theme.PacosButtonVariant;
 import org.springframework.context.annotation.Scope;
 
 @Scope("prototype")
@@ -43,12 +42,10 @@ public class LogoutWindow extends DesktopWindow {
 
         Button cancel = new ButtonUtils("Cancel")
                 .asNeutral()
-                .withVariants(ButtonVariant.SMALL)
                 .withClickListener(e -> onCancel());
 
         Button logOut = new ButtonUtils("Log out")
                 .withThemes(PacosButtonVariant.DANGER.getVariantName())
-                .withVariants(ButtonVariant.SMALL)
                 .withClickListener(e -> {
                     onCancel();
                     UserSessionService.logOut();
@@ -57,7 +54,6 @@ public class LogoutWindow extends DesktopWindow {
         if (!UserSession.getCurrent().getUser().isGuestSession() && registryProxy.isRestartRequired()) {
             Button restart = new ButtonUtils("Restart server")
                     .withThemes(PacosButtonVariant.DANGER.getVariantName())
-                    .withVariants(ButtonVariant.SMALL)
                     .withClickListener(e -> RestartSystemEvent.fireEvent());
             restart.setTooltipText("Restart server is required to apply configuration changes. " +
                     "Click this button if you want to restart the server now.");

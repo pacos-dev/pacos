@@ -159,4 +159,9 @@ public class ButtonUtils extends Button {
         addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
         return this;
     }
+
+    public ButtonUtils asPrimary() {
+        addThemeVariants(ButtonVariant.PRIMARY);
+        return this;
+    }
 }
