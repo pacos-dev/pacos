@@ -1,6 +1,5 @@
 @import url('fonts.css');
 @import url('element/dock.css');
-@import url('variable.css');
 @import url('element/topmenu.css');
 @import url('window.css');
 @import url('element/onboarding.css');
@@ -9,6 +8,7 @@
 @import url('element/spinner.css');
 @import url('element/no-content.css');
 @import url('element/codemirror.css');
+@import url('element/variable-f.css');
 
 @import url('components/vaadin-icon.css');
 @import url('components/vaadin-popover.css');
@@ -50,7 +50,6 @@ html{
     --pacos-background-secondary: light-dark(#f5f5f5, #1e1f22);
     --pacos-background-input: light-dark(#f0f1f2, #393b40);
     --pacos-border-color: light-dark(#d5d7da, #43454a);
-
     --pacos-grid-background: var(--pacos-background);
     --vaadin-grid-background: var(--pacos-background);
     --vaadin-grid-row-background-color: var(--pacos-background);
@@ -68,13 +67,18 @@ html{
     --pacos-color-warning: light-dark(#956000, #f2c15c);
     --pacos-color-orange: light-dark(#a94e00, #ffad66);
 
-
     scrollbar-width: thin;
     scrollbar-color:light-dark(#c1c3c6, #55575c) transparent;
 
+    --pacos-input-height: 28px;
+    --pacos-input-height-small: 24px;
+
 }
 ::part(input-field) {
-    --aura-surface-color-solid: light-dark(#f0f1f2, #393b40);
+      --aura-surface-color-solid: var(--pacos-background-input);
+
+        box-sizing: border-box;
+        min-height: var(--pacos-input-height);
 }
 * {
     scrollbar-width: thin;

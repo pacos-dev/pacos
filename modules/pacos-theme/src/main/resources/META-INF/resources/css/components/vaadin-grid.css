@@ -12,3 +12,9 @@ vaadin-grid vaadin-text-field > vaadin-button:is([slot="prefix"], [slot="suffix"
     box-shadow: none;
     color: var(--pacos-color-secondary);
 }
+vaadin-grid variable-field {
+    --variable-field-height: var(--pacos-input-height-small);
+}
+vaadin-grid ::part(input-field) {
+    min-height: var(--pacos-input-height-small);
+}
