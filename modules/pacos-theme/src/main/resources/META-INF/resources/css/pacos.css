@@ -1,5 +1,4 @@
 @import url('fonts.css');
-@import url('colors.css');
 @import url('element/dock.css');
 @import url('variable.css');
 @import url('topmenu.css');
@@ -30,13 +29,18 @@ html{
     --vaadin-radius-m: 4px;
     --vaadin-radius-l: 6px;
 
+    --vaadin-text-color: light-dark(#30343b, #c5c8ce);
+    --vaadin-text-color-secondary: light-dark(#656b73, #9da3ad);
+    --vaadin-text-color-disabled: light-dark(#9298a0, #707680);
 
-
-
-        --vaadin-text-color: light-dark(#30343b, #c5c8ce);
-        --vaadin-text-color-secondary: light-dark(#656b73, #9da3ad);
-        --vaadin-text-color-disabled: light-dark(#9298a0, #707680);
-
+    --pacos-color-error: light-dark(#c62828, #ff7373);
+    --pacos-color-success: light-dark(#237a3b, #6bd88a);
+    --pacos-color-text: var(--vaadin-text-color);
+    --pacos-color-secondary: var(--vaadin-text-color-secondary);
+    --pacos-color-info: light-dark(#0876a5, #70c9f2);
+    --pacos-color-warning: light-dark(#956000, #f2c15c);
+    --pacos-color-orange: light-dark(#a94e00, #ffad66);
+    --pacos-color-header: var(--vaadin-text-color);
 }
 
 .background {
