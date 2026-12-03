@@ -1,5 +1,6 @@
 package org.pacos.core.system.window;
 
+import org.pacos.theme.PacosButtonVariant;
 import com.vaadin.flow.component.ModalityMode;
 import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.button.Button;
@@ -41,12 +42,12 @@ public class LogoutWindow extends DesktopWindow {
         setCloseOnOutsideClick(false);
 
         Button cancel = new ButtonUtils("Cancel")
+                .asNeutral()
                 .withVariants(ButtonVariant.SMALL)
                 .withClickListener(e -> onCancel());
 
         Button logOut = new ButtonUtils("Log out")
-                .errorLayout()
-                .withVariants(ButtonVariant.ERROR)
+                .withThemes(PacosButtonVariant.DANGER.getVariantName())
                 .withVariants(ButtonVariant.SMALL)
                 .withClickListener(e -> {
                     onCancel();
@@ -55,8 +56,8 @@ public class LogoutWindow extends DesktopWindow {
 
         if (!UserSession.getCurrent().getUser().isGuestSession() && registryProxy.isRestartRequired()) {
             Button restart = new ButtonUtils("Restart server")
-                    .errorLayout()
-                    .withVariants(ButtonVariant.ERROR, ButtonVariant.LUMO_SMALL)
+                    .withThemes(PacosButtonVariant.DANGER.getVariantName())
+                    .withVariants(ButtonVariant.SMALL)
                     .withClickListener(e -> RestartSystemEvent.fireEvent());
             restart.setTooltipText("Restart server is required to apply configuration changes. " +
                     "Click this button if you want to restart the server now.");

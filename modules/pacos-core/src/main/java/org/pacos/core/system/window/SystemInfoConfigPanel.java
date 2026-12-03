@@ -68,7 +68,7 @@ public class SystemInfoConfigPanel extends DesktopWindow {
                 .withClassName(registryProxy.isPluginToUpdate() ? "red_info" : "no_info");
         infoContent.withComponents(new Hr());
         infoContent.addRow("RELEASE NOTE",
-                new SpanUtils().withComponents(new ButtonUtils("release_note.txt").infoLayout()
+                new SpanUtils().withComponents(new ButtonUtils("release_note.txt").asNeutral()
                         .withClickListener(e -> openReleaseNotWindow(uiSystem))));
 
         add(new DivUtils().withClassName("release")

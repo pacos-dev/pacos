@@ -1,5 +1,6 @@
 package org.pacos.core.component.user.view;
 
+import com.vaadin.flow.component.button.ButtonVariant;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.DivUtils;
 import org.pacos.base.utils.component.SpanUtils;
@@ -75,7 +76,7 @@ public class UserChangePasswordPanel extends DesktopWindow {
             if (changePasswordFormBinder.isValid()) {
                 ChangePasswordEvent.fireEvent(userProxyService, changePasswordFormBinder.getBean());
             }
-        }).primaryLayout());
+        }).withVariants(ButtonVariant.PRIMARY));
     }
 
     public Span generateLabel(String value) {

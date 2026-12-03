@@ -1,5 +1,6 @@
 package org.pacos.core.system.window;
 
+import org.pacos.theme.PacosButtonVariant;
 import com.vaadin.flow.component.ComponentUtil;
 import org.pacos.theme.PacosSvgIcon;
 import com.vaadin.flow.component.icon.SvgIcon;
@@ -132,6 +133,7 @@ public class OnboardingWindow extends DesktopWindow {
 
         Button closeButton = new Button("Close guide", event -> confirmDismissal());
         closeButton.addClassName("onboarding-close-button");
+        closeButton.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
         getFooter().add(closeButton);
     }
 
@@ -221,11 +223,13 @@ public class OnboardingWindow extends DesktopWindow {
         confirmation.setHeaderTitle("Skip the getting started guide?");
         confirmation.add(new Paragraph("You can return to this guide later from the user panel."));
         Button cancel = new Button("Keep guide", event -> confirmation.close());
+        cancel.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
         Button confirm = new Button("Skip guide", event -> {
             userProxyService.dismissOnboarding(UserSession.getCurrent().getUserId());
             confirmation.close();
             shutDown();
         });
+        confirm.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
         confirmation.getFooter().add(cancel, confirm);
         confirmation.open();
     }

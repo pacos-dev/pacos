@@ -1,5 +1,7 @@
 package org.pacos.core.component.credential.view;
 
+import com.vaadin.flow.component.button.ButtonVariant;
+import org.pacos.theme.PacosButtonVariant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -108,6 +110,7 @@ public class CredentialAccessDialog extends VerticalLayout {
         updatePrincipalControls();
 
         Button grant = new Button("Grant access", event -> grantAccess());
+        grant.addThemeVariants(ButtonVariant.PRIMARY);
         HorizontalLayout form = new HorizontalLayout(principalType, group, plugin, application, permission, grant);
         form.setWidthFull();
         form.setAlignItems(FlexComponent.Alignment.END);
@@ -121,7 +124,11 @@ public class CredentialAccessDialog extends VerticalLayout {
                 .setHeader("Type").setAutoWidth(true);
         grid.addColumn(this::principalLabel).setHeader("Principal").setFlexGrow(1);
         grid.addColumn(value -> value.permission().name()).setHeader("Permission").setAutoWidth(true);
-        grid.addComponentColumn(value -> new Button("Revoke", event -> revokeAccess(value)))
+        grid.addComponentColumn(value -> {
+            Button revoke = new Button("Revoke", event -> revokeAccess(value));
+            revoke.addThemeNames(PacosButtonVariant.GRID_BUTTON.getVariantName(), PacosButtonVariant.DANGER.getVariantName());
+            return revoke;
+        })
                 .setHeader("Actions").setAutoWidth(true);
         grid.setWidthFull();
         grid.setHeightFull();

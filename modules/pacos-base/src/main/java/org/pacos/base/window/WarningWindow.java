@@ -39,8 +39,8 @@ public class WarningWindow extends DesktopWindow {
         getFooter().add(new ButtonUtils("Cancel")
                 .withStyle(marginProperty, "0 20px 20px 0")
                 .withStyle(paddingProperty, "0 40px")
-                .infoLayout()
-                .withVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_SMALL)
+                .asNeutral()
+                .withVariants(ButtonVariant.SMALL)
                 .withClickListener(e -> uiSystem.notify(ModuleEvent.MODULE_SHUTDOWN, this)));
         addThemeName(Theme.BLACK_WINDOW.getName());
     }

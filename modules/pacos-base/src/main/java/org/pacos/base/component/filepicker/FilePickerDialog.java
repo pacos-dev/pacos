@@ -1,5 +1,7 @@
 package org.pacos.base.component.filepicker;
 
+import com.vaadin.flow.component.button.ButtonVariant;
+import org.pacos.theme.PacosButtonVariant;
 import com.vaadin.flow.component.ModalityMode;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.Unit;
@@ -78,8 +80,11 @@ public class FilePickerDialog extends Dialog {
         for (FileInfo root : rootDirs) {
             fileGrid.expand(new FilePickerRow(root));
         }
-        getFooter().add(new Button("Cancel", e -> super.close()));
-        getFooter().add(new Button("Ok", e -> okButtonClickEvent()));
+        Button cancel = new Button("Cancel", e -> super.close());
+        cancel.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
+        Button ok = new Button("Ok", e -> okButtonClickEvent());
+        ok.addThemeVariants(ButtonVariant.PRIMARY);
+        getFooter().add(cancel, ok);
 
     }
 

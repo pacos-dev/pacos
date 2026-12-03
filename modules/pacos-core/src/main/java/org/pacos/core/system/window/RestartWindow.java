@@ -1,5 +1,6 @@
 package org.pacos.core.system.window;
 
+import org.pacos.theme.PacosButtonVariant;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.ModalityMode;
 import com.vaadin.flow.component.UI;
@@ -41,14 +42,13 @@ public class RestartWindow extends DesktopWindow {
         setCloseOnOutsideClick(false);
 
         Button cancel = new ButtonUtils("Cancel")
-                .infoLayout()
-                .withVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_SMALL)
+                .asNeutral()
+                .withVariants(ButtonVariant.SMALL)
                 .withClickListener(e -> onCancel());
 
         Button restart = new ButtonUtils("Restart")
-                .errorLayout()
-                .withVariants(ButtonVariant.LUMO_PRIMARY,
-                        ButtonVariant.LUMO_SMALL)
+                .withThemes(PacosButtonVariant.DANGER.getVariantName())
+                .withVariants(ButtonVariant.SMALL)
                 .withClickListener(e -> onRestartBtnClick());
 
         getFooter().add(cancel, restart);
