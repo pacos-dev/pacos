@@ -1,0 +1,38 @@
+vaadin-tabsheet {
+    --vaadin-tabsheet-gap: 4px;
+    --vaadin-tabsheet-padding: 8px;
+    --vaadin-tabsheet-border-color: var(--pacos-border-color);
+    --vaadin-tabsheet-border-radius: var(--vaadin-radius-m);
+    min-width: 0;
+    min-height: 0;
+}
+
+vaadin-tabsheet::part(tabs-container) {
+    min-height: 36px;
+    padding: 3px 4px;
+    background: light-dark(#f5f6f7, #242629);
+    border-bottom: 1px solid var(--pacos-border-color);
+}
+
+vaadin-tabsheet > vaadin-tabs[slot="tabs"] {
+    min-width: 0;
+    align-self: center;
+}
+
+vaadin-tabsheet > :is([slot="prefix"], [slot="suffix"]) {
+    flex-shrink: 0;
+}
+
+vaadin-tabsheet > vaadin-button:is([slot="prefix"], [slot="suffix"]) {
+    height: 28px;
+    min-height: 28px;
+    padding: 0 10px;
+    margin: 0;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+vaadin-tabsheet::part(content) {
+    min-height: 0;
+    min-width: 0;
+}

@@ -30,15 +30,15 @@ public class SystemVariableTabSheet extends Div {
         this.system = system;
         tabSheet = new TabSheetUtils();
         noContent = createEmptyState();
-        Button saveBtn = new ButtonUtils("Save", e -> save()).tabsheetBtn()
+        Button saveBtn = new ButtonUtils("Save", e -> save()).asNeutral()
                 .withEnabledForPermission(VariablePermissions.EDIT_GLOBAL_VARIABLE);
         saveBtn.setTooltipText("Ctrl + S");
         tabSheet.setPrefixComponent(saveBtn);
 
-        Button plusButton = new ButtonUtils("Close all", e -> closeAll()).tabsheetBtn()
+        Button plusButton = new ButtonUtils("Close all", e -> closeAll()).asNeutral()
                 .withEnabledForPermission(VariablePermissions.EDIT_GLOBAL_VARIABLE);
 
-        plusButton.getElement().setAttribute("aria-label", "Add tab");
+        plusButton.getElement().setAttribute("aria-label", "Close all tabs");
         tabSheet.setSuffixComponent(plusButton);
 
         system.subscribe(GlobalVariableEvent.OPEN_GLOBAL_VARIABLE_TAB, e -> openTab((SystemVariableDTO) e));

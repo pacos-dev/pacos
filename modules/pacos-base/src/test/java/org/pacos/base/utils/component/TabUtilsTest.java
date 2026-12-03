@@ -39,4 +39,12 @@ class TabUtilsTest {
 
         assertTrue(tab.getChildren().anyMatch(child -> child instanceof Span && ((Span) child).getText().equals("Component")));
     }
+    @Test
+    void whenSetLabelTextThenTooltipIsUpdated() {
+        TabUtils tab = new TabUtils("Initial");
+        tab.setLabelText("Updated");
+        Span label = (Span) tab.getChildren().findFirst().orElseThrow();
+        assertEquals("Updated", label.getElement().getAttribute("title"));
+        assertTrue(label.hasClassName("pacos-tab-label"));
+    }
 }
