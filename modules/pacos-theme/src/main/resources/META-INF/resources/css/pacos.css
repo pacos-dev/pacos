@@ -65,7 +65,6 @@ html{
     display: flex;
     align-items: center;
 }
-/***   User menu popover ***/
 /*** User menu popover ***/
 .user-panel-content {
     --user-panel-text-color: var(--pacos-color-text);

@@ -12,4 +12,5 @@ vaadin-button[theme~="menu-btn"] {
     font-size: 13px;
     --vaadin-icon-visual-size: 15px;
     --vaadin-icon-size: 15px;
+    --vaadin-icon-stroke-width: 3;
 }

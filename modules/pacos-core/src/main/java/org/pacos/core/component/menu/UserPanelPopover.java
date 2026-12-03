@@ -24,11 +24,10 @@ import org.pacos.theme.PacosSvgIcon;
  */
 public class UserPanelPopover extends Popover {
 
-    private final Div appearanceAction;
     private Span appearanceDescription;
 
     public UserPanelPopover(AppProxy appProxy, UISystem uiSystem) {
-        this.appearanceAction = createAction("Appearance", "Switch between Light and Dark mode", PacosSvgIcon.APPEARANCE, this::toggleAppearance);
+        Div appearanceAction = createAction("Appearance", "Switch between Light and Dark mode", PacosSvgIcon.APPEARANCE, this::toggleAppearance);
 
         setWidth("300px");
         setThemeVariants(PopoverVariant.ARROW);

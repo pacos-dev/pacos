@@ -7,6 +7,7 @@ vaadin-dialog.app-window[theme~='black']::part(overlay) {
     border-bottom: 1px solid #ffffff42;
     box-shadow: 0px 0px 10px black;
     color-scheme: dark;
+    user-select: none;
 }
 
 /*vaadin-dialog.app-window[theme~='expanded_window']::part(overlay) {*/
