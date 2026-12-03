@@ -1,12 +1,16 @@
 package org.pacos.core.component.variable.view.global;
 
 import com.vaadin.flow.component.splitlayout.SplitLayout;
+import com.vaadin.flow.component.html.Span;
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.utils.component.InfoBox;
+import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.SplitterUtils;
 import org.pacos.base.utils.component.VerticalLayoutUtils;
 import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.core.component.variable.proxy.SystemVariableProxy;
+import org.pacos.core.component.variable.view.config.VariableHelpConfig;
+import org.pacos.theme.PacosSvgIcon;
 import org.pacos.core.component.variable.system.global.GlobalVariableSystem;
 
 public class SystemVariableSettings extends SettingPageLayout {
@@ -27,7 +31,14 @@ public class SystemVariableSettings extends SettingPageLayout {
         VariableMenuBar menu = new VariableMenuBar(system);
         this.tabSheet = new SystemVariableTabSheet(system);
 
-        InfoBox infoBox = new InfoBox(INFO);
+        ButtonUtils helpButton = new ButtonUtils("Variable help", PacosSvgIcon.HELP.create(),
+                e -> system.getUiSystem().getWindowManager().showWindow(VariableHelpConfig.class))
+                .asNeutral();
+        helpButton.getStyle().set("flex-shrink", "0").set("white-space", "nowrap");
+
+        InfoBox infoBox = new InfoBox(new Span("System variables provide reusable static or dynamically generated values."));
+        infoBox.add(helpButton);
+        infoBox.getStyle().set("align-items", "center");
 
         SplitterUtils splitter = new SplitterUtils(variableGrid, tabSheet, 30)
                 .orientation(SplitLayout.Orientation.HORIZONTAL);
