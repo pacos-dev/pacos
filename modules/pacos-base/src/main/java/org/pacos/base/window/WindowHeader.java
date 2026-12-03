@@ -7,7 +7,7 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.icon.SvgIcon;
+import org.pacos.theme.PacosSvgIcon;
 
 public class WindowHeader extends Div {
 
@@ -72,7 +72,7 @@ public class WindowHeader extends Div {
         expandEvent(expandBtn);
     }
     private Button buildExpandButton() {
-        Button btn = new Button(icon("maximize"));
+        Button btn = new Button(PacosSvgIcon.MAXIMIZE.create());
         btn.addClickListener(e -> expandEvent(btn));
         btn.setClassName("header-btn btn-expand");
         btn.getElement().setAttribute("aria-label", "Maximize window");
@@ -82,10 +82,11 @@ public class WindowHeader extends Div {
     private void expandEvent(Button btn) {
         expandOrRestore();
         if (desktopWindow.getExpandInfo().isExpanded()) {
-            btn.setIcon(icon("minimize"));
+            btn.setIcon(PacosSvgIcon.MINIMIZE.create());
             btn.getElement().setAttribute("aria-label", "Restore window");
         } else {
-            btn.setIcon(icon(VaadinIcon.EXPAND));
+            btn.setIcon(PacosSvgIcon.MAXIMIZE.create());
+            btn.getElement().setAttribute("aria-label", "Maximize window");
         }
     }
 
@@ -101,7 +102,7 @@ public class WindowHeader extends Div {
     }
 
     private Button buildMinimizeButton() {
-        var btn = new Button(icon("minus"),
+        var btn = new Button(PacosSvgIcon.MINUS.create(),
                 e -> uiSystem.getWindowManager().showOrHideAlreadyCreatedWindow(desktopWindow, false));
         btn.setClassName("header-btn btn-minimize");
         btn.getElement().setAttribute("aria-label", "Minimize window");
@@ -109,15 +110,12 @@ public class WindowHeader extends Div {
     }
 
     private Button buildCloseButton() {
-        var btn = new Button(icon("x"), e -> uiSystem.notify(ModuleEvent.MODULE_SHUTDOWN, desktopWindow));
+        var btn = new Button(PacosSvgIcon.CLOSE.create(), e -> uiSystem.notify(ModuleEvent.MODULE_SHUTDOWN, desktopWindow));
         btn.setClassName("header-btn btn-close");
         btn.getElement().setAttribute("aria-label", "Close window");
         return btn;
     }
 
-    private static SvgIcon icon(String name) {
-        return new SvgIcon("icons/" + name + ".svg");
-    }
 
     public Div getLeft() {
         return left;
