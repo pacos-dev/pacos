@@ -64,7 +64,7 @@ public class InstallPluginContentLayout extends VerticalLayout {
             binder.readBean(new PluginDTO());
             installBtn.setEnabled(false);
         });
-        Button upload = new ButtonUtils(UPLOAD_PLUGIN).withEnabledForPermission(PluginPermissions.INSTALL_PLUGIN);
+        Button upload = new ButtonUtils(UPLOAD_PLUGIN).asNeutral().withEnabledForPermission(PluginPermissions.INSTALL_PLUGIN);
         singleFileUpload.setUploadButton(upload);
         add(singleFileUpload);
 

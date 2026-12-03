@@ -1,8 +1,8 @@
 package org.pacos.core.component.settings.view.tab;
 
+import org.pacos.theme.PacosButtonVariant;
 import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Hr;
 import com.vaadin.flow.component.html.Image;
@@ -60,7 +60,7 @@ public class SystemBackgroundLayout extends SettingPageLayout {
         add(new Hr());
         add(new InfoBox(INFO3));
         Button dailyWallpaper = new Button("Enable daily random wallpaper");
-        dailyWallpaper.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        dailyWallpaper.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
         dailyWallpaper.addClickListener(e -> updateImage(BING_URL));
         add(dailyWallpaper);
 
@@ -70,7 +70,7 @@ public class SystemBackgroundLayout extends SettingPageLayout {
         manualUrl.setPlaceholder("https://example.com/image.jpg");
         manualUrl.setWidthFull();
         Button btn = new Button("Load image from URL");
-        btn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        btn.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
 
         HorizontalLayout manual = HorizontalLayoutUtils.defaults(manualUrl, btn);
         manual.getStyle().setPaddingBottom("20px");

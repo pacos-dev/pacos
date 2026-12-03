@@ -1,6 +1,6 @@
 package org.pacos.core.component.settings.view.tab;
 
-import com.vaadin.flow.component.button.ButtonVariant;
+import org.pacos.theme.PacosButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Paragraph;
 
@@ -25,7 +25,7 @@ public class SystemRestartLayout extends SettingPageLayout {
 
     public SystemRestartLayout() {
         ButtonUtils restartApplication = new ButtonUtils(RESTART_SYSTEM)
-                .withVariants(ButtonVariant.LUMO_PRIMARY)
+                .withThemes(PacosButtonVariant.DANGER.getVariantName())
                 .withVisibleForPermission(SystemPermissions.SYSTEM_RESTART)
                 .floatRight()
                 .withClickListener(e -> restartSystem());

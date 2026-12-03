@@ -128,10 +128,10 @@ public class CredentialsTabLayout extends SettingPageLayout {
         if (!descriptor.manageable()) {
             return actions;
         }
-        actions.add(new Button("Edit", event -> openEditor(descriptor)));
-        actions.add(new Button("Access", event -> openAccess(descriptor)));
+        actions.add(new ButtonUtils("Edit", event -> openEditor(descriptor)).withThemes(PacosButtonVariant.GRID_BUTTON.getVariantName()));
+        actions.add(new ButtonUtils("Access", event -> openAccess(descriptor)).withThemes(PacosButtonVariant.GRID_BUTTON.getVariantName()));
         Button delete = new ButtonUtils("Delete", PacosSvgIcon.TRASH.create(),
-                event -> confirmDelete(descriptor)).errorLayout().withTooltip(DELETE_CREDENTIAL);
+                event -> confirmDelete(descriptor)).withThemes(PacosButtonVariant.GRID_BUTTON.getVariantName(), PacosButtonVariant.DANGER.getVariantName()).withTooltip(DELETE_CREDENTIAL);
         delete.getElement().setAttribute("aria-label", DELETE_CREDENTIAL);
         actions.add(delete);
         return actions;

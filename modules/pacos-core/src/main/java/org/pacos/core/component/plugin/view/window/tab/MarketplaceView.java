@@ -1,5 +1,6 @@
 package org.pacos.core.component.plugin.view.window.tab;
 
+import org.pacos.theme.PacosButtonVariant;
 import java.util.List;
 
 import org.pacos.base.session.UserSession;
@@ -13,6 +14,7 @@ import org.pacos.core.component.repository.domain.PluginRepository;
 import org.pacos.core.component.repository.service.PluginRepositoryService;
 
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
@@ -30,6 +32,8 @@ public class MarketplaceView extends VerticalLayout {
     private Long activeRepositoryId;
 
     public MarketplaceView(PluginProxy pluginProxy) {
+        addRepositoryButton.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
+        removeRepositoryButton.addThemeName(PacosButtonVariant.DANGER.getVariantName());
         this.pluginProxy = pluginProxy;
         this.repositoryService = pluginProxy.getPluginRepositoryService();
         setSizeFull();
@@ -126,6 +130,8 @@ public class MarketplaceView extends VerticalLayout {
             }
         });
         Button cancelButton = new Button("Cancel", event -> dialog.close());
+        saveButton.addThemeVariants(ButtonVariant.PRIMARY);
+        cancelButton.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
         dialog.add(new VerticalLayout(nameField, urlField, new HorizontalLayout(saveButton, cancelButton)));
         dialog.open();
     }
