@@ -34,6 +34,7 @@ import org.pacos.base.window.event.OnConfirmEvent;
 import org.pacos.base.window.shortcut.Shortcut;
 import org.pacos.base.window.shortcut.ShortcutSequence;
 import org.pacos.base.window.shortcut.ShortcutType;
+import org.pacos.theme.PacosButtonVariant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -290,7 +291,7 @@ public abstract class DesktopWindow extends Dialog {
      */
     void withCancelFooterBtn() {
         Button cancelBtn = new Button("Cancel", e -> uiSystem.notify(ModuleEvent.MODULE_SHUTDOWN, this));
-        cancelBtn.addThemeName("info_l");
+        cancelBtn.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
         getFooter().add(cancelBtn);
     }
 

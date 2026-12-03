@@ -5,6 +5,8 @@ import com.vaadin.flow.component.icon.SvgIcon;
 import com.vaadin.flow.component.ShortcutEventListener;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 
+import org.pacos.theme.PacosButtonVariant;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -184,6 +186,13 @@ class DesktopWindowTest {
         window.withCancelFooterBtn();
         //then
         assertEquals(1, window.getFooter().getElement().getChildren().count());
+    }
+
+    @Test
+    void whenWithCancelFooterBtnThenApplyNeutralVariant() {
+        window.withCancelFooterBtn();
+        assertTrue(window.getFooter().getElement().getChild(0).getThemeList()
+                .contains(PacosButtonVariant.NEUTRAL.getVariantName()));
     }
 
     @Test

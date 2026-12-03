@@ -6,7 +6,8 @@ public enum PacosButtonVariant implements ThemeVariant {
     MENU_BTN("menu-btn"),
     GRID_ACTION("grid-action"),
     GRID_BUTTON("grid-button"),
-    DANGER("danger");
+    DANGER("danger"),
+    NEUTRAL("neutral");
 
     private final String variantName;
 
