@@ -49,52 +49,29 @@ vaadin-button[theme~="danger"]:not([disabled]):hover {
         transparent
     );
 }
-vaadin-button[theme~="grid-button"] {
-    height: 26px;
-    min-height: 26px;
-    padding: 0 10px;
-    margin: 0;
-
-    font-size: inherit;
+vaadin-button:is([theme~="neutral"], [theme~="grid-button"]) {
     font-weight: 500;
-    white-space: nowrap;
-
     border-radius: var(--vaadin-radius-s);
-  border: 1px solid light-dark(#b9bdc4, #4b4e52);
-
-  background: linear-gradient(
-      180deg,
-      light-dark(#fafbfc, #3c3f43),
-      light-dark(#e9eaec, #343639)
-  );
-
-  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
-    color: var(--pacos-color-text);
-    cursor: pointer;
-}
-
-vaadin-button[theme~="grid-button"]:not([disabled]):hover {
-    background: light-dark(#e2e5e9, #45484d);
-    border-color: light-dark(#a0a5ad, #606369);
-}
-
-vaadin-button[theme~="grid-button"]:not([disabled]):active {
-    background: light-dark(#d5d9de, #303237);
-    box-shadow: inset 0 1px 3px rgb(0 0 0 / 15%);
-}
-
-vaadin-button[theme~="neutral"] {
     color: var(--pacos-color-text);
     background: light-dark(#eef0f2, #36383c);
     border: 1px solid light-dark(#c9cdd2, #45484e);
     box-shadow: none;
 }
 
-vaadin-button[theme~="neutral"]:hover:not([disabled]) {
+vaadin-button:is([theme~="neutral"], [theme~="grid-button"]):not([disabled]):hover {
     background: light-dark(#e2e5e9, #41444a);
     cursor: pointer;
 }
 
-vaadin-button[theme~="neutral"]:active:not([disabled]) {
+vaadin-button:is([theme~="neutral"], [theme~="grid-button"]):not([disabled]):active {
     background: light-dark(#d5d9de, #303237);
+}
+
+vaadin-button[theme~="grid-button"] {
+    height: 26px;
+    min-height: 26px;
+    padding: 0 10px;
+    margin: 0;
+    font-size: inherit;
+    white-space: nowrap;
 }
