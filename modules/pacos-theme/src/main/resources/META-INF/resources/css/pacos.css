@@ -224,3 +224,8 @@ vaadin-radio-button[disabled]::part(label) {
     display: inline-block;
     text-align: center;
 }
+
+vaadin-tooltip::part(overlay),
+vaadin-tooltip > [slot="overlay"] {
+    color: var(--pacos-color-text);
+}
