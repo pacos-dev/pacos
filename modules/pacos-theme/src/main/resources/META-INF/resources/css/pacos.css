@@ -13,6 +13,7 @@
 @import url('components/vaadin-icon.css');
 @import url('components/vaadin-popover.css');
 @import url('components/vaadin-button.css');
+@import url('components/vaadin-menu-bar.css');
 @import url('components/vaadin-tabs.css');
 @import url('components/vaadin-tabsheet.css');
 @import url('components/vaadin-upload.css');
@@ -222,61 +223,4 @@ vaadin-radio-button[disabled]::part(label) {
 .settings-background-grid span{
     display: inline-block;
     text-align: center;
-}
-
-
-/* Compact desktop action menus */
-vaadin-menu-bar-submenu::part(overlay) {
-    border: 1px solid var(--pacos-border-color);
-    border-radius: var(--vaadin-radius-l);
-}
-
-vaadin-menu-bar-submenu::part(content) {
-    padding: 4px;
-}
-
-vaadin-menu-bar-item:has(.pacos-menu-action-label) {
-    padding: 4px 8px;
-    min-height: 26px;
-    border-radius: var(--vaadin-radius-s);
-    color: var(--pacos-color-text);
-    font-weight: 400;
-}
-
-vaadin-menu-bar-item:has(.pacos-menu-action-label):not([disabled]):is(:hover, [focused], [focus-ring]) {
-    background: light-dark(#e9ebee, #3c3f44);
-}
-
-.pacos-menu-action-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    --vaadin-icon-size: 14px;
-    --vaadin-icon-visual-size: 14px;
-}
-
-.pacos-menu-action-label > :first-child {
-    width: 14px;
-    height: 14px;
-    flex-shrink: 0;
-}
-
-vaadin-menu-bar-item.pacos-menu-destructive {
-    position: relative;
-    margin-top: 5px;
-    color: var(--pacos-color-error);
-}
-
-vaadin-menu-bar-item.pacos-menu-destructive::before {
-    content: "";
-    position: absolute;
-    top: -3px;
-    left: 6px;
-    right: 6px;
-    border-top: 1px solid var(--pacos-border-color);
-    pointer-events: none;
-}
-
-vaadin-menu-bar-item:has(.pacos-menu-action-label)[disabled] {
-    color: var(--pacos-color-disabled);
 }
