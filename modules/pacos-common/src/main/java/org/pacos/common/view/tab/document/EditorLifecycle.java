@@ -85,8 +85,10 @@ public final class EditorLifecycle<K> {
                             || (choice == CloseDecision.DISCARD && !unchanged(targets, baseline, valid))) {
                         return completed(BatchResult.Status.STALE, result.entries());
                     }
+                    List<DocumentState> commitBaseline = targets.stream().map(EditorDocument::state).toList();
                     return CompletableFuture.completedFuture(true)
-                            .thenComposeAsync(ignored -> commitClose.apply(targets), executor)
+                            .thenComposeAsync(ignored -> unchanged(targets, commitBaseline, valid)
+                                    ? commitClose.apply(targets) : CompletableFuture.completedFuture(false), executor)
                             .handleAsync((committed, error) -> new BatchResult<>(
                                     error == null && Boolean.TRUE.equals(committed)
                                             ? BatchResult.Status.COMPLETED : BatchResult.Status.FAILED,
@@ -143,7 +145,7 @@ public final class EditorLifecycle<K> {
             return CompletableFuture.completedFuture(true);
         }
         return CompletableFuture.completedFuture(true).thenComposeAsync(ignored ->
-                stillOpen.test(targets.get(index)) ? targets.get(index).prepare()
+                token == generation && stillOpen.test(targets.get(index)) ? targets.get(index).prepare()
                         : CompletableFuture.completedFuture(false), executor).thenComposeAsync(prepared ->
                 Boolean.TRUE.equals(prepared) ? prepare(targets, index + 1, token, stillOpen)
                         : CompletableFuture.completedFuture(false), executor);

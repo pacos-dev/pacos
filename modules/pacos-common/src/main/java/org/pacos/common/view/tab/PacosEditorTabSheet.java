@@ -224,8 +224,8 @@ public final class PacosEditorTabSheet<K> extends Div {
         refresh();
         EditorDocument<K> previous = find(selected).orElse(null);
         return CompletableFuture.completedFuture(true)
-                .thenComposeAsync(ignored -> previous == null ? CompletableFuture.completedFuture(true)
-                        : previous.prepare(), executor)
+                .thenComposeAsync(ignored -> disposed ? CompletableFuture.completedFuture(false)
+                        : previous == null ? CompletableFuture.completedFuture(true) : previous.prepare(), executor)
                 .handleAsync((prepared, error) -> {
                     transitioning = false;
                     boolean accepted = !disposed && error == null && Boolean.TRUE.equals(prepared)
@@ -318,6 +318,11 @@ public final class PacosEditorTabSheet<K> extends Div {
         return closeKeys(keys(), false, origin);
     }
 
+    /** Requests final workspace closure without reopening a default document. */
+    public CompletionStage<BatchResult<K>> requestWorkspaceClose() {
+        return closeKeys(keys(), false, Origin.PROGRAMMATIC, false);
+    }
+
     public CompletionStage<BatchResult<K>> closeOthers(K anchor) {
         return closeKeys(entries.containsKey(anchor)
                 ? keys().stream().filter(key -> !Objects.equals(key, anchor)).toList() : List.of());
@@ -354,7 +359,13 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     private boolean replaceKeyInternal(K previous, K replacement) {
         Objects.requireNonNull(replacement, "replacement");
-        if (!entries.containsKey(previous) || entries.containsKey(replacement)) {
+        if (!entries.containsKey(previous)) {
+            return false;
+        }
+        if (Objects.equals(previous, replacement)) {
+            return true;
+        }
+        if (entries.containsKey(replacement)) {
             return false;
         }
         Map<K, Entry<K>> reordered = new LinkedHashMap<>();
@@ -424,10 +435,18 @@ public final class PacosEditorTabSheet<K> extends Div {
     }
 
     private CompletionStage<BatchResult<K>> closeKeys(List<K> keys, boolean cleanOnly, Origin origin) {
+        return closeKeys(keys, cleanOnly, origin, true);
+    }
+
+    private CompletionStage<BatchResult<K>> closeKeys(List<K> keys, boolean cleanOnly, Origin origin,
+            boolean reopenDefault) {
         if (disposed || isBusy()) {
             return unavailable();
         }
         List<EditorDocument<K>> targets = documents(keys);
+        if (targets.isEmpty()) {
+            return CompletableFuture.completedFuture(new BatchResult<>(BatchResult.Status.COMPLETED, List.of()));
+        }
         return finish(lifecycle.close(targets,
                 protectedDocuments -> cleanOnly
                         ? CompletableFuture.completedFuture(CloseDecision.CANCEL)
@@ -440,7 +459,7 @@ public final class PacosEditorTabSheet<K> extends Div {
                     removeEntries(documents.stream().map(this::keyOfDocument).filter(Objects::nonNull).toList(), origin);
                     return true;
                 }, executor)), origin).thenComposeAsync(result -> {
-            if (!disposed && !targets.isEmpty() && entries.isEmpty()
+            if (reopenDefault && !disposed && !targets.isEmpty() && entries.isEmpty()
                     && result.status() == BatchResult.Status.COMPLETED && emptyDocumentFactory != null) {
                 EditorDocument<K> document = Objects.requireNonNull(emptyDocumentFactory.get(), "default document");
                 return openOrSelect(document).thenApply(opened -> result);

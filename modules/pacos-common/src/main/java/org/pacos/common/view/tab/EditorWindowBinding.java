@@ -57,10 +57,11 @@ public final class EditorWindowBinding implements AutoCloseable {
                     new BatchResult<>(BatchResult.Status.BUSY, List.of()));
         }
         closePending = true;
-        return sheet.closeAll().whenComplete((result, error) -> {
+        return sheet.requestWorkspaceClose().whenComplete((result, error) -> {
             closePending = false;
             if (!closed && error == null && result.status() == BatchResult.Status.COMPLETED
                     && sheet.keys().isEmpty()) {
+                sheet.dispose();
                 owner.shutDown();
             }
         });

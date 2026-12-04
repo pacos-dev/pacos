@@ -144,6 +144,18 @@ class PacosEditorTabSheetTest {
         assertEquals("root", sheet.selectedKey());
     }
 
+    @Test
+    void whenWorkspaceClosesThenDoNotReopenDefaultDocument() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.setEmptyDocumentFactory(() -> document("root", false));
+
+        var result = sheet.requestWorkspaceClose().toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.COMPLETED, result.status());
+        assertTrue(sheet.keys().isEmpty());
+    }
+
     private PacosEditorTabSheet<String> sheet() {
         return new PacosEditorTabSheet<>(Runnable::run,
                 documents -> CompletableFuture.completedFuture(CloseDecision.CANCEL));
