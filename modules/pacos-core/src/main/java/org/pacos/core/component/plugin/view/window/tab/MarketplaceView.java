@@ -57,7 +57,7 @@ public class MarketplaceView extends VerticalLayout {
         addRepositoryButton.addClickListener(event -> openAddRepositoryDialog());
         removeRepositoryButton.addClickListener(event -> removeSelectedRepository());
 
-        HorizontalLayout repositoryLabel = new HorizontalLayout(PacosSvgIcon.DATABASE.create(), new Span("Repository"));
+        HorizontalLayout repositoryLabel = new HorizontalLayout(PacosSvgIcon.PACKAGE.create(), new Span("Repository"));
         repositoryLabel.addClassName("app-center-repository-label");
         repositoryLabel.setAlignItems(Alignment.CENTER);
         repositoryLabel.setSpacing(false);

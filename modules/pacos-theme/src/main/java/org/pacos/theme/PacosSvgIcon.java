@@ -21,6 +21,8 @@ public enum PacosSvgIcon {
     FILE_SEARCH("file-search.svg"),
     SETTINGS("settings.svg"),
     PUZZLE("puzzle.svg"),
+    PACKAGE("package.svg"),
+    CHECK("check.svg"),
     CODE("code.svg"),
     TRASH("trash.svg"),
     ARROW_CIRCLE_LEFT("circle-arrow-left.svg"),

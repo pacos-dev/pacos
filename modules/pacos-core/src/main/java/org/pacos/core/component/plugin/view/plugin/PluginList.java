@@ -117,7 +117,7 @@ public class PluginList extends Div {
             button.setVisible(!installed);
             status.removeAll();
             if (installed) {
-                status.add(new Span("✓"), new Span("Installed"));
+                status.add(PacosSvgIcon.CHECK.create(), new Span("Installed"));
             }
             status.setClassName("app-center-row-status");
             if ("Installed".equals(text)) {
