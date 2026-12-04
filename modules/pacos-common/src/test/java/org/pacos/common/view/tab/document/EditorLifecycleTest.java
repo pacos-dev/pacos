@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class EditorLifecycleTest {
@@ -62,6 +64,23 @@ class EditorLifecycleTest {
         assertEquals(BatchResult.Status.BUSY, second.status());
         pending.complete(SaveResult.saved());
         assertEquals(BatchResult.Status.COMPLETED, first.toCompletableFuture().join().status());
+        assertFalse(lifecycle.isBusy());
+    }
+
+    @Test
+    void whenCancelPendingSaveThenDoNotStartNextDocument() {
+        EditorLifecycle<String> lifecycle = new EditorLifecycle<>(Runnable::run);
+        EditorDocument<String> first = document("one", true);
+        EditorDocument<String> second = document("two", true);
+        CompletableFuture<SaveResult<String>> pending = new CompletableFuture<>();
+        when(first.save()).thenReturn(pending);
+
+        var operation = lifecycle.saveAll(List.of(first, second));
+        lifecycle.cancelPending();
+        pending.complete(SaveResult.saved());
+
+        assertEquals(BatchResult.Status.STALE, operation.toCompletableFuture().join().status());
+        verify(second, never()).save();
         assertFalse(lifecycle.isBusy());
     }
 
