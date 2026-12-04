@@ -29,7 +29,7 @@ public final class OpenSettingsEvent {
         DesktopWindow existing = windows == null || windows.isEmpty() ? null : windows.getFirst();
         if (request.source() != null && request.source() != existing
                 && manager.getAllInitializedWindows().contains(request.source())) {
-            manager.close(request.source());
+            request.source().shutDown();
         }
 
         DesktopWindow window = existing == null ? manager.showWindow(SettingsConfig.class) : existing;
