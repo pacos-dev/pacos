@@ -1,5 +1,6 @@
 package org.pacos.theme;
 
+import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.icon.SvgIcon;
 
 /** SVG icons provided by the PacOS theme. */
@@ -38,12 +39,18 @@ public enum PacosSvgIcon {
     MINUS("minus.svg"),
     CLOSE("x.svg"),
     WINDOW_MAXIMIZE("window-maximize.svg"),
-    WINDOW_RESTORE("window-restore.svg");
+    WINDOW_RESTORE("window-restore.svg"),
+    SETTINGS_EMPTY_STATE("img/icon/", "settings-empty-state.svg"),
+    VARIABLE_EMPTY_STATE("img/icon/", "variable-empty-state.svg");
 
-    private final String fileName;
+    private final String resourcePath;
 
     PacosSvgIcon(String fileName) {
-        this.fileName = fileName;
+        this("icons/", fileName);
+    }
+
+    PacosSvgIcon(String directory, String fileName) {
+        this.resourcePath = directory + fileName;
     }
 
     /**
@@ -52,7 +59,17 @@ public enum PacosSvgIcon {
      * @return a new SVG icon
      */
     public SvgIcon create() {
-        return new SvgIcon("icons/" + fileName);
+        return new SvgIcon(resourcePath);
+    }
+
+    /**
+     * Creates an image backed by the standalone SVG resource.
+     *
+     * @param alt alternative text for the image
+     * @return a new image component
+     */
+    public Image createImage(String alt) {
+        return new Image("/" + resourcePath, alt);
     }
 
     /** Creates an icon with an explicit stroke color. */
