@@ -1,5 +1,6 @@
 package org.pacos.core.component.token.view;
 
+import org.pacos.base.utils.component.TabSheetUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -12,6 +13,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.when;
 
@@ -44,4 +46,17 @@ class ApiConfigTabLayoutTest {
         assertNotNull(ApiConfigTabLayout.getSearchIndex());
     }
 
+
+    @Test
+    void whenInitializeTabLayoutThenGridTabIsSelected() {
+        when(tokenService.findAll()).thenReturn(List.of());
+        var layout = new ApiConfigTabLayout(tokenService);
+        TabSheetUtils tabs = layout.getChildren()
+                .filter(TabSheetUtils.class::isInstance)
+                .map(TabSheetUtils.class::cast)
+                .findFirst()
+                .orElseThrow();
+        assertEquals(0, tabs.getSelectedIndex());
+        assertEquals("API Tokens", tabs.getSelectedTab().getLabel());
+    }
 }
