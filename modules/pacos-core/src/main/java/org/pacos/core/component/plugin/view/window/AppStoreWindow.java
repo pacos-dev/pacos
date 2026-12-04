@@ -16,7 +16,5 @@ public class AppStoreWindow extends DesktopWindow {
         setWidth(800, Unit.PIXELS);
         setHeight(500, Unit.PIXELS);
         add(new AppStoreLayout(pluginProxy));
-
-        addAttachListener(attachEvent -> attachEvent.getUI().getPage().addStyleSheet("/css/module.css"));
     }
 }

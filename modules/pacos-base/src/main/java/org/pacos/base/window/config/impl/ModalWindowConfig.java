@@ -1,5 +1,7 @@
 package org.pacos.base.window.config.impl;
 
+import java.util.List;
+
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.ModalWindow;
 import org.pacos.base.window.WindowState;
@@ -15,6 +17,7 @@ public class ModalWindowConfig implements WindowConfig {
 
     private VerticalLayout content = new VerticalLayout();
     private String icon;
+    private List<String> stylesheets = List.of();
     private String title = "Window";
     private boolean warning = false;
     private boolean allowMultipleInstance = true;
@@ -50,6 +53,20 @@ public class ModalWindowConfig implements WindowConfig {
 
     @Override
     public boolean isAllowedForMinimize() {return false;}
+
+    @Override
+    public List<String> stylesheets() {
+        return stylesheets;
+    }
+
+    /**
+     * Sets the ordered stylesheet URLs required by this modal.
+     *
+     * @param stylesheets non-null list of stylesheet URLs
+     */
+    public void setStylesheets(List<String> stylesheets) {
+        this.stylesheets = List.copyOf(stylesheets);
+    }
 
     public void setContent(VerticalLayout content) {
         this.content = content;

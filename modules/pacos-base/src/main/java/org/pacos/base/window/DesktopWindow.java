@@ -99,6 +99,8 @@ public abstract class DesktopWindow extends Dialog {
         DialogJS.enableResizingOnHeaderDblClick(this);
 
 
+        addAttachListener(event -> moduleConfig.stylesheets()
+                .forEach(event.getUI().getPage()::addStyleSheet));
         addDetachListener(this::replaceUi);
         ui = UI.getCurrent();
         addOpenedChangeListener(e->monitorWindowOnFront(e.isOpened()));

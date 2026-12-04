@@ -1,5 +1,7 @@
 package org.pacos.base.window.config;
 
+import java.util.List;
+
 import org.pacos.base.session.UserSession;
 import org.pacos.base.window.DesktopWindow;
 
@@ -23,6 +25,17 @@ public interface WindowConfig {
      * Module responsible for initialization of the module
      */
     Class<? extends DesktopWindow> activatorClass();
+
+    /**
+     * Returns the ordered stylesheet URLs required by this window.
+     * The platform registers them with the current UI on every attach.
+     * Stylesheets are page-wide; use plugin-specific paths and scoped selectors.
+     *
+     * @return non-null list of stylesheet URLs, empty by default
+     */
+    default List<String> stylesheets() {
+        return List.of();
+    }
 
     /**
      * Return true if module can be visible in application list and could be stored in personal dock
