@@ -1,0 +1,11 @@
+vaadin-tooltip::part(overlay) {
+    --aura-surface-color-solid: var(--pacos-background-input);
+    --aura-surface-opacity: 1;
+    background: var(--pacos-background-input);
+    border: 1px solid var(--pacos-border-color);
+    color: var(--pacos-color-text);
+}
+
+vaadin-tooltip > [slot="overlay"] {
+    color: var(--pacos-color-text);
+}
