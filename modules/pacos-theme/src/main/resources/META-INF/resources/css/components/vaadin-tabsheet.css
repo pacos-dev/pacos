@@ -34,6 +34,24 @@ vaadin-tabsheet > vaadin-button:is([slot="prefix"], [slot="suffix"]) {
     white-space: nowrap;
 }
 
+vaadin-tabsheet > vaadin-button:is([slot="prefix"], [slot="suffix"]):not([theme~="primary"], [theme~="primary_l"], [theme~="danger"], [theme~="error"], [theme~="error_l"], [theme~="success"], [theme~="success_l"], [theme~="warning"], [theme~="contrast"], [theme~="info_l"]) {
+    color: var(--pacos-color-text);
+    background: light-dark(#eef0f2, #36383c);
+    border: 1px solid light-dark(#c9cdd2, #45484e);
+    box-shadow: none;
+    border-radius: var(--vaadin-radius-s);
+    font-weight: 500;
+}
+
+vaadin-tabsheet > vaadin-button:is([slot="prefix"], [slot="suffix"]):not([theme~="primary"], [theme~="primary_l"], [theme~="danger"], [theme~="error"], [theme~="error_l"], [theme~="success"], [theme~="success_l"], [theme~="warning"], [theme~="contrast"], [theme~="info_l"]):not([disabled]):hover {
+    background: light-dark(#e2e5e9, #41444a);
+    cursor: pointer;
+}
+
+vaadin-tabsheet > vaadin-button:is([slot="prefix"], [slot="suffix"]):not([theme~="primary"], [theme~="primary_l"], [theme~="danger"], [theme~="error"], [theme~="error_l"], [theme~="success"], [theme~="success_l"], [theme~="warning"], [theme~="contrast"], [theme~="info_l"]):not([disabled]):active {
+    background: light-dark(#d5d9de, #303237);
+}
+
 vaadin-tabsheet::part(content) {
     background: var(--pacos-background);
     min-height: 0;
