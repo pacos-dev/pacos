@@ -205,6 +205,7 @@
     --vaadin-input-field-error-color: light-dark(#ac0101, #ff9999);
     --vaadin-focus-ring-color: light-dark(#8294a8, #8394aa);
     --vaadin-input-field-icon-color: var(--pacos-welcome-secondary);
+    --vaadin-input-field-required-indicator-color: var(--pacos-welcome-secondary);
     font-size: 13px;
 }
 
@@ -224,6 +225,18 @@
 .installer vaadin-text-field[invalid]::part(input-field),
 .installer vaadin-password-field[invalid]::part(input-field) {
     background: light-dark(#ffe8e8, #502b30);
+}
+
+.installer vaadin-text-field::part(required-indicator),
+.installer vaadin-password-field::part(required-indicator),
+.installer vaadin-text-field > label[slot="label"]::after,
+.installer vaadin-password-field > label[slot="label"]::after {
+    color: var(--pacos-welcome-secondary);
+}
+
+.installer vaadin-password-field::part(reveal-button),
+.installer vaadin-password-field::part(suffix) {
+    color: var(--pacos-welcome-secondary);
 }
 
 .installer vaadin-checkbox {
