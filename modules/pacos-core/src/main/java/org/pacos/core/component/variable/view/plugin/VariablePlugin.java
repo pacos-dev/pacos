@@ -174,7 +174,7 @@ public class VariablePlugin extends Dialog {
     }
 
     private NoContent createEmptyState(String title, String description, String actionLabel) {
-        Image illustration = new Image("/img/icon/variable-empty-state.png", "");
+        Image illustration = new Image("/img/icon/variable-empty-state.svg", "");
         illustration.setWidth("80px");
         illustration.setHeight("80px");
 
