@@ -1,6 +1,8 @@
 package org.pacos.core.component.plugin.view.tab;
 
+import org.pacos.base.utils.component.TabSheetUtils;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
@@ -72,4 +74,16 @@ class PluginManagementTabLayoutTest {
 
     }
 
+
+    @Test
+    void whenInitializeTabLayoutThenGridTabIsSelected() {
+        var layout = new PluginManagementTabLayout(pluginManager, pluginProxy);
+        TabSheetUtils tabs = layout.getChildren()
+                .filter(TabSheetUtils.class::isInstance)
+                .map(TabSheetUtils.class::cast)
+                .findFirst()
+                .orElseThrow();
+        assertEquals(0, tabs.getSelectedIndex());
+        assertEquals("Plugins", tabs.getSelectedTab().getLabel());
+    }
 }
