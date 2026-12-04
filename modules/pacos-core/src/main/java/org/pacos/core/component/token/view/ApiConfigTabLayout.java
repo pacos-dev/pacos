@@ -1,17 +1,17 @@
 package org.pacos.core.component.token.view;
 
 import com.vaadin.flow.component.Text;
-import com.vaadin.flow.component.details.Details;
 import com.vaadin.flow.component.html.Anchor;
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.utils.component.InfoBox;
+import org.pacos.base.utils.component.TabSheetUtils;
 import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.core.component.token.service.ApiTokenService;
 
 public class ApiConfigTabLayout extends SettingPageLayout {
 
     private static final String DETAILS = "Create new token";
-    private static final String TOKEN_LIST = "Token list";
+    private static final String TOKEN_LIST = "API Tokens";
     private static final String INFO = """
             The token is used by the API provided by the current system configuration.
             It's required as an authorization header for any request.
@@ -26,14 +26,12 @@ public class ApiConfigTabLayout extends SettingPageLayout {
         ApiTokenGridView tokenListView = new ApiTokenGridView(tokenService);
         ApiTokenFormLayout tokenFormLayout = new ApiTokenFormLayout(tokenService, tokenListView);
 
-        Details tokenForm = new Details(DETAILS, tokenFormLayout);
-        tokenForm.setOpened(false);
-        add(tokenForm);
-
-        Details tokenList = new Details(TOKEN_LIST, tokenListView);
-        tokenList.setOpened(true);
-        tokenList.setSizeFull();
-        add(tokenList);
+        TabSheetUtils tabs = new TabSheetUtils()
+                .withTab(TOKEN_LIST, tokenListView)
+                .withTab(DETAILS, tokenFormLayout);
+        tabs.getStyle().set("min-height", "0");
+        add(tabs);
+        setFlexGrow(1, tabs);
     }
 
     public static String getSearchIndex() {
@@ -49,6 +47,7 @@ public class ApiConfigTabLayout extends SettingPageLayout {
                 anchor);
 
         add(infoBox);
+        setFlexShrink(0, infoBox);
     }
 
     @Override
