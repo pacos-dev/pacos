@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.pacos.base.component.NoContent;
+import org.pacos.theme.PacosSvgIcon;
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.event.ModuleEvent;
@@ -78,7 +79,7 @@ public class PanelSettings extends DesktopWindow {
         try {
             SettingTab settingTab = menuNode.entity();
             if (settingTab == null) {
-                Image illustration = new Image("/img/icon/settings-empty-state.svg", "");
+                Image illustration = PacosSvgIcon.SETTINGS_EMPTY_STATE.createImage("");
                 illustration.setWidth("120px");
                 illustration.setHeight("120px");
                 NoContent noContent = new NoContent(illustration, "Select a settings category",
