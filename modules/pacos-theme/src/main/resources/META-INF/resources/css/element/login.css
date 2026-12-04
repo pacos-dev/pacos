@@ -45,7 +45,7 @@
 
 .login-content .login-btn {
     color: #ffffff;
-    margin-top: 16px;
+    margin-top: 12px;
     min-width: 80px;
     background-color: #82ad29;
     font-size: 13px;
@@ -57,7 +57,7 @@
 
 .login-content .login-invert-btn {
     color: #ffffff;
-    margin-top: 16px;
+    margin-top: 12px;
     min-width: 80px;
     background-color: #303436;
     font-size: 13px;
@@ -78,7 +78,7 @@
 
 .login-content .register {
     color: light-dark(#767676, #b0b6bf);
-    margin-top: 16px;
+    margin-top: 12px;
     display: block;
     margin-left: auto;
     margin-right: auto;
@@ -97,7 +97,7 @@
 
 .login-content .footer {
     text-align: right;
-    margin-top: 16px;
+    margin-top: 12px;
     color: light-dark(#737373, #b0b6bf);
     font-size: 12px;
 }
@@ -132,7 +132,7 @@
     color: light-dark(#5d6878, #c2c9d2);
     font-family: var(--vaadin-font-family, 'Inter', Arial, sans-serif);
     font-size: 12px;
-    margin-bottom: 15px;
+    margin-bottom: 12px;
 }
 
 .login-content vaadin-text-field::part(input-field),
@@ -211,8 +211,8 @@
 }
 
 .login-content vaadin-checkbox[checked]::part(checkbox) {
-    background-color: #1677ff;
-    border-color: #1677ff;
+    background-color: #82ad29;
+    border-color: #82ad29;
 }
 
 .login-content vaadin-checkbox[checked]::part(checkbox)::after {
@@ -275,4 +275,33 @@
 .login-content > img {
     display: block;
     margin-inline: auto !important;
+}
+
+/* Authentication controls */
+.login-content vaadin-checkbox,
+.login-content vaadin-checkbox::part(label),
+.login-content vaadin-checkbox label,
+.login-content vaadin-checkbox > [slot="label"] {
+    color: light-dark(#30343b, #dce1e6);
+    --vaadin-text-color: light-dark(#30343b, #dce1e6);
+}
+.login-content .login-btn,
+.login-content .login-invert-btn,
+.login-content .login-guest-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    line-height: normal;
+    font-weight: 500;
+    text-align: center;
+}
+.login-content .login-btn::part(label),
+.login-content .login-invert-btn::part(label),
+.login-content .login-guest-btn::part(label) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: normal;
+    color: #ffffff;
 }
