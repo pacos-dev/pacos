@@ -229,3 +229,11 @@ vaadin-radio-button[disabled]::part(label) {
     text-align: center;
 }
 
+
+/* Keep notification surfaces independent of the desktop wallpaper. */
+vaadin-notification-card::part(overlay) {
+    background: light-dark(#ffffff, #2b2d30);
+    color: light-dark(#343b44, #e1e3e6);
+    border: 1px solid light-dark(#dce1e6, #45484e);
+    backdrop-filter: none;
+}
