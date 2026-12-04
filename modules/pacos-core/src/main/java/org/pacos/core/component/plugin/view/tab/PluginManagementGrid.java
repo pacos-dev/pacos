@@ -55,7 +55,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
                 createStatusCell(plugin, pluginProxy.getPluginState().getState(plugin))))
                 .setHeader("Status").setWidth("130px").setFlexGrow(0);
         addColumn(new ComponentRenderer<>(this::createActionsCell))
-                .setHeader("Actions").setWidth("110px").setFlexGrow(0).setFrozenToEnd(true);
+                .setHeader("Actions").setWidth("180px").setFlexGrow(0).setFrozenToEnd(true);
 
         setItems(pluginProxy.getPluginState().getPlugins());
     }
@@ -153,26 +153,28 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
 
     Button createStartStopButtonForPlugin(PluginDTO plugin, PluginStatusEnum status) {
         ButtonUtils button =
-                new ButtonUtils();
-        button.setIcon((status == PluginStatusEnum.ON ? PacosSvgIcon.STOP : PacosSvgIcon.PLAY_CIRCLE).create());
+                new ButtonUtils(getButtonText(status));
+        button.setWidth("108px");
         button.setTooltipText(getButtonText(status));
         button.setAriaLabel(getButtonText(status));
         button.addClickListener(e -> startOrStopBtnEvent(plugin, button));
         button.setEnabled(
                 status.canProcess() && UserSession.getCurrent().hasPermission(PluginPermissions.LIFECYCLE_PLUGIN));
         button.withEnabledForPermission(PluginPermissions.LIFECYCLE_PLUGIN);
-        button.withThemes(PacosButtonVariant.GRID_ACTION.getVariantName());
+        button.withThemes(PacosButtonVariant.GRID_BUTTON.getVariantName());
         return button;
     }
 
     void startOrStopBtnEvent(PluginDTO plugin, ButtonUtils button) {
         if (pluginProxy.getPluginState().getState(plugin).canRun()) {
             button.setEnabled(false);
+            button.setText("Waiting");
             button.setTooltipText("Waiting");
             button.setAriaLabel("Waiting");
             pluginManager.startPlugin(plugin);
         } else {
             button.setEnabled(false);
+            button.setText("Waiting");
             button.setTooltipText("Waiting");
             button.setAriaLabel("Waiting");
             pluginManager.stopPlugin(plugin);
