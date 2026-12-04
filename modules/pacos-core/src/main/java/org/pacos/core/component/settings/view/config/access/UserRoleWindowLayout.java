@@ -1,5 +1,7 @@
 package org.pacos.core.component.settings.view.config.access;
 
+import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.grid.Grid;
 import java.util.Set;
 
 import org.pacos.base.session.ShortUserDTO;
@@ -8,9 +10,6 @@ import org.pacos.base.window.DesktopWindow;
 import org.pacos.common.event.OnSaveEvent;
 import org.pacos.core.component.security.dto.RoleDTO;
 import org.pacos.core.component.user.proxy.UserProxyService;
-
-import com.vaadin.flow.component.checkbox.Checkbox;
-import com.vaadin.flow.component.grid.Grid;
 
 public class UserRoleWindowLayout extends DesktopWindow {
 
@@ -21,7 +20,7 @@ public class UserRoleWindowLayout extends DesktopWindow {
 
     protected UserRoleWindowLayout(UserRoleWindowConfig moduleConfig, UserProxyService userProxyService, OnSaveEvent<ShortUserDTO> onSaveEvent) {
         super(moduleConfig);
-        this.setSize(300, 200);
+        this.setSize(800, 250);
         this.user = moduleConfig.getShortUserDTO();
         this.userProxyService = userProxyService;
         this.userRoleIds = userProxyService.getUserService().loadRoles(user.id());
