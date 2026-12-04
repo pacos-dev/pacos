@@ -10,14 +10,10 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import java.time.LocalDateTime;
 
-import org.pacos.base.event.ModuleEvent;
-import org.pacos.base.event.UISystem;
 import org.pacos.base.utils.TimeToStringUtils;
-import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
-import org.pacos.core.system.window.config.ReleaseNoteConfig;
 import org.pacos.core.system.window.config.SystemInfoConfig;
 import org.pacos.theme.PacosBrand;
 import org.pacos.theme.PacosSvgIcon;
@@ -38,7 +34,7 @@ public class SystemInfoConfigPanel extends DesktopWindow {
         setModality(ModalityMode.STRICT);
         allowCloseOnEsc();
         allowCloseOnOutsideClick();
-        setWidth(420, Unit.PIXELS);
+        setWidth(370, Unit.PIXELS);
         setMaxWidth("calc(100vw - 24px)");
         setHeight("auto");
 
@@ -48,7 +44,7 @@ public class SystemInfoConfigPanel extends DesktopWindow {
         panel.setPadding(false);
         panel.setSpacing(false);
 
-        Anchor brandLink = new Anchor("https://pacos.dev", new PacosBrand(56));
+        Anchor brandLink = new Anchor("https://pacos.dev", new PacosBrand(48));
         brandLink.addClassName("pacos-brand-link");
         brandLink.setTarget(AnchorTarget.BLANK);
 
@@ -67,7 +63,7 @@ public class SystemInfoConfigPanel extends DesktopWindow {
         panel.add(header);
 
         Div information = new Div();
-        information.addClassNames("info-section", "info-details");
+        information.addClassNames("info-section", "info-details", "info-timestamps");
         information.add(label("Started at"), value(START_TIME),
                 label("Last updated"), value(registryProxy.readTime(RegistryName.LAST_UPDATE_TIME, "—")));
         panel.add(information);
@@ -75,18 +71,22 @@ public class SystemInfoConfigPanel extends DesktopWindow {
         boolean systemUpdate = registryProxy.isSystemToUpdate();
         int pluginUpdates = registryProxy.readRegistry(RegistryName.AVAILABLE_PLUGINS_COUNT_TO_UPDATE, Integer.class, 0);
         Div updates = new Div();
-        updates.addClassNames("info-section", "info-details");
-        updates.add(label("System"), updateStatus(systemUpdate,
+        updates.addClassNames("info-section", "info-details", "info-updates");
+        updates.add(iconLabel("System", PacosSvgIcon.SETTINGS), updateStatus(systemUpdate,
                         systemUpdate ? registryProxy.readRegistryOrDefault(RegistryName.AVAILABLE_SYSTEM_VERSION, "Update available")
                                 : "Up to date"),
-                label("Plugins"), updateStatus(pluginUpdates > 0,
+                iconLabel("Plugins", PacosSvgIcon.PUZZLE), updateStatus(pluginUpdates > 0,
                         pluginUpdates > 0 ? pluginUpdates + " available" : "Up to date"));
         panel.add(updates);
 
-        ButtonUtils releaseNotes = new ButtonUtils("View release notes").asNeutral()
-                .withClickListener(e -> openReleaseNotWindow(uiSystem));
-        releaseNotes.setIcon(PacosSvgIcon.FILE_TEXT.create());
-        HorizontalLayout footer = new HorizontalLayout(new Span("Release notes"), releaseNotes);
+        Anchor website = externalLink("https://pacos.dev", "pacos.dev");
+        website.addClassName("info-website");
+        Anchor releaseNotes = externalLink("https://pacos.dev/whats-new", "Release notes");
+        releaseNotes.addClassName("info-release-link");
+        releaseNotes.removeAll();
+        releaseNotes.add(PacosSvgIcon.FILE_TEXT.create(), new Span("Release notes"),
+                new Span("↗"));
+        HorizontalLayout footer = new HorizontalLayout(website, releaseNotes);
         footer.addClassNames("info-section", "info-footer");
         footer.setWidthFull();
         footer.setPadding(false);
@@ -102,6 +102,19 @@ public class SystemInfoConfigPanel extends DesktopWindow {
         return label;
     }
 
+    private Anchor externalLink(String url, String text) {
+        Anchor link = new Anchor(url, text);
+        link.setTarget(AnchorTarget.BLANK);
+        link.getElement().setAttribute("rel", "noopener noreferrer");
+        return link;
+    }
+
+    private Div iconLabel(String text, PacosSvgIcon icon) {
+        Div label = new Div(icon.create(), new Span(text));
+        label.addClassName("info-icon-label");
+        return label;
+    }
+
     private Span value(String text) {
         Span value = new Span(text);
         value.addClassName("info-value");
@@ -111,11 +124,10 @@ public class SystemInfoConfigPanel extends DesktopWindow {
     private Span updateStatus(boolean available, String text) {
         Span status = value(text);
         status.addClassName(available ? "update-available" : "update-current");
+        if (!available) {
+            status.setText("✓ " + text);
+        }
         return status;
     }
 
-    void openReleaseNotWindow(UISystem uiSystem) {
-        uiSystem.notify(ModuleEvent.MODULE_SHUTDOWN, this);
-        uiSystem.getWindowManager().showWindow(ReleaseNoteConfig.class);
-    }
 }
