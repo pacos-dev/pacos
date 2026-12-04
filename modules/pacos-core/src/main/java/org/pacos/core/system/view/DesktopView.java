@@ -4,7 +4,6 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.combobox.ComboBox;
-import com.vaadin.flow.component.dependency.StyleSheet;
 import com.vaadin.flow.component.dependency.Uses;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Div;
@@ -27,7 +26,6 @@ import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.PreserveOnRefresh;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.theme.aura.Aura;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
@@ -91,8 +89,8 @@ import org.vaadin.addons.variablefield.modal.VariableModal;
 @Uses(NativeCodeMirror.class)
 @Uses(RadioButtonGroup.class)
 
-@StyleSheet(Aura.STYLESHEET)
-@StyleSheet("css/pacos.css")
+//@StyleSheet(Aura.STYLESHEET)
+//@StyleSheet("css/pacos.css")
 public class DesktopView extends Div implements BeforeEnterObserver {
 
     private static final Logger LOG = LoggerFactory.getLogger(DesktopView.class);
@@ -196,6 +194,7 @@ public class DesktopView extends Div implements BeforeEnterObserver {
     }
 
     private static void importEagerResources() {
+        UI.getCurrent().getPage().addStyleSheet("/css/pacos.css");
         UI.getCurrent().getPage().addJavaScript("/js/system.js");
         UI.getCurrent().getPage().addJavaScript("/js/clock/clock.js");
         UI.getCurrent().getPage().addJavaScript("/js/drag/dragscript.js");

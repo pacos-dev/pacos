@@ -1,6 +1,5 @@
 package org.pacos.core.component.installer.view;
 
-import com.vaadin.flow.component.dependency.StyleSheet;
 import com.vaadin.flow.component.html.Anchor;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
@@ -8,7 +7,6 @@ import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.theme.aura.Aura;
 import java.util.Optional;
 
 import org.pacos.core.component.installer.service.InstallerService;
@@ -21,7 +19,7 @@ import org.pacos.core.system.view.DesktopView;
 import org.pacos.theme.AppearanceSelector;
 import org.slf4j.LoggerFactory;
 
-@StyleSheet(Aura.STYLESHEET)
+//@StyleSheet(Aura.STYLESHEET)
 @PageTitle("Pac OS  - Installation")
 @Route("install")
 public class InstallerView extends Div implements BeforeEnterObserver {

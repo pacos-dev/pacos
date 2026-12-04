@@ -1,3 +1,4 @@
+@import '../aura/aura.css';
 @import url('fonts.css');
 @import url('element/brand.css');
 @import url('element/appearance.css');
@@ -57,7 +58,7 @@ html{
     --vaadin-grid-background: var(--pacos-background);
     --vaadin-grid-row-background-color: var(--pacos-background);
 
-    --pacos-color-text: light-dark(#30343b, #bcbec4);
+    --pacos-color-text: light-dark(#30343b, #d60808);
     --pacos-color-secondary: light-dark(#656b73, #9da0a8);
 
     --pacos-color-disabled: light-dark(#9298a0, #707680);
