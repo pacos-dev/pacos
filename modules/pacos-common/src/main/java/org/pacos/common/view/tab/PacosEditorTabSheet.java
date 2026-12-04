@@ -1,0 +1,472 @@
+package org.pacos.common.view.tab;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Executor;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.contextmenu.ContextMenu;
+import com.vaadin.flow.component.contextmenu.MenuItem;
+import com.vaadin.flow.component.dnd.DragSource;
+import com.vaadin.flow.component.dnd.DropEffect;
+import com.vaadin.flow.component.dnd.DropTarget;
+import com.vaadin.flow.component.dnd.EffectAllowed;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.tabs.Tab;
+import com.vaadin.flow.component.tabs.TabSheet;
+import com.vaadin.flow.shared.Registration;
+import org.pacos.common.view.action.ActionBar;
+import org.pacos.common.view.action.ActionRegistry;
+import org.pacos.common.view.action.ComponentAction;
+import org.pacos.common.view.tab.document.BatchResult;
+import org.pacos.common.view.tab.document.CloseDecision;
+import org.pacos.common.view.tab.document.EditorDocument;
+import org.pacos.common.view.tab.document.EditorLifecycle;
+
+/** Reusable editor tabs with guarded operations and component-local notifications.
+ * All public operations must be called on the owning UI thread.
+ */
+public final class PacosEditorTabSheet<K> extends Div {
+
+    private final TabSheet sheet = new TabSheet();
+    private final Div empty = new Div();
+    private final Map<K, Entry<K>> entries = new LinkedHashMap<>();
+    private final List<Consumer<EditorTabEvent<K>>> listeners = new ArrayList<>();
+    private final ActionRegistry prefix = new ActionRegistry();
+    private final ActionRegistry suffix = new ActionRegistry();
+    private final EditorLifecycle<K> lifecycle;
+    private final Executor executor;
+    private final Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirmation;
+    private Function<List<EditorDocument<K>>, CompletionStage<Boolean>> closeCommit =
+            documents -> CompletableFuture.completedFuture(true);
+    private Function<List<K>, CompletionStage<Boolean>> orderCommit =
+            order -> CompletableFuture.completedFuture(true);
+    private K selected;
+    private boolean updating;
+    private boolean transitioning;
+    private boolean disposed;
+
+    public PacosEditorTabSheet(Executor executor,
+            Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirmation) {
+        this.executor = Objects.requireNonNull(executor, "executor");
+        this.confirmation = Objects.requireNonNull(confirmation, "confirmation");
+        lifecycle = new EditorLifecycle<>(executor);
+        addClassName("pacos-editor-tabsheet");
+        setSizeFull();
+        sheet.setSizeFull();
+        sheet.setPrefixComponent(new ActionBar(prefix, ActionBar.Position.PREFIX));
+        sheet.setSuffixComponent(new ActionBar(suffix, ActionBar.Position.SUFFIX));
+        sheet.addSelectedChangeListener(event -> {
+            if (!updating) {
+                K requested = keyOf(event.getSelectedTab());
+                selectHeader(selected);
+                select(requested);
+            }
+        });
+        registerStandardActions();
+        add(empty, sheet);
+        refresh();
+    }
+
+    public ActionRegistry prefixActions() {
+        return prefix;
+    }
+
+    public ActionRegistry suffixActions() {
+        return suffix;
+    }
+
+    public void setEmptyContent(Component content) {
+        empty.removeAll();
+        if (content != null) {
+            empty.add(content);
+        }
+    }
+
+    /** Sets the domain batch commit, executed before any headers are removed. */
+    public void setCloseCommit(Function<List<EditorDocument<K>>, CompletionStage<Boolean>> commit) {
+        closeCommit = Objects.requireNonNull(commit, "commit");
+    }
+
+    /** Sets an optional domain order persistence hook. */
+    public void setOrderCommit(Function<List<K>, CompletionStage<Boolean>> commit) {
+        orderCommit = Objects.requireNonNull(commit, "commit");
+    }
+
+    public Registration addEditorListener(Consumer<EditorTabEvent<K>> listener) {
+        Objects.requireNonNull(listener, "listener");
+        Consumer<EditorTabEvent<K>> subscription = listener::accept;
+        listeners.add(subscription);
+        return () -> listeners.remove(subscription);
+    }
+
+    public List<K> keys() {
+        return List.copyOf(entries.keySet());
+    }
+
+    public Optional<EditorDocument<K>> find(K key) {
+        return Optional.ofNullable(entries.get(key)).map(Entry::document);
+    }
+
+    public K selectedKey() {
+        return selected;
+    }
+
+    public boolean isBusy() {
+        return transitioning || lifecycle.isBusy();
+    }
+
+    /** Opens the supplied document once; subsequent calls select the existing instance. */
+    public CompletionStage<Boolean> openOrSelect(EditorDocument<K> document) {
+        return openOrSelect(document, null);
+    }
+
+    public CompletionStage<Boolean> openOrSelect(EditorDocument<K> document, Component decoration) {
+        Objects.requireNonNull(document, "document");
+        K key = Objects.requireNonNull(document.key(), "key");
+        if (disposed || isBusy()) {
+            return CompletableFuture.completedFuture(false);
+        }
+        if (entries.containsKey(key)) {
+            return select(key);
+        }
+        EditorTabHeader header = new EditorTabHeader(decoration, () -> close(keyOfDocument(document)));
+        Component content = document.content();
+        Registration stateListener = document.addChangeListener(() -> {
+            if (!disposed && keyOfDocument(document) != null) {
+                refresh();
+                emit(EditorTabEvent.Kind.STATE_CHANGED, keyOfDocument(document), null, -1, -1, null);
+            }
+        });
+        entries.put(key, new Entry<>(document, header, stateListener));
+        configureMenu(document, header);
+        configureDrag(header);
+        updating = true;
+        try {
+            sheet.add(header, content == null ? new Div() : content);
+            selectHeader(selected);
+        } finally {
+            updating = false;
+        }
+        refresh();
+        emit(EditorTabEvent.Kind.OPENED, key, null, -1, keys().indexOf(key), null);
+        return select(key);
+    }
+
+    /** Prepares the old editor before committing a selection transition. */
+    public CompletionStage<Boolean> select(K key) {
+        if (disposed || isBusy() || (key != null && !entries.containsKey(key))) {
+            return CompletableFuture.completedFuture(false);
+        }
+        if (Objects.equals(selected, key)) {
+            return CompletableFuture.completedFuture(true);
+        }
+        transitioning = true;
+        refresh();
+        EditorDocument<K> previous = find(selected).orElse(null);
+        return CompletableFuture.completedFuture(true)
+                .thenComposeAsync(ignored -> previous == null ? CompletableFuture.completedFuture(true)
+                        : previous.prepare(), executor)
+                .handleAsync((prepared, error) -> {
+                    transitioning = false;
+                    boolean accepted = !disposed && error == null && Boolean.TRUE.equals(prepared)
+                            && (key == null || entries.containsKey(key));
+                    if (accepted) {
+                        changeSelection(key);
+                    }
+                    refresh();
+                    return accepted;
+                }, executor);
+    }
+
+    public CompletionStage<BatchResult<K>> save(K key) {
+        return saveKeys(key == null ? List.of() : List.of(key));
+    }
+
+    public CompletionStage<BatchResult<K>> saveAll() {
+        return saveKeys(keys());
+    }
+
+    public CompletionStage<BatchResult<K>> close(K key) {
+        return closeKeys(key == null ? List.of() : List.of(key));
+    }
+
+    public CompletionStage<BatchResult<K>> closeAll() {
+        return closeKeys(keys());
+    }
+
+    public CompletionStage<BatchResult<K>> closeOthers(K anchor) {
+        return closeKeys(entries.containsKey(anchor)
+                ? keys().stream().filter(key -> !Objects.equals(key, anchor)).toList() : List.of());
+    }
+
+    public CompletionStage<BatchResult<K>> closeLeft(K anchor) {
+        return closeKeys(EditorTabOrder.left(keys(), anchor));
+    }
+
+    public CompletionStage<BatchResult<K>> closeRight(K anchor) {
+        return closeKeys(EditorTabOrder.right(keys(), anchor));
+    }
+
+    public CompletionStage<BatchResult<K>> closeUnmodified() {
+        return closeKeys(keys().stream().filter(key -> !entries.get(key).document()
+                .state().requiresConfirmation()).toList(), true);
+    }
+
+    public EditorTabSnapshot<K> snapshot() {
+        return new EditorTabSnapshot<>(keys(), selected);
+    }
+
+    /** Replaces a committed document identity without recreating its content. */
+    public boolean replaceKey(K previous, K replacement) {
+        if (disposed || isBusy()) {
+            return false;
+        }
+        return replaceKeyInternal(previous, replacement);
+    }
+
+    private boolean replaceKeyInternal(K previous, K replacement) {
+        Objects.requireNonNull(replacement, "replacement");
+        if (!entries.containsKey(previous) || entries.containsKey(replacement)) {
+            return false;
+        }
+        Map<K, Entry<K>> reordered = new LinkedHashMap<>();
+        entries.forEach((key, entry) -> reordered.put(Objects.equals(key, previous) ? replacement : key, entry));
+        entries.clear();
+        entries.putAll(reordered);
+        if (Objects.equals(selected, previous)) {
+            selected = replacement;
+        }
+        emit(EditorTabEvent.Kind.IDENTITY_CHANGED, replacement, previous, -1, -1, null);
+        return true;
+    }
+
+    /** Moves only the Vaadin header, retaining the live content component. */
+    public CompletionStage<Boolean> reorder(K source, K target) {
+        List<K> previous = keys();
+        List<K> next = EditorTabOrder.move(previous, source, target);
+        if (disposed || isBusy() || next.equals(previous)) {
+            return CompletableFuture.completedFuture(false);
+        }
+        transitioning = true;
+        refresh();
+        return CompletableFuture.completedFuture(true)
+                .thenComposeAsync(ignored -> orderCommit.apply(next), executor)
+                .handleAsync((accepted, error) -> {
+                    transitioning = false;
+                    boolean moved = !disposed && error == null && Boolean.TRUE.equals(accepted);
+                    if (moved) {
+                        moveHeader(source, target, previous, next);
+                    }
+                    refresh();
+                    return moved;
+                }, executor);
+    }
+
+    /** Definitive workspace disposal; not invoked on temporary detach. */
+    public void dispose() {
+        if (disposed) {
+            return;
+        }
+        disposed = true;
+        removeEntries(keys());
+        listeners.clear();
+        refresh();
+    }
+
+    private CompletionStage<BatchResult<K>> saveKeys(List<K> keys) {
+        if (disposed || isBusy()) {
+            return unavailable();
+        }
+        return finish(lifecycle.saveAll(documents(keys)));
+    }
+
+    private CompletionStage<BatchResult<K>> closeKeys(List<K> keys) {
+        return closeKeys(keys, false);
+    }
+
+    private CompletionStage<BatchResult<K>> closeKeys(List<K> keys, boolean cleanOnly) {
+        if (disposed || isBusy()) {
+            return unavailable();
+        }
+        List<EditorDocument<K>> targets = documents(keys);
+        return finish(lifecycle.close(targets,
+                protectedDocuments -> cleanOnly
+                        ? CompletableFuture.completedFuture(CloseDecision.CANCEL)
+                        : confirmation.apply(protectedDocuments),
+                document -> !disposed && keyOfDocument(document) != null,
+                documents -> closeCommit.apply(documents).thenApplyAsync(committed -> {
+                    if (disposed || !Boolean.TRUE.equals(committed)) {
+                        return false;
+                    }
+                    removeEntries(documents.stream().map(this::keyOfDocument).filter(Objects::nonNull).toList());
+                    return true;
+                }, executor)));
+    }
+
+    private CompletionStage<BatchResult<K>> unavailable() {
+        return CompletableFuture.completedFuture(new BatchResult<>(
+                disposed ? BatchResult.Status.STALE : BatchResult.Status.BUSY, List.of()));
+    }
+
+    private CompletionStage<BatchResult<K>> finish(CompletionStage<BatchResult<K>> operation) {
+        refresh();
+        return operation.thenApplyAsync(result -> {
+            if (!disposed) {
+                result.entries().forEach(entry -> {
+                    K replacement = entry.result().replacementKey();
+                    if (replacement != null) {
+                        replaceKeyInternal(entry.key(), replacement);
+                    }
+                });
+                refresh();
+                emit(EditorTabEvent.Kind.BATCH_COMPLETED, null, null, -1, -1, result);
+            }
+            return result;
+        }, executor);
+    }
+
+    private List<EditorDocument<K>> documents(List<K> keys) {
+        return keys.stream().map(entries::get).filter(Objects::nonNull).map(Entry::document).toList();
+    }
+
+    private void removeEntries(List<K> keys) {
+        List<K> previous = keys();
+        updating = true;
+        try {
+            for (K key : keys) {
+                Entry<K> entry = entries.remove(key);
+                if (entry != null) {
+                    entry.registration().remove();
+                    sheet.remove(entry.header());
+                    entry.document().dispose();
+                }
+            }
+        } finally {
+            updating = false;
+        }
+        changeSelection(EditorTabOrder.selectionAfterClose(previous, keys(), selected));
+        keys.stream().filter(previous::contains).forEach(key ->
+                emit(EditorTabEvent.Kind.CLOSED, key, null, previous.indexOf(key), -1, null));
+        refresh();
+    }
+
+    private void changeSelection(K key) {
+        K previous = selected;
+        selected = key;
+        selectHeader(key);
+        if (!Objects.equals(previous, key)) {
+            emit(EditorTabEvent.Kind.SELECTION_CHANGED, key, previous, -1, -1, null);
+        }
+    }
+
+    private void selectHeader(K key) {
+        boolean wasUpdating = updating;
+        updating = true;
+        try {
+            if (key != null) {
+                sheet.setSelectedTab(entries.get(key).header());
+            } else if (sheet.getTabCount() == 0) {
+                sheet.setSelectedIndex(-1);
+            }
+        } finally {
+            updating = wasUpdating;
+        }
+    }
+
+    private K keyOf(Tab header) {
+        return entries.entrySet().stream().filter(entry -> entry.getValue().header() == header)
+                .map(Map.Entry::getKey).findFirst().orElse(null);
+    }
+
+    private K keyOfDocument(EditorDocument<K> document) {
+        return entries.entrySet().stream().filter(entry -> entry.getValue().document() == document)
+                .map(Map.Entry::getKey).findFirst().orElse(null);
+    }
+
+    private void configureDrag(EditorTabHeader header) {
+        DragSource<EditorTabHeader> source = DragSource.create(header);
+        source.setDragData(header);
+        source.setEffectAllowed(EffectAllowed.MOVE);
+        DropTarget<EditorTabHeader> target = DropTarget.create(header);
+        target.setDropEffect(DropEffect.MOVE);
+        target.addDropListener(event -> event.getDragData().filter(EditorTabHeader.class::isInstance)
+                .map(EditorTabHeader.class::cast).ifPresent(dragged -> reorder(keyOf(dragged), keyOf(header))));
+    }
+
+    private void moveHeader(K source, K target, List<K> previous, List<K> next) {
+        var header = entries.get(source).header().getElement();
+        var strip = header.getParent();
+        if (strip == null || !strip.equals(entries.get(target).header().getElement().getParent())) {
+            return;
+        }
+        int from = previous.indexOf(source);
+        int to = previous.indexOf(target);
+        updating = true;
+        try {
+            strip.insertChild(from < to ? to + 1 : to, header);
+            Map<K, Entry<K>> reordered = new LinkedHashMap<>();
+            next.forEach(key -> reordered.put(key, entries.get(key)));
+            entries.clear();
+            entries.putAll(reordered);
+            selectHeader(selected);
+        } finally {
+            updating = false;
+        }
+        emit(EditorTabEvent.Kind.REORDERED, source, null, from, to, null);
+    }
+
+    private void configureMenu(EditorDocument<K> document, EditorTabHeader header) {
+        ContextMenu menu = new ContextMenu(header);
+        menu.setOpenOnClick(false);
+        MenuItem save = menu.addItem("Save", event -> save(keyOfDocument(document)));
+        menu.addItem("Close", event -> close(keyOfDocument(document)));
+        menu.addItem("Close others", event -> closeOthers(keyOfDocument(document)));
+        menu.addItem("Close tabs to the left", event -> closeLeft(keyOfDocument(document)));
+        menu.addItem("Close tabs to the right", event -> closeRight(keyOfDocument(document)));
+        menu.addItem("Close unmodified tabs", event -> closeUnmodified());
+        menu.addItem("Close all tabs", event -> closeAll());
+        menu.addOpenedChangeListener(event -> save.setEnabled(!isBusy() && document.canSave()));
+    }
+
+    private void registerStandardActions() {
+        suffix.register(action("save", "Save", () -> save(selected),
+                () -> find(selected).map(EditorDocument::canSave).orElse(false)));
+        suffix.register(action("save-all", "Save all", this::saveAll, () -> !entries.isEmpty()));
+        suffix.register(action("close-all", "Close all tabs", this::closeAll, () -> !entries.isEmpty()));
+        suffix.register(action("close-clean", "Close unmodified tabs", this::closeUnmodified,
+                () -> !entries.isEmpty()));
+    }
+
+    private ComponentAction action(String id, String label, Runnable command,
+            BooleanSupplier enabled) {
+        return new ComponentAction(id, label, label, null, () -> true,
+                () -> !disposed && !isBusy() && enabled.getAsBoolean(), command);
+    }
+
+    private void refresh() {
+        sheet.setVisible(!entries.isEmpty());
+        empty.setVisible(entries.isEmpty());
+        entries.values().forEach(entry -> entry.header().refresh(entry.document(), isBusy()));
+        prefix.refresh();
+        suffix.refresh();
+    }
+
+    private void emit(EditorTabEvent.Kind kind, K key, K previous, int oldIndex, int index,
+            BatchResult<K> result) {
+        EditorTabEvent<K> event = new EditorTabEvent<>(kind, key, previous, oldIndex, index, result);
+        List.copyOf(listeners).forEach(listener -> listener.accept(event));
+    }
+
+    private record Entry<K>(EditorDocument<K> document, EditorTabHeader header, Registration registration) {
+    }
+}
