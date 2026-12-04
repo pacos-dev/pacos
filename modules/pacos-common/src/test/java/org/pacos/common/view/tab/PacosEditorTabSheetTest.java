@@ -1,0 +1,140 @@
+package org.pacos.common.view.tab;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+
+import com.vaadin.flow.component.html.Div;
+import org.junit.jupiter.api.Test;
+import org.pacos.common.view.tab.document.BatchResult;
+import org.pacos.common.view.tab.document.CloseDecision;
+import org.pacos.common.view.tab.document.DocumentState;
+import org.pacos.common.view.tab.document.EditorDocument;
+import org.pacos.common.view.tab.document.SaveResult;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class PacosEditorTabSheetTest {
+
+    @Test
+    void whenOpenSameKeyThenReuseRegisteredDocument() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        EditorDocument<String> first = document("one", false);
+        EditorDocument<String> duplicate = document("one", false);
+
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(duplicate).toCompletableFuture().join();
+
+        assertEquals(List.of("one"), sheet.keys());
+        assertSame(first, sheet.find("one").orElseThrow());
+        assertEquals("one", sheet.selectedKey());
+    }
+
+    @Test
+    void whenRestoreMissingDocumentThenPreserveAvailableOrderAndSelection() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        EditorDocument<String> first = document("one", false);
+        EditorDocument<String> last = document("three", false);
+
+        sheet.restore(new EditorTabSnapshot<>(List.of("one", "missing", "three"), "one"),
+                key -> switch (key) {
+                    case "one" -> Optional.of(first);
+                    case "three" -> Optional.of(last);
+                    default -> Optional.empty();
+                }).toCompletableFuture().join();
+
+        assertEquals(List.of("one", "three"), sheet.keys());
+        assertEquals("one", sheet.selectedKey());
+    }
+
+    @Test
+    void whenCloseDirtyDocumentIsCancelledThenKeepTab() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        sheet.openOrSelect(document("one", true)).toCompletableFuture().join();
+
+        var result = sheet.closeAll().toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.CANCELLED, result.status());
+        assertEquals(List.of("one"), sheet.keys());
+    }
+
+    @Test
+    void whenCloseCommitFailsThenKeepAllTabs() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+        sheet.setCloseCommit(documents -> CompletableFuture.completedFuture(false));
+
+        var result = sheet.closeAll().toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.FAILED, result.status());
+        assertEquals(List.of("one", "two"), sheet.keys());
+    }
+
+    @Test
+    void whenCloseLeftOfInactiveTabThenPreserveSelectedDocument() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("three", false)).toCompletableFuture().join();
+
+        var result = sheet.closeLeft("two").toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.COMPLETED, result.status());
+        assertEquals(List.of("two", "three"), sheet.keys());
+        assertEquals("three", sheet.selectedKey());
+    }
+
+    @Test
+    void whenSaveFromShortcutThenPublishShortcutOrigin() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        List<EditorTabEvent<String>> events = new ArrayList<>();
+        sheet.addEditorListener(events::add);
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+
+        sheet.save("one", EditorTabEvent.Origin.SHORTCUT).toCompletableFuture().join();
+
+        assertEquals(EditorTabEvent.Kind.BATCH_COMPLETED, events.getLast().kind());
+        assertEquals(EditorTabEvent.Origin.SHORTCUT, events.getLast().origin());
+    }
+
+    @Test
+    void whenDisposeThenReleaseDocumentAndRejectNewOpen() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        EditorDocument<String> first = document("one", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+
+        sheet.dispose();
+
+        verify(first).dispose();
+        assertTrue(sheet.keys().isEmpty());
+        assertFalse(sheet.openOrSelect(document("two", false)).toCompletableFuture().join());
+    }
+
+    private PacosEditorTabSheet<String> sheet() {
+        return new PacosEditorTabSheet<>(Runnable::run,
+                documents -> CompletableFuture.completedFuture(CloseDecision.CANCEL));
+    }
+
+    @SuppressWarnings("unchecked")
+    private EditorDocument<String> document(String key, boolean dirty) {
+        EditorDocument<String> document = mock(EditorDocument.class);
+        when(document.key()).thenReturn(key);
+        when(document.title()).thenReturn(key);
+        when(document.content()).thenReturn(new Div());
+        when(document.state()).thenReturn(new DocumentState(0, dirty, false, false, false));
+        when(document.canSave()).thenReturn(true);
+        when(document.prepare()).thenReturn(CompletableFuture.completedFuture(true));
+        when(document.save()).thenReturn(CompletableFuture.completedFuture(SaveResult.saved()));
+        when(document.addChangeListener(any())).thenReturn(() -> {});
+        return document;
+    }
+}
