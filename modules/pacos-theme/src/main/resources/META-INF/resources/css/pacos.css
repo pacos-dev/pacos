@@ -29,7 +29,7 @@
 
 html{
     color-scheme: light dark;
-    font-size: 14px;
+    font-size: 15px;
 
     --vaadin-popover-border-radius: var(--vaadin-radius-s);
     --pacos-green-line-color: #1ed760;
@@ -58,7 +58,7 @@ html{
     --vaadin-grid-background: var(--pacos-background);
     --vaadin-grid-row-background-color: var(--pacos-background);
 
-    --pacos-color-text: light-dark(#30343b, #d60808);
+    --pacos-color-text: light-dark(#30343b, #efefef);
     --pacos-color-secondary: light-dark(#656b73, #9da0a8);
 
     --pacos-color-disabled: light-dark(#9298a0, #707680);
@@ -89,10 +89,10 @@ html{
 
 }
 ::part(input-field) {
-      --aura-surface-color-solid: var(--pacos-background-input);
+  --aura-surface-color-solid: var(--pacos-background-input);
 
-        box-sizing: border-box;
-        min-height: var(--pacos-input-height);
+    box-sizing: border-box;
+    min-height: var(--pacos-input-height);
 }
 * {
     scrollbar-width: thin;
@@ -112,6 +112,7 @@ vaadin-menu-bar-submenu::part(overlay) {
 }
 
 label,
+vaadin-grid-cell-content,
 vaadin-tooltip::part(overlay),
 vaadin-tooltip > [slot="overlay"],
 vaadin-checkbox::part(label),
@@ -235,7 +236,7 @@ vaadin-radio-button[disabled]::part(label) {
 /* Keep notification surfaces independent of the desktop wallpaper. */
 vaadin-notification-card::part(overlay) {
     background: light-dark(#ffffff, #2b2d30);
-    color: light-dark(#343b44, #e1e3e6);
+    color: var(--pacos-color-text);
     border: 1px solid light-dark(#dce1e6, #45484e);
     backdrop-filter: none;
 }
