@@ -18,3 +18,7 @@ vaadin-grid variable-field {
 vaadin-grid ::part(input-field) {
     min-height: var(--pacos-input-height-small);
 }
+
+vaadin-grid[theme~='no-selectable'] vaadin-grid-cell-content {
+    user-select: none;
+}
