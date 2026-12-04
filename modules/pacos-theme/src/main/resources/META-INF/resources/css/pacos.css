@@ -121,6 +121,12 @@ vaadin-date-picker::part(label),
 vaadin-time-picker::part(label) {
     color: var(--pacos-color-text);
 }
+vaadin-checkbox:not([checked]):not([indeterminate]):not([disabled])::part(checkbox) {
+    --aura-surface-color-solid: var(--pacos-background-input);
+    background-color: var(--pacos-background-input);
+    border-color: var(--pacos-border-color);
+}
+
 vaadin-checkbox[disabled]::part(label),
 vaadin-radio-button[disabled]::part(label) {
     color: var(--pacos-color-disabled);
