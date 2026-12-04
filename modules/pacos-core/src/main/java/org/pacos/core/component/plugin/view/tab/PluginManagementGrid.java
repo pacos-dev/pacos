@@ -34,6 +34,8 @@ import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.theme.PacosButtonVariant;
 import org.pacos.theme.PacosColor;
+import org.pacos.theme.PacosMenuBarVariant;
+import org.pacos.theme.PacosMenuItemVariant;
 import org.pacos.theme.PacosSvgIcon;
 
 /** Lists installed plugins and offers their lifecycle and recovery actions. */
@@ -81,6 +83,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
     Component createActionsCell(PluginDTO plugin) {
         PluginStatusEnum status = pluginProxy.getPluginState().getState(plugin);
         MenuBar menu = new MenuBar();
+        menu.addThemeName(PacosMenuBarVariant.COMPACT.getVariantName());
         MenuItem root = menu.addItem("Actions");
         var submenu = root.getSubMenu();
         MenuItem lifecycle = submenu.addItem(
@@ -106,14 +109,14 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
                         uninstallPlugin(plugin);
                     }
                 });
-        uninstall.addClassName("pacos-menu-destructive");
+        uninstall.getElement().getThemeList().add(PacosMenuItemVariant.DESTRUCTIVE.getVariantName());
         uninstall.setEnabled(UserSession.getCurrent().hasPermission(PluginPermissions.REMOVE_PLUGIN));
         return menu;
     }
 
     private static Span actionLabel(Component icon, String text) {
         Span label = new Span(icon, new Span(text));
-        label.addClassName("pacos-menu-action-label");
+        label.getElement().getThemeList().add(PacosMenuItemVariant.ACTION.getVariantName());
         return label;
     }
 
