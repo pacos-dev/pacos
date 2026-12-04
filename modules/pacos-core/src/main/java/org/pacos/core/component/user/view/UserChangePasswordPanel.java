@@ -2,8 +2,6 @@ package org.pacos.core.component.user.view;
 
 import com.vaadin.flow.component.button.ButtonVariant;
 import org.pacos.base.utils.component.ButtonUtils;
-import org.pacos.base.utils.component.DivUtils;
-import org.pacos.base.utils.component.SpanUtils;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.core.component.user.proxy.UserProxyService;
 import org.pacos.core.component.user.service.ChangePasswordForm;
@@ -14,7 +12,7 @@ import org.springframework.stereotype.Component;
 
 import com.vaadin.flow.component.ModalityMode;
 import com.vaadin.flow.component.Unit;
-import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.data.binder.ValidationResult;
@@ -30,20 +28,23 @@ public class UserChangePasswordPanel extends DesktopWindow {
     public UserChangePasswordPanel(UserPasswordConfig moduleConfig, UserProxyService userProxyService) {
         super(moduleConfig);
         allowCloseOnEsc();
-        setSize(500, 200);
+        setWidth(440, Unit.PIXELS);
+        setHeight("auto");
+        getContent().setHeightUndefined();
+        getContent().setPadding(true);
         getWindowHeader().getRight().removeAll();
         setResizable(false);
         setModality(ModalityMode.MODELESS);
 
-        PasswordField currentPassword = new PasswordField();
-        currentPassword.setWidth(280, Unit.PIXELS);
-        add(new DivUtils().withMarginAuto().withComponents(generateLabel("Current password"), currentPassword));
-        PasswordField newPassword = new PasswordField();
-        newPassword.setWidth(280, Unit.PIXELS);
-        add(new DivUtils().withMarginAuto().withComponents(generateLabel("New password"), newPassword));
-        PasswordField repeatPassword = new PasswordField();
-        repeatPassword.setWidth(280, Unit.PIXELS);
-        add(new DivUtils().withMarginAuto().withComponents(generateLabel("Repeat new password"), repeatPassword));
+        PasswordField currentPassword = new PasswordField("Current password");
+        PasswordField newPassword = new PasswordField("New password");
+        PasswordField repeatPassword = new PasswordField("Repeat new password");
+
+        FormLayout form = new FormLayout();
+        form.setWidthFull();
+        form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
+        form.add(currentPassword, newPassword, repeatPassword);
+        add(form);
 
         Binder<ChangePasswordForm> changePasswordFormBinder = new Binder<>();
         changePasswordFormBinder.setBean(new ChangePasswordForm());
@@ -79,11 +80,4 @@ public class UserChangePasswordPanel extends DesktopWindow {
         }).withVariants(ButtonVariant.PRIMARY));
     }
 
-    public Span generateLabel(String value) {
-        return new SpanUtils().withText(value)
-                .withStyle("width", "170px")
-                .withStyle("display", "inline-block")
-                .withStyle("text-align", "right")
-                .withStyle("padding-right", "10px");
-    }
 }
