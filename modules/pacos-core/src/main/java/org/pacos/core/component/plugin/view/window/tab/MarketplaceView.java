@@ -4,6 +4,7 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.dialog.Dialog;
+import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -19,6 +20,7 @@ import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.core.component.plugin.view.plugin.PluginListView;
 import org.pacos.core.component.repository.domain.PluginRepository;
 import org.pacos.core.component.repository.service.PluginRepositoryService;
+import org.pacos.core.component.repository.service.RepositoryFieldException;
 import org.pacos.theme.PacosButtonVariant;
 import org.pacos.theme.PacosSvgIcon;
 
@@ -126,15 +128,20 @@ public class MarketplaceView extends VerticalLayout {
         dialog.setWidth("450px");
         TextField nameField = new TextField("Repository name");
         nameField.setRequiredIndicatorVisible(true);
+        nameField.addValueChangeListener(event -> nameField.setInvalid(false));
         nameField.setMaxLength(120);
         nameField.setWidthFull();
 
         TextField urlField = new TextField("Maven repository URL");
         urlField.setRequiredIndicatorVisible(true);
+        urlField.addValueChangeListener(event -> urlField.setInvalid(false));
         urlField.setPlaceholder("https://repo.example.com/repository/plugins");
         urlField.setWidthFull();
 
         Button saveButton = new Button("Add", event -> {
+            if (!validateRepositoryFields(nameField, urlField)) {
+                return;
+            }
             try {
                 PluginRepository repository = repositoryService.addRepository(
                         nameField.getValue(), urlField.getValue());
@@ -142,6 +149,8 @@ public class MarketplaceView extends VerticalLayout {
                 repositorySelector.setItems(repositoryService.findAll());
                 activeRepositoryId = null;
                 repositorySelector.setValue(repository);
+            } catch (RepositoryFieldException exception) {
+                showRepositoryFieldError(nameField, urlField, exception);
             } catch (RuntimeException exception) {
                 NotificationUtils.error(exception.getMessage());
             }
@@ -149,8 +158,33 @@ public class MarketplaceView extends VerticalLayout {
         Button cancelButton = new Button("Cancel", event -> dialog.close());
         saveButton.addThemeVariants(ButtonVariant.PRIMARY);
         cancelButton.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
-        dialog.add(new VerticalLayout(nameField, urlField, new HorizontalLayout(saveButton, cancelButton)));
+        FormLayout form = new FormLayout(nameField, urlField);
+        form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
+        dialog.add(form);
+        dialog.getFooter().add(cancelButton, saveButton);
         dialog.open();
+    }
+
+    static boolean validateRepositoryFields(TextField name, TextField url) {
+        name.setInvalid(false);
+        url.setInvalid(false);
+        if (name.getValue().isBlank()) {
+            showFieldError(name, "Repository name is required");
+        }
+        if (url.getValue().isBlank()) {
+            showFieldError(url, "Repository URL is required");
+        }
+        return !name.isInvalid() && !url.isInvalid();
+    }
+
+    static void showRepositoryFieldError(TextField name, TextField url, RepositoryFieldException exception) {
+        TextField field = exception.getField() == RepositoryFieldException.Field.NAME ? name : url;
+        showFieldError(field, exception.getMessage());
+    }
+
+    private static void showFieldError(TextField field, String message) {
+        field.setErrorMessage(message);
+        field.setInvalid(true);
     }
 
     private void removeSelectedRepository() {

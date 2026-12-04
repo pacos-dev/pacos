@@ -68,10 +68,10 @@ public class PluginRepositoryService {
         String normalizedUrl = normalizeUrl(url);
         ensureDefaultRepository();
         if (repository.existsByNameIgnoreCase(normalizedName)) {
-            throw new IllegalArgumentException("A repository with this name already exists");
+            throw new RepositoryFieldException(RepositoryFieldException.Field.NAME, "A repository with this name already exists");
         }
         if (repository.existsByUrlIgnoreCase(normalizedUrl)) {
-            throw new IllegalArgumentException("A repository with this URL already exists");
+            throw new RepositoryFieldException(RepositoryFieldException.Field.URL, "A repository with this URL already exists");
         }
         PluginRepository saved = repository.save(new PluginRepository(normalizedName, normalizedUrl));
         storeSelectedRepository(saved);
@@ -143,18 +143,18 @@ public class PluginRepositoryService {
 
     private static String normalizeName(String name) {
         if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Repository name is required");
+            throw new RepositoryFieldException(RepositoryFieldException.Field.NAME, "Repository name is required");
         }
         String normalized = name.trim();
         if (normalized.length() > 120) {
-            throw new IllegalArgumentException("Repository name must not exceed 120 characters");
+            throw new RepositoryFieldException(RepositoryFieldException.Field.NAME, "Repository name must not exceed 120 characters");
         }
         return normalized;
     }
 
     static String normalizeUrl(String url) {
         if (url == null || url.isBlank()) {
-            throw new IllegalArgumentException("Repository URL is required");
+            throw new RepositoryFieldException(RepositoryFieldException.Field.URL, "Repository URL is required");
         }
         String normalized = url.trim();
         while (normalized.endsWith("/")) {
@@ -164,16 +164,16 @@ public class PluginRepositoryService {
         try {
             uri = URI.create(normalized);
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Repository URL is invalid", e);
+            throw new RepositoryFieldException(RepositoryFieldException.Field.URL, "Repository URL is invalid", e);
         }
         String scheme = uri.getScheme();
         if (!uri.isAbsolute() || uri.getHost() == null
                 || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
                 || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null) {
-            throw new IllegalArgumentException("Repository URL must be an absolute HTTP(S) URL without credentials, query or fragment");
+            throw new RepositoryFieldException(RepositoryFieldException.Field.URL, "Repository URL must be an absolute HTTP(S) URL without credentials, query or fragment");
         }
         if (normalized.length() > 2048) {
-            throw new IllegalArgumentException("Repository URL must not exceed 2048 characters");
+            throw new RepositoryFieldException(RepositoryFieldException.Field.URL, "Repository URL must not exceed 2048 characters");
         }
         return normalized;
     }

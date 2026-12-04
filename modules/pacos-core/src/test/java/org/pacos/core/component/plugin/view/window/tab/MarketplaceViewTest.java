@@ -1,6 +1,8 @@
 package org.pacos.core.component.plugin.view.window.tab;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.textfield.TextField;
+import org.pacos.core.component.repository.service.RepositoryFieldException;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import org.config.ProxyMock;
@@ -17,6 +19,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -93,6 +96,57 @@ class MarketplaceViewTest {
 
         verify(repositoryService, never()).selectRepository(2L);
         assertEquals(selected, selector.getValue());
+    }
+
+    @Test
+    void whenRepositoryFieldsAreBlankThenMarkBothInvalid() {
+        TextField name = new TextField();
+        TextField url = new TextField();
+
+        assertFalse(MarketplaceView.validateRepositoryFields(name, url));
+        assertTrue(name.isInvalid());
+        assertTrue(url.isInvalid());
+        assertEquals("Repository name is required", name.getErrorMessage());
+        assertEquals("Repository URL is required", url.getErrorMessage());
+    }
+
+    @Test
+    void whenRepositoryFieldsAreCorrectedThenClearRequiredErrors() {
+        TextField name = new TextField();
+        TextField url = new TextField();
+        MarketplaceView.validateRepositoryFields(name, url);
+        name.setValue("Partner");
+        url.setValue("https://repo.example.com/maven");
+
+        assertTrue(MarketplaceView.validateRepositoryFields(name, url));
+        assertFalse(name.isInvalid());
+        assertFalse(url.isInvalid());
+    }
+
+    @Test
+    void whenRepositoryNameIsRejectedThenShowErrorOnNameField() {
+        TextField name = new TextField();
+        TextField url = new TextField();
+
+        MarketplaceView.showRepositoryFieldError(name, url,
+                new RepositoryFieldException(RepositoryFieldException.Field.NAME, "Duplicate name"));
+
+        assertTrue(name.isInvalid());
+        assertEquals("Duplicate name", name.getErrorMessage());
+        assertFalse(url.isInvalid());
+    }
+
+    @Test
+    void whenRepositoryUrlIsRejectedThenShowErrorOnUrlField() {
+        TextField name = new TextField();
+        TextField url = new TextField();
+
+        MarketplaceView.showRepositoryFieldError(name, url,
+                new RepositoryFieldException(RepositoryFieldException.Field.URL, "Invalid URL"));
+
+        assertTrue(url.isInvalid());
+        assertEquals("Invalid URL", url.getErrorMessage());
+        assertFalse(name.isInvalid());
     }
 
     private static PluginRepository repository(Long id) {
