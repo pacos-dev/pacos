@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import org.pacos.base.component.NoContent;
+import org.pacos.theme.PacosSvgIcon;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.TabSheetUtils;
@@ -50,7 +51,7 @@ public class SystemVariableTabSheet extends Div {
     }
 
     private NoContent createEmptyState() {
-        Image illustration = new Image("/img/icon/variable-empty-state.svg", "");
+        Image illustration = PacosSvgIcon.VARIABLE_EMPTY_STATE.createImage("");
         illustration.setWidth("120px");
         illustration.setHeight("120px");
 
