@@ -6,7 +6,6 @@ import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.utils.component.InfoBox;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.SplitterUtils;
-import org.pacos.base.utils.component.VerticalLayoutUtils;
 import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.core.component.variable.proxy.SystemVariableProxy;
 import org.pacos.core.component.variable.view.config.VariableHelpConfig;
@@ -28,7 +27,6 @@ public class SystemVariableSettings extends SettingPageLayout {
         GlobalVariableSystem system = new GlobalVariableSystem(globalVariableProxy);
 
         SystemVariableGrid variableGrid = new SystemVariableGrid(system);
-        VariableMenuBar menu = new VariableMenuBar(system);
         this.tabSheet = new SystemVariableTabSheet(system);
 
         ButtonUtils helpButton = new ButtonUtils("Variable help", PacosSvgIcon.HELP.create(),
@@ -49,18 +47,9 @@ public class SystemVariableSettings extends SettingPageLayout {
         variableGrid.setSizeFull();
         tabSheet.setSizeFull();
 
-        VerticalLayoutUtils layout = VerticalLayoutUtils.defaults(menu, splitter);
-        layout.setWidthFull();
-        layout.getStyle()
-                .set("min-height", "0")
-                .set("overflow", "hidden");
+        add(infoBox, splitter);
 
-        layout.setFlexGrow(1, splitter);
-        layout.setFlexShrink(0, menu);
-
-        add(infoBox, layout);
-
-        setFlexGrow(1, layout);
+        setFlexGrow(1, splitter);
         setFlexShrink(0, infoBox);
 
         getStyle().set("min-height", "0");
