@@ -3,6 +3,11 @@ package org.pacos.common.view.grid;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -11,6 +16,7 @@ import java.util.function.Supplier;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Focusable;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.editor.Editor;
@@ -18,6 +24,8 @@ import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.data.provider.ListDataProvider;
 import com.vaadin.flow.shared.Registration;
 import org.pacos.base.utils.component.ButtonUtils;
+import org.pacos.base.event.UISystem;
+import org.pacos.common.view.grid.decorator.BlurAndFocusDecorator;
 
 /**
  * Editable rows with explicit identities, footer actions and configurable columns.
@@ -33,6 +41,11 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
     private Predicate<T> canEdit = row -> true;
     private Predicate<T> canRemove = row -> true;
     private boolean bufferedConfigured;
+    private boolean footerInstalled;
+    private boolean pastePending;
+    private long revision;
+    private long pasteGeneration;
+    private GridClipboardCodec<T> clipboardCodec;
 
     public PacosEditableGrid(Function<T, K> identity, Supplier<T> factory) {
         this.rows = new EditableGridRows<>(identity);
@@ -41,6 +54,12 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         addButton.addClassName("pacos-grid-add-row");
         addButton.setAriaLabel("Add new row");
         addButton.addClickListener(event -> addRow());
+        BlurAndFocusDecorator.configureFor(this);
+        addDetachListener(event -> {
+            revision++;
+            pasteGeneration++;
+            pastePending = false;
+        });
         refreshRows();
     }
 
@@ -49,12 +68,13 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         if (getColumns().isEmpty()) {
             throw new IllegalStateException("Configure columns before installing the footer");
         }
-        if (addButton.getParent().isPresent()) {
+        if (footerInstalled) {
             return;
         }
         var footer = appendFooterRow();
         var columns = getColumns();
         footer.getCell(columns.getFirst()).setComponent(addButton);
+        footerInstalled = true;
     }
 
     /** Loads rows without publishing user mutation events. */
@@ -63,6 +83,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
             getEditor().cancel();
         }
         rows.replace(List.copyOf(values));
+        revision++;
         refreshRows();
     }
 
@@ -148,6 +169,113 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         return !editor.isOpen() || (isRowEditable(editor.getItem()) && editor.save());
     }
 
+    /** Enables domain-specific serialization of selected rows and parsing of new rows. */
+    public void setClipboardCodec(GridClipboardCodec<T> codec) {
+        clipboardCodec = Objects.requireNonNull(codec, "codec");
+    }
+
+    /**
+     * Copies the selected rows in display order. Call only for a grid-owned command;
+     * a caller handling a global shortcut must not steal a text field's selection.
+     */
+    public boolean copySelectedRows(boolean explicitCommand) {
+        if (clipboardCodec == null || !canHandleClipboard(explicitCommand) || !isAttached()) {
+            return false;
+        }
+        Set<K> selected = selectedKeys();
+        List<T> values = rows.snapshot().stream().filter(row -> selected.contains(rows.key(row))).toList();
+        if (values.isEmpty()) {
+            return false;
+        }
+        getElement().executeJs("navigator.clipboard.writeText($0)", clipboardCodec.encode(values));
+        return true;
+    }
+
+    /** Reads clipboard asynchronously. Stale results are rejected after a reload or detach. */
+    public CompletionStage<Boolean> pasteRows(boolean explicitCommand) {
+        if (clipboardCodec == null || !canHandleClipboard(explicitCommand)
+                || !canAdd.getAsBoolean() || pastePending || !isAttached()) {
+            return CompletableFuture.completedFuture(false);
+        }
+        UI ui = getUI().orElseThrow();
+        long token = revision;
+        long request = ++pasteGeneration;
+        GridClipboardCodec<T> codec = clipboardCodec;
+        pastePending = true;
+        CompletableFuture<Boolean> outcome = new CompletableFuture<>();
+        CompletableFuture<String> read;
+        try {
+            read = UISystem.getCurrent().getClipboardManager().readClipboard();
+        } catch (RuntimeException exception) {
+            pastePending = false;
+            return CompletableFuture.failedFuture(exception);
+        }
+        read.orTimeout(5, TimeUnit.SECONDS).whenComplete((value, error) -> {
+            try {
+                ui.access(() -> {
+                    if (request != pasteGeneration) {
+                        outcome.complete(false);
+                        return;
+                    }
+                    pastePending = false;
+                    if (revision != token || !isAttached() || getUI().orElse(null) != ui) {
+                        outcome.complete(false);
+                        return;
+                    }
+                    if (error != null) {
+                        outcome.completeExceptionally(error);
+                        return;
+                    }
+                    try {
+                        outcome.complete(canHandleClipboard(explicitCommand)
+                                && appendRows(codec.decode(value)));
+                    } catch (RuntimeException exception) {
+                        outcome.completeExceptionally(exception);
+                    }
+                });
+            } catch (RuntimeException exception) {
+                outcome.completeExceptionally(exception);
+            }
+        });
+        return outcome;
+    }
+
+    /** Adds parsed rows as one validated identity batch and emits each successful addition. */
+    public boolean appendRows(List<T> values) {
+        List<T> incoming = List.copyOf(values);
+        if (incoming.isEmpty() || !canAdd.getAsBoolean() || !commitPendingEdit()) {
+            return false;
+        }
+        rows.append(incoming);
+        refreshRows();
+        incoming.forEach(row -> emit(EditableGridEvent.Kind.ADDED, row));
+        return true;
+    }
+
+    /** Removes selected rows only when every selected row is permitted to be removed. */
+    public boolean deleteSelectedRows(boolean explicitCommand) {
+        if (!canHandleClipboard(explicitCommand) || !commitPendingEdit()) {
+            return false;
+        }
+        Set<K> selected = selectedKeys();
+        List<T> targets = rows.snapshot().stream().filter(row -> selected.contains(rows.key(row))).toList();
+        if (targets.isEmpty() || !targets.stream().allMatch(canRemove)) {
+            return false;
+        }
+        targets.forEach(row -> rows.remove(rows.key(row)));
+        refreshRows();
+        targets.forEach(row -> emit(EditableGridEvent.Kind.REMOVED, row));
+        return true;
+    }
+
+    private boolean canHandleClipboard(boolean explicitCommand) {
+        return !getEditor().isOpen() && (explicitCommand || getElement().hasAttribute("focused"));
+    }
+
+    private Set<K> selectedKeys() {
+        return getSelectedItems().stream().map(rows::key).collect(Collectors.toSet());
+    }
+
     public Registration addMutationListener(Consumer<EditableGridEvent<T, K>> listener) {
         Objects.requireNonNull(listener, "listener");
         Consumer<EditableGridEvent<T, K>> subscription = listener::accept;
@@ -156,6 +284,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
     }
 
     private void refreshRows() {
+        Set<K> selected = selectedKeys();
         ListDataProvider<T> provider = new ListDataProvider<>(rows.snapshot()) {
             @Override
             public Object getId(T item) {
@@ -163,9 +292,11 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
             }
         };
         setDataProvider(provider);
+        rows.snapshot().stream().filter(row -> selected.contains(rows.key(row))).forEach(this::select);
     }
 
     private void emit(EditableGridEvent.Kind kind, T row) {
+        revision++;
         EditableGridEvent<T, K> event = new EditableGridEvent<>(kind, rows.key(row), row);
         List.copyOf(listeners).forEach(listener -> listener.accept(event));
     }

@@ -41,6 +41,18 @@ final class EditableGridRows<T, K> {
         }
     }
 
+    /** Appends a complete batch or rejects it without modifying existing rows. */
+    void append(List<T> values) {
+        Map<K, T> next = new LinkedHashMap<>(rows);
+        for (T value : values) {
+            if (next.putIfAbsent(key(value), value) != null) {
+                throw new IllegalArgumentException("Duplicate row identity");
+            }
+        }
+        rows.clear();
+        rows.putAll(next);
+    }
+
     T remove(K key) {
         return rows.remove(key);
     }
