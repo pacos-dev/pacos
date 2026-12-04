@@ -180,6 +180,35 @@ class UserVariableTabSheetTest {
     }
 
     @Test
+    void whenSelectTabThenSelectCorrespondingCollection() {
+        UserVariableCollectionGrid grid = Mockito.mock(UserVariableCollectionGrid.class);
+        variableSystem.setCollectionGrid(grid);
+        UserVariableCollectionDTO first = UserVariableCollectionDTO.builder().id(1).name("First").build();
+        UserVariableCollectionDTO second = UserVariableCollectionDTO.builder().id(2).name("Second").build();
+
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, first);
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, second);
+        tabSheet.getTabSheet().setSelectedTab(tabSheet.getTabSheet().getTabAt(0));
+
+        Mockito.verify(grid, Mockito.atLeastOnce()).select(first);
+        Mockito.verify(grid, Mockito.atLeastOnce()).select(second);
+        assertEquals(tabSheet.getTabSheet().getTabAt(0), tabSheet.getTabSheet().getSelectedTab());
+    }
+
+    @Test
+    void whenCloseAllThenDeselectCollection() {
+        UserVariableCollectionGrid grid = Mockito.mock(UserVariableCollectionGrid.class);
+        variableSystem.setCollectionGrid(grid);
+        UserVariableCollectionDTO collection = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collection);
+
+        tabSheet.closeAll();
+
+        Mockito.verify(grid, Mockito.atLeastOnce()).deselectAll();
+        assertTrue(tabSheet.getSelectedTab().isEmpty());
+    }
+
+    @Test
     void whenRefreshTabNameThenUpdateLabel() {
         //given
         UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().build();
