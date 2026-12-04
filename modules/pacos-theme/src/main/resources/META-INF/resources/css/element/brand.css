@@ -1,0 +1,67 @@
+.pacos-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    gap: 0.1em;
+    font-family: var(--vaadin-font-family, 'Inter', Arial, sans-serif);
+    font-size: var(--pacos-brand-size, 64px);
+    line-height: 1;
+    user-select: none;
+    white-space: nowrap;
+}
+
+.pacos-brand-ring {
+    display: block;
+    flex: none;
+    width: 1em;
+    height: 1em;
+    object-fit: contain;
+}
+
+.pacos-brand-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.045em;
+}
+
+.pacos-brand-name {
+    display: flex;
+    align-items: baseline;
+    gap: 0.17em;
+    font-size: 0.52em;
+    line-height: 1;
+    letter-spacing: -0.035em;
+    text-shadow:
+        0 0.025em 0.025em light-dark(rgb(255 255 255 / 55%), rgb(255 255 255 / 16%)),
+        0 0.045em 0.12em light-dark(rgb(30 41 59 / 26%), rgb(0 0 0 / 65%)),
+        0 0 0.16em light-dark(rgb(30 41 59 / 8%), rgb(255 255 255 / 13%));
+}
+
+.pacos-brand-pac {
+    color: light-dark(#34383e, #f5f7fa);
+    font-weight: 750;
+}
+
+.pacos-brand-os {
+    color: light-dark(#727780, #c2c6ce);
+    font-weight: 400;
+}
+
+.pacos-brand-tagline {
+    color: light-dark(#656b73, #a2a7af);
+    font-size: 0.135em;
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: 0;
+    text-shadow:
+        0 0.055em 0.055em light-dark(rgb(255 255 255 / 50%), rgb(255 255 255 / 15%)),
+        0 0.08em 0.2em light-dark(rgb(30 41 59 / 20%), rgb(0 0 0 / 65%));
+}
+
+.pacos-brand-link {
+    display: block;
+    width: fit-content;
+    margin-inline: auto;
+    text-decoration: none;
+}

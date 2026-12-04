@@ -1,4 +1,5 @@
 @import url('../fonts.css');
+@import url('brand.css');
 
 .login-content {
     font-family: var(--vaadin-font-family, 'Inter', Arial, sans-serif);
@@ -274,9 +275,8 @@
     background: light-dark(#ffffff, #454b53);
     color: light-dark(#30343b, #ffffff);
 }
-.login-content > img {
-    display: block;
-    margin-inline: auto !important;
+.login-content > .pacos-brand {
+    margin: 0 auto 16px;
 }
 
 /* Authentication controls */

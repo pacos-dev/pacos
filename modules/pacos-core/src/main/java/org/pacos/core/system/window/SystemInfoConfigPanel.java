@@ -7,7 +7,6 @@ import org.pacos.base.event.UISystem;
 import org.pacos.base.utils.TimeToStringUtils;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.DivUtils;
-import org.pacos.base.utils.component.ImageUtils;
 import org.pacos.base.utils.component.ListContent;
 import org.pacos.base.utils.component.SpanUtils;
 import org.pacos.base.window.DesktopWindow;
@@ -21,7 +20,7 @@ import com.vaadin.flow.component.ModalityMode;
 import com.vaadin.flow.component.html.Anchor;
 import com.vaadin.flow.component.html.AnchorTarget;
 import com.vaadin.flow.component.html.Hr;
-import com.vaadin.flow.component.html.Image;
+import org.pacos.theme.PacosBrand;
 
 @Scope("prototype")
 public class SystemInfoConfigPanel extends DesktopWindow {
@@ -40,8 +39,7 @@ public class SystemInfoConfigPanel extends DesktopWindow {
         setSize(400, 300);
         getWindowHeader().getRight().removeAll();
         setResizable(false);
-        Image icon = new ImageUtils("img/logo.png");
-        icon.setClassName("logo-img");
+        PacosBrand brand = new PacosBrand(56);
 
 
         String availableVersion = registryProxy.isSystemToUpdate() ?
@@ -53,7 +51,8 @@ public class SystemInfoConfigPanel extends DesktopWindow {
                                 "---") : "no update";
 
         ListContent infoContent = new ListContent("col");
-        Anchor pacosLogoLink = new Anchor("https://pacos.dev", icon);
+        Anchor pacosLogoLink = new Anchor("https://pacos.dev", brand);
+        pacosLogoLink.addClassName("pacos-brand-link");
         pacosLogoLink.setTarget(AnchorTarget.BLANK);
         infoContent.add(pacosLogoLink);
         infoContent.addRow("NAME", "Pac OS", true);

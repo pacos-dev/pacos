@@ -3,12 +3,11 @@ package org.pacos.core.system.view;
 import org.pacos.base.utils.component.DivUtils;
 import org.pacos.base.utils.component.SpanUtils;
 
-import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.button.Button;
 import org.pacos.theme.PacosSvgIcon;
 import com.vaadin.flow.component.html.Anchor;
 import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Image;
+import org.pacos.theme.PacosBrand;
 
 public class PacOSBackground extends Div {
 
@@ -24,11 +23,7 @@ public class PacOSBackground extends Div {
 
         add(center);
         center.add(centerContent);
-        Image image = new Image("/img/logo.png", "logo");
-        image.setWidth(230, Unit.PIXELS);
-        image.getStyle().set("margin-bottom", "10px");
-        image.getStyle().set("margin-left", "80px");
-        centerContent.add(image);
+        centerContent.add(new PacosBrand(72));
 
         centerContent.add(window);
         footer = DivUtils.ofClass("footer")

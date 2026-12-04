@@ -1,4 +1,5 @@
 @import url('fonts.css');
+@import url('element/brand.css');
 @import url('element/dock.css');
 @import url('element/topmenu.css');
 @import url('window.css');
