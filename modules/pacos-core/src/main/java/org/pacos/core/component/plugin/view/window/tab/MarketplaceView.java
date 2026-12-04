@@ -12,6 +12,8 @@ import com.vaadin.flow.component.textfield.TextField;
 import java.util.List;
 
 import org.pacos.base.session.UserSession;
+import org.pacos.base.event.UISystem;
+import org.pacos.base.window.config.impl.ConfirmationWindowConfig;
 import org.pacos.base.utils.notification.NotificationUtils;
 import org.pacos.config.repository.data.AppRepository;
 import org.pacos.core.component.plugin.PluginPermissions;
@@ -192,17 +194,32 @@ public class MarketplaceView extends VerticalLayout {
             return;
         }
         PluginRepository selected = repositorySelector.getValue();
-        if (selected == null) {
+        if (selected == null || selected.getId() == null) {
             return;
         }
+        ConfirmationWindowConfig confirmation = new ConfirmationWindowConfig(() -> deleteRepository(selected.getId()));
+        confirmation.setTitle("Remove plugin repository");
+        confirmation.getWindowState().withConfirmationBtnLabel("Remove");
+        confirmation.getWindowState().withWarningMode(true);
+        confirmation.getContent().add(new Span("Remove repository \"" + selected.getName() + "\"?"),
+                new Span("Installed plugins will not be removed."));
+        UISystem.getCurrent().getWindowManager().showModalWindow(confirmation);
+    }
+
+    private boolean deleteRepository(Long repositoryId) {
+        if (!requireRepositoryManagementPermission()) {
+            return false;
+        }
         try {
-            repositoryService.deleteRepository(selected.getId());
+            repositoryService.deleteRepository(repositoryId);
             PluginRepository newSelected = repositoryService.getSelectedRepository();
             repositorySelector.setItems(repositoryService.findAll());
             activeRepositoryId = null;
             repositorySelector.setValue(newSelected);
+            return true;
         } catch (RuntimeException exception) {
             NotificationUtils.error(exception.getMessage());
+            return false;
         }
     }
 

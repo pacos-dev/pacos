@@ -14,6 +14,7 @@ import org.pacos.core.component.plugin.proxy.PluginProxy;
 
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.data.value.ValueChangeMode;
 import org.pacos.base.utils.component.TextFieldUtils;
@@ -63,15 +64,32 @@ public class PluginListView extends Div implements PluginRefreshListener {
         });
     }
 
+    static NoContent createEmptyState(String title, String description) {
+        Image illustration = PacosSvgIcon.PLUGIN_EMPTY_STATE.createImage("");
+        illustration.setWidth("120px");
+        illustration.setHeight("120px");
+        return new NoContent(illustration, title, description);
+    }
+
     private void reloadViewInBackground(List<Plugin> pluginList, PluginHandler handler) {
         removeAll();
         if (pluginList == null) {
-            NotificationUtils.error("Can't load plugin list from remote server. " +
-                    "Check your internet connection or firewall configuration");
+            if (installerContext) {
+                NotificationUtils.error("Can't load plugin list from remote server. "
+                        + "Check your internet connection or firewall configuration");
+            }
         }
 
         if (handler.getPluginToDisplay().isEmpty()) {
-            add(new NoContent("There is no plugin to display here now", ""));
+            if (installerContext) {
+                add(new NoContent("There is no plugin to display here now", ""));
+            } else {
+                add(createEmptyState(pluginList == null
+                        ? "Repository unavailable" : "No plugins available",
+                        pluginList == null
+                                ? "Check the repository URL, network connection or firewall configuration, then select a repository again."
+                                : "This repository does not contain any available plugins."));
+            }
             return;
         }
         PluginDetails details = new PluginDetails(repository);

@@ -9,7 +9,6 @@ import com.vaadin.flow.component.orderedlayout.Scroller;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.tabs.TabSheet;
-import org.pacos.base.component.NoContent;
 import org.pacos.base.component.Spinner;
 import org.pacos.base.component.Style;
 import org.pacos.base.utils.component.DivUtils;
@@ -37,7 +36,7 @@ public class PluginDetails extends Div {
         this.ui = UI.getCurrent();
         this.repository = repository;
         this.addClassName("m-detail");
-        add(new NoContent("Select a plugin", "Choose a plugin to view its details."));
+        add(PluginListView.createEmptyState("Select a plugin", "Choose a plugin from the list to view its details."));
     }
 
     public void showForPlugin(PluginDTO plugin) {
@@ -93,7 +92,7 @@ public class PluginDetails extends Div {
     void prepareViewContent(PluginDTO plugin) {
         removeAll();
         if (plugin.getPluginInfoDTO() == null) {
-            add(new NoContent("Can't found details about this plugin", ""));
+            add(PluginListView.createEmptyState("Plugin details unavailable", "The repository did not provide details for this plugin."));
             return;
         }
 

@@ -46,7 +46,8 @@ public enum PacosSvgIcon {
     WINDOW_MAXIMIZE("window-maximize.svg"),
     WINDOW_RESTORE("window-restore.svg"),
     SETTINGS_EMPTY_STATE("img/icon/", "settings-empty-state.svg"),
-    VARIABLE_EMPTY_STATE("img/icon/", "variable-empty-state.svg");
+    VARIABLE_EMPTY_STATE("img/icon/", "variable-empty-state.svg"),
+    PLUGIN_EMPTY_STATE("img/icon/", "plugin-empty-state.svg");
 
     private final String resourcePath;
 

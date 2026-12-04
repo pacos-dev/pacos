@@ -1,6 +1,11 @@
 package org.pacos.core.component.plugin.view.window.tab;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.button.Button;
+import org.pacos.base.window.config.impl.ConfirmationWindowConfig;
+import org.pacos.base.event.UISystem;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import com.vaadin.flow.component.textfield.TextField;
 import org.pacos.core.component.repository.service.RepositoryFieldException;
 import com.vaadin.flow.component.combobox.ComboBox;
@@ -147,6 +152,31 @@ class MarketplaceViewTest {
         assertTrue(url.isInvalid());
         assertEquals("Invalid URL", url.getErrorMessage());
         assertFalse(name.isInvalid());
+    }
+
+    @Test
+    void whenRemoveRepositoryClickedThenRequireConfirmationBeforeDeletion() {
+        UISystem uiSystem = VaadinMock.mockSystem();
+        PluginProxy pluginProxy = ProxyMock.pluginProxyMock();
+        PluginRepositoryService repositoryService = pluginProxy.getPluginRepositoryService();
+        PluginRepository selected = repository(1L);
+        PluginRepository other = repository(2L);
+        when(repositoryService.findAll()).thenReturn(List.of(selected, other));
+        when(repositoryService.getSelectedRepository()).thenReturn(selected);
+        when(repositoryService.toAppRepository(selected)).thenReturn(AppRepository.pluginRepo());
+        MarketplaceView view = new MarketplaceView(pluginProxy);
+
+        Button remove = view.getChildren()
+                .filter(HorizontalLayout.class::isInstance)
+                .flatMap(Component::getChildren)
+                .filter(Button.class::isInstance)
+                .map(Button.class::cast)
+                .filter(button -> "Remove repository".equals(button.getElement().getAttribute("aria-label")))
+                .findFirst().orElseThrow();
+        remove.click();
+
+        verify(uiSystem.getWindowManager()).showModalWindow(any(ConfirmationWindowConfig.class));
+        verify(repositoryService, never()).deleteRepository(anyLong());
     }
 
     private static PluginRepository repository(Long id) {
