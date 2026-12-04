@@ -17,8 +17,7 @@ import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.user.proxy.UserProxyService;
 import org.pacos.core.config.session.UserSessionService;
 import org.pacos.core.system.event.InitializeGuestSessionEvent;
-import org.pacos.core.system.theme.ThemeManager;
-import org.pacos.core.system.theme.UITheme;
+import org.pacos.theme.PacosSvgIcon;
 import org.pacos.core.system.view.login.LoginFormView;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,10 +37,10 @@ public class LoginView extends FlexLayout implements BeforeEnterObserver {
         this.userSessionService = userSessionService;
         UI.getCurrent().getPage().addStyleSheet("/css/element/login.css");
 
-        ThemeManager.setTheme(UITheme.LIGHT);
 
         final PacOSBackground background = new PacOSBackground();
         add(background);
+        addThemeSelector(background);
 
         new LoginFormView(userService).build(background.getWindow());
         if (registryProxy.isGuestMode()) {
@@ -55,6 +54,48 @@ public class LoginView extends FlexLayout implements BeforeEnterObserver {
             register.addClickListener(e -> getUI().ifPresent(ui -> ui.navigate("register")));
             background.getWindow().add(new DivUtils().withComponents(register));
         }
+    }
+
+    private void addThemeSelector(PacOSBackground background) {
+        Div selector = new Div();
+        selector.addClassName("theme-selector");
+        Button light = new Button(PacosSvgIcon.SUN.create());
+        Button system = new Button("Auto");
+        Button dark = new Button(PacosSvgIcon.MOON.create());
+        Button[] buttons = {light, system, dark};
+        String[] preferences = {"light", "system", "dark"};
+        for (int i = 0; i < buttons.length; i++) {
+            Button button = buttons[i];
+            String preference = preferences[i];
+            button.getElement().setAttribute("aria-label", preference + " appearance");
+            button.getElement().setAttribute("title", preference + " appearance");
+            button.getElement().setAttribute("data-login-theme", preference);
+            selector.add(button);
+            button.addClickListener(event -> selector.getElement().executeJs("""
+                    try { localStorage.setItem('pacos-login-theme', $0); } catch (e) {}
+                    this.applyLoginTheme($0);
+                    """, preference));
+        }
+        background.getFooter().addComponentAsFirst(selector);
+        background.getElement().executeJs("""
+                const selector = $0;
+                selector.applyLoginTheme = preference => {
+                    const scheme = preference === 'system' ? 'light dark' : preference;
+                    document.body.style.colorScheme = scheme;
+                    let node = this;
+                    while (node && node !== document.body) {
+                        if (node.style.colorScheme) node.style.colorScheme = scheme;
+                        node = node.parentElement;
+                    }
+                    this.style.colorScheme = scheme;
+                    selector.querySelectorAll('[data-login-theme]').forEach(button =>
+                        button.setAttribute('aria-pressed', String(button.dataset.loginTheme === preference)));
+                };
+                let preference = 'system';
+                try { preference = localStorage.getItem('pacos-login-theme') || 'system'; } catch (e) {}
+                if (!['light', 'dark', 'system'].includes(preference)) preference = 'system';
+                selector.applyLoginTheme(preference);
+                """, selector.getElement());
     }
 
     private Div buildGuestBlock() {
