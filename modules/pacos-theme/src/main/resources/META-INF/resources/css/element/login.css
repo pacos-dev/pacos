@@ -1,5 +1,7 @@
+@import url('../fonts.css');
+
 .login-content {
-    font-family: inherit;
+    font-family: var(--vaadin-font-family, 'Inter', Arial, sans-serif);
     z-index: 2;
 }
 
@@ -45,7 +47,7 @@
     color: #ffffff;
     margin-top: 16px;
     min-width: 80px;
-    background-color: #70951f;
+    background-color: #82ad29;
     font-size: 13px;
     height: 34px;
     width: 160px;
@@ -80,7 +82,8 @@
     display: block;
     margin-left: auto;
     margin-right: auto;
-    width: 140px;
+    width: fit-content;
+    text-align: center;
     cursor: pointer;
     font-size: 13px;
 }
@@ -127,7 +130,7 @@
     --vaadin-input-field-placeholder-color: light-dark(#5d6878, #c2c9d2);
 
     color: light-dark(#5d6878, #c2c9d2);
-    font-family: inherit;
+    font-family: var(--vaadin-font-family, 'Inter', Arial, sans-serif);
     font-size: 12px;
     margin-bottom: 15px;
 }
@@ -203,7 +206,7 @@
 /* Checkbox */
 
 .login-content vaadin-checkbox {
-    font-family: inherit;
+    font-family: var(--vaadin-font-family, 'Inter', Arial, sans-serif);
     color: light-dark(#29384d, #dce1e6);
 }
 
@@ -229,7 +232,7 @@
 .login-content .theme-selector vaadin-button {
     min-width: 28px;
     padding: 4px;
-    color: var(--pacos-text-color, light-dark(#5d6878, #c2c9d2));
+    color: light-dark(#5d6878, #c2c9d2);
 }
 .login-content .theme-selector vaadin-button[aria-pressed="true"] {
     background: light-dark(#ffffff, #454b53);
@@ -237,4 +240,39 @@
 .login-content vaadin-text-field:focus-within::part(input-field),
 .login-content vaadin-password-field:focus-within::part(input-field) {
     box-shadow: 0 0 0 1px light-dark(#8294a8, #8394aa);
+}
+
+/* Login is rendered before the desktop theme is initialized. */
+.login-content {
+    --vaadin-font-family: 'Inter', Arial, sans-serif;
+    color: light-dark(#30343b, #dce1e6);
+}
+.login-content vaadin-checkbox::part(label) {
+    color: light-dark(#30343b, #dce1e6);
+}
+.login-content .theme-selector {
+    border: 1px solid light-dark(#cbd2d9, #454b53);
+    border-radius: 6px;
+    padding: 2px;
+}
+.login-content .theme-selector vaadin-button {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    margin: 0;
+    height: 24px;
+    min-height: 24px;
+    font-size: 11px;
+    border-radius: 4px;
+}
+.login-content .theme-selector vaadin-button:hover {
+    background: light-dark(#dce2e7, #393e45);
+}
+.login-content .theme-selector vaadin-button[aria-pressed="true"] {
+    background: light-dark(#ffffff, #454b53);
+    color: light-dark(#30343b, #ffffff);
+}
+.login-content > img {
+    display: block;
+    margin-inline: auto !important;
 }
