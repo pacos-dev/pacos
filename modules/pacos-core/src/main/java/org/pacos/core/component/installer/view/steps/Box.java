@@ -1,13 +1,13 @@
 package org.pacos.core.component.installer.view.steps;
 
-import org.pacos.core.component.installer.view.InstallerView;
-import org.pacos.theme.ProgressBarTheme;
-
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
-import org.pacos.theme.PacosBrand;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.progressbar.ProgressBar;
+
+import org.pacos.core.component.installer.view.InstallerView;
+import org.pacos.theme.PacosBrand;
+import org.pacos.theme.ProgressBarTheme;
 
 /** Provides the shared layout and navigation controls for installer steps. */
 public abstract class Box extends Div {
@@ -22,7 +22,7 @@ public abstract class Box extends Div {
 
         Div pageTitle = new Div();
         pageTitle.setClassName("page-title");
-        pageTitle.add(new PacosBrand(64));
+        pageTitle.add(new PacosBrand(74));
         Span wizard = new Span("Setup wizard");
         wizard.addClassName("wizard-label");
         pageTitle.add(wizard);
