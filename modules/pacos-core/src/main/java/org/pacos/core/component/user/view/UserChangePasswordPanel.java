@@ -1,6 +1,16 @@
 package org.pacos.core.component.user.view;
 
+import com.vaadin.flow.component.ModalityMode;
+import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.formlayout.FormLayout;
+import com.vaadin.flow.component.textfield.PasswordField;
+import com.vaadin.flow.data.binder.Binder;
+import com.vaadin.flow.data.binder.ValidationResult;
+import com.vaadin.flow.data.binder.ValueContext;
+import com.vaadin.flow.data.validator.AbstractValidator;
+import com.vaadin.flow.data.validator.StringLengthValidator;
+
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.core.component.user.proxy.UserProxyService;
@@ -9,16 +19,6 @@ import org.pacos.core.component.user.view.config.UserPasswordConfig;
 import org.pacos.core.component.user.view.event.ChangePasswordEvent;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
-
-import com.vaadin.flow.component.ModalityMode;
-import com.vaadin.flow.component.Unit;
-import com.vaadin.flow.component.formlayout.FormLayout;
-import com.vaadin.flow.component.textfield.PasswordField;
-import com.vaadin.flow.data.binder.Binder;
-import com.vaadin.flow.data.binder.ValidationResult;
-import com.vaadin.flow.data.binder.ValueContext;
-import com.vaadin.flow.data.validator.AbstractValidator;
-import com.vaadin.flow.data.validator.StringLengthValidator;
 
 /** Provides the password-change form for the currently authenticated user. */
 @Component
@@ -30,7 +30,6 @@ public class UserChangePasswordPanel extends DesktopWindow {
         allowCloseOnEsc();
         setWidth(440, Unit.PIXELS);
         setHeight("auto");
-        getContent().setHeightUndefined();
         getContent().setPadding(true);
         getWindowHeader().getRight().removeAll();
         setResizable(false);
