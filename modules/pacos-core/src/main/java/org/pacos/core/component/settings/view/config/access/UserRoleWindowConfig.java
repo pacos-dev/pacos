@@ -37,7 +37,7 @@ public class UserRoleWindowConfig implements WindowConfig {
 
     @Override
     public boolean isAllowMultipleInstance() {
-        return true;
+        return false;
     }
 
     @Override
