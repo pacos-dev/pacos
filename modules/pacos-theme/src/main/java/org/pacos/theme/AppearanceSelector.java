@@ -1,10 +1,11 @@
 package org.pacos.theme;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
 
-/** Selects a browser-local appearance shared across PacOS screens. */
+/** Selects a browser-local appearance shared across PacOS screens, including after refresh. */
 public class AppearanceSelector extends Div {
 
     private static final String STORAGE_KEY = "pacos-login-theme";
@@ -40,7 +41,7 @@ public class AppearanceSelector extends Div {
         addOption(target, PacosSvgIcon.APPEARANCE, "system", "System default");
         addOption(target, PacosSvgIcon.MOON, "dark", "Dark mode");
 
-        addAttachListener(event -> target.getElement().executeJs(APPLY_PREFERENCE, STORAGE_KEY, "", getElement()));
+        addAttachListener(event -> applyPreference(target, ""));
     }
 
     /** Applies the stored preference, defaulting to the operating system appearance. */
@@ -58,13 +59,19 @@ public class AppearanceSelector extends Div {
         select(target, "next");
     }
 
+    private void applyPreference(Component target, String preference) {
+        // Preserved components move to a new UI after a browser refresh.
+        Component currentTarget = target instanceof UI ? getUI().orElseThrow() : target;
+        currentTarget.getElement().executeJs(APPLY_PREFERENCE, STORAGE_KEY, preference, getElement());
+    }
+
     private void addOption(Component target, PacosSvgIcon icon, String preference, String label) {
         Button button = new Button(icon.create());
         button.addThemeName("appearance-option");
         button.getElement().setAttribute("aria-label", label);
         button.getElement().setAttribute("title", label);
         button.getElement().setAttribute("data-login-theme", preference);
-        button.addClickListener(event -> target.getElement().executeJs(APPLY_PREFERENCE, STORAGE_KEY, preference, getElement()));
+        button.addClickListener(event -> applyPreference(target, preference));
         add(button);
     }
 }
