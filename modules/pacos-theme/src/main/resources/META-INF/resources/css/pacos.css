@@ -215,7 +215,7 @@ vaadin-radio-button[disabled]::part(label) {
     border-bottom: 1px solid var(--vaadin-border-color);
     margin: 3px 0;
 }
-
+/** setting background tab **/
 .settings-background-grid img {
     border-radius: 5px;
     border: 1px solid rgba(255, 255, 255, 0.25);
