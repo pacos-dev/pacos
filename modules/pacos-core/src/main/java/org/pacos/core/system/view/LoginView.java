@@ -3,6 +3,7 @@ package org.pacos.core.system.view;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.dependency.StyleSheet;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.FlexLayout;
@@ -10,6 +11,7 @@ import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
+import com.vaadin.flow.theme.aura.Aura;
 
 import org.pacos.base.utils.component.DivUtils;
 import org.pacos.base.utils.component.SpanUtils;
@@ -22,6 +24,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 
 @PageTitle("Pac OS - Login page")
+@StyleSheet(Aura.STYLESHEET)
 @Route(value = "login")
 public class LoginView extends FlexLayout implements BeforeEnterObserver {
 

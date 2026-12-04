@@ -94,8 +94,6 @@ import org.vaadin.addons.variablefield.modal.VariableModal;
 @Uses(RadioButtonGroup.class)
 
 @StyleSheet(Aura.STYLESHEET)
-//@StyleSheet("css/styles.css")
-//@StyleSheet("css/index.css")
 @StyleSheet("css/pacos.css")
 public class DesktopView extends Div implements BeforeEnterObserver {
 
