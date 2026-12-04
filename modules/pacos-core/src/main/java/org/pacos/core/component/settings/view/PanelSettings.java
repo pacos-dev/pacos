@@ -1,5 +1,6 @@
 package org.pacos.core.component.settings.view;
 
+import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.orderedlayout.Scroller;
 import com.vaadin.flow.component.splitlayout.SplitLayout;
 import com.vaadin.flow.component.treegrid.TreeGrid;
@@ -77,7 +78,11 @@ public class PanelSettings extends DesktopWindow {
         try {
             SettingTab settingTab = menuNode.entity();
             if (settingTab == null) {
-                NoContent noContent = new NoContent("No definition for this tab was found", "");
+                Image illustration = new Image("/img/icon/settings-empty-state.svg", "");
+                illustration.setWidth("120px");
+                illustration.setHeight("120px");
+                NoContent noContent = new NoContent(illustration, "Select a settings category",
+                        "Choose an item from the navigation panel to view and manage its settings.");
                 content.setContent(noContent);
             } else {
                 SettingPageLayout tabLayout = contentMap.computeIfAbsent(menuNode, node -> node.entity().generateContent());
