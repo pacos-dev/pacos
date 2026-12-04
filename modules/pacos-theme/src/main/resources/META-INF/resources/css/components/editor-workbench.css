@@ -1,0 +1,67 @@
+/* Shared editor components use the host palette in both color schemes. */
+.pacos-editor-tabsheet {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--pacos-background);
+    color: var(--pacos-color-text);
+}
+
+.pacos-editor-tabsheet > vaadin-tabsheet {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.pacos-action-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--vaadin-gap-xs, 4px);
+    min-width: 0;
+}
+
+.pacos-editor-tab {
+    min-width: 0;
+    max-width: 240px;
+}
+
+.pacos-editor-tab .pacos-tab-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.pacos-editor-tab-marker {
+    color: var(--pacos-color-warning);
+    flex-shrink: 0;
+    font-weight: 600;
+}
+
+.pacos-editor-tab-close {
+    color: var(--pacos-color-secondary);
+    flex-shrink: 0;
+    background: transparent;
+    border: 0;
+    padding: 2px;
+    min-width: 22px;
+    min-height: 22px;
+    --vaadin-icon-size: 14px;
+}
+
+.pacos-editor-tab-close:hover {
+    color: var(--pacos-color-text);
+    background: var(--pacos-background-input);
+}
+
+.pacos-editable-grid {
+    min-height: 0;
+    min-width: 0;
+}
+
+.pacos-grid-add-row {
+    color: var(--pacos-color-secondary);
+    white-space: nowrap;
+}
