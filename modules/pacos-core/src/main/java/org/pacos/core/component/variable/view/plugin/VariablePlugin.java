@@ -1,7 +1,16 @@
 package org.pacos.core.component.variable.view.plugin;
 
+import com.vaadin.flow.component.ClientCallable;
+import com.vaadin.flow.component.Unit;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.dialog.Dialog;
+import com.vaadin.flow.component.dialog.DialogVariant;
+import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.Scroller;
+import com.vaadin.flow.component.select.Select;
 import java.util.ArrayList;
-import org.pacos.theme.PacosSvgIcon;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,18 +30,8 @@ import org.pacos.core.component.variable.proxy.UserVariableCollectionProxy;
 import org.pacos.core.component.variable.proxy.UserVariableProxy;
 import org.pacos.core.component.variable.system.user.UserVariableEvent;
 import org.pacos.core.component.variable.view.config.VariableConfig;
-import org.pacos.core.component.variable.view.config.VariablePluginHelpConfig;
-
-import com.vaadin.flow.component.ClientCallable;
-import com.vaadin.flow.component.Unit;
-import com.vaadin.flow.component.dialog.Dialog;
-import com.vaadin.flow.component.dialog.DialogVariant;
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.html.Image;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
-import com.vaadin.flow.component.orderedlayout.Scroller;
-import com.vaadin.flow.component.select.Select;
+import org.pacos.core.component.variable.view.config.VariableHelpConfig;
+import org.pacos.theme.PacosSvgIcon;
 
 public class VariablePlugin extends Dialog {
     final PluginVariableGrid variableGrid;
@@ -55,14 +54,14 @@ public class VariablePlugin extends Dialog {
         getFooter().removeAll();
         getHeader().removeAll();
         setWidth(550, Unit.PIXELS);
-        setHeight(477, Unit.PIXELS);
+        setHeight(487, Unit.PIXELS);
         setTop("15px");
         addThemeVariants(DialogVariant.LUMO_NO_PADDING);
 
         var globalGridNoContent = createEmptyState("No global variables",
-                "Configure global variables to share values across applications.", "Manage global variables");
+                "Configure global variables to reuse values.", "Manage global variables");
         var variableGridNoContent = createEmptyState("No collection variables",
-                "Create variables in a collection to reuse values across your workspace.", "Manage collections");
+                "Create variables in a collection to reuse values.", "Manage collections");
 
         this.variableGrid = new PluginVariableGrid(userVariableProxy, userVariableCollectionProxy);
         this.variableGrid.setHeight(200, Unit.PIXELS);
@@ -86,18 +85,19 @@ public class VariablePlugin extends Dialog {
         collectionDTOSelect.addValueChangeListener(e -> collectionSelectEvent(e.getValue()));
 
         ButtonUtils manageCollectionBtn = new ButtonUtils("Manage collections", e ->
-                openWindowAndMoveToFront(UISystem.getCurrent().getWindowManager().showWindow(VariableConfig.class))).primaryLayout().floatRight();
+                openWindowAndMoveToFront(UISystem.getCurrent().getWindowManager().showWindow(VariableConfig.class))).asPrimary().floatRight();
 
         ButtonUtils helpBtn = new ButtonUtils(PacosSvgIcon.HELP.create(), e ->
-                openWindowAndMoveToFront(UISystem.getCurrent().getWindowManager().showWindow(VariablePluginHelpConfig.class))).infoLayout().floatRight();
+                openWindowAndMoveToFront(UISystem.getCurrent().getWindowManager().showWindow(VariableHelpConfig.class))).asPrimary().floatRight();
+        helpBtn.setAriaLabel("Variables help");
 
         HorizontalLayout content = new HorizontalLayout(new DivUtils()
-                .withStyle("height", "30px")
                 .withComponents(new DivUtils().withText("Active collection")
                         .withStyle("padding-top", "10px")
                         .withStyle("font-weight", "400")
                         .withStyle("text-shadow", " 0 0 #0b0b0b")
-                        .withStyle("width", "120px")),
+                        .withStyle("width", "120px")
+                ),
                 collectionDTOSelect,
                 manageCollectionBtn,
                 helpBtn);
@@ -110,7 +110,6 @@ public class VariablePlugin extends Dialog {
         variableGrid.setEmptyStateComponent(variableGridNoContent);
         add(new DivUtils()
                 .withStyle("background-color", "var(--app-header-2)")
-                .withStyle("height", "30px")
                 .withComponents(new DivUtils().withText("Global scope")
                         .withStyle("padding-top", "6px")
                         .withStyle("margin", "auto")

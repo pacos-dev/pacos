@@ -1,88 +1,100 @@
 package org.pacos.core.component.variable.view.help;
 
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.Unit;
-import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.html.ListItem;
+import com.vaadin.flow.component.html.OrderedList;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-import org.pacos.base.session.UserSession;
-import org.pacos.base.variable.ScopeDefinition;
+import com.vaadin.flow.component.tabs.Tab;
+
+import org.pacos.base.event.Notifier;
+import org.pacos.base.utils.component.ButtonUtils;
+import org.pacos.base.utils.component.TabSheetUtils;
+import org.pacos.base.variable.VariableProcessor;
 import org.pacos.base.window.DesktopWindow;
+import org.pacos.core.component.variable.proxy.UserVariableCollectionProxy;
+import org.pacos.core.component.variable.system.user.UserVariableEvent;
 import org.pacos.core.component.variable.view.config.VariableHelpConfig;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
-import org.vaadin.addons.variablefield.field.VariableTextField;
 
+/** Shared Variables documentation and expression playground for the current desktop session. */
 @Component
 @Scope("prototype")
 public class PanelVariableHelp extends DesktopWindow {
 
-    private static final String HELP_TEXT_1 = """
-            Variables are used throughout the system to dynamically change values, i.e. change the context/behavior of individual applications/configurations.
-            <br><br>
-            <b>Variables</b><br>
-            The Variables panel allows you to create and manage collections of variables.
-            <br>
-            Variables are used throughout the system and enable dynamic context changes.
-            <br>
-            There are several levels of variables in the system, each of which has a different priority. 
-            User variables have the highest priority and in the case of a variable with the same name, 
-            the user variable overwrites its value. Below is a list of priorities - the highest at the top:
-            <br><br><br>
-            <b>Variable priority</b><br>       
-            - Active collection of user variables<br>
-            - Global collection of user variables<br>
-            - Module/application variables (if the module provides variables)<br>
-            - System variables<br>
-            <br><br>            
-            Users can define an unlimited number of variable collections. There can only be one active collection at a time.
-            <br>
-            The exception is the collection called GLOBAL which is always active. 
-            <br>
-            It cannot be deleted and is active at all times within the user's session. 
-            <br>
-            Variables in the GLOBAL collection extend the active collection. 
-            <br>
-            Variables with the same name from the GLOBAL collection are overwritten by user collection variables.
-            <br><br> 
-            <b>Use of variables</b><br>              
-            Each variable has two values: inital and current. If current is not set, initial will be used.
-            <br>            
-            Variables can be entered in fields marked with the {v} icon.
-            <br>
-            Below, there is a variable field configured for the current user session. 
-            It contains system variables and currently configured user variables.
-            Try them out by changing the configuration and adding variables.
-             """;
+    public PanelVariableHelp(VariableHelpConfig config, VariableProcessor processor,
+                             UserVariableCollectionProxy collections) {
+        super(config);
+        UI.getCurrent().getPage().addStyleSheet("/css/element/variable-help.css");
+        TabSheetUtils tabs = new TabSheetUtils();
 
-    private static final String HELP_TEXT_2 = """        
-            A tooltip window containing a list of possible variables to use will be displayed if the user enters 
-            the '{' character or uses the ctrl + space keyboard shortcut in the input field. 
-            Variables that are disabled (have the enabled field set to false) will not be displayed in the 
-            tooltip window.
-            <br><br>            
-            Variables in the tooltip window are displayed with the highest priority from the top.
-            """;
+        VariablePlayground playground = new VariablePlayground(processor, collections);
+        ButtonUtils openPlayground = new ButtonUtils("Open Playground", event -> tabs.setSelectedTab(tabs.getTab(playground)))
+                .asPrimary();
+        tabs.add("Overview", createOverview(openPlayground));
+        Tab playgroundTab = tabs.add("Playground", playground);
+        tabs.addSelectedChangeListener(event -> {
+            if (event.getSelectedTab() == playgroundTab) {
+                playground.refreshCollection();
+            }
+        });
+        addOpenedChangeListener(event -> {
+            if (event.isOpened() && tabs.getSelectedTab() == playgroundTab) {
+                playground.refreshCollection();
+            }
+        });
 
-    @Autowired
-    public PanelVariableHelp(VariableHelpConfig moduleConfig) {
-        super(moduleConfig);
-        VerticalLayout content = new VerticalLayout();
-        Div acc1 = new Div();
-        acc1.getElement().setProperty("innerHTML", HELP_TEXT_1);
-        content.add(new Paragraph(acc1));
-        content.add(new VariableTextField(ScopeDefinition.userScopes(UserSession.getCurrent().getUserId())));
+        Notifier refreshCollection = ignored -> {
+            if (tabs.getSelectedTab() == playgroundTab) {
+                playground.refreshCollection();
+            }
+        };
+        uiSystem.subscribeOnAttached(this, UserVariableEvent.ACTIVE_COLLECTION_CHANGED, refreshCollection);
+        uiSystem.subscribeOnAttached(this, UserVariableEvent.REFRESH_COLLECTION_LIST, refreshCollection);
 
-        Div acc2 = new Div();
-        acc2.getElement().setProperty("innerHTML", HELP_TEXT_2);
-        content.add(acc2);
-
-        add(content);
-
-        setWidth(700, Unit.PIXELS);
-        setHeight(750, Unit.PIXELS);
-
+        add(tabs);
+        setWidth(800, Unit.PIXELS);
+        setHeight(650, Unit.PIXELS);
         getWindowHeader().getExpandBtn().setVisible(false);
         setPosition("100px", "40px");
+    }
+
+    private static VerticalLayout createOverview(ButtonUtils openPlayground) {
+        VerticalLayout overview = new VerticalLayout(
+                new H2("About variables"),
+                new Paragraph("Variables let you reuse values and change how PacOS applications and configurations "
+                        + "behave without editing each place where a value is used."),
+                new H2("Variable collections"),
+                new Paragraph("Create and manage collections in the Variables application. You can also reach it "
+                        + "through Manage collections in the Variables plugin. Use the plugin’s selector to activate one "
+                        + "collection at a time. PacOS refreshes the available variables when you switch collections."),
+                new Paragraph("GLOBAL is always active for your session and cannot be deleted. It supplies shared "
+                        + "values across your collections. An enabled variable in the active collection takes "
+                        + "precedence over a GLOBAL variable with the same name."),
+                new H2("Variable priority"),
+                new Paragraph("PacOS checks the scopes available to the field in this order, starting with the highest priority."),
+                new OrderedList(
+                        new ListItem("Active user variable collection"),
+                        new ListItem("Global user variable collection"),
+                        new ListItem("Module or application variables, where provided"),
+                        new ListItem("System variables")),
+                new H2("Initial and current values"),
+                new Paragraph("The initial value is the default. PacOS uses the current value when it is set and "
+                        + "non-empty. Double-click a variable in the Variables plugin to edit its current value."),
+                new H2("Using variables"),
+                new Paragraph("Fields marked with {v} support expressions such as {{$uuid}}. You can combine "
+                        + "several variables with ordinary text. The Playground uses the active collection, GLOBAL "
+                        + "and system scopes for your session."),
+                new Paragraph("Type { to open suggestions, or press Ctrl + Space on Windows or Linux, "
+                        + "Command + Space on macOS, or Alt + Space (Option + Space on macOS). Suggestions list "
+                        + "higher-priority scopes first and omit disabled variables. When resolving an expression, "
+                        + "PacOS skips disabled user variables and checks lower-priority scopes. References without "
+                        + "a resolved value remain in the expression."),
+                openPlayground);
+        overview.addClassName("variable-help-content");
+        return overview;
     }
 }

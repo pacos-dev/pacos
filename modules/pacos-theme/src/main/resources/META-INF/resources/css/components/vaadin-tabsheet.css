@@ -3,6 +3,7 @@ vaadin-tabsheet {
     --vaadin-tabsheet-padding: 8px;
     --vaadin-tabsheet-border-color: var(--pacos-border-color);
     --vaadin-tabsheet-border-radius: var(--vaadin-radius-m);
+    box-sizing: border-box;
     min-width: 0;
     min-height: 0;
 }
@@ -15,6 +16,7 @@ vaadin-tabsheet::part(tabs-container) {
 }
 
 vaadin-tabsheet > vaadin-tabs[slot="tabs"] {
+    margin-inline: 0;
     min-width: 0;
     align-self: end;
 }

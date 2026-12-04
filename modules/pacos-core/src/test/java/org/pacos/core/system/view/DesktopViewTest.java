@@ -1,18 +1,15 @@
 package org.pacos.core.system.view;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.contains;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-
+import com.vaadin.flow.component.DetachEvent;
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.dependency.StyleSheet;
+import com.vaadin.flow.component.page.Page;
+import com.vaadin.flow.internal.CurrentInstance;
+import com.vaadin.flow.router.BeforeEnterEvent;
+import com.vaadin.flow.server.VaadinSession;
+import com.vaadin.flow.theme.aura.Aura;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -41,12 +38,18 @@ import org.pacos.core.system.proxy.AppProxy;
 import org.pacos.core.system.window.OnboardingWindow;
 import org.springframework.context.ApplicationContext;
 
-import com.vaadin.flow.component.DetachEvent;
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.page.Page;
-import com.vaadin.flow.internal.CurrentInstance;
-import com.vaadin.flow.router.BeforeEnterEvent;
-import com.vaadin.flow.server.VaadinSession;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 class DesktopViewTest {
 
@@ -157,6 +160,13 @@ class DesktopViewTest {
     }
 
     @Test
+    void whenDesktopDeclaresStylesheetsThenLoadAuraAndPacosStyles() {
+        var styles = Arrays.stream(DesktopView.class.getAnnotationsByType(StyleSheet.class))
+                .map(StyleSheet::value).toList();
+        assertEquals(List.of(Aura.STYLESHEET, "css/pacos.css"), styles);
+    }
+
+    @Test
     void whenDesktopAttachedThenImportEagerResources() {
         try (MockedStatic<UserSessionService> userSession = mockStatic(UserSessionService.class)) {
             userSession.when(() -> UserSessionService.isLogIn(appProxy.getUserProxyService())).thenReturn(true);
@@ -164,7 +174,6 @@ class DesktopViewTest {
             DesktopView view = new DesktopView(appProxy);
             view.onAttachedEvent(new VariableManagerImpl(Set.of()));
             //then
-            verify(UI.getCurrent().getPage()).addStyleSheet("/css/index.css");
             verify(UI.getCurrent().getPage()).addJavaScript("/js/system.js");
             verify(UI.getCurrent().getPage()).addJavaScript("/js/clock/clock.js");
             verify(UI.getCurrent().getPage()).addJavaScript("/js/drag/dragscript.js");

@@ -1,5 +1,16 @@
 package org.pacos.core.system.view;
 
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.FlexLayout;
+import com.vaadin.flow.router.BeforeEnterEvent;
+import com.vaadin.flow.router.BeforeEnterObserver;
+import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.Route;
+
 import org.pacos.base.utils.component.DivUtils;
 import org.pacos.base.utils.component.SpanUtils;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
@@ -11,17 +22,6 @@ import org.pacos.core.system.theme.UITheme;
 import org.pacos.core.system.view.login.LoginFormView;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.orderedlayout.FlexLayout;
-import com.vaadin.flow.router.BeforeEnterEvent;
-import com.vaadin.flow.router.BeforeEnterObserver;
-import com.vaadin.flow.router.PageTitle;
-import com.vaadin.flow.router.Route;
 
 @PageTitle("Pac OS - Login page")
 @Route(value = "login")
@@ -36,7 +36,7 @@ public class LoginView extends FlexLayout implements BeforeEnterObserver {
         this.userProxyService = userProxyService;
         this.registryProxy = registryProxy;
         this.userSessionService = userSessionService;
-        UI.getCurrent().getPage().addStyleSheet("/css/login.css");
+        UI.getCurrent().getPage().addStyleSheet("/css/element/login.css");
 
         ThemeManager.setTheme(UITheme.LIGHT);
 

@@ -1,10 +1,10 @@
 package org.pacos.core.component.variable.view.global;
 
-import java.util.List;
-
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Span;
+import java.util.List;
+
 import org.config.VaadinMock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,7 +71,7 @@ class SystemVariableTabSheetTest {
                 .findFirst()
                 .orElseThrow();
 
-        assertEquals("/img/icon/variable-empty-state.png", illustration.getSrc());
+        assertEquals("/img/icon/variable-empty-state.svg", illustration.getSrc());
         assertEquals("120px", illustration.getWidth());
         assertEquals("120px", illustration.getHeight());
         assertEquals(List.of("No variable selected",

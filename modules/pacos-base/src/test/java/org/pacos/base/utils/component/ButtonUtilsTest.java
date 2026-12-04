@@ -124,7 +124,7 @@ class ButtonUtilsTest {
     @Test
     void whenPrimaryLayoutCalledThenPrimaryLayoutThemeIsAdded() {
         buttonUtils.primaryLayout();
-        assertTrue(buttonUtils.getThemeNames().contains("primary_l"));
+        assertTrue(buttonUtils.getThemeNames().contains(ButtonVariant.PRIMARY.getVariantName()));
     }
 
     @Test

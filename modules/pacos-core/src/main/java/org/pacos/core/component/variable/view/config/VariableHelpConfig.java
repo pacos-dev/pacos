@@ -11,7 +11,7 @@ public class VariableHelpConfig implements WindowConfig {
 
     @Override
     public String title() {
-        return "Variable help";
+        return "Variables – Help & Playground";
     }
 
     @Override

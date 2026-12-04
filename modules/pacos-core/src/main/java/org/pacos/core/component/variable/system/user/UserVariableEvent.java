@@ -13,6 +13,7 @@ public enum UserVariableEvent implements EventType {
     COLLECTION_REMOVED,
     CLOSE_TAB,
     REFRESH_COLLECTION_NAME,
+    ACTIVE_COLLECTION_CHANGED,
     REFRESH_COLLECTION_LIST, //refresh collection list in variable plugin
     REFRESH_VARIABLE_LIST,
     REFRESH_VARIABLE, // refresh variables in variable plugin

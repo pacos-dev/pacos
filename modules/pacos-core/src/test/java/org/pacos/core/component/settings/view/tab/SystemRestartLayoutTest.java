@@ -2,14 +2,15 @@ package org.pacos.core.component.settings.view.tab;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
+import java.util.Optional;
+
 import org.config.VaadinMock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.utils.component.InfoBox;
 import org.pacos.base.window.config.impl.ConfirmationWindowConfig;
-
-import java.util.Optional;
+import org.pacos.theme.PacosButtonVariant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -59,14 +60,14 @@ class SystemRestartLayoutTest {
     }
 
     @Test
-    void whenLayoutIsInitializedThenRestartButtonIsPrimaryVariant() {
+    void whenLayoutIsInitializedThenRestartButtonHasDangerVariant() {
         SystemRestartLayout layout = new SystemRestartLayout();
         Button restartButton = (Button) layout.getChildren()
                 .filter(Button.class::isInstance)
                 .findFirst()
                 .orElseThrow();
 
-        assertTrue(restartButton.getThemeNames().contains("primary"));
+        assertTrue(restartButton.hasThemeName(PacosButtonVariant.DANGER.getVariantName()));
     }
 
     @Test
