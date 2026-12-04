@@ -27,7 +27,8 @@
     box-sizing: border-box;
     padding: 8px;
     gap: 6px;
-    background: var(--pacos-background-secondary);
+    background: var(--pacos-background);
+    border-inline-end: 1px solid var(--pacos-border-color);
 }
 
 .app-center .app-center-list-scroll {
@@ -51,7 +52,7 @@
     align-items: center;
     box-sizing: border-box;
     gap: 8px;
-    padding: 8px;
+    padding: 6px;
     border: 1px solid transparent;
     border-radius: var(--vaadin-radius-m);
     cursor: pointer;
@@ -71,12 +72,13 @@
 }
 
 .app-center .m-block-image {
-    flex: 0 0 40px;
+    flex: 0 0 32px;
 }
 
 .app-center .m-block-image img {
-    width: 40px;
-    height: 40px;
+    width: 32px;
+    height: 32px;
+    max-width: 100%;
     object-fit: contain;
     display: block;
 }
@@ -92,7 +94,53 @@
     overflow-wrap: anywhere;
 }
 
+.app-center .app-center-row-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
 .app-center .app-center-row-action {
+    flex: none;
+    margin: 0;
+    font-size: 11px;
+    min-height: var(--pacos-input-height-small);
+}
+
+.app-center .app-center-toolbar vaadin-button,
+.app-center vaadin-button.app-center-row-action,
+.app-center vaadin-button.app-center-install {
+    color: var(--pacos-color-text);
+    background: var(--pacos-background-input);
+    border: 1px solid var(--pacos-border-color);
+    box-shadow: none;
+}
+
+.app-center .app-center-toolbar vaadin-button:not([disabled]):hover,
+.app-center vaadin-button.app-center-row-action:not([disabled]):hover,
+.app-center vaadin-button.app-center-install:not([disabled]):hover {
+    background: var(--pacos-launcher-hover);
+}
+
+.app-center .app-center-toolbar vaadin-button vaadin-icon {
+    color: inherit;
+}
+
+.app-center .app-center-repository-label {
+    flex: none;
+    gap: 6px;
+    color: var(--pacos-color-secondary);
+    font-size: 12px;
+}
+
+.app-center .app-center-repository-label vaadin-icon {
+    width: 16px;
+    height: 16px;
+}
+
+.app-center .app-center-detail-header .app-center-install {
     display: none;
 }
 
@@ -115,8 +163,8 @@
 }
 
 .app-center .app-center-detail-icon {
-    width: 52px;
-    height: 52px;
+    width: 40px;
+    height: 40px;
     object-fit: contain;
     flex: none;
 }
@@ -170,6 +218,9 @@
     flex: none;
     margin-inline-start: auto;
     font-size: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
     color: var(--pacos-color-secondary);
 }
 
@@ -183,4 +234,9 @@
 
 .app-center .app-center-row-status:empty {
     display: none;
+}
+
+.app-center .app-center-row-status vaadin-icon {
+    width: 12px;
+    height: 12px;
 }

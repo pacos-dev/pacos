@@ -18,6 +18,8 @@ import org.pacos.core.component.plugin.PluginPermissions;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.core.component.plugin.service.PluginDownloadState;
+import org.pacos.theme.PacosSvgIcon;
+import org.pacos.theme.PacosButtonVariant;
 
 public class PluginList extends Div {
 
@@ -101,6 +103,7 @@ public class PluginList extends Div {
             status.addClassName("app-center-row-status");
             rowStatuses.put(button, status);
             row.add(status);
+            status.getElement().setAttribute("role", "status");
             refreshRowStatus(button);
         }
         return button;
@@ -110,13 +113,18 @@ public class PluginList extends Div {
         Span status = rowStatuses.get(button);
         if (status != null) {
             String text = button.getText();
-            status.setText("Install".equals(text) ? "" : text);
+            boolean installed = "Installed".equals(text);
+            button.setVisible(!installed);
+            status.removeAll();
+            if (installed) {
+                status.add(new Span("✓"), new Span("Installed"));
+            }
             status.setClassName("app-center-row-status");
             if ("Installed".equals(text)) {
                 status.addClassName("installed");
-            } else if ("Update".equals(text)) {
-                status.addClassName("update");
             }
+            button.removeThemeVariants(ButtonVariant.LUMO_SUCCESS, ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_ERROR);
+            button.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
         }
     }
 

@@ -18,6 +18,7 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.dialog.Dialog;
+import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
@@ -34,7 +35,7 @@ public class MarketplaceView extends VerticalLayout {
 
     public MarketplaceView(PluginProxy pluginProxy) {
         addRepositoryButton.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
-        removeRepositoryButton.addThemeName(PacosButtonVariant.DANGER.getVariantName());
+        removeRepositoryButton.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
         this.pluginProxy = pluginProxy;
         this.repositoryService = pluginProxy.getPluginRepositoryService();
         addClassName("app-center");
@@ -56,7 +57,11 @@ public class MarketplaceView extends VerticalLayout {
         addRepositoryButton.addClickListener(event -> openAddRepositoryDialog());
         removeRepositoryButton.addClickListener(event -> removeSelectedRepository());
 
-        HorizontalLayout toolbar = new HorizontalLayout(repositorySelector, addRepositoryButton, removeRepositoryButton);
+        HorizontalLayout repositoryLabel = new HorizontalLayout(PacosSvgIcon.DATABASE.create(), new Span("Repository"));
+        repositoryLabel.addClassName("app-center-repository-label");
+        repositoryLabel.setAlignItems(Alignment.CENTER);
+        repositoryLabel.setSpacing(false);
+        HorizontalLayout toolbar = new HorizontalLayout(repositoryLabel, repositorySelector, addRepositoryButton, removeRepositoryButton);
         toolbar.setWidthFull();
         toolbar.setAlignItems(Alignment.CENTER);
         toolbar.setFlexGrow(1, repositorySelector);

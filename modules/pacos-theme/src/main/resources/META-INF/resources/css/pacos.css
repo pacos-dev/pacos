@@ -237,7 +237,9 @@ vaadin-radio-button[disabled]::part(label) {
 vaadin-notification-card::part(overlay) {
     background: light-dark(#ffffff, #2b2d30);
     color: var(--pacos-color-text);
-    border: 1px solid light-dark(#dce1e6, #45484e);
+    border: none;
+    outline: none;
+    box-shadow: 0 3px 12px rgb(0 0 0 / 22%);
     backdrop-filter: none;
 }
 
