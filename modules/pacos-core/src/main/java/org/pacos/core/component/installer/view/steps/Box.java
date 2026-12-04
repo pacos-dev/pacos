@@ -1,6 +1,7 @@
 package org.pacos.core.component.installer.view.steps;
 
 import org.pacos.core.component.installer.view.InstallerView;
+import org.pacos.base.component.Theme;
 
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
@@ -33,6 +34,7 @@ public abstract class Box extends Div {
         this.progressBar = new ProgressBar();
         progressBar.setValue(0.0);
         progressBar.setClassName("install-bar");
+        progressBar.addThemeName(Theme.BRAND_PROGRESS.getName());
         add(progressBar);
         navigation.addClassName("installer-navigation");
         add(navigation);

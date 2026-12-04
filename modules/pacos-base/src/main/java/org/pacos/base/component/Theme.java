@@ -20,7 +20,8 @@ public enum Theme {
     NO_SELECTABLE("no-selectable"),
     TAB_CLOSE("tab-close"),
     NO_RADIUS("no-radius"),
-    FULL_SIZE("full-size");
+    FULL_SIZE("full-size"),
+    BRAND_PROGRESS("brand-progress");
 
     public final String themeName;
 

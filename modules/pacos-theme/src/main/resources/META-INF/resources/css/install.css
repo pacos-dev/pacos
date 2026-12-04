@@ -1,6 +1,7 @@
 @import url('fonts.css');
 @import url('element/brand.css');
 @import url('element/welcome.css');
+@import url('components/vaadin-progress-bar.css');
 
 .installer {
     position: absolute;
@@ -183,24 +184,11 @@
     padding: 0;
     border: 0;
     box-shadow: none;
+    --pacos-progress-accent: var(--pacos-welcome-accent);
+    --pacos-progress-track: var(--pacos-welcome-border);
 }
 
-.installer vaadin-progress-bar.install-bar::part(value) {
-    background-color: var(--pacos-welcome-accent);
-    border: 0;
-    box-shadow: none;
-    border-radius: 3px;
-}
 
-.installer vaadin-progress-bar.install-bar::part(bar) {
-    background-color: var(--pacos-welcome-border);
-    border: 0;
-    box-shadow: none;
-    outline: none;
-    height: 6px;
-    border-radius: 3px;
-    overflow: hidden;
-}
 
 .installer vaadin-text-field,
 .installer vaadin-password-field {
