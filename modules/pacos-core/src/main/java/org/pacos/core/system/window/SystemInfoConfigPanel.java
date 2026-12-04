@@ -1,7 +1,5 @@
 package org.pacos.core.system.window;
 
-import java.time.LocalDateTime;
-
 import com.vaadin.flow.component.ModalityMode;
 import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.html.Anchor;
@@ -10,6 +8,8 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import java.time.LocalDateTime;
+
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.utils.TimeToStringUtils;
@@ -41,7 +41,6 @@ public class SystemInfoConfigPanel extends DesktopWindow {
         setWidth(420, Unit.PIXELS);
         setMaxWidth("calc(100vw - 24px)");
         setHeight("auto");
-        getContent().setHeightUndefined();
 
         VerticalLayout panel = new VerticalLayout();
         panel.addClassName("pacos-system-info");
