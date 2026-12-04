@@ -29,6 +29,7 @@ import com.vaadin.flow.dom.Element;
 import org.pacos.common.view.action.ActionBar;
 import org.pacos.common.view.action.ActionRegistry;
 import org.pacos.common.view.action.ComponentAction;
+import org.pacos.common.view.tab.EditorTabEvent.Origin;
 import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.common.view.tab.document.CloseDecision;
 import org.pacos.common.view.tab.document.EditorDocument;
@@ -73,7 +74,7 @@ public final class PacosEditorTabSheet<K> extends Div {
             if (!updating) {
                 K requested = keyOf(event.getSelectedTab());
                 selectHeader(selected);
-                select(requested);
+                select(requested, event.isFromClient() ? Origin.TAB_HEADER : Origin.PROGRAMMATIC);
             }
         });
         registerStandardActions();
@@ -102,10 +103,10 @@ public final class PacosEditorTabSheet<K> extends Div {
             resolver.apply(key).filter(document -> Objects.equals(key, document.key()))
                     .ifPresent(restored::add);
         }
-        restored.forEach(document -> addDocument(document, null));
+        restored.forEach(document -> addDocument(document, null, Origin.RESTORE));
         K target = entries.containsKey(snapshot.selectedKey()) ? snapshot.selectedKey()
                 : keys().isEmpty() ? null : keys().getLast();
-        return select(target);
+        return select(target, Origin.RESTORE);
     }
 
     public ActionRegistry prefixActions() {
@@ -170,18 +171,18 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (entries.containsKey(key)) {
             return select(key);
         }
-        addDocument(document, decoration);
+        addDocument(document, decoration, Origin.PROGRAMMATIC);
         return select(key);
     }
 
-    private void addDocument(EditorDocument<K> document, Component decoration) {
+    private void addDocument(EditorDocument<K> document, Component decoration, Origin origin) {
         K key = document.key();
-        EditorTabHeader header = new EditorTabHeader(decoration, () -> close(keyOfDocument(document)));
+        EditorTabHeader header = new EditorTabHeader(decoration, () -> closeKeys(documentsKey(document), false, Origin.TAB_HEADER));
         Component content = document.content();
         Registration stateListener = document.addChangeListener(() -> {
             if (!disposed && keyOfDocument(document) != null) {
                 refresh();
-                emit(EditorTabEvent.Kind.STATE_CHANGED, keyOfDocument(document), null, -1, -1, null);
+                emit(EditorTabEvent.Kind.STATE_CHANGED, keyOfDocument(document), null, -1, -1, null, Origin.DOCUMENT);
             }
         });
         ContextMenu menu = configureMenu(document, header);
@@ -195,11 +196,15 @@ public final class PacosEditorTabSheet<K> extends Div {
             updating = false;
         }
         refresh();
-        emit(EditorTabEvent.Kind.OPENED, key, null, -1, keys().indexOf(key), null);
+        emit(EditorTabEvent.Kind.OPENED, key, null, -1, keys().indexOf(key), null, origin);
     }
 
     /** Prepares the old editor before committing a selection transition. */
     public CompletionStage<Boolean> select(K key) {
+        return select(key, Origin.PROGRAMMATIC);
+    }
+
+    private CompletionStage<Boolean> select(K key, Origin origin) {
         if (disposed || isBusy() || (key == null && !entries.isEmpty()) || (key != null && !entries.containsKey(key))) {
             return CompletableFuture.completedFuture(false);
         }
@@ -217,7 +222,7 @@ public final class PacosEditorTabSheet<K> extends Div {
                     boolean accepted = !disposed && error == null && Boolean.TRUE.equals(prepared)
                             && (key == null || entries.containsKey(key));
                     if (accepted) {
-                        changeSelection(key);
+                        changeSelection(key, origin);
                     }
                     refresh();
                     return accepted;
@@ -225,22 +230,26 @@ public final class PacosEditorTabSheet<K> extends Div {
     }
 
     public CompletionStage<BatchResult<K>> save(K key) {
-        return saveKeys(key == null ? List.of() : List.of(key));
+        return save(key, Origin.PROGRAMMATIC);
+    }
+
+    public CompletionStage<BatchResult<K>> save(K key, Origin origin) {
+        return saveKeys(key == null ? List.of() : List.of(key), origin);
     }
 
     /** Executes an optional domain-owned Save as workflow. */
     public CompletionStage<SaveResult<K>> saveAs(K key) {
-        return executeDocumentAction(key, EditorDocument::canSaveAs, EditorDocument::saveAs);
+        return executeDocumentAction(key, EditorDocument::canSaveAs, EditorDocument::saveAs, Origin.PROGRAMMATIC);
     }
 
     /** Executes an optional domain-owned rename workflow. */
     public CompletionStage<SaveResult<K>> rename(K key) {
-        return executeDocumentAction(key, EditorDocument::canRename, EditorDocument::rename);
+        return executeDocumentAction(key, EditorDocument::canRename, EditorDocument::rename, Origin.PROGRAMMATIC);
     }
 
     private CompletionStage<SaveResult<K>> executeDocumentAction(K key,
             Predicate<EditorDocument<K>> allowed,
-            Function<EditorDocument<K>, CompletionStage<SaveResult<K>>> operation) {
+            Function<EditorDocument<K>, CompletionStage<SaveResult<K>>> operation, Origin origin) {
         EditorDocument<K> document = find(key).orElse(null);
         if (disposed || isBusy() || document == null) {
             return CompletableFuture.completedFuture(new SaveResult<>(SaveResult.Status.CANCELLED, null, null));
@@ -278,14 +287,14 @@ public final class PacosEditorTabSheet<K> extends Div {
                                 new BatchResult<>(outcome.permitsClose() ? BatchResult.Status.COMPLETED
                                         : outcome.status() == SaveResult.Status.CANCELLED
                                         ? BatchResult.Status.CANCELLED : BatchResult.Status.FAILED,
-                                        List.of(new BatchResult.Entry<>(key, outcome))));
+                                        List.of(new BatchResult.Entry<>(key, outcome))), origin);
                     }
                     return outcome;
                 }, executor);
     }
 
     public CompletionStage<BatchResult<K>> saveAll() {
-        return saveKeys(keys());
+        return saveKeys(keys(), Origin.PROGRAMMATIC);
     }
 
     public CompletionStage<BatchResult<K>> close(K key) {
@@ -293,7 +302,11 @@ public final class PacosEditorTabSheet<K> extends Div {
     }
 
     public CompletionStage<BatchResult<K>> closeAll() {
-        return closeKeys(keys());
+        return closeAll(Origin.PROGRAMMATIC);
+    }
+
+    public CompletionStage<BatchResult<K>> closeAll(Origin origin) {
+        return closeKeys(keys(), false, origin);
     }
 
     public CompletionStage<BatchResult<K>> closeOthers(K anchor) {
@@ -310,8 +323,12 @@ public final class PacosEditorTabSheet<K> extends Div {
     }
 
     public CompletionStage<BatchResult<K>> closeUnmodified() {
-        return closeKeys(keys().stream().filter(key -> !entries.get(key).document()
-                .state().requiresConfirmation()).toList(), true);
+        return closeKeys(unmodifiedKeys(), true);
+    }
+
+    private List<K> unmodifiedKeys() {
+        return keys().stream().filter(key -> !entries.get(key).document()
+                .state().requiresConfirmation()).toList();
     }
 
     public EditorTabSnapshot<K> snapshot() {
@@ -344,6 +361,10 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     /** Moves only the Vaadin header, retaining the live content component. */
     public CompletionStage<Boolean> reorder(K source, K target) {
+        return reorder(source, target, Origin.PROGRAMMATIC);
+    }
+
+    private CompletionStage<Boolean> reorder(K source, K target, Origin origin) {
         List<K> previous = keys();
         List<K> next = EditorTabOrder.move(previous, source, target);
         if (disposed || isBusy() || next.equals(previous) || !canMoveHeaders(source, target)) {
@@ -358,7 +379,7 @@ public final class PacosEditorTabSheet<K> extends Div {
                     transitioning = false;
                     boolean moved = !disposed && error == null && Boolean.TRUE.equals(accepted);
                     if (moved) {
-                        moved = moveHeader(source, target, previous, next);
+                        moved = moveHeader(source, target, previous, next, origin);
                     }
                     refresh();
                     return moved;
@@ -373,22 +394,26 @@ public final class PacosEditorTabSheet<K> extends Div {
         disposed = true;
         lifecycle.cancelPending();
         listeners.clear();
-        removeEntries(keys());
+        removeEntries(keys(), Origin.PROGRAMMATIC);
         refresh();
     }
 
-    private CompletionStage<BatchResult<K>> saveKeys(List<K> keys) {
+    private CompletionStage<BatchResult<K>> saveKeys(List<K> keys, Origin origin) {
         if (disposed || isBusy()) {
             return unavailable();
         }
-        return finish(lifecycle.saveAll(documents(keys), this::isLive));
+        return finish(lifecycle.saveAll(documents(keys), this::isLive), origin);
     }
 
     private CompletionStage<BatchResult<K>> closeKeys(List<K> keys) {
-        return closeKeys(keys, false);
+        return closeKeys(keys, false, Origin.PROGRAMMATIC);
     }
 
     private CompletionStage<BatchResult<K>> closeKeys(List<K> keys, boolean cleanOnly) {
+        return closeKeys(keys, cleanOnly, Origin.PROGRAMMATIC);
+    }
+
+    private CompletionStage<BatchResult<K>> closeKeys(List<K> keys, boolean cleanOnly, Origin origin) {
         if (disposed || isBusy()) {
             return unavailable();
         }
@@ -402,9 +427,9 @@ public final class PacosEditorTabSheet<K> extends Div {
                     if (disposed || !Boolean.TRUE.equals(committed)) {
                         return false;
                     }
-                    removeEntries(documents.stream().map(this::keyOfDocument).filter(Objects::nonNull).toList());
+                    removeEntries(documents.stream().map(this::keyOfDocument).filter(Objects::nonNull).toList(), origin);
                     return true;
-                }, executor)));
+                }, executor)), origin);
     }
 
     private boolean isLive(EditorDocument<K> document) {
@@ -416,13 +441,13 @@ public final class PacosEditorTabSheet<K> extends Div {
                 disposed ? BatchResult.Status.STALE : BatchResult.Status.BUSY, List.of()));
     }
 
-    private CompletionStage<BatchResult<K>> finish(CompletionStage<BatchResult<K>> operation) {
+    private CompletionStage<BatchResult<K>> finish(CompletionStage<BatchResult<K>> operation, Origin origin) {
         refresh();
         return operation.thenApplyAsync(result -> {
             if (!disposed) {
                 result = reconcileIdentities(result);
                 refresh();
-                emit(EditorTabEvent.Kind.BATCH_COMPLETED, null, null, -1, -1, result);
+                emit(EditorTabEvent.Kind.BATCH_COMPLETED, null, null, -1, -1, result, origin);
             }
             return result;
         }, executor);
@@ -450,7 +475,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         return keys.stream().map(entries::get).filter(Objects::nonNull).map(Entry::document).toList();
     }
 
-    private void removeEntries(List<K> keys) {
+    private void removeEntries(List<K> keys, Origin origin) {
         List<K> previous = keys();
         updating = true;
         try {
@@ -467,18 +492,18 @@ public final class PacosEditorTabSheet<K> extends Div {
         } finally {
             updating = false;
         }
-        changeSelection(EditorTabOrder.selectionAfterClose(previous, keys(), selected));
+        changeSelection(EditorTabOrder.selectionAfterClose(previous, keys(), selected), origin);
         keys.stream().filter(previous::contains).forEach(key ->
-                emit(EditorTabEvent.Kind.CLOSED, key, null, previous.indexOf(key), -1, null));
+                emit(EditorTabEvent.Kind.CLOSED, key, null, previous.indexOf(key), -1, null, origin));
         refresh();
     }
 
-    private void changeSelection(K key) {
+    private void changeSelection(K key, Origin origin) {
         K previous = selected;
         selected = key;
         selectHeader(key);
         if (!Objects.equals(previous, key)) {
-            emit(EditorTabEvent.Kind.SELECTION_CHANGED, key, previous, -1, -1, null);
+            emit(EditorTabEvent.Kind.SELECTION_CHANGED, key, previous, -1, -1, null, origin);
         }
     }
 
@@ -511,7 +536,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         DropTarget<EditorTabHeader> target = DropTarget.create(header);
         target.setDropEffect(DropEffect.MOVE);
         target.addDropListener(event -> event.getDragData().filter(EditorTabHeader.class::isInstance)
-                .map(EditorTabHeader.class::cast).ifPresent(dragged -> reorder(keyOf(dragged), keyOf(header))));
+                .map(EditorTabHeader.class::cast).ifPresent(dragged -> reorder(keyOf(dragged), keyOf(header), Origin.DRAG_AND_DROP)));
     }
 
     private boolean canMoveHeaders(K source, K target) {
@@ -524,7 +549,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         return strip != null && strip.equals(to.header().getElement().getParent());
     }
 
-    private boolean moveHeader(K source, K target, List<K> previous, List<K> next) {
+    private boolean moveHeader(K source, K target, List<K> previous, List<K> next, Origin origin) {
         var header = entries.get(source).header().getElement();
         var strip = header.getParent();
         if (!canMoveHeaders(source, target)) {
@@ -543,24 +568,29 @@ public final class PacosEditorTabSheet<K> extends Div {
         } finally {
             updating = false;
         }
-        emit(EditorTabEvent.Kind.REORDERED, source, null, from, to, null);
+        emit(EditorTabEvent.Kind.REORDERED, source, null, from, to, null, origin);
         return true;
+    }
+
+    private List<K> documentsKey(EditorDocument<K> document) {
+        K key = keyOfDocument(document);
+        return key == null ? List.of() : List.of(key);
     }
 
     private ContextMenu configureMenu(EditorDocument<K> document, EditorTabHeader header) {
         ContextMenu menu = new ContextMenu(header);
         menu.setOpenOnClick(false);
-        MenuItem save = menu.addItem("Save", event -> save(keyOfDocument(document)));
-        MenuItem saveAs = menu.addItem("Save as", event -> saveAs(keyOfDocument(document)));
-        MenuItem rename = menu.addItem("Rename", event -> rename(keyOfDocument(document)));
+        MenuItem save = menu.addItem("Save", event -> save(keyOfDocument(document), Origin.CONTEXT_MENU));
+        MenuItem saveAs = menu.addItem("Save as", event -> executeDocumentAction(keyOfDocument(document), EditorDocument::canSaveAs, EditorDocument::saveAs, Origin.CONTEXT_MENU));
+        MenuItem rename = menu.addItem("Rename", event -> executeDocumentAction(keyOfDocument(document), EditorDocument::canRename, EditorDocument::rename, Origin.CONTEXT_MENU));
         saveAs.setVisible(document.canSaveAs());
         rename.setVisible(document.canRename());
-        menu.addItem("Close", event -> close(keyOfDocument(document)));
-        menu.addItem("Close others", event -> closeOthers(keyOfDocument(document)));
-        menu.addItem("Close tabs to the left", event -> closeLeft(keyOfDocument(document)));
-        menu.addItem("Close tabs to the right", event -> closeRight(keyOfDocument(document)));
-        menu.addItem("Close unmodified tabs", event -> closeUnmodified());
-        menu.addItem("Close all tabs", event -> closeAll());
+        menu.addItem("Close", event -> closeKeys(documentsKey(document), false, Origin.CONTEXT_MENU));
+        menu.addItem("Close others", event -> closeKeys(isLive(document) ? keys().stream().filter(key -> !Objects.equals(key, keyOfDocument(document))).toList() : List.of(), false, Origin.CONTEXT_MENU));
+        menu.addItem("Close tabs to the left", event -> closeKeys(EditorTabOrder.left(keys(), keyOfDocument(document)), false, Origin.CONTEXT_MENU));
+        menu.addItem("Close tabs to the right", event -> closeKeys(EditorTabOrder.right(keys(), keyOfDocument(document)), false, Origin.CONTEXT_MENU));
+        menu.addItem("Close unmodified tabs", event -> closeKeys(unmodifiedKeys(), true, Origin.CONTEXT_MENU));
+        menu.addItem("Close all tabs", event -> closeAll(Origin.CONTEXT_MENU));
         List<ComponentAction> extras = List.copyOf(contextActions.apply(document));
         Map<ComponentAction, MenuItem> extraItems = new LinkedHashMap<>();
         extras.forEach(action -> extraItems.put(action, menu.addItem(action.label(), event -> {
@@ -583,11 +613,11 @@ public final class PacosEditorTabSheet<K> extends Div {
     }
 
     private void registerStandardActions() {
-        suffix.register(action("save", "Save", () -> save(selected),
+        suffix.register(action("save", "Save", () -> save(selected, Origin.ACTION_BAR),
                 () -> find(selected).map(EditorDocument::canSave).orElse(false)));
-        suffix.register(action("save-all", "Save all", this::saveAll, () -> !entries.isEmpty()));
-        suffix.register(action("close-all", "Close all tabs", this::closeAll, () -> !entries.isEmpty()));
-        suffix.register(action("close-clean", "Close unmodified tabs", this::closeUnmodified,
+        suffix.register(action("save-all", "Save all", () -> saveKeys(keys(), Origin.ACTION_BAR), () -> !entries.isEmpty()));
+        suffix.register(action("close-all", "Close all tabs", () -> closeAll(Origin.ACTION_BAR), () -> !entries.isEmpty()));
+        suffix.register(action("close-clean", "Close unmodified tabs", () -> closeKeys(unmodifiedKeys(), true, Origin.ACTION_BAR),
                 () -> !entries.isEmpty()));
     }
 
@@ -607,7 +637,12 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     private void emit(EditorTabEvent.Kind kind, K key, K previous, int oldIndex, int index,
             BatchResult<K> result) {
-        EditorTabEvent<K> event = new EditorTabEvent<>(kind, key, previous, oldIndex, index, result);
+        emit(kind, key, previous, oldIndex, index, result, Origin.PROGRAMMATIC);
+    }
+
+    private void emit(EditorTabEvent.Kind kind, K key, K previous, int oldIndex, int index,
+            BatchResult<K> result, Origin origin) {
+        EditorTabEvent<K> event = new EditorTabEvent<>(kind, key, previous, oldIndex, index, result, origin);
         List.copyOf(listeners).forEach(listener -> listener.accept(event));
     }
 

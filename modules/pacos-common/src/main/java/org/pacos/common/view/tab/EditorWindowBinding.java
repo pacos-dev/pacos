@@ -12,6 +12,7 @@ import org.pacos.base.window.manager.ShortcutManager;
 import org.pacos.base.window.shortcut.ShortcutSequence;
 import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.common.view.tab.document.BatchResult;
+import org.pacos.common.view.tab.EditorTabEvent.Origin;
 
 /**
  * Window-owned dispatcher for editor commands. One instance per window, with the
@@ -42,7 +43,7 @@ public final class EditorWindowBinding implements AutoCloseable {
     }
 
     private static <K> void saveSelected(PacosEditorTabSheet<K> sheet) {
-        sheet.save(sheet.selectedKey());
+        sheet.save(sheet.selectedKey(), Origin.SHORTCUT);
     }
 
     /**
