@@ -5,12 +5,7 @@
 <linearGradient id="green" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c1df59"/><stop offset="1" stop-color="#72a122"/></linearGradient>
 <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#71d5ef"/><stop offset="1" stop-color="#397bd0"/></linearGradient>
 <linearGradient id="warm" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffab49"/><stop offset="1" stop-color="#b83d77"/></linearGradient>
-<radialGradient id="halo"><stop stop-color="#79a2cc" stop-opacity=".20"/><stop offset="1" stop-color="#79a2cc" stop-opacity="0"/></radialGradient>
 </defs>
-<ellipse cx="220" cy="116" rx="205" ry="116" fill="url(#halo)"/>
-<g fill="none" stroke="#83a4b9" stroke-opacity=".35" stroke-width="2"><path d="M37 180 120 132 220 189 320 132 403 180 220 232Z"/><path d="M82 200 266 94M174 218 359 111"/></g>
-<g fill="#91b9d1" opacity=".8"><circle cx="49" cy="81" r="3"/><circle cx="386" cy="49" r="3"/><circle cx="362" cy="195" r="3"/></g>
-<ellipse cx="220" cy="196" rx="120" ry="18" fill="#152335" opacity=".15"/>
 <rect x="104" y="33" width="232" height="145" rx="13" fill="url(#frame)" stroke="#8293a5" stroke-width="2"/>
 <rect x="114" y="43" width="212" height="124" rx="8" fill="url(#screen)"/>
 <rect x="127" y="56" width="186" height="12" rx="4" fill="#52667c"/><circle cx="135" cy="62" r="2.5" fill="#f3a451"/><circle cx="143" cy="62" r="2.5" fill="#b9d958"/>
