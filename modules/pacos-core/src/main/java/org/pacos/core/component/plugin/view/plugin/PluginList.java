@@ -6,6 +6,8 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.server.VaadinSession;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
@@ -22,6 +24,8 @@ public class PluginList extends Div {
     private final transient PluginHandler pluginHandler;
     private final Map<PluginDTO, Button> btnMap = new HashMap<>();
     private final PluginDetails details;
+    private final Map<PluginDTO, PluginRowLine> rows = new LinkedHashMap<>();
+    private PluginRowLine selectedRow;
     private final boolean installerContext;
 
     PluginList(PluginProxy pluginProxy, PluginHandler pluginHandler, PluginDetails details) {
@@ -39,7 +43,8 @@ public class PluginList extends Div {
             PluginRowLine row = new PluginRowLine(pluginDTO);
             Button button = configureForMarketPlace(pluginDTO, row);
             btnMap.put(pluginDTO, button);
-            row.addClickListener(e -> onPluginRowClickEvent(details, pluginDTO, button));
+            rows.put(pluginDTO, row);
+            row.addClickListener(e -> selectRow(pluginDTO, row, button));
             add(row);
         }
 
@@ -86,12 +91,39 @@ public class PluginList extends Div {
         button.addThemeVariants(ButtonVariant.LUMO_SUCCESS);
         button.addClassName("btn-group");
         row.add(button);
+        if (!installerContext) {
+            button.addClassName("app-center-row-action");
+        }
         return button;
     }
 
     static void onPluginRowClickEvent(PluginDetails details, PluginDTO pluginDTO, Button button) {
-        details.showForPlugin(pluginDTO);
         details.setBtnAndSynchronize(button);
+        details.showForPlugin(pluginDTO);
+    }
+
+    private void selectRow(PluginDTO plugin, PluginRowLine row, Button button) {
+        if (selectedRow != null) {
+            selectedRow.removeClassName("selected");
+        }
+        selectedRow = row;
+        row.addClassName("selected");
+        onPluginRowClickEvent(details, plugin, button);
+    }
+
+    int filter(String query) {
+        String normalized = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+        int visible = 0;
+        for (var entry : rows.entrySet()) {
+            PluginDTO plugin = entry.getKey();
+            String searchable = (plugin.getName() + " " + plugin.getAuthor()).toLowerCase(Locale.ROOT);
+            boolean matches = searchable.contains(normalized);
+            entry.getValue().setVisible(matches);
+            if (matches) {
+                visible++;
+            }
+        }
+        return visible;
     }
 
     void installPlugin(PluginDTO pluginDTO) {
@@ -135,7 +167,7 @@ public class PluginList extends Div {
                 btn.setEnabled(false);
             }
         }
-        details.setBtnAndSynchronize(btn);
+        details.synchronizeIfSelected(btn);
     }
 
     private static boolean hasInstallPermission(boolean installerContext) {

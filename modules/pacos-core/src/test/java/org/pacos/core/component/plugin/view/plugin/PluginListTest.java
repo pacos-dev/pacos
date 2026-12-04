@@ -16,6 +16,7 @@ import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.core.component.plugin.service.PluginInstallService;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.never;
@@ -124,6 +125,18 @@ class PluginListTest {
         for (DownloadPluginStatus status : DownloadPluginStatus.values()) {
             assertDoesNotThrow(() -> PluginList.setBtnStatus(installed, new Button(), details, status));
         }
+    }
+
+    @Test
+    void whenFilterMatchesPluginNameThenOnlyMatchingRowsAreVisible() {
+        VaadinMock.mockSystem();
+        PluginList list = new PluginList(ProxyMock.pluginProxyMock(),
+                new PluginHandler(List.of(), prepareMarketList(), AppRepository.pluginRepo()),
+                Mockito.mock(PluginDetails.class));
+
+        assertEquals(1, list.filter("TEST2"));
+        assertEquals(3, list.filter(""));
+        assertEquals(0, list.filter("not found"));
     }
 
     private Button installButton(PluginList pluginList) {

@@ -1,6 +1,7 @@
 package org.pacos.core.component.plugin.view.window.tab;
 
 import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosSvgIcon;
 import java.util.List;
 
 import org.pacos.base.session.UserSession;
@@ -36,20 +37,30 @@ public class MarketplaceView extends VerticalLayout {
         removeRepositoryButton.addThemeName(PacosButtonVariant.DANGER.getVariantName());
         this.pluginProxy = pluginProxy;
         this.repositoryService = pluginProxy.getPluginRepositoryService();
+        addClassName("app-center");
         setSizeFull();
         setPadding(false);
         setSpacing(false);
 
-        repositorySelector.setItemLabelGenerator(p -> p.getName() + " '" + p.getUrl() + "'");
+        repositorySelector.setItemLabelGenerator(PluginRepository::getName);
+        repositorySelector.setAriaLabel("Plugin repository");
+        addRepositoryButton.setIcon(PacosSvgIcon.PLUS.create());
+        addRepositoryButton.setText("");
+        addRepositoryButton.setTooltipText("Add repository");
+        addRepositoryButton.getElement().setAttribute("aria-label", "Add repository");
+        removeRepositoryButton.setIcon(PacosSvgIcon.TRASH.create());
+        removeRepositoryButton.setText("");
+        removeRepositoryButton.setTooltipText("Remove repository");
+        removeRepositoryButton.getElement().setAttribute("aria-label", "Remove repository");
         repositorySelector.setWidthFull();
         addRepositoryButton.addClickListener(event -> openAddRepositoryDialog());
         removeRepositoryButton.addClickListener(event -> removeSelectedRepository());
 
         HorizontalLayout toolbar = new HorizontalLayout(repositorySelector, addRepositoryButton, removeRepositoryButton);
         toolbar.setWidthFull();
-        toolbar.setAlignItems(Alignment.BASELINE);
+        toolbar.setAlignItems(Alignment.CENTER);
         toolbar.setFlexGrow(1, repositorySelector);
-        toolbar.addClassName("info");
+        toolbar.addClassName("app-center-toolbar");
         add(toolbar);
 
         boolean canManageRepositories = hasInstallPermission();
@@ -88,6 +99,7 @@ public class MarketplaceView extends VerticalLayout {
 
     private void showRepository(PluginRepository selected) {
         activeRepositoryId = selected.getId();
+        repositorySelector.setTooltipText(selected.getUrl());
         removeRepositoryButton.setEnabled(hasInstallPermission()
                 && repositoryService.findAll().size() > 1);
         AppRepository repository = repositoryService.toAppRepository(selected);

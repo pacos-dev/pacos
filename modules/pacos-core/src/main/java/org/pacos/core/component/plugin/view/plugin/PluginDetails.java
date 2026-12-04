@@ -4,6 +4,8 @@ import com.vaadin.flow.component.Text;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.orderedlayout.Scroller;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.tabs.TabSheet;
@@ -35,6 +37,7 @@ public class PluginDetails extends Div {
         this.ui = UI.getCurrent();
         this.repository = repository;
         this.addClassName("m-detail");
+        add(new NoContent("Select a plugin", "Choose a plugin to view its details."));
     }
 
     public void showForPlugin(PluginDTO plugin) {
@@ -55,12 +58,22 @@ public class PluginDetails extends Div {
         if (currentDisplayed != plugin) {
             return;
         }
-        ui.access(() -> prepareViewContent(plugin));
+        ui.access(() -> {
+            if (currentDisplayed == plugin) {
+                prepareViewContent(plugin);
+            }
+        });
     }
 
     public void setBtnAndSynchronize(Button passedBtn) {
         this.passedBtn = passedBtn;
         cloneBtnSettings();
+    }
+
+    void synchronizeIfSelected(Button source) {
+        if (passedBtn == source) {
+            cloneBtnSettings();
+        }
     }
 
     private void cloneBtnSettings() {
@@ -83,19 +96,22 @@ public class PluginDetails extends Div {
             return;
         }
 
+        if (passedBtn == null) {
+            return;
+        }
         this.btn = new Button(passedBtn.getText());
         btn.addClickListener(e -> passedBtn.click());
+        btn.addClassName("app-center-install");
         cloneBtnSettings();
 
-        Div topicContent = new DivUtils().withStyle("flex", "1 1 30px");
-        //Title
-        topicContent.add(DivUtils.ofClass("m-bold").withText(plugin.getName())
-                .withStyle("font-size", "18px"));
-        //Button with version
-        topicContent.add(new DivUtils().withStyle(Style.MARGIN_TOP.value(), "10px")
-                .withComponents(btn, SpanUtils.ofClass("plugin")
-                        .withStyle(Style.MARGIN_LEFT.value(), "20px")
-                        .withText(plugin.getPluginInfoDTO().version())));
+        Div topicContent = new Div();
+        topicContent.addClassName("app-center-detail-header");
+        Image icon = new Image(plugin.getIcon() == null ? "icons/noimage.png" : plugin.getIcon(), "");
+        icon.addClassName("app-center-detail-icon");
+        Div title = new Div(new Span(plugin.getName()), new Span(
+                "v" + plugin.getPluginInfoDTO().version() + " · " + plugin.getAuthor()));
+        title.addClassName("app-center-detail-title");
+        topicContent.add(icon, title, btn);
 
         Span overviewContent = prepareOverview(plugin.getPluginInfoDTO().description());
         SpanUtils releaseNote = SpanUtils.ofClass("m-over");
@@ -112,10 +128,15 @@ public class PluginDetails extends Div {
             releaseNote.add(ulList);
         }
 
+        Scroller overviewScroll = new Scroller(overviewContent);
+        overviewScroll.setSizeFull();
+        Scroller releaseScroll = new Scroller(releaseNote);
+        releaseScroll.setSizeFull();
         TabSheet tabs = new TabSheetUtils()
-                .withTab("Overview", overviewContent)
-                .withTab("Release note", releaseNote);
-        tabs.getStyle().set("margin-top", "10px");
+                .withTab("Overview", overviewScroll)
+                .withTab("Release notes", releaseScroll);
+        tabs.addClassName("app-center-detail-tabs");
+        tabs.setSizeFull();
         add(topicContent, tabs);
     }
 
