@@ -38,6 +38,16 @@ class UISystemTest {
     }
 
     @Test
+    void whenOpenSettingsThenPublishNavigationRequest() {
+        java.util.concurrent.atomic.AtomicReference<Object> payload = new java.util.concurrent.atomic.AtomicReference<>();
+        uiSystem.subscribe(ModuleEvent.OPEN_SETTINGS, payload::set);
+
+        uiSystem.openSettings("pacos.system.update");
+
+        assertEquals(new OpenSettingsRequest("pacos.system.update"), payload.get());
+    }
+
+    @Test
     void whenGetWindowManagerThenReturnConfiguredObject() {
         assertEquals(windowManager, uiSystem.getWindowManager());
     }

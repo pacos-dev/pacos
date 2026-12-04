@@ -54,7 +54,48 @@
 }
 
 .pacos-system-info .info-updates {
-    padding: 0 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+}
+
+.pacos-system-info .info-update-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 5px 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+}
+
+.pacos-system-info .info-update-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.pacos-system-info .info-update-pending {
+    background: color-mix(in srgb, var(--pacos-color-warning) 9%, var(--pacos-background));
+    border-color: color-mix(in srgb, var(--pacos-color-warning) 30%, var(--pacos-border-color));
+}
+
+.pacos-system-info .info-update-pending .info-icon-label vaadin-icon {
+    color: var(--pacos-color-warning);
+}
+
+.pacos-system-info vaadin-button.info-update-action {
+    align-self: flex-end;
+    margin: 0;
+    font-size: 12px;
+    color: var(--pacos-color-warning);
+    background: color-mix(in srgb, var(--pacos-color-warning) 12%, var(--pacos-background));
+    border-color: color-mix(in srgb, var(--pacos-color-warning) 30%, var(--pacos-border-color));
+}
+
+.pacos-system-info vaadin-button.info-update-action:hover {
+    background: color-mix(in srgb, var(--pacos-color-warning) 20%, var(--pacos-background));
 }
 
 .pacos-system-info .info-label {

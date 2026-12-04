@@ -11,6 +11,11 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import java.time.LocalDateTime;
 
 import org.pacos.base.utils.TimeToStringUtils;
+import org.pacos.base.component.setting.SettingTabId;
+import org.pacos.base.session.UserSession;
+import org.pacos.base.utils.component.ButtonUtils;
+import org.pacos.core.component.security.SystemPermissions;
+import org.pacos.core.component.settings.view.config.SettingsConfig;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
@@ -71,12 +76,16 @@ public class SystemInfoConfigPanel extends DesktopWindow {
         boolean systemUpdate = registryProxy.isSystemToUpdate();
         int pluginUpdates = registryProxy.readRegistry(RegistryName.AVAILABLE_PLUGINS_COUNT_TO_UPDATE, Integer.class, 0);
         Div updates = new Div();
-        updates.addClassNames("info-section", "info-details", "info-updates");
-        updates.add(iconLabel("System", PacosSvgIcon.SETTINGS), updateStatus(systemUpdate,
-                        systemUpdate ? registryProxy.readRegistryOrDefault(RegistryName.AVAILABLE_SYSTEM_VERSION, "Update available")
-                                : "Up to date"),
-                iconLabel("Plugins", PacosSvgIcon.PUZZLE), updateStatus(pluginUpdates > 0,
-                        pluginUpdates > 0 ? pluginUpdates + " available" : "Up to date"));
+        updates.addClassNames("info-section", "info-updates");
+        UserSession session = UserSession.getCurrent();
+        boolean settingsAllowed = new SettingsConfig().isAllowedForCurrentSession(session);
+        updates.add(updateRow("System", PacosSvgIcon.SETTINGS, systemUpdate,
+                        systemUpdate ? "Version " + registryProxy.readRegistryOrDefault(
+                                RegistryName.AVAILABLE_SYSTEM_VERSION, "—") + " available" : "Up to date",
+                        settingsAllowed && session.hasPermission(SystemPermissions.SYSTEM_RESTART)),
+                updateRow("Plugins", PacosSvgIcon.PUZZLE, pluginUpdates > 0,
+                        pluginUpdates > 0 ? pluginUpdates + " updates available" : "Up to date",
+                        settingsAllowed && session.hasPermission(SystemPermissions.SYSTEM_AUTO_UPDATE)));
         panel.add(updates);
 
         Anchor website = externalLink("https://pacos.dev", "pacos.dev");
@@ -121,13 +130,26 @@ public class SystemInfoConfigPanel extends DesktopWindow {
         return value;
     }
 
-    private Span updateStatus(boolean available, String text) {
-        Span status = value(text);
+    private Div updateRow(String title, PacosSvgIcon icon, boolean available, String text, boolean allowed) {
+        Div row = new Div();
+        row.addClassName("info-update-row");
+        Span status = value(available ? text : "✓ " + text);
         status.addClassName(available ? "update-available" : "update-current");
-        if (!available) {
-            status.setText("✓ " + text);
+        Div summary = new Div(iconLabel(title, icon), status);
+        summary.addClassName("info-update-summary");
+        row.add(summary);
+        if (available) {
+            row.addClassName("info-update-pending");
+            if (allowed) {
+                ButtonUtils action = new ButtonUtils("Manage updates", PacosSvgIcon.ARROW_CIRCLE_UP.create())
+                        .asNeutral()
+                        .withClickListener(event -> uiSystem.openSettings(
+                                SettingTabId.SYSTEM_UPDATE.getId(), this));
+                action.addClassName("info-update-action");
+                row.add(action);
+            }
         }
-        return status;
+        return row;
     }
 
 }

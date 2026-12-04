@@ -15,11 +15,14 @@ import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.DivUtils;
 import org.pacos.core.component.variable.view.plugin.VariablePlugin;
+import org.pacos.core.component.registry.proxy.RegistryProxy;
+import org.pacos.core.component.registry.service.RegistryName;
 import org.pacos.core.system.event.OpenSystemInfoEvent;
 import org.pacos.core.system.event.OpenVariablePluginEvent;
 import org.pacos.core.system.event.ShowLogoutWindowEvent;
 import org.pacos.core.system.proxy.AppProxy;
 import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosColor;
 import org.pacos.theme.PacosIconVariant;
 import org.pacos.theme.PacosStyle;
 import org.pacos.theme.PacosSvgIcon;
@@ -77,20 +80,30 @@ public class MenuSystem extends Div {
                 appProxy.getUserVariableProxy(), appProxy.getUserProxyService());
         buttonUtils.addClickListener(e -> OpenVariablePluginEvent.fireEvent(uiSystem, variablePlugin, appProxy.getRegistryProxy()));
 
-        boolean updateAvailable = appProxy.getRegistryProxy().isSystemToUpdate();
-        SvgIcon icon = PacosSvgIcon.INFO.create();
-        if (updateAvailable) {
-            icon.getElement().getThemeList().add(PacosIconVariant.RED_CIRCLE.getVariantName());
-        }
-        UISystem.getCurrent().subscribe(ModuleEvent.UPDATE_AVAILABLE, e -> icon.getElement().getThemeList().add(PacosIconVariant.RED_CIRCLE.getVariantName()));
-        ButtonUtils aboutButton = new ButtonUtils(icon)
+        ButtonUtils aboutButton = new ButtonUtils(PacosSvgIcon.INFO.create())
                 .withThemes(PacosButtonVariant.MENU_BTN.getVariantName())
-                .withTooltip("About PacOS")
                 .withClickListener(e -> OpenSystemInfoEvent.fireEvent(uiSystem));
+        RegistryProxy registry = appProxy.getRegistryProxy();
+        refreshAboutButton(aboutButton, registry);
+        addAttachListener(event -> refreshAboutButton(aboutButton, registry));
+        uiSystem.subscribeOnAttached(this, ModuleEvent.UPDATE_AVAILABLE, e ->
+                getUI().ifPresent(ui -> ui.access(() -> refreshAboutButton(aboutButton, registry))));
 
         Div actions = new Div(aboutButton, buttonUtils, userPanelButton, logoutButton);
         actions.addClassName(PacosStyle.MENU_ACTIONS.getStyle());
         add(actions, userPanel, variablePlugin);
+    }
+
+    static void refreshAboutButton(Button button, RegistryProxy registry) {
+        boolean systemUpdate = registry.isSystemToUpdate();
+        boolean pluginUpdate = registry.readRegistry(RegistryName.AVAILABLE_PLUGINS_COUNT_TO_UPDATE, Integer.class, 0) > 0;
+        boolean available = systemUpdate || pluginUpdate;
+        button.setIcon(available ? PacosSvgIcon.ARROW_CIRCLE_UP.create(PacosColor.WARNING) : PacosSvgIcon.INFO.create());
+        String tooltip = systemUpdate && pluginUpdate ? "System and plugin updates available"
+                : systemUpdate ? "System update available"
+                : pluginUpdate ? "Plugin updates available" : "About PacOS";
+        button.setTooltipText(tooltip);
+        button.getElement().setAttribute("aria-label", tooltip);
     }
 
     @Override

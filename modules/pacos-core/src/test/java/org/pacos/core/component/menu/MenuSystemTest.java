@@ -1,6 +1,9 @@
 package org.pacos.core.component.menu;
 
 import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.button.Button;
+import org.pacos.core.component.registry.proxy.RegistryProxy;
+import org.pacos.core.component.registry.service.RegistryName;
 import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.UI;
@@ -19,6 +22,7 @@ import org.pacos.core.component.variable.view.plugin.VariablePlugin;
 import org.pacos.core.system.proxy.AppProxy;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -77,6 +81,20 @@ class MenuSystemTest {
 
         assertNull(ComponentUtil.getData(firstUi, VariablePlugin.class));
         assertSame(plugin, ComponentUtil.getData(secondUi, VariablePlugin.class));
+    }
+
+    @Test
+    void whenPluginUpdateIsAvailableThenIndicateUpdateAndRestoreNormalState() {
+        RegistryProxy registry = mock(RegistryProxy.class);
+        Button button = new Button();
+        when(registry.readRegistry(RegistryName.AVAILABLE_PLUGINS_COUNT_TO_UPDATE, Integer.class, 0))
+                .thenReturn(2, 0);
+
+        MenuSystem.refreshAboutButton(button, registry);
+        assertEquals("Plugin updates available", button.getElement().getAttribute("aria-label"));
+
+        MenuSystem.refreshAboutButton(button, registry);
+        assertEquals("About PacOS", button.getElement().getAttribute("aria-label"));
     }
 
     private static AttachEvent attachTo(UI ui) {
