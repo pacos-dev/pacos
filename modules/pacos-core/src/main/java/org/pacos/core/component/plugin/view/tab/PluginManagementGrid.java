@@ -12,7 +12,6 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.menubar.MenuBar;
 import com.vaadin.flow.component.contextmenu.MenuItem;
-import com.vaadin.flow.component.html.Hr;
 import com.vaadin.flow.component.popover.Popover;
 import com.vaadin.flow.component.popover.PopoverVariant;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
@@ -85,7 +84,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         MenuItem root = menu.addItem("Actions");
         var submenu = root.getSubMenu();
         MenuItem lifecycle = submenu.addItem(
-                actionLabel(status == PluginStatusEnum.ON ? PacosSvgIcon.STOP.create() : PacosSvgIcon.PLAY_CIRCLE.create(), getButtonText(status)), event -> {
+                actionLabel(status == PluginStatusEnum.ON ? PacosSvgIcon.POWER_OFF.create() : PacosSvgIcon.PLAY_CIRCLE.create(), getButtonText(status)), event -> {
                     PluginStatusEnum current = pluginProxy.getPluginState().getState(plugin);
                     if (current.canProcess() && UserSession.getCurrent().hasPermission(PluginPermissions.LIFECYCLE_PLUGIN)) {
                         event.getSource().setEnabled(false);
@@ -100,7 +99,6 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
                 && UserSession.getCurrent().hasPermission(PluginPermissions.LIFECYCLE_PLUGIN));
         submenu.addItem(actionLabel(PacosSvgIcon.FILE_TEXT.create(PacosColor.INFO), "View logs"),
                 event -> openLogs(plugin));
-        submenu.add(new Hr());
         MenuItem uninstall = submenu.addItem(
                 actionLabel(PacosSvgIcon.TRASH.create(PacosColor.ERROR), "Uninstall plugin"),
                 event -> {
@@ -108,13 +106,14 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
                         uninstallPlugin(plugin);
                     }
                 });
+        uninstall.addClassName("pacos-menu-destructive");
         uninstall.setEnabled(UserSession.getCurrent().hasPermission(PluginPermissions.REMOVE_PLUGIN));
         return menu;
     }
 
     private static Span actionLabel(Component icon, String text) {
         Span label = new Span(icon, new Span(text));
-        label.getStyle().set("display", "inline-flex").set("align-items", "center").set("gap", "8px");
+        label.addClassName("pacos-menu-action-label");
         return label;
     }
 
