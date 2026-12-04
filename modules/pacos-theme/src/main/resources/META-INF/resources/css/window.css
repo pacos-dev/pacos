@@ -1,7 +1,7 @@
 /** allow move window by catching header */
 vaadin-dialog:is(.app-window, [theme~="app-dialog"]) {
     --pacos-window-header-background: light-dark(#f2f3f5, #242629);
-    --pacos-window-border: light-dark(#c5c8ce, #45474c);
+    --pacos-window-border: light-dark(#c5c8ce, #333333);
 }
 
 .pacos-window-header{
