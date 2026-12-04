@@ -96,6 +96,24 @@ vaadin-menu-bar-submenu::part(overlay) {
     --aura-surface-color-solid: light-dark(#ffffff, #2b2d30);
     --aura-surface-opacity: 1;
 }
+label,
+vaadin-checkbox::part(label),
+vaadin-radio-button::part(label),
+vaadin-text-field::part(label),
+vaadin-text-area::part(label),
+vaadin-password-field::part(label),
+vaadin-number-field::part(label),
+vaadin-integer-field::part(label),
+vaadin-combo-box::part(label),
+vaadin-select::part(label),
+vaadin-date-picker::part(label),
+vaadin-time-picker::part(label) {
+    color: var(--pacos-color-text);
+}
+vaadin-checkbox[disabled]::part(label),
+vaadin-radio-button[disabled]::part(label) {
+    color: var(--pacos-color-disabled);
+}
 .background {
     height: 100%;
     width: 100%;

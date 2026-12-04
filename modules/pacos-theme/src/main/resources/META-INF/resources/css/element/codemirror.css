@@ -124,7 +124,9 @@
     color: var(--pacos-editor-comment);
 }
 
-.cm-editor .ͼb {
+.cm-editor .ͼb,
+.cm-editor .ͼl
+ {
     color: var(--pacos-editor-keyword);
 }
 
