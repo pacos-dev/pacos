@@ -8,6 +8,8 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H4;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.popover.Popover;
 import com.vaadin.flow.component.popover.PopoverVariant;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
@@ -45,23 +47,43 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         this.pluginManager = pluginManager;
         this.pluginProxy = pluginProxy;
         this.setSizeFull();
-        addColumn(new ComponentRenderer<>(this::getImage)).setWidth("64px");
-        addColumn(PluginDTO::getName).setHeader("Name");
-        addColumn(PluginDTO::getVersion).setHeader("Version").setWidth("64px");
-
-        addColumn(new ComponentRenderer<>(plugin -> createCheckboxForAutoStartConfig(pluginProxy, plugin))).
-                setHeader("Auto startup ");
+        addColumn(new ComponentRenderer<>(this::createPluginCell))
+                .setHeader("Plugin").setWidth("180px").setFlexGrow(1);
+        addColumn(new ComponentRenderer<>(plugin -> createCheckboxForAutoStartConfig(pluginProxy, plugin)))
+                .setHeader("Auto start").setWidth("90px").setFlexGrow(0);
         addColumn(new ComponentRenderer<>(plugin ->
                 createStatusCell(plugin, pluginProxy.getPluginState().getState(plugin))))
-                .setHeader("Status").setAutoWidth(true);
-        addColumn(new ComponentRenderer<>(plugin -> createStartStopButtonForPlugin(plugin, pluginProxy.getPluginState().getState(plugin))))
-                .setHeader("Start/Stop");
-        addColumn(new ComponentRenderer<>(this::createLogsButton))
-                .setHeader("Logs").setWidth("64px");
-        addColumn(new ComponentRenderer<>(this::creatUninstallButtonForPlugin))
-                .setHeader("Uninstall").setWidth("64px");
+                .setHeader("Status").setWidth("130px").setFlexGrow(0);
+        addColumn(new ComponentRenderer<>(this::createActionsCell))
+                .setHeader("Actions").setWidth("110px").setFlexGrow(0).setFrozenToEnd(true);
 
         setItems(pluginProxy.getPluginState().getPlugins());
+    }
+
+    Component createPluginCell(PluginDTO plugin) {
+        Span name = new Span(plugin.getName() == null || plugin.getName().isBlank()
+                ? plugin.getArtifactName() : plugin.getName());
+        Span version = new Span(plugin.getVersion());
+        version.getStyle().set("font-size", "0.85em").set("color", "var(--pacos-color-secondary)");
+        name.getStyle().set("overflow-wrap", "anywhere");
+        Div description = new Div(name, version);
+        description.getStyle().set("display", "flex").set("flex-direction", "column").set("min-width", "0");
+        Image image = getImage(plugin);
+        image.getStyle().set("flex-shrink", "0");
+        HorizontalLayout cell = new HorizontalLayout(image, description);
+        cell.setPadding(false);
+        cell.setAlignItems(HorizontalLayout.Alignment.CENTER);
+        return cell;
+    }
+
+    Component createActionsCell(PluginDTO plugin) {
+        HorizontalLayout actions = new HorizontalLayout(
+                createStartStopButtonForPlugin(plugin, pluginProxy.getPluginState().getState(plugin)),
+                createLogsButton(plugin), creatUninstallButtonForPlugin(plugin));
+        actions.setPadding(false);
+        actions.setSpacing(false);
+        actions.setAlignItems(HorizontalLayout.Alignment.CENTER);
+        return actions;
     }
 
     static Checkbox createCheckboxForAutoStartConfig(PluginProxy pluginProxy, PluginDTO plugin) {
@@ -109,7 +131,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
             return statusIcon;
         }
 
-        Button detail = new Button("Plugin file missing", PacosSvgIcon.WARNING.create(PacosColor.WARNING));
+        Button detail = new Button("File missing", PacosSvgIcon.WARNING.create(PacosColor.WARNING));
         detail.addThemeName(PacosButtonVariant.GRID_BUTTON.getVariantName());
         Popover recovery = new Popover();
         recovery.setAriaLabel("Missing plugin file and recovery options");
@@ -131,23 +153,28 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
 
     Button createStartStopButtonForPlugin(PluginDTO plugin, PluginStatusEnum status) {
         ButtonUtils button =
-                new ButtonUtils(getButtonText(status));
+                new ButtonUtils();
+        button.setIcon((status == PluginStatusEnum.ON ? PacosSvgIcon.STOP : PacosSvgIcon.PLAY_CIRCLE).create());
+        button.setTooltipText(getButtonText(status));
+        button.setAriaLabel(getButtonText(status));
         button.addClickListener(e -> startOrStopBtnEvent(plugin, button));
         button.setEnabled(
                 status.canProcess() && UserSession.getCurrent().hasPermission(PluginPermissions.LIFECYCLE_PLUGIN));
         button.withEnabledForPermission(PluginPermissions.LIFECYCLE_PLUGIN);
-        button.withThemes(PacosButtonVariant.GRID_BUTTON.getVariantName());
+        button.withThemes(PacosButtonVariant.GRID_ACTION.getVariantName());
         return button;
     }
 
     void startOrStopBtnEvent(PluginDTO plugin, ButtonUtils button) {
         if (pluginProxy.getPluginState().getState(plugin).canRun()) {
             button.setEnabled(false);
-            button.setText("Waiting");
+            button.setTooltipText("Waiting");
+            button.setAriaLabel("Waiting");
             pluginManager.startPlugin(plugin);
         } else {
             button.setEnabled(false);
-            button.setText("Waiting");
+            button.setTooltipText("Waiting");
+            button.setAriaLabel("Waiting");
             pluginManager.stopPlugin(plugin);
         }
     }
@@ -156,6 +183,8 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         Button button = new ButtonUtils(PacosSvgIcon.TRASH.create(PacosColor.ERROR))
                 .withEnabledForPermission(PluginPermissions.REMOVE_PLUGIN);
         button.addClassName("plugin-uninstall-button");
+        button.setTooltipText("Uninstall");
+        button.setAriaLabel("Uninstall");
         button.addThemeName(PacosButtonVariant.GRID_ACTION.getVariantName());
         button.addThemeName(PacosButtonVariant.DANGER.getVariantName());
         button.addClickListener(
@@ -174,7 +203,8 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         button.addThemeName(PacosButtonVariant.GRID_ACTION.getVariantName());
         Path logPath = WorkingDir.getModulePath(plugin.getArtifactName()).resolve("log")
                 .resolve("plugin_initialization.log");
-        button.setTooltipText(logPath.toString());
+        button.setTooltipText("Logs: " + logPath);
+        button.setAriaLabel("Logs");
         button.addClickListener(e -> {
 
             if (logPath.toFile().exists()) {
