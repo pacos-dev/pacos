@@ -16,7 +16,9 @@ public class BoxMode extends Div {
     }
 
     public void setImage(String image) {
-        add(new Image(image, ""));
+        Image illustration = new Image(image, "");
+        illustration.addClassName("mode-illustration");
+        add(illustration);
     }
 
     public void setIcon(PacosSvgIcon icon) {

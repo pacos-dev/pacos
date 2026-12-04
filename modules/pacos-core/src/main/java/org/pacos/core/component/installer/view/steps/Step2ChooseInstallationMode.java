@@ -7,7 +7,6 @@ import org.pacos.core.component.installer.settings.InstallerSettings;
 import org.pacos.core.component.installer.view.InstallerView;
 import org.pacos.core.component.installer.view.steps.helper.BoxContent;
 import org.pacos.core.component.installer.view.steps.helper.BoxMode;
-import org.pacos.theme.PacosSvgIcon;
 
 @SuppressWarnings("squid:S110")
 public class Step2ChooseInstallationMode extends Box {
@@ -31,7 +30,7 @@ public class Step2ChooseInstallationMode extends Box {
         modeLayout.addClassName("mode-layout");
 
         this.singleMode = new BoxMode();
-        singleMode.setIcon(PacosSvgIcon.USER);
+        singleMode.setImage("/img/installer/personal.svg");
         singleMode.addTitle("Personal");
         singleMode.addListItem("Local machine");
         singleMode.addListItem("Automatic access");
@@ -39,7 +38,7 @@ public class Step2ChooseInstallationMode extends Box {
         singleMode.addClickListener(e -> setModeEvent(InstallationMode.SINGLE));
 
         this.multiMode = new BoxMode();
-        multiMode.setIcon(PacosSvgIcon.USERS);
+        multiMode.setImage("/img/installer/group.svg");
         multiMode.addTitle("Group");
         multiMode.addListItem("Server installation");
         multiMode.addListItem("User management");
