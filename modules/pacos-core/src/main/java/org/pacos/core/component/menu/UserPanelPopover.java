@@ -27,9 +27,9 @@ public class UserPanelPopover extends Popover {
         setWidth("300px");
         setThemeVariants(PopoverVariant.ARROW);
         setPosition(PopoverPosition.BOTTOM_END);
+        setModal(false);
         setOpenOnClick(true);
         setCloseOnOutsideClick(true);
-        setModal(false);
 
         VerticalLayout content = new VerticalLayout();
         content.setPadding(false);
