@@ -1,7 +1,13 @@
 package org.pacos.core.component.plugin.view.window.tab;
 
-import org.pacos.theme.PacosButtonVariant;
-import org.pacos.theme.PacosSvgIcon;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.dialog.Dialog;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.textfield.TextField;
 import java.util.List;
 
 import org.pacos.base.session.UserSession;
@@ -13,15 +19,8 @@ import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.core.component.plugin.view.plugin.PluginListView;
 import org.pacos.core.component.repository.domain.PluginRepository;
 import org.pacos.core.component.repository.service.PluginRepositoryService;
-
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.combobox.ComboBox;
-import com.vaadin.flow.component.dialog.Dialog;
-import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-import com.vaadin.flow.component.textfield.TextField;
+import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosSvgIcon;
 
 public class MarketplaceView extends VerticalLayout {
 
@@ -124,6 +123,7 @@ public class MarketplaceView extends VerticalLayout {
 
         Dialog dialog = new Dialog();
         dialog.setHeaderTitle("Add plugin repository");
+        dialog.setWidth("450px");
         TextField nameField = new TextField("Repository name");
         nameField.setRequiredIndicatorVisible(true);
         nameField.setMaxLength(120);
