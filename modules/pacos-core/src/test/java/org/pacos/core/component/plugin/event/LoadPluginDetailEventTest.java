@@ -61,7 +61,6 @@ class LoadPluginDetailEventTest {
 
         LoadPluginDetailEvent.refreshDetails(pluginDTO, pluginDetails, pluginInfo);
 
-        verify(pluginDTO).setPluginInfoDTO(pluginInfo);
-        verify(pluginDetails).displayDetails(pluginDTO);
+        verify(pluginDetails).refreshDetails(pluginDTO, pluginInfo);
     }
 }
