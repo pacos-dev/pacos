@@ -1,9 +1,7 @@
 package org.pacos.common.view.tab;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -17,7 +15,6 @@ import java.util.function.Supplier;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.contextmenu.ContextMenu;
-import com.vaadin.flow.component.contextmenu.MenuItem;
 import com.vaadin.flow.component.dnd.DragSource;
 import com.vaadin.flow.component.dnd.DropEffect;
 import com.vaadin.flow.component.dnd.DropTarget;
@@ -31,6 +28,7 @@ import org.pacos.common.view.action.ActionBar;
 import org.pacos.common.view.action.ActionRegistry;
 import org.pacos.common.view.action.ComponentAction;
 import org.pacos.common.view.tab.EditorTabEvent.Origin;
+import org.pacos.common.view.tab.EditorTabRegistry.Entry;
 import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.common.view.tab.document.CloseDecision;
 import org.pacos.common.view.tab.document.EditorDocument;
@@ -44,7 +42,7 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     private final TabSheet sheet = new TabSheet();
     private final Div empty = new Div();
-    private final Map<K, Entry<K>> entries = new LinkedHashMap<>();
+    private final EditorTabRegistry<K> entries = new EditorTabRegistry<>();
     private final List<Consumer<EditorTabEvent<K>>> listeners = new ArrayList<>();
     private final ActionRegistry prefix = new ActionRegistry();
     private final ActionRegistry suffix = new ActionRegistry();
@@ -151,7 +149,7 @@ public final class PacosEditorTabSheet<K> extends Div {
     }
 
     public List<K> keys() {
-        return List.copyOf(entries.keySet());
+        return entries.keys();
     }
 
     public Optional<EditorDocument<K>> find(K key) {
@@ -358,20 +356,12 @@ public final class PacosEditorTabSheet<K> extends Div {
     }
 
     private boolean replaceKeyInternal(K previous, K replacement) {
-        Objects.requireNonNull(replacement, "replacement");
-        if (!entries.containsKey(previous)) {
-            return false;
-        }
         if (Objects.equals(previous, replacement)) {
-            return true;
+            return entries.containsKey(previous);
         }
-        if (entries.containsKey(replacement)) {
+        if (!entries.replaceKey(previous, replacement)) {
             return false;
         }
-        Map<K, Entry<K>> reordered = new LinkedHashMap<>();
-        entries.forEach((key, entry) -> reordered.put(Objects.equals(key, previous) ? replacement : key, entry));
-        entries.clear();
-        entries.putAll(reordered);
         if (Objects.equals(selected, previous)) {
             selected = replacement;
         }
@@ -556,13 +546,11 @@ public final class PacosEditorTabSheet<K> extends Div {
     }
 
     private K keyOf(Tab header) {
-        return entries.entrySet().stream().filter(entry -> entry.getValue().header() == header)
-                .map(Map.Entry::getKey).findFirst().orElse(null);
+        return entries.keyOf(header);
     }
 
     private K keyOfDocument(EditorDocument<K> document) {
-        return entries.entrySet().stream().filter(entry -> entry.getValue().document() == document)
-                .map(Map.Entry::getKey).findFirst().orElse(null);
+        return entries.keyOfDocument(document);
     }
 
     private void configureDrag(EditorTabHeader header) {
@@ -596,10 +584,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         updating = true;
         try {
             strip.insertChild(from < to ? to + 1 : to, header);
-            Map<K, Entry<K>> reordered = new LinkedHashMap<>();
-            next.forEach(key -> reordered.put(key, entries.get(key)));
-            entries.clear();
-            entries.putAll(reordered);
+            entries.reorder(next);
             selectHeader(selected);
         } finally {
             updating = false;
@@ -614,40 +599,32 @@ public final class PacosEditorTabSheet<K> extends Div {
     }
 
     private ContextMenu configureMenu(EditorDocument<K> document, EditorTabHeader header) {
-        ContextMenu menu = new ContextMenu(header);
-        menu.setOpenOnClick(false);
-        MenuItem save = menu.addItem("Save", event -> save(keyOfDocument(document), Origin.CONTEXT_MENU));
-        save.setVisible(document.supportsSave());
-        MenuItem saveAs = menu.addItem("Save as", event -> executeDocumentAction(keyOfDocument(document), EditorDocument::canSaveAs, EditorDocument::saveAs, Origin.CONTEXT_MENU));
-        MenuItem rename = menu.addItem("Rename", event -> executeDocumentAction(keyOfDocument(document), EditorDocument::canRename, EditorDocument::rename, Origin.CONTEXT_MENU));
-        saveAs.setVisible(document.canSaveAs());
-        rename.setVisible(document.canRename());
-        menu.addItem("Close", event -> closeKeys(documentsKey(document), false, Origin.CONTEXT_MENU));
-        menu.addItem("Close others", event -> closeKeys(isLive(document) ? keys().stream().filter(key -> !Objects.equals(key, keyOfDocument(document))).toList() : List.of(), false, Origin.CONTEXT_MENU));
-        menu.addItem("Close tabs to the left", event -> closeKeys(EditorTabOrder.left(keys(), keyOfDocument(document)), false, Origin.CONTEXT_MENU));
-        menu.addItem("Close tabs to the right", event -> closeKeys(EditorTabOrder.right(keys(), keyOfDocument(document)), false, Origin.CONTEXT_MENU));
-        menu.addItem("Close unmodified tabs", event -> closeKeys(unmodifiedKeys(), true, Origin.CONTEXT_MENU));
-        menu.addItem("Close all tabs", event -> closeAll(Origin.CONTEXT_MENU));
-        List<ComponentAction> extras = List.copyOf(contextActions.apply(document));
-        Map<ComponentAction, MenuItem> extraItems = new LinkedHashMap<>();
-        extras.forEach(action -> extraItems.put(action, menu.addItem(action.label(), event -> {
-            if (isLive(document) && !isBusy()) {
-                action.invoke();
-            }
-        })));
-        menu.addOpenedChangeListener(event -> {
-            save.setVisible(document.supportsSave());
-            save.setEnabled(!isBusy() && document.canSave());
-            saveAs.setVisible(document.canSaveAs());
-            saveAs.setEnabled(!isBusy() && document.canSaveAs());
-            rename.setVisible(document.canRename());
-            rename.setEnabled(!isBusy() && document.canRename());
-            extraItems.forEach((action, item) -> {
-                item.setVisible(action.visible().getAsBoolean());
-                item.setEnabled(!isBusy() && action.enabled().getAsBoolean());
-            });
-        });
-        return menu;
+        List<ComponentAction> commands = new ArrayList<>();
+        commands.add(action("save", "Save", () -> save(keyOfDocument(document), Origin.CONTEXT_MENU),
+                document::supportsSave, document::canSave));
+        commands.add(action("save-as", "Save as",
+                () -> executeDocumentAction(keyOfDocument(document), EditorDocument::canSaveAs,
+                        EditorDocument::saveAs, Origin.CONTEXT_MENU), document::canSaveAs, document::canSaveAs));
+        commands.add(action("rename", "Rename",
+                () -> executeDocumentAction(keyOfDocument(document), EditorDocument::canRename,
+                        EditorDocument::rename, Origin.CONTEXT_MENU), document::canRename, document::canRename));
+        commands.add(action("close", "Close",
+                () -> closeKeys(documentsKey(document), false, Origin.CONTEXT_MENU), () -> true));
+        commands.add(action("close-others", "Close others",
+                () -> closeKeys(keys().stream().filter(key -> !Objects.equals(key, keyOfDocument(document)))
+                        .toList(), false, Origin.CONTEXT_MENU), () -> keys().size() > 1));
+        commands.add(action("close-left", "Close tabs to the left",
+                () -> closeKeys(EditorTabOrder.left(keys(), keyOfDocument(document)), false, Origin.CONTEXT_MENU),
+                () -> !EditorTabOrder.left(keys(), keyOfDocument(document)).isEmpty()));
+        commands.add(action("close-right", "Close tabs to the right",
+                () -> closeKeys(EditorTabOrder.right(keys(), keyOfDocument(document)), false, Origin.CONTEXT_MENU),
+                () -> !EditorTabOrder.right(keys(), keyOfDocument(document)).isEmpty()));
+        commands.add(action("close-clean", "Close unmodified tabs",
+                () -> closeKeys(unmodifiedKeys(), true, Origin.CONTEXT_MENU), () -> !unmodifiedKeys().isEmpty()));
+        commands.add(action("close-all", "Close all tabs", () -> closeAll(Origin.CONTEXT_MENU),
+                () -> !entries.isEmpty()));
+        commands.addAll(contextActions.apply(document));
+        return EditorTabMenu.create(header, () -> isLive(document) && !isBusy(), commands);
     }
 
     private void registerStandardActions() {
@@ -693,7 +670,4 @@ public final class PacosEditorTabSheet<K> extends Div {
         List.copyOf(listeners).forEach(listener -> listener.accept(event));
     }
 
-    private record Entry<K>(EditorDocument<K> document, EditorTabHeader header, Registration registration,
-                            ContextMenu menu) {
-    }
 }

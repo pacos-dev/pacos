@@ -1,0 +1,39 @@
+package org.pacos.common.view.tab;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+
+import com.vaadin.flow.component.contextmenu.ContextMenu;
+import com.vaadin.flow.component.contextmenu.MenuItem;
+import org.pacos.common.view.action.ComponentAction;
+
+/** Context menu presentation; all document commands are delegated to the owning sheet. */
+final class EditorTabMenu {
+
+    private EditorTabMenu() {
+    }
+
+    static ContextMenu create(EditorTabHeader header,
+            BooleanSupplier available, List<ComponentAction> commands) {
+        ContextMenu menu = new ContextMenu(header);
+        menu.setOpenOnClick(false);
+        Map<ComponentAction, MenuItem> items = new LinkedHashMap<>();
+        for (ComponentAction action : commands) {
+            MenuItem item = menu.addItem(action.label(), event -> {
+                if (available.getAsBoolean()) {
+                    action.invoke();
+                }
+            });
+            items.put(action, item);
+        }
+        Runnable refresh = () -> items.forEach((action, item) -> {
+            item.setVisible(action.visible().getAsBoolean());
+            item.setEnabled(available.getAsBoolean() && action.enabled().getAsBoolean());
+        });
+        refresh.run();
+        menu.addOpenedChangeListener(event -> refresh.run());
+        return menu;
+    }
+}
