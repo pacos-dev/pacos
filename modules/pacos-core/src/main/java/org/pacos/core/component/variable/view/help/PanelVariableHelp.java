@@ -28,7 +28,7 @@ public class PanelVariableHelp extends DesktopWindow {
     public PanelVariableHelp(VariableHelpConfig config, VariableProcessor processor,
                              UserVariableCollectionProxy collections) {
         super(config);
-        UI.getCurrent().getPage().addStyleSheet("/css/element/variable-help.css");
+        addAttachListener(event -> UI.getCurrent().getPage().addStyleSheet("/css/element/variable-help.css"));
         TabSheetUtils tabs = new TabSheetUtils();
 
         VariablePlayground playground = new VariablePlayground(processor, collections);

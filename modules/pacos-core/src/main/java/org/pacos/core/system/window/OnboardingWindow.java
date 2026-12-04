@@ -6,7 +6,6 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.dependency.CssImport;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Paragraph;
@@ -44,7 +43,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Scope("prototype")
-@CssImport("/css/element/onboarding.css")
 public class OnboardingWindow extends DesktopWindow {
 
     private final transient RegistryProxy registryProxy;
@@ -55,7 +53,6 @@ public class OnboardingWindow extends DesktopWindow {
         super(config);
         this.registryProxy = registryProxy;
         this.userProxyService = userProxyService;
-        UI.getCurrent().getPage().addStyleSheet("/css/element/onboarding.css");
         addClassName("onboarding-window");
         setWidth(850, Unit.PIXELS);
         setHeight(810, Unit.PIXELS);
@@ -137,6 +134,7 @@ public class OnboardingWindow extends DesktopWindow {
         closeButton.addClassName("onboarding-close-button");
         closeButton.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
         getFooter().add(closeButton);
+        addAttachListener(event -> UI.getCurrent().getPage().addStyleSheet("/css/element/onboarding.css"));
     }
 
     private String tileAccent(String title) {

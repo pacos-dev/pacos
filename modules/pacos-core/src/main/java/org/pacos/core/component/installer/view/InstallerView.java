@@ -35,7 +35,7 @@ public class InstallerView extends Div implements BeforeEnterObserver {
         this.installerService = installerService;
         this.registryProxy = registryProxy;
 
-        UI.getCurrent().getPage().addStyleSheet("/css/install.css");
+        addAttachListener(event -> UI.getCurrent().getPage().addStyleSheet("/css/install.css"));
 
         addClassName("installer");
         content.addClassName("installer-content");

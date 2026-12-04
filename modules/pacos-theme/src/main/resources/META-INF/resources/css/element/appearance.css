@@ -49,3 +49,24 @@
     outline: 1px solid currentColor;
     outline-offset: -2px;
 }
+
+.theme-selector vaadin-button {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    margin: 0;
+    padding: 4px;
+    min-width: 28px;
+    height: 24px;
+    min-height: 24px;
+    font-size: 11px;
+    border-radius: 4px;
+    color: light-dark(#5d6878, #c2c9d2);
+}
+.theme-selector vaadin-button:hover {
+    background: light-dark(#dce2e7, #393e45);
+}
+.theme-selector vaadin-button[aria-pressed="true"] {
+    background: light-dark(#ffffff, #454b53);
+    color: light-dark(#30343b, #ffffff);
+}
