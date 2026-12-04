@@ -60,6 +60,7 @@ public class AppearanceSelector extends Div {
 
     private void addOption(Component target, PacosSvgIcon icon, String preference, String label) {
         Button button = new Button(icon.create());
+        button.addThemeName("appearance-option");
         button.getElement().setAttribute("aria-label", label);
         button.getElement().setAttribute("title", label);
         button.getElement().setAttribute("data-login-theme", preference);

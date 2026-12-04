@@ -1,0 +1,51 @@
+.theme-selector {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid light-dark(#cbd2d9, #454b53);
+    border-radius: 6px;
+    margin-inline-end: auto;
+    box-sizing: border-box;
+}
+
+.theme-selector > vaadin-button[theme~="appearance-option"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    margin: 0;
+    padding: 4px;
+    width: 28px;
+    min-width: 28px;
+    height: 24px;
+    min-height: 24px;
+    border-radius: 4px;
+    color: light-dark(#5d6878, #c2c9d2);
+    --vaadin-icon-size: 16px;
+    --vaadin-icon-visual-size: 16px;
+    --vaadin-icon-stroke-width: 1.75;
+    cursor: pointer;
+}
+
+.theme-selector > vaadin-button[theme~="appearance-option"] > vaadin-icon {
+    color: inherit;
+}
+
+.theme-selector > vaadin-button[theme~="appearance-option"]:hover {
+    background: light-dark(#dce2e7, #393e45);
+}
+
+.theme-selector > vaadin-button[theme~="appearance-option"][aria-pressed="true"] {
+    background: light-dark(#ffffff, #454b53);
+    color: light-dark(#30343b, #ffffff);
+}
+
+.theme-selector > vaadin-button[theme~="appearance-option"]:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: -2px;
+}
