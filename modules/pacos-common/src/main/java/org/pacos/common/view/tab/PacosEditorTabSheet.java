@@ -12,6 +12,7 @@ import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.contextmenu.ContextMenu;
@@ -31,6 +32,7 @@ import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.common.view.tab.document.CloseDecision;
 import org.pacos.common.view.tab.document.EditorDocument;
 import org.pacos.common.view.tab.document.EditorLifecycle;
+import org.pacos.common.view.tab.document.SaveResult;
 
 /** Reusable editor tabs with guarded operations and component-local notifications.
  * All public operations must be called on the owning UI thread.
@@ -197,7 +199,7 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     /** Prepares the old editor before committing a selection transition. */
     public CompletionStage<Boolean> select(K key) {
-        if (disposed || isBusy() || (key != null && !entries.containsKey(key))) {
+        if (disposed || isBusy() || (key == null && !entries.isEmpty()) || (key != null && !entries.containsKey(key))) {
             return CompletableFuture.completedFuture(false);
         }
         if (Objects.equals(selected, key)) {
@@ -223,6 +225,62 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     public CompletionStage<BatchResult<K>> save(K key) {
         return saveKeys(key == null ? List.of() : List.of(key));
+    }
+
+    /** Executes an optional domain-owned Save as workflow. */
+    public CompletionStage<SaveResult<K>> saveAs(K key) {
+        return executeDocumentAction(key, EditorDocument::canSaveAs, EditorDocument::saveAs);
+    }
+
+    /** Executes an optional domain-owned rename workflow. */
+    public CompletionStage<SaveResult<K>> rename(K key) {
+        return executeDocumentAction(key, EditorDocument::canRename, EditorDocument::rename);
+    }
+
+    private CompletionStage<SaveResult<K>> executeDocumentAction(K key,
+            Predicate<EditorDocument<K>> allowed,
+            Function<EditorDocument<K>, CompletionStage<SaveResult<K>>> operation) {
+        EditorDocument<K> document = find(key).orElse(null);
+        if (disposed || isBusy() || document == null) {
+            return CompletableFuture.completedFuture(new SaveResult<>(SaveResult.Status.CANCELLED, null, null));
+        }
+        if (!allowed.test(document)) {
+            return CompletableFuture.completedFuture(new SaveResult<>(SaveResult.Status.PERMISSION_DENIED, null, null));
+        }
+        transitioning = true;
+        refresh();
+        return CompletableFuture.completedFuture(true)
+                .thenComposeAsync(ignored -> isLive(document) ? document.prepare()
+                        : CompletableFuture.completedFuture(false), executor)
+                .thenComposeAsync(prepared -> {
+                    if (!Boolean.TRUE.equals(prepared) || !isLive(document)) {
+                        return CompletableFuture.completedFuture(new SaveResult<K>(SaveResult.Status.CANCELLED, null, null));
+                    }
+                    if (!allowed.test(document)) {
+                        return CompletableFuture.completedFuture(new SaveResult<K>(SaveResult.Status.PERMISSION_DENIED, null, null));
+                    }
+                    return operation.apply(document);
+                }, executor)
+                .handleAsync((result, error) -> {
+                    transitioning = false;
+                    SaveResult<K> outcome = error == null && result != null ? result
+                            : SaveResult.failed(error == null ? "Missing operation result" : error.getMessage());
+                    if (isLive(document)) {
+                        if (outcome.replacementKey() != null
+                                && !Objects.equals(key, outcome.replacementKey())
+                                && !replaceKeyInternal(key, outcome.replacementKey())) {
+                            outcome = new SaveResult<>(SaveResult.Status.COMMITTED_WITH_WARNING,
+                                    "Document committed but replacement identity is already open", null);
+                        }
+                        refresh();
+                        emit(EditorTabEvent.Kind.BATCH_COMPLETED, keyOfDocument(document), key, -1, -1,
+                                new BatchResult<>(outcome.permitsClose() ? BatchResult.Status.COMPLETED
+                                        : outcome.status() == SaveResult.Status.CANCELLED
+                                        ? BatchResult.Status.CANCELLED : BatchResult.Status.FAILED,
+                                        List.of(new BatchResult.Entry<>(key, outcome))));
+                    }
+                    return outcome;
+                }, executor);
     }
 
     public CompletionStage<BatchResult<K>> saveAll() {
@@ -314,7 +372,6 @@ public final class PacosEditorTabSheet<K> extends Div {
         lifecycle.cancelPending();
         listeners.clear();
         removeEntries(keys());
-        listeners.clear();
         refresh();
     }
 
@@ -470,6 +527,10 @@ public final class PacosEditorTabSheet<K> extends Div {
         ContextMenu menu = new ContextMenu(header);
         menu.setOpenOnClick(false);
         MenuItem save = menu.addItem("Save", event -> save(keyOfDocument(document)));
+        MenuItem saveAs = menu.addItem("Save as", event -> saveAs(keyOfDocument(document)));
+        MenuItem rename = menu.addItem("Rename", event -> rename(keyOfDocument(document)));
+        saveAs.setVisible(document.canSaveAs());
+        rename.setVisible(document.canRename());
         menu.addItem("Close", event -> close(keyOfDocument(document)));
         menu.addItem("Close others", event -> closeOthers(keyOfDocument(document)));
         menu.addItem("Close tabs to the left", event -> closeLeft(keyOfDocument(document)));
@@ -485,6 +546,10 @@ public final class PacosEditorTabSheet<K> extends Div {
         })));
         menu.addOpenedChangeListener(event -> {
             save.setEnabled(!isBusy() && document.canSave());
+            saveAs.setVisible(document.canSaveAs());
+            saveAs.setEnabled(!isBusy() && document.canSaveAs());
+            rename.setVisible(document.canRename());
+            rename.setEnabled(!isBusy() && document.canRename());
             extraItems.forEach((action, item) -> {
                 item.setVisible(action.visible().getAsBoolean());
                 item.setEnabled(!isBusy() && action.enabled().getAsBoolean());

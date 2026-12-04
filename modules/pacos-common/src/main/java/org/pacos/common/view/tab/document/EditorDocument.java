@@ -33,6 +33,26 @@ public interface EditorDocument<K> {
     /** Persists the document and updates authoritative state on success. */
     CompletionStage<SaveResult<K>> save();
 
+    /** Indicates whether the domain supports a separate Save as operation. */
+    default boolean canSaveAs() {
+        return false;
+    }
+
+    /** Opens the domain-owned destination workflow and completes on every dismissal path. */
+    default CompletionStage<SaveResult<K>> saveAs() {
+        return CompletableFuture.completedFuture(new SaveResult<>(SaveResult.Status.PERMISSION_DENIED, null, null));
+    }
+
+    /** Indicates whether the domain supports renaming this document. */
+    default boolean canRename() {
+        return false;
+    }
+
+    /** Opens the domain-owned rename workflow, preserving the editor identity. */
+    default CompletionStage<SaveResult<K>> rename() {
+        return CompletableFuture.completedFuture(new SaveResult<>(SaveResult.Status.PERMISSION_DENIED, null, null));
+    }
+
     /** Releases document-owned resources when finally removed. */
     default void dispose() {
     }
