@@ -157,10 +157,10 @@ class DesktopViewTest {
     }
 
     @Test
-    void whenDesktopDeclaresStylesheetsThenLoadAuraAndPacosStyles() {
+    void whenDesktopDeclaresStylesheetsThenLoadAuraStyle() {
         var styles = Arrays.stream(DesktopView.class.getAnnotationsByType(StyleSheet.class))
                 .map(StyleSheet::value).toList();
-        assertEquals(List.of(Aura.STYLESHEET, "css/pacos.css"), styles);
+        assertEquals(List.of(Aura.STYLESHEET), styles);
     }
 
     @Test
@@ -171,6 +171,7 @@ class DesktopViewTest {
             DesktopView view = new DesktopView(appProxy);
             view.onAttachedEvent();
             //then
+            verify(UI.getCurrent().getPage()).addStyleSheet("/css/pacos.css");
             verify(UI.getCurrent().getPage()).addJavaScript("/js/system.js");
             verify(UI.getCurrent().getPage()).addJavaScript("/js/clock/clock.js");
             verify(UI.getCurrent().getPage()).addJavaScript("/js/drag/dragscript.js");

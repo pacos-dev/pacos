@@ -37,7 +37,7 @@ public class LoginView extends FlexLayout implements BeforeEnterObserver {
         this.userProxyService = userProxyService;
         this.registryProxy = registryProxy;
         this.userSessionService = userSessionService;
-        addAttachListener(event -> UI.getCurrent().getPage().addStyleSheet("/css/element/login.css"));
+        addAttachListener(event -> event.getUI().getPage().addStyleSheet("/css/element/login.css"));
 
         final PacOSBackground background = new PacOSBackground();
         add(background);

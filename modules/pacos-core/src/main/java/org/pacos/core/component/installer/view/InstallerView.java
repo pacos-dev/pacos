@@ -1,6 +1,5 @@
 package org.pacos.core.component.installer.view;
 
-import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.dependency.StyleSheet;
 import com.vaadin.flow.component.html.Anchor;
 import com.vaadin.flow.component.html.Div;
@@ -35,7 +34,7 @@ public class InstallerView extends Div implements BeforeEnterObserver {
         this.installerService = installerService;
         this.registryProxy = registryProxy;
 
-        addAttachListener(event -> UI.getCurrent().getPage().addStyleSheet("/css/install.css"));
+        addAttachListener(event -> event.getUI().getPage().addStyleSheet("/css/install.css"));
 
         addClassName("installer");
         content.addClassName("installer-content");

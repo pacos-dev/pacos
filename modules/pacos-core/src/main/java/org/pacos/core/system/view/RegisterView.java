@@ -1,6 +1,5 @@
 package org.pacos.core.system.view;
 
-import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.orderedlayout.FlexLayout;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
@@ -26,7 +25,7 @@ public class RegisterView extends FlexLayout implements BeforeEnterObserver {
     public RegisterView(RegistryProxy registryProxy, UserProxyService userProxyService) {
         this.userProxyService = userProxyService;
         this.registryProxy = registryProxy;
-        addAttachListener(event -> UI.getCurrent().getPage().addStyleSheet("/css/element/login.css"));
+        addAttachListener(event -> event.getUI().getPage().addStyleSheet("/css/element/login.css"));
 
         final PacOSBackground background = new PacOSBackground();
         add(background);

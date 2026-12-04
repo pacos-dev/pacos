@@ -134,7 +134,7 @@ public class OnboardingWindow extends DesktopWindow {
         closeButton.addClassName("onboarding-close-button");
         closeButton.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
         getFooter().add(closeButton);
-        addAttachListener(event -> UI.getCurrent().getPage().addStyleSheet("/css/element/onboarding.css"));
+        addAttachListener(event -> event.getUI().getPage().addStyleSheet("/css/element/onboarding.css"));
     }
 
     private String tileAccent(String title) {

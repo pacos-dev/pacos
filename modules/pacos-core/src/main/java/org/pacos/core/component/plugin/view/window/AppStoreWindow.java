@@ -1,6 +1,5 @@
 package org.pacos.core.component.plugin.view.window;
 
-import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.Unit;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
@@ -18,6 +17,6 @@ public class AppStoreWindow extends DesktopWindow {
         setHeight(500, Unit.PIXELS);
         add(new AppStoreLayout(pluginProxy));
 
-        addAttachListener(attachEvent ->UI.getCurrent().getPage().addStyleSheet("/css/module.css"));
+        addAttachListener(attachEvent -> attachEvent.getUI().getPage().addStyleSheet("/css/module.css"));
     }
 }

@@ -92,7 +92,6 @@ import org.vaadin.addons.variablefield.modal.VariableModal;
 @Uses(RadioButtonGroup.class)
 
 @StyleSheet(Aura.STYLESHEET)
-@StyleSheet("css/pacos.css")
 public class DesktopView extends Div implements BeforeEnterObserver {
 
     private static final Logger LOG = LoggerFactory.getLogger(DesktopView.class);
@@ -196,6 +195,7 @@ public class DesktopView extends Div implements BeforeEnterObserver {
     }
 
     private static void importEagerResources() {
+        UI.getCurrent().getPage().addStyleSheet("/css/pacos.css");
         UI.getCurrent().getPage().addJavaScript("/js/system.js");
         UI.getCurrent().getPage().addJavaScript("/js/clock/clock.js");
         UI.getCurrent().getPage().addJavaScript("/js/drag/dragscript.js");
