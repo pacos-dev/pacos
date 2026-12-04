@@ -12,6 +12,7 @@ public enum PacosSvgIcon {
     DOCUMENTATION("book-open.svg"),
     GETTING_STARTED("rocket.svg"),
     USER("user.svg"),
+    USERS("users.svg"),
     SEARCH("search.svg"),
     POWER_OFF("power.svg"),
     INFO("info.svg"),

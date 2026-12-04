@@ -19,14 +19,15 @@ public class Step3SetAdminPassword extends Box {
     private final Binder<UserForm> binder;
 
     public Step3SetAdminPassword(InstallerView installerView) {
-        super(installerView, "Pac OS - Configuration");
-        setProgressBarValue(0.4);
+        super(installerView, "Administrator account");
+        setProgressBarValue(0.75);
         BoxContent content = new BoxContent();
-        content.addTextLine("Configure admin account");
+        content.addTextLine("Create an administrator account for your PacOS installation.");
         add(content);
 
         VerticalLayout formLayout = new VerticalLayout();
         formLayout.setWidthFull();
+        formLayout.setPadding(false);
 
         TextField login = new TextField("Login");
         login.setValueChangeMode(ValueChangeMode.EAGER);

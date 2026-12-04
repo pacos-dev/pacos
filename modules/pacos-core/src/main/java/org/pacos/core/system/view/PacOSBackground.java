@@ -3,8 +3,7 @@ package org.pacos.core.system.view;
 import org.pacos.base.utils.component.DivUtils;
 import org.pacos.base.utils.component.SpanUtils;
 
-import com.vaadin.flow.component.button.Button;
-import org.pacos.theme.PacosSvgIcon;
+import org.pacos.theme.AppearanceSelector;
 import com.vaadin.flow.component.html.Anchor;
 import com.vaadin.flow.component.html.Div;
 import org.pacos.theme.PacosBrand;
@@ -32,52 +31,11 @@ public class PacOSBackground extends Div {
                 .withComponents(SpanUtils.ofClass("point"))
                 .withComponents(new SpanUtils("2026"));
         centerContent.add(footer);
-        addThemeSelector();
+        footer.addComponentAsFirst(new AppearanceSelector(this));
 
 
     }
 
-    private void addThemeSelector() {
-        Div selector = new Div();
-        selector.addClassName("theme-selector");
-        Button light = new Button(PacosSvgIcon.SUN.create());
-        Button system = new Button(PacosSvgIcon.APPEARANCE.create());
-        Button dark = new Button(PacosSvgIcon.MOON.create());
-        Button[] buttons = {light, system, dark};
-        String[] preferences = {"light", "system", "dark"};
-        for (int i = 0; i < buttons.length; i++) {
-            Button button = buttons[i];
-            String preference = preferences[i];
-            button.getElement().setAttribute("aria-label", preference + " appearance");
-            button.getElement().setAttribute("title", preference + " appearance");
-            button.getElement().setAttribute("data-login-theme", preference);
-            selector.add(button);
-            button.addClickListener(event -> selector.getElement().executeJs("""
-                    try { localStorage.setItem('pacos-login-theme', $0); } catch (e) {}
-                    this.applyLoginTheme($0);
-                    """, preference));
-        }
-        footer.addComponentAsFirst(selector);
-        getElement().executeJs("""
-                const selector = $0;
-                selector.applyLoginTheme = preference => {
-                    const scheme = preference === 'system' ? 'light dark' : preference;
-                    document.body.style.colorScheme = scheme;
-                    let node = this;
-                    while (node && node !== document.body) {
-                        if (node.style.colorScheme) node.style.colorScheme = scheme;
-                        node = node.parentElement;
-                    }
-                    this.style.colorScheme = scheme;
-                    selector.querySelectorAll('[data-login-theme]').forEach(button =>
-                        button.setAttribute('aria-pressed', String(button.dataset.loginTheme === preference)));
-                };
-                let preference = 'system';
-                try { preference = localStorage.getItem('pacos-login-theme') || 'system'; } catch (e) {}
-                if (!['light', 'dark', 'system'].includes(preference)) preference = 'system';
-                selector.applyLoginTheme(preference);
-                """, selector.getElement());
-    }
 
     public DivUtils getFooter() {
         return footer;
