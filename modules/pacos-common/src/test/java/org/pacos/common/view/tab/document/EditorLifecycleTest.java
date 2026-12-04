@@ -84,6 +84,25 @@ class EditorLifecycleTest {
         assertFalse(lifecycle.isBusy());
     }
 
+    @Test
+    void whenDocumentChangesDuringConfirmationThenRejectDiscard() {
+        EditorLifecycle<String> lifecycle = new EditorLifecycle<>(Runnable::run);
+        EditorDocument<String> document = document("one", true);
+        CompletableFuture<CloseDecision> decision = new CompletableFuture<>();
+        AtomicInteger commits = new AtomicInteger();
+
+        var operation = lifecycle.close(List.of(document), targets -> decision,
+                target -> true, targets -> {
+                    commits.incrementAndGet();
+                    return CompletableFuture.completedFuture(true);
+                });
+        when(document.state()).thenReturn(new DocumentState(1, true, false, false, false));
+        decision.complete(CloseDecision.DISCARD);
+
+        assertEquals(BatchResult.Status.STALE, operation.toCompletableFuture().join().status());
+        assertEquals(0, commits.get());
+    }
+
     @SuppressWarnings("unchecked")
     private EditorDocument<String> document(String key, boolean dirty) {
         EditorDocument<String> document = mock(EditorDocument.class);

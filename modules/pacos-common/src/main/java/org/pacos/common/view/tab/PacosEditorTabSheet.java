@@ -25,6 +25,7 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.tabs.Tab;
 import com.vaadin.flow.component.tabs.TabSheet;
 import com.vaadin.flow.shared.Registration;
+import com.vaadin.flow.dom.Element;
 import org.pacos.common.view.action.ActionBar;
 import org.pacos.common.view.action.ActionRegistry;
 import org.pacos.common.view.action.ComponentAction;
@@ -345,18 +346,19 @@ public final class PacosEditorTabSheet<K> extends Div {
     public CompletionStage<Boolean> reorder(K source, K target) {
         List<K> previous = keys();
         List<K> next = EditorTabOrder.move(previous, source, target);
-        if (disposed || isBusy() || next.equals(previous)) {
+        if (disposed || isBusy() || next.equals(previous) || !canMoveHeaders(source, target)) {
             return CompletableFuture.completedFuture(false);
         }
         transitioning = true;
         refresh();
         return CompletableFuture.completedFuture(true)
-                .thenComposeAsync(ignored -> orderCommit.apply(next), executor)
+                .thenComposeAsync(ignored -> disposed || !canMoveHeaders(source, target)
+                        ? CompletableFuture.completedFuture(false) : orderCommit.apply(next), executor)
                 .handleAsync((accepted, error) -> {
                     transitioning = false;
                     boolean moved = !disposed && error == null && Boolean.TRUE.equals(accepted);
                     if (moved) {
-                        moveHeader(source, target, previous, next);
+                        moved = moveHeader(source, target, previous, next);
                     }
                     refresh();
                     return moved;
@@ -418,17 +420,30 @@ public final class PacosEditorTabSheet<K> extends Div {
         refresh();
         return operation.thenApplyAsync(result -> {
             if (!disposed) {
-                result.entries().forEach(entry -> {
-                    K replacement = entry.result().replacementKey();
-                    if (replacement != null) {
-                        replaceKeyInternal(entry.key(), replacement);
-                    }
-                });
+                result = reconcileIdentities(result);
                 refresh();
                 emit(EditorTabEvent.Kind.BATCH_COMPLETED, null, null, -1, -1, result);
             }
             return result;
         }, executor);
+    }
+
+    private BatchResult<K> reconcileIdentities(BatchResult<K> result) {
+        List<BatchResult.Entry<K>> reconciled = new ArrayList<>();
+        boolean collision = false;
+        for (BatchResult.Entry<K> entry : result.entries()) {
+            K replacement = entry.result().replacementKey();
+            if (replacement != null && !Objects.equals(entry.key(), replacement)
+                    && entries.containsKey(entry.key()) && !replaceKeyInternal(entry.key(), replacement)) {
+                collision = true;
+                reconciled.add(new BatchResult.Entry<>(entry.key(),
+                        new SaveResult<>(SaveResult.Status.COMMITTED_WITH_WARNING,
+                                "Document committed but replacement identity is already open", null)));
+            } else {
+                reconciled.add(entry);
+            }
+        }
+        return new BatchResult<>(collision ? BatchResult.Status.FAILED : result.status(), reconciled);
     }
 
     private List<EditorDocument<K>> documents(List<K> keys) {
@@ -473,8 +488,6 @@ public final class PacosEditorTabSheet<K> extends Div {
         try {
             if (key != null) {
                 sheet.setSelectedTab(entries.get(key).header());
-            } else if (sheet.getTabCount() == 0) {
-                sheet.setSelectedIndex(-1);
             }
         } finally {
             updating = wasUpdating;
@@ -501,11 +514,21 @@ public final class PacosEditorTabSheet<K> extends Div {
                 .map(EditorTabHeader.class::cast).ifPresent(dragged -> reorder(keyOf(dragged), keyOf(header))));
     }
 
-    private void moveHeader(K source, K target, List<K> previous, List<K> next) {
+    private boolean canMoveHeaders(K source, K target) {
+        Entry<K> from = entries.get(source);
+        Entry<K> to = entries.get(target);
+        if (from == null || to == null) {
+            return false;
+        }
+        Element strip = from.header().getElement().getParent();
+        return strip != null && strip.equals(to.header().getElement().getParent());
+    }
+
+    private boolean moveHeader(K source, K target, List<K> previous, List<K> next) {
         var header = entries.get(source).header().getElement();
         var strip = header.getParent();
-        if (strip == null || !strip.equals(entries.get(target).header().getElement().getParent())) {
-            return;
+        if (!canMoveHeaders(source, target)) {
+            return false;
         }
         int from = previous.indexOf(source);
         int to = previous.indexOf(target);
@@ -521,6 +544,7 @@ public final class PacosEditorTabSheet<K> extends Div {
             updating = false;
         }
         emit(EditorTabEvent.Kind.REORDERED, source, null, from, to, null);
+        return true;
     }
 
     private ContextMenu configureMenu(EditorDocument<K> document, EditorTabHeader header) {

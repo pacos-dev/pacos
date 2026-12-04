@@ -85,9 +85,11 @@ public final class EditorLifecycle<K> {
                             || (choice == CloseDecision.DISCARD && !unchanged(targets, baseline, valid))) {
                         return completed(BatchResult.Status.STALE, result.entries());
                     }
-                    return commitClose.apply(targets).thenApplyAsync(committed ->
-                            new BatchResult<>(Boolean.TRUE.equals(committed)
-                                    ? BatchResult.Status.COMPLETED : BatchResult.Status.FAILED,
+                    return CompletableFuture.completedFuture(true)
+                            .thenComposeAsync(ignored -> commitClose.apply(targets), executor)
+                            .handleAsync((committed, error) -> new BatchResult<>(
+                                    error == null && Boolean.TRUE.equals(committed)
+                                            ? BatchResult.Status.COMPLETED : BatchResult.Status.FAILED,
                                     result.entries()), executor);
                 }, executor);
             }, executor);
@@ -167,7 +169,9 @@ public final class EditorLifecycle<K> {
             return completed(BatchResult.Status.FAILED, entries);
         }
         return CompletableFuture.completedFuture(true).thenComposeAsync(ignored ->
-                document.save(), executor).handleAsync((result, error) ->
+                stillOpen.test(document) && document.canSave() ? document.save()
+                        : CompletableFuture.completedFuture(new SaveResult<K>(
+                                SaveResult.Status.CANCELLED, null, null)), executor).handleAsync((result, error) ->
                 error == null && result != null ? result : SaveResult.<K>failed(
                         error == null ? "Missing save result" : error.getMessage()), executor)
                 .thenComposeAsync(result -> {
