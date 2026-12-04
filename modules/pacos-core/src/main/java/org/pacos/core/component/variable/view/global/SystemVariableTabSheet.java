@@ -50,7 +50,7 @@ public class SystemVariableTabSheet extends Div {
     }
 
     private NoContent createEmptyState() {
-        Image illustration = new Image("/img/icon/variable-empty-state.png", "");
+        Image illustration = new Image("/img/icon/variable-empty-state.svg", "");
         illustration.setWidth("120px");
         illustration.setHeight("120px");
 
