@@ -8,7 +8,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: safe center;
     gap: 12px;
     padding: 16px;
     box-sizing: border-box;
@@ -24,8 +24,8 @@
 .installer .box {
     box-sizing: border-box;
     width: 100%;
-    height: min(520px, calc(100dvh - 90px));
-    min-height: 280px;
+    min-height: min(520px, calc(100dvh - 90px));
+    height: auto;
     display: flex;
     flex-direction: column;
     padding: 20px;
@@ -59,8 +59,8 @@
     order: 0;
     flex: 1;
     min-height: 0;
-    overflow: auto;
-    padding: 4px 0;
+    overflow: visible;
+    padding: 4px 2px;
 }
 
 .installer .text-line {
@@ -176,23 +176,40 @@
 }
 
 .installer vaadin-progress-bar.install-bar {
-    height: 4px;
+    --vaadin-progress-bar-height: 6px;
+    height: 6px;
+    flex: none;
     margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
 }
 
 .installer vaadin-progress-bar.install-bar::part(value) {
     background-color: var(--pacos-welcome-accent);
+    border: 0;
+    box-shadow: none;
+    border-radius: 3px;
 }
 
 .installer vaadin-progress-bar.install-bar::part(bar) {
     background-color: var(--pacos-welcome-border);
+    border: 0;
+    box-shadow: none;
+    outline: none;
+    height: 6px;
+    border-radius: 3px;
+    overflow: hidden;
 }
 
 .installer vaadin-text-field,
 .installer vaadin-password-field {
     --vaadin-input-field-background: var(--pacos-welcome-input);
     --vaadin-input-field-value-color: var(--pacos-welcome-text);
+    --vaadin-text-color: var(--pacos-welcome-text);
     --vaadin-input-field-label-color: var(--pacos-welcome-text);
+    --vaadin-input-field-label-font-weight: 400;
+    --vaadin-input-field-label-font-size: 13px;
     --vaadin-input-field-focused-label-color: var(--pacos-welcome-text);
     --vaadin-input-field-hovered-label-color: var(--pacos-welcome-text);
     --vaadin-input-field-border-color: transparent;
@@ -281,4 +298,26 @@
     .installer .mode {
         flex-basis: 100%;
     }
+}
+
+.installer vaadin-text-field > label[slot="label"],
+.installer vaadin-password-field > label[slot="label"] {
+    color: var(--pacos-welcome-text);
+    font-weight: 400;
+    font-family: inherit;
+}
+
+.installer .installer-navigation vaadin-button {
+    flex: none;
+    width: auto;
+}
+
+.installer .page-title {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.installer-content,
+.installer-footer {
+    flex-shrink: 0;
 }

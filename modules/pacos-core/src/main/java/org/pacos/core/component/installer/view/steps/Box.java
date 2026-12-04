@@ -1,6 +1,5 @@
 package org.pacos.core.component.installer.view.steps;
 
-import org.pacos.base.utils.component.SpanUtils;
 import org.pacos.core.component.installer.view.InstallerView;
 
 import com.vaadin.flow.component.button.Button;
@@ -22,7 +21,7 @@ public abstract class Box extends Div {
 
         Div pageTitle = new Div();
         pageTitle.setClassName("page-title");
-        pageTitle.add(new PacosBrand(44));
+        pageTitle.add(new PacosBrand(64));
         Span wizard = new Span("Setup wizard");
         wizard.addClassName("wizard-label");
         pageTitle.add(wizard);
@@ -56,7 +55,7 @@ public abstract class Box extends Div {
         Button btn = new Button("Back");
         btn.setClassName("back-btn");
         btn.addClickListener(e -> backBtnEvent());
-        add(btn);
+        navigation.addComponentAsFirst(btn);
         return btn;
     }
 
