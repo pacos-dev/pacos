@@ -21,7 +21,6 @@ public final class LoadPluginDetailEvent {
     }
 
     static void refreshDetails(PluginDTO plugin, PluginDetails pluginDetails, PluginInfo details) {
-        plugin.setPluginInfoDTO(details);
-        pluginDetails.displayDetails(plugin);
+        pluginDetails.refreshDetails(plugin, details);
     }
 }
