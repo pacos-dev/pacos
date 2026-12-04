@@ -1,6 +1,5 @@
 package org.pacos.core.system.view;
 
-import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.dependency.StyleSheet;
 import com.vaadin.flow.component.page.Page;
@@ -13,7 +12,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
-import java.util.Set;
 
 import org.config.ProxyMock;
 import org.config.VaadinMock;
@@ -32,7 +30,6 @@ import org.pacos.config.property.PropertyName;
 import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
 import org.pacos.core.component.variable.service.provider.VariableProviderHandler;
-import org.pacos.core.component.variable.view.config.VariableManagerImpl;
 import org.pacos.core.config.session.UserSessionService;
 import org.pacos.core.system.proxy.AppProxy;
 import org.pacos.core.system.window.OnboardingWindow;
@@ -172,7 +169,7 @@ class DesktopViewTest {
             userSession.when(() -> UserSessionService.isLogIn(appProxy.getUserProxyService())).thenReturn(true);
             //when
             DesktopView view = new DesktopView(appProxy);
-            view.onAttachedEvent(new VariableManagerImpl(Set.of()));
+            view.onAttachedEvent();
             //then
             verify(UI.getCurrent().getPage()).addJavaScript("/js/system.js");
             verify(UI.getCurrent().getPage()).addJavaScript("/js/clock/clock.js");
@@ -192,7 +189,7 @@ class DesktopViewTest {
             applicationProperties.when(ApplicationProperties::get).thenReturn(properties);
 
             DesktopView view = new DesktopView(appProxy);
-            view.onAttachedEvent(new VariableManagerImpl(Set.of()));
+            view.onAttachedEvent();
 
             verify(page).addJavaScript("/js/analytics/ga4.js?measurementId=G-ABC%2F123");
         }
@@ -209,14 +206,14 @@ class DesktopViewTest {
             applicationProperties.when(ApplicationProperties::get).thenReturn(properties);
 
             DesktopView view = new DesktopView(appProxy);
-            view.onAttachedEvent(new VariableManagerImpl(Set.of()));
+            view.onAttachedEvent();
 
             verify(page, never()).addJavaScript(contains("/js/analytics/ga4.js"));
         }
     }
 
     @Test
-    void whenDesktopDetachedThenRestoreUiSystemAndRefreshShortcuts() {
+    void whenDesktopAttachesToNewUiThenRestoreUiSystemAndRefreshShortcuts() {
         DesktopView view = new DesktopView(appProxy);
         UserSession userSession = UserSession.getCurrent();
         UI detachedUI = mock(UI.class);
@@ -228,10 +225,8 @@ class DesktopViewTest {
         UI.setCurrent(detachedUI);
         userSession.setUiSystem(uiSystem);
         UI.setCurrent(attachedUI);
-        DetachEvent event = mock(DetachEvent.class);
-        when(event.getUI()).thenReturn(detachedUI);
 
-        view.onDetachEvent(event);
+        view.restoreUiSystem(userSession, uiSystem, attachedUI);
 
         assertSame(uiSystem, userSession.getUISystem(attachedUI));
         verify(shortcutManager).refreshShortcuts();

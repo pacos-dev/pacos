@@ -6,6 +6,7 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.dependency.CssImport;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Paragraph;
@@ -43,6 +44,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Scope("prototype")
+@CssImport("/css/element/onboarding.css")
 public class OnboardingWindow extends DesktopWindow {
 
     private final transient RegistryProxy registryProxy;

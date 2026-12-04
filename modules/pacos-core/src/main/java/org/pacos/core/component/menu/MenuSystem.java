@@ -1,10 +1,12 @@
 package org.pacos.core.component.menu;
 
+import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.ComponentUtil;
-import com.vaadin.flow.component.icon.SvgIcon;
+import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.icon.SvgIcon;
 import java.time.Instant;
 
 import org.pacos.base.event.ModuleEvent;
@@ -24,6 +26,8 @@ import org.pacos.theme.PacosSvgIcon;
 
 /** Builds the desktop toolbar with application, session, user and system actions. */
 public class MenuSystem extends Div {
+
+    private final VariablePlugin variablePlugin;
 
     public MenuSystem(AppProxy appProxy) {
         setWidth("100%");
@@ -69,10 +73,8 @@ public class MenuSystem extends Div {
                 .withThemes(PacosButtonVariant.MENU_BTN.getVariantName())
                 .withTooltip("User variables");
 
-        VariablePlugin variablePlugin = new VariablePlugin(appProxy.getUserVariableCollectionProxy(),
+        variablePlugin = new VariablePlugin(appProxy.getUserVariableCollectionProxy(),
                 appProxy.getUserVariableProxy(), appProxy.getUserProxyService());
-        ComponentUtil.setData(UI.getCurrent(), VariablePlugin.class, variablePlugin);
-
         buttonUtils.addClickListener(e -> OpenVariablePluginEvent.fireEvent(uiSystem, variablePlugin, appProxy.getRegistryProxy()));
 
         boolean updateAvailable = appProxy.getRegistryProxy().isSystemToUpdate();
@@ -91,4 +93,18 @@ public class MenuSystem extends Div {
         add(actions, userPanel, variablePlugin);
     }
 
+    @Override
+    protected void onAttach(AttachEvent event) {
+        super.onAttach(event);
+        ComponentUtil.setData(event.getUI(), VariablePlugin.class, variablePlugin);
+    }
+
+    @Override
+    protected void onDetach(DetachEvent event) {
+        UI ui = event.getUI();
+        if (ComponentUtil.getData(ui, VariablePlugin.class) == variablePlugin) {
+            ComponentUtil.setData(ui, VariablePlugin.class, null);
+        }
+        super.onDetach(event);
+    }
 }
