@@ -1,5 +1,6 @@
 package org.pacos.core.system.window;
 
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import org.config.ProxyMock;
 import org.config.VaadinMock;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,9 @@ import org.pacos.core.system.window.config.ReleaseNoteConfig;
 import org.pacos.core.system.window.config.SystemInfoConfig;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -22,6 +26,17 @@ class SystemInfoConfigPanelTest {
         VaadinMock.mockSystem();
         RegistryProxy registryProxy = ProxyMock.registryProxy();
         assertDoesNotThrow(() -> new SystemInfoConfigPanel(new SystemInfoConfig(), registryProxy));
+    }
+
+    @Test
+    void whenInitializeThenRenderCompactSystemInfoLayout() {
+        VaadinMock.mockSystem();
+        SystemInfoConfigPanel panel = new SystemInfoConfigPanel(new SystemInfoConfig(), ProxyMock.registryProxy());
+
+        VerticalLayout content = assertInstanceOf(VerticalLayout.class, panel.getContent().getComponentAt(0));
+        assertTrue(content.hasClassName("pacos-system-info"));
+        assertEquals(4, content.getComponentCount());
+        assertEquals("auto", panel.getHeight());
     }
 
     @Test

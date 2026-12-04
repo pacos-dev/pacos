@@ -1,0 +1,72 @@
+.pacos-system-info {
+    box-sizing: border-box;
+    padding: 16px;
+    gap: 12px;
+    color: var(--pacos-color-text);
+}
+
+.pacos-system-info .info-header,
+.pacos-system-info .info-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.pacos-system-info .pacos-brand-link {
+    margin: 0;
+}
+
+.pacos-system-info .info-version {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    margin-inline-start: auto;
+    gap: 2px;
+    text-align: right;
+}
+
+.pacos-system-info .info-version-value {
+    font-size: 18px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.pacos-system-info .info-section {
+    box-sizing: border-box;
+    width: 100%;
+    border-top: 1px solid var(--pacos-border-color);
+    padding-top: 10px;
+}
+
+.pacos-system-info .info-details {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 6px 12px;
+    align-items: baseline;
+}
+
+.pacos-system-info .info-label {
+    color: var(--pacos-color-secondary);
+}
+
+.pacos-system-info .info-value {
+    text-align: right;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+.pacos-system-info .update-current {
+    color: var(--pacos-color-success);
+}
+
+.pacos-system-info .update-available {
+    color: var(--pacos-color-warning);
+    font-weight: 600;
+}
+
+@media (max-width: 380px) {
+    .pacos-system-info .info-header {
+        flex-wrap: wrap;
+    }
+}
