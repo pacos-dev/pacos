@@ -2,12 +2,15 @@ package org.pacos.core.component.variable.view.user;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
 import java.util.Optional;
 
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.tabs.Tab;
 import org.pacos.base.component.NoContent;
+import org.pacos.theme.PacosSvgIcon;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.TabSheetUtils;
@@ -50,7 +53,14 @@ public class UserVariableTabSheet extends Div {
         system.subscribe(UserVariableEvent.CLOSE_ALL_TABS, o -> closeAll());
         system.subscribe(UserVariableEvent.CLOSE_TAB, o -> closeTab((UserVariableCollectionDTO) o));
         system.subscribe(UserVariableEvent.REFRESH_COLLECTION_NAME, o -> refreshTabName((UserVariableCollectionDTO) o));
-        noContent = new NoContent();
+        noContent = createEmptyState();
+        tabSheet.addSelectedChangeListener(e -> synchronizeCollectionSelection());
+        if (system.getCollectionGrid() != null) {
+            system.getCollectionGrid().addSelectionListener(e -> e.getFirstSelectedItem()
+                    .map(userVariableCollectionDTOTabMap::get)
+                    .filter(tab -> tab != tabSheet.getSelectedTab())
+                    .ifPresent(tabSheet::setSelectedTab));
+        }
         refreshContent();
 
         add(noContent);
@@ -63,6 +73,28 @@ public class UserVariableTabSheet extends Div {
         system.subscribe(UserVariableEvent.COPY_SHORTCUT_EVENT, e -> onCopyVariablesEvent());
         system.subscribe(UserVariableEvent.DELETE_SHORTCUT_EVENT, e -> onElementDeletedEvent());
         system.subscribe(UserVariableEvent.PASTE_SHORTCUT_EVENT, e -> onPasteVariablesEvent());
+    }
+
+    private NoContent createEmptyState() {
+        Image illustration = PacosSvgIcon.VARIABLE_EMPTY_STATE.createImage("");
+        illustration.setWidth("120px");
+        illustration.setHeight("120px");
+
+        return new NoContent(illustration, "No collection selected",
+                "Select a collection from the list to open its variables, or create a new collection.");
+    }
+
+    private void synchronizeCollectionSelection() {
+        UserVariableCollectionGrid grid = system.getCollectionGrid();
+        if (grid == null) {
+            return;
+        }
+        Tab selected = tabSheet.getSelectedTab();
+        userVariableCollectionDTOTabMap.entrySet().stream()
+                .filter(entry -> entry.getValue() == selected)
+                .map(Map.Entry::getKey)
+                .findFirst()
+                .ifPresentOrElse(grid::select, grid::deselectAll);
     }
 
     private void refreshVariables(UserVariableDTO e) {
@@ -124,6 +156,7 @@ public class UserVariableTabSheet extends Div {
             tabSheet.add(tab, content);
         }
         tabSheet.setSelectedTab(userVariableCollectionDTOTabMap.get(e));
+        synchronizeCollectionSelection();
         refreshContent();
     }
 
@@ -135,16 +168,19 @@ public class UserVariableTabSheet extends Div {
         if (userVariableCollectionDTOTabMap.containsKey(dto)) {
             Tab tab = userVariableCollectionDTOTabMap.get(dto);
             contentMap.remove(tab);
-            tabSheet.remove(tab);
             userVariableCollectionDTOTabMap.remove(dto);
+            tabSheet.remove(tab);
 
         }
         refreshContent();
     }
 
     public void closeAll() {
-        userVariableCollectionDTOTabMap.values().forEach(tabSheet::remove);
+        var tabs = List.copyOf(userVariableCollectionDTOTabMap.values());
         userVariableCollectionDTOTabMap.clear();
+        contentMap.clear();
+        tabs.forEach(tabSheet::remove);
+        synchronizeCollectionSelection();
         refreshContent();
     }
 
@@ -156,7 +192,7 @@ public class UserVariableTabSheet extends Div {
 
     Optional<UserVariableForm> getSelectedTab() {
         if (tabSheet.getSelectedTab() != null) {
-            return Optional.of(contentMap.get(tabSheet.getSelectedTab()));
+            return Optional.ofNullable(contentMap.get(tabSheet.getSelectedTab()));
         }
         return Optional.empty();
     }
