@@ -62,7 +62,7 @@
 }
 
 .app-center .m-info.selected {
-    background: color-mix(in srgb, var(--aura-accent-color) 12%, var(--pacos-background));
+    background: color-mix(in srgb, var(--vaadin-focus-ring-color, #3574f0) 12%, var(--pacos-background));
     border-color: var(--pacos-border-color);
 }
 
@@ -164,4 +164,23 @@
 .app-center .m-over .m-point {
     display: list-item;
     list-style-position: inside;
+}
+
+.app-center .app-center-row-status {
+    flex: none;
+    margin-inline-start: auto;
+    font-size: 10px;
+    color: var(--pacos-color-secondary);
+}
+
+.app-center .app-center-row-status.installed {
+    color: var(--pacos-color-success);
+}
+
+.app-center .app-center-row-status.update {
+    color: var(--pacos-color-warning);
+}
+
+.app-center .app-center-row-status:empty {
+    display: none;
 }

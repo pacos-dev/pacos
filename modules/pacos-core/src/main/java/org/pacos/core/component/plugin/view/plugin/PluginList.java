@@ -3,6 +3,7 @@ package org.pacos.core.component.plugin.view.plugin;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.server.VaadinSession;
 import java.util.HashMap;
 import java.util.Map;
@@ -26,6 +27,7 @@ public class PluginList extends Div {
     private final PluginDetails details;
     private final Map<PluginDTO, PluginRowLine> rows = new LinkedHashMap<>();
     private PluginRowLine selectedRow;
+    private final Map<Button, Span> rowStatuses = new HashMap<>();
     private final boolean installerContext;
 
     PluginList(PluginProxy pluginProxy, PluginHandler pluginHandler, PluginDetails details) {
@@ -60,6 +62,7 @@ public class PluginList extends Div {
         Button btn = btnMap.get(status.pluginDTO());
         if (btn != null) {
             setBtnStatus(status.pluginDTO(), btn, details, status.status(), installerContext);
+            refreshRowStatus(btn);
         }
     }
 
@@ -70,6 +73,7 @@ public class PluginList extends Div {
             return;
         }
         setBtnStatus(pluginDTO, btn, details, DownloadPluginStatus.FINISHED, installerContext);
+        refreshRowStatus(btn);
     }
 
     private Button configureForMarketPlace(PluginDTO pluginInMarket, PluginRowLine row) {
@@ -93,8 +97,27 @@ public class PluginList extends Div {
         row.add(button);
         if (!installerContext) {
             button.addClassName("app-center-row-action");
+            Span status = new Span();
+            status.addClassName("app-center-row-status");
+            rowStatuses.put(button, status);
+            row.add(status);
+            refreshRowStatus(button);
         }
         return button;
+    }
+
+    private void refreshRowStatus(Button button) {
+        Span status = rowStatuses.get(button);
+        if (status != null) {
+            String text = button.getText();
+            status.setText("Install".equals(text) ? "" : text);
+            status.setClassName("app-center-row-status");
+            if ("Installed".equals(text)) {
+                status.addClassName("installed");
+            } else if ("Update".equals(text)) {
+                status.addClassName("update");
+            }
+        }
     }
 
     static void onPluginRowClickEvent(PluginDetails details, PluginDTO pluginDTO, Button button) {

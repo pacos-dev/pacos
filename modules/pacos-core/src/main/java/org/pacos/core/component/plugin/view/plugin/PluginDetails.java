@@ -80,6 +80,7 @@ public class PluginDetails extends Div {
         if(this.btn!=null && passedBtn!=null) {
             this.btn.setText(passedBtn.getText());
             this.btn.setEnabled(passedBtn.isEnabled());
+            // Preserve the action state independently of the selected list row.
             this.btn.removeThemeNames(btn.getThemeNames().toArray(new String[0]));
             this.btn.addThemeNames(passedBtn.getThemeNames().toArray(new String[0]));
         }
