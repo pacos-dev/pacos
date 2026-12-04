@@ -22,7 +22,7 @@ public class SystemVariableGrid extends Grid<SystemVariableDTO> {
     public SystemVariableGrid(GlobalVariableSystem system) {
         super(SystemVariableDTO.class, false);
         system.setVariableGrid(this);
-        addColumn(SystemVariableDTO::getName);
+        addColumn(SystemVariableDTO::getName).setHeader(new VariableMenuBar(system));
         this.items = system.getSystemVariableProxy().loadVariables();
         setHeightFull();
         setItems(items);
