@@ -1,8 +1,14 @@
 package org.pacos.core.component.settings.view.config.access;
 
-import org.pacos.theme.PacosButtonVariant;
+import com.vaadin.flow.component.Unit;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.dialog.Dialog;
+import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.data.binder.ValidationException;
 import java.util.List;
-import org.pacos.theme.PacosSvgIcon;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -21,19 +27,12 @@ import org.pacos.core.component.security.domain.Role;
 import org.pacos.core.component.security.dto.RoleDTO;
 import org.pacos.core.component.security.service.PermissionService;
 import org.pacos.core.component.security.service.RoleService;
+import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosSvgIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
-
-import com.vaadin.flow.component.Unit;
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.dialog.Dialog;
-import com.vaadin.flow.component.grid.Grid;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Paragraph;
-import com.vaadin.flow.data.binder.ValidationException;
 
 @Component
 @Scope("prototype")
@@ -141,11 +140,13 @@ public class RolesManagementTabView extends SettingPageLayout {
         config.getWindowState().modal();
         config.setTitle("Remove role " + roleDTO.getLabel());
         config.getWindowState().withClosable(false);
+        config.getWindowState().withHeight(200);
         config.getWindowState().withConfirmationBtnLabel("Yes, remove");
         config.getWindowState().withWarningMode(true);
         config.setContent(VerticalLayoutUtils.defaults(
-                new Paragraph("This role is assignment to '" + count + "' users."),
-                new Paragraph("This operation can't be undone.")
+                new Div("This role is assignment to '" + count + "' users."),
+                new Paragraph(),
+                new Div("This operation can't be undone.")
         ));
         UISystem.getCurrent().getWindowManager().showModalWindow(config);
     }
