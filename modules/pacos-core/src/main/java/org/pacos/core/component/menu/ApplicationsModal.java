@@ -39,6 +39,7 @@ public class ApplicationsModal extends Dialog {
     public ApplicationsModal(PluginState pluginState) {
         this.pluginState = pluginState;
         this.userSession = UserSession.getCurrent();
+        addClassName("applications-modal");
         setCloseOnEsc(true);
         setCloseOnOutsideClick(true);
         getFooter().removeAll();

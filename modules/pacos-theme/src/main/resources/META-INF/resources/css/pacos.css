@@ -9,6 +9,7 @@
 @import url('element/no-content.css');
 @import url('element/codemirror.css');
 @import url('element/variable-f.css');
+@import url('element/application-modal.css');
 
 @import url('components/vaadin-icon.css');
 @import url('components/vaadin-popover.css');
@@ -72,6 +73,26 @@ html{
 
     --pacos-input-height: 28px;
     --pacos-input-height-small: 24px;
+
+    --pacos-launcher-background: light-dark(
+        rgb(245 246 249 / 88%),
+        rgb(43 45 48 / 90%)
+    );
+
+    --pacos-launcher-border: light-dark(
+        rgb(255 255 255 / 70%),
+        rgb(255 255 255 / 12%)
+    );
+
+    --pacos-launcher-hover: light-dark(
+        rgb(0 0 0 / 6%),
+        rgb(255 255 255 / 9%)
+    );
+
+    --pacos-launcher-search-background: light-dark(
+        rgb(0 0 0 / 4%),
+        rgb(255 255 255 / 5%)
+    );
 
 }
 ::part(input-field) {
