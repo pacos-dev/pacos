@@ -3,7 +3,7 @@ package org.pacos.base.event;
 import java.io.Serializable;
 import org.pacos.base.window.DesktopWindow;
 
-/** Requests navigation to a settings page and optionally closes the originating window on success. */
+/** Requests navigation to a settings page and optionally closes the originating window before opening Settings after validation. */
 public record OpenSettingsRequest(String tabId, DesktopWindow source) implements Serializable {
 
     public OpenSettingsRequest(String tabId) {

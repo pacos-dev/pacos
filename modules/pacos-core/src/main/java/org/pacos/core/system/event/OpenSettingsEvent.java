@@ -26,15 +26,16 @@ public final class OpenSettingsEvent {
         }
 
         List<DesktopWindow> windows = manager.getInitializedWindowsOfClass(PanelSettings.class);
-        DesktopWindow window = windows == null || windows.isEmpty()
-                ? manager.showWindow(SettingsConfig.class) : windows.getFirst();
+        DesktopWindow existing = windows == null || windows.isEmpty() ? null : windows.getFirst();
+        if (request.source() != null && request.source() != existing
+                && manager.getAllInitializedWindows().contains(request.source())) {
+            manager.close(request.source());
+        }
+
+        DesktopWindow window = existing == null ? manager.showWindow(SettingsConfig.class) : existing;
         if (!(window instanceof PanelSettings settings) || !settings.selectTab(request.tabId())) {
             NotificationUtils.info("Settings page is unavailable");
             return;
-        }
-        if (request.source() != null && request.source() != settings
-                && manager.getAllInitializedWindows().contains(request.source())) {
-            manager.close(request.source());
         }
         manager.showAndMoveToFront(settings);
     }

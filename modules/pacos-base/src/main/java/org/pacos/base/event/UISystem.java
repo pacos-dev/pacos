@@ -42,7 +42,7 @@ public class UISystem extends SystemEvent<EventType> implements Serializable {
         notify(ModuleEvent.OPEN_SETTINGS, new OpenSettingsRequest(tabId));
     }
 
-    /** Requests navigation and closes the originating window only after successful selection. */
+    /** Requests navigation and closes the originating window after target validation and before opening Settings. */
     public void openSettings(String tabId, DesktopWindow source) {
         notify(ModuleEvent.OPEN_SETTINGS, new OpenSettingsRequest(tabId, source));
     }
