@@ -1,0 +1,80 @@
+# Issue 114 — comparative audit and implementation plan
+
+Date: 2026-12-04. Static source audit; no runtime/build verification.
+
+## Baselines
+- PacOS: e6a1291df024a075c810f608505a78a3123ac0d7 (Aura-derived feature/unified_editor_workbench).
+- ApiNity: 64975fb3980daec367ef2f32a3d3ec373d989b83.
+- Database: b8ad86e91ced6a350d46d89467c82fedb1e5b8af.
+
+## Approved boundaries
+All component-specific contracts, events, configuration and implementations live in pacos-common, under org.pacos.common.view.tab, .grid and .action (exact internal names remain implementation details). Existing platform SPI belongs in base; CSS in theme; Variables integration in core. No new module or Spring singleton. Prefer composition around Vaadin TabSheet so inherited mutation methods cannot bypass registry/lifecycle invariants. Preserve TabSheetUtils, TabMonitoring and GridParam APIs. No domain DTOs, JDBC or persistence in common.
+
+Plugin parent provides common/base/theme/core with provided scope; BOM already includes common. PluginJar creates parent-first URLClassLoader with host classloader; PluginRuntimeFactory creates child Spring context. Thus no new classloader mechanism is needed. Both plugin POMs currently use parent 3.6.0; Aura parent is 3.7.0-SNAPSHOT but its pacos.version still resolves 3.6.0. Align consumer build BOM deliberately when new common API is available; verify effective POM and shaded JAR do not bundle host types. Verify minimum host version mechanism before publishing migrated plugins; old binaries must still load. Do not retain plugin adapter references in host singletons; release on final window disposal/uninstall.
+
+## Findings and migration matrix
+
+| Source | Extract/reuse | Retain in owner |
+|---|---|---|
+| ApiNity ReqTabSheet, ReqElementTab | registry, header, open/select, order, empty state | factory, HTTP badge, tree/response links |
+| EditorTabLifecycle, EditorTabMenu, EditorTabReordering | command orchestration, menu and reorder | deleted-request recovery and domain operations |
+| ElementEditor, SaveChangesEvent, SaveAsNewRequestEvent | state/result adapter pattern | Binder, permissions, optimistic locking, destination dialog |
+| EditorWorkspaceUpdates | component-scoped notification hooks | hidden-workspace subscriptions, archive navigation |
+| RequestParamGrid | footer, stable row identity, change events, column controls | request-specific renderers, preference policy, OpenAPI fields |
+| Variables UserVariableTabSheet, SystemVariableTabSheet | tab management and generic actions | variable selection and domain permission checks |
+| UserVariableForm, VariableForm, SaveUserVariableEvent, SaveGlobalVariableEvent | adapter to observable state and persistence outcome | variable validation, scope refresh and persistence |
+| VariableGrid, VariableGridEditor, GridParam | buffered row editing and clipboard patterns | variable-specific columns, legacy compatibility |
+| Database SqlEditorTabs, SqlDocumentEditorPanel | common headers, actions, selection/order and confirmation | shared editor buffer, async capture and domain workspace |
+| SqlDocumentWorkspace, SqlDocumentFileStore, SqlWorkbenchEditorView, SqlEditorWindowController | adapter to batch close/selection hooks | durable drafts, file versions, JDBC sessions, previews and cleanup |
+
+### Risks
+- P1: Variables close paths remove dirty tabs without local confirmation; external deletion must be distinguished from explicit discard. User save catches exceptions and returns void; global form mutates original DTO before persistence. UserVariableForm compares summed row hashes and marks changes before external update. Use baseline snapshots/equality, explicit committed outcome and independent dirty state. New global collection can receive ID during save; preserve tab identity.
+- P1: ApiNity reads warning theme for dirty state; binder change notification can miss revert; save failure and deleted recovery are separate concerns. SaveAsNewRequestEvent delivers success asynchronously via UI.access; cancellation/failure must also complete adapter result. No indefinite pending future. SaveChangesEvent can invoke recovery on missing request; avoid duplicate recovery paths.
+- P1: Database shares a browser editor and captures buffer asynchronously before selecting/saving/closing; a post-selection listener alone cannot preserve data. Use pre-operation preparation and transition revision, no blocking session thread. SqlDocumentWorkspace persists order, close and selection atomically with rollback on checkpoint failure; do not remove generic headers before domain close succeeds. DocumentCommittedException means file persisted but session checkpoint failed: report committed-with-warning, reconcile state and keep tabs open for failed batch. Previews lack save capability and retain execution cleanup. Preserve document-only persisted order and selected preview.
+- P1: WindowManagerImpl.close calls DesktopWindow.close then removes registry entries; detachAll and closeAllInstances also use close. Do not implement asynchronous veto by returning early from close() and assuming manager honors it. Use explicit request-close flow before shutdown, preserve force teardown path for logout/uninstall/session invalidation. Minimize can remove element from tree; detach is not final disposal. Use managed child confirmations, cancel on Escape, and ensure close completion is exactly once.
+- P1: ShortcutManagerImpl stores listeners in HashSet, invokes first match for active window; duplicate same-window registrations are nondeterministic. Legacy registerShortcutSequences returns shared physical registration; removing it can disable other windows. Use registerShortcutSequence returning logical Registration, one dispatcher per owner/action or explicit focused target arbitration. Do not unregisterAll(window) at component detach. Database currently registers Ctrl/Meta directly on Save button; migrate without duplicate handling.
+- P2: ApiNity reorder moves DOM header directly, updates map, reselects tab; isolate Vaadin-specific manipulation and prove order/index/content identity in browser. Database persists order and can reject checkpoint; rollback visible order on failure.
+- P2: Variables DTO keys and ApiNity DTO keys must be replaced with immutable stable IDs; include type namespace and transient IDs. Avoid using title or mutable equality. Read-only tabs must remain closable without edit permission.
+- P2: GridParam/VariableGrid use sentinel rows and buffered Binder; ApiNity uses footer and live component renderers. Support both editing models; do not return placeholder in domain rows. Row identity must distinguish equal blank DTOs; preference changes are not data changes. Use explicit commit/cancel/validation lifecycle and reversible state; clipboard focus guards preserve text selection.
+
+## Proposed API semantics (signatures illustrative)
+PacosEditorTabSheet<K> with immutable key registry, openOrSelect, find, select, updateMetadata/state, replaceKey, reorder, snapshot/restore, save, saveAll, close, closeOthers, closeLeft, closeRight, closeUnmodified, closeAll, requestWorkspaceClose. No-op/missing keys return explicit outcomes, no false events. Registry immutable snapshots; visible ordering is authoritative; selection fallback nearest right then left; empty selection supported. Context menu targets clicked tab without selecting it. Optional capabilities: save/rename/saveAs/close, custom actions and header decorations. Default actions directly invoke component commands, not plugin event bus. Per-tab content and externally hosted shared editor modes.
+
+Document adapter exposes stable key, title, observable state, capabilities, content or selection host, asynchronous prepare and save, and optional batch-close/reorder/selection commit hooks. Use CompletionStage for UI-mediated flows, no join/get under UI lock. Save result distinguishes success, canceled, validation/permission/conflict/persistence failure and committed-with-warning. In-flight operation separately tracked. Dirty, read-only, conflict, deleted/recoverable and busy independent; CSS reflects state only. Revision/identity guards ensure edits during pending operations remain dirty, and stale completion after disposal cannot mutate UI. All UI continuations on owning UI/session lock; explicit cancellation path for modal and teardown.
+
+Close algorithm: capture ordered target IDs and revisions; prepare browser buffer; compute protected targets; prompt once (Save and close / Discard / Cancel). Save sequentially and stop on first failure/cancel; report earlier committed results, close none of requested batch. Before final close revalidate target identity/revision and permissions; domain atomic close/checkpoint hook must succeed before removing headers. External preview/session cleanup remains domain-owned. Close unmodified excludes recoverable drafts. New tabs never join an already-confirmed batch. Distinguish request close from force disposal. Save all skips clean/non-saveable documents and reports outcomes in visible order. For shared editor transitions commit old buffer before final selection and suppress stale callbacks. Emit typed component-local events only after consistent state; include old/new selection/order, origin, outcome, batch completion. Registration removable; separate cancellable preparation from observation.
+
+EditableGrid<T>: explicit row factory, stable row key provider, optional buffered Binder or cell renderer editing, footer Add row action (keyboard and double-click optional), row add/remove/edit events, validation, selection and clipboard policy, configurable columns and optional preference adapter. Keep domain serialization and rules outside common. Distinguish programmatic load from user mutations; handle equal blank rows, cancel, invalid editor, focus and listener disposal. No forced migration of legacy GridParam.
+
+## Delivery sequence
+1. PR01: this audit and migration plan; review architecture, no production changes.
+2. PR02: ActionRegistry/ActionBar, neutral prefix/suffix, visibility/enabled state, keyboard/accessibility, local events; unit tests.
+3. PR03: document state/results, operation coordinator, revisions, batch policies and asynchronous adapter tests (no Vaadin required where possible).
+4. PR04: concrete TabSheet, header registry, menus, DnD, selection/preparation, snapshots, empty state; Vaadin tests and browser reorder proof.
+5. PR05: managed confirmations, owner window close integration, shortcut ownership/arbitration and disposal; test minimize/reattach/logout and multiple sheets.
+6. PR06: EditableGrid and footer, both editing models, clipboard and row identity; focused tests.
+7. PR07: Aura theme, docs/example minimal consumer, API Javadocs and light/dark browser review.
+8. PR08: ApiNity reference migration, preserve recovery/response/archive behavior and update functionality catalog.
+9. PR09: Variables migration, save result and stable keys, permissions/dirty protection; do not broaden to unrelated settings until audited.
+10. PR10: Database migration, shared-buffer preparation and domain batch commit adapters; preserve draft/checkpoint/JDBC behavior.
+11. PR11: old plugin binary/runtime test, shaded artifact check, plugin install/uninstall/reload, cross-plugin regressions and Sonar. Remove only replaced private duplication.
+
+Feature branch stays separate from Aura. Review audit against Aura-derived branch; never merge workbench into Aura. Aura merges to dev first; rebase/synchronize workbench onto resulting dev, resolve CSS changes and rerun checks. Subsequent implementation PRs should target workbench integration branch until ready for dev.
+
+## Existing regression inventory (method declarations inspected, not execution)
+PacOS: ShortcutManagerImplTest 23 (platform alternatives, sequence cleanup/shared keys, legacy first registration); DesktopWindowTest 33 (child ownership, cleanup/minimize); UserVariableTabSheetTest 12; SystemVariableTabSheetTest 7; GridParamTest 17; PluginRuntimeFactoryTest 2. Existing tests assert legacy behavior, retain and add independent new contract tests.
+ApiNity: ReqTabSheetTest 28 (revert, save failure, partial batch, recovery, reorder, snapshot, selection); SaveChangesEventTest 11; EditorTabMenuTest 4; RequestParamGridRowsTest 9 (equal blank rows/identity).
+Database: SqlDocumentWorkspaceTest 40 (draft restoration, stale revisions, permissions, reorder and discard); SqlDocumentEditorPanelTest 16 (background actions, buffer, confirmation, shortcut); SqlEditorTabsTest 3; SqlWorkbenchEditorViewTest 10 (JDBC lifecycle, detached window close).
+Total 215 detected test methods in 14 selected classes; names inventoried, not full assertion-level review or runtime coverage. Other related tests exist (forms, save-as, column preferences, file store, execution controller, plugin lifecycle) and should be run during their migration PR.
+
+## New regression gates
+- State: revert to baseline, failed persistence, committed-with-warning, deleted/recoverable, identity collision, async cancellation, dirty during save.
+- Batch: left/right/others with inactive anchor, empty scope, partial saves, stale dialog, failed prepare/checkpoint, read-only, no unintended closure.
+- Selection: same ID no-op, active/last tab close, background close, shared buffer capture, stale callbacks, no tree feedback loop.
+- Reorder: both directions, foreign drop, no-op, browser index/server registry, live component identity, failed persistence rollback.
+- Lifecycle: hidden pane still receives workspace updates, reattach no duplicate callbacks, force disposal releases registrations and plugin references, multiple sheets/windows with same shortcuts, CodeMirror/browser conflicts.
+- Grid: stable equal rows, footer accessibility, add/remove/edit once, invalid/cancel, clipboard focus, column preference not dirty.
+- Integration: actual Vaadin 25 browser behavior, light/dark theme, old plugin binaries, minimum version gating, plugin unload/reload and Maven effective POM.
+
+## Limitations
+Static comparative audit of targeted source and test declarations. No Maven build, browser test, live plugin installation or binary compatibility verification performed. Exact Java signatures and implementation details remain proposals; test execution and deeper assertion review are implementation gates, not claimed complete. Project architecture, lifecycle-and-ui, engineering-rules, plugin-runtime and testing skills plus both plugin AGENTS.md reviewed; read remaining task-specific skills before implementation. Use whenCallMethodThenExpectedResult test names without comments, explicit imports, English commits and PR review.
