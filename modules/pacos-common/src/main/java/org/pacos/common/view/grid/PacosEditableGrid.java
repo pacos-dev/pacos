@@ -17,6 +17,7 @@ import java.util.function.Supplier;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Focusable;
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.page.PendingJavaScriptResult;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.editor.Editor;
@@ -24,7 +25,6 @@ import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.data.provider.ListDataProvider;
 import com.vaadin.flow.shared.Registration;
 import org.pacos.base.utils.component.ButtonUtils;
-import org.pacos.base.event.UISystem;
 import org.pacos.common.view.grid.decorator.BlurAndFocusDecorator;
 
 /**
@@ -46,6 +46,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
     private long revision;
     private long pasteGeneration;
     private GridClipboardCodec<T> clipboardCodec;
+    private static final int MAX_CLIPBOARD_LENGTH = 2000;
 
     public PacosEditableGrid(Function<T, K> identity, Supplier<T> factory) {
         this.rows = new EditableGridRows<>(identity);
@@ -105,7 +106,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
 
     /** Adds a real domain row, never a placeholder. */
     public boolean addRow() {
-        if (!canAdd.getAsBoolean() || !commitPendingEdit()) {
+        if (!canAdd.getAsBoolean() || !commitPendingEdit() || !canAdd.getAsBoolean()) {
             return false;
         }
         T row = Objects.requireNonNull(factory.get(), "new row");
@@ -117,7 +118,8 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
 
     public boolean removeRow(K key) {
         T row = rows.find(key);
-        if (row == null || !canRemove.test(row) || !commitPendingEdit()) {
+        if (row == null || !canRemove.test(row) || !commitPendingEdit()
+                || rows.find(key) != row || !canRemove.test(row)) {
             return false;
         }
         rows.remove(key);
@@ -155,7 +157,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
             T item = event.getItem();
             if (isRowEditable(item) && commitPendingEdit()) {
                 editor.editItem(item);
-                Component component = event.getColumn().getEditorComponent();
+                Component component = event.getColumn() == null ? null : event.getColumn().getEditorComponent();
                 if (component instanceof Focusable<?> focusable) {
                     focusable.focus();
                 }
@@ -205,7 +207,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         CompletableFuture<Boolean> outcome = new CompletableFuture<>();
         CompletableFuture<String> read;
         try {
-            read = UISystem.getCurrent().getClipboardManager().readClipboard();
+            read = readClipboard();
         } catch (RuntimeException exception) {
             pastePending = false;
             return CompletableFuture.failedFuture(exception);
@@ -240,10 +242,20 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         return outcome;
     }
 
+    private CompletableFuture<String> readClipboard() {
+        CompletableFuture<String> result = new CompletableFuture<>();
+        PendingJavaScriptResult pending = getElement().executeJs(
+                "return navigator.clipboard.readText().then(value => {"
+                        + "if (value.length > $0) throw new Error('Clipboard content exceeds limit');"
+                        + "return value; });", MAX_CLIPBOARD_LENGTH);
+        pending.then(String.class, result::complete);
+        return result;
+    }
+
     /** Adds parsed rows as one validated identity batch and emits each successful addition. */
     public boolean appendRows(List<T> values) {
         List<T> incoming = List.copyOf(values);
-        if (incoming.isEmpty() || !canAdd.getAsBoolean() || !commitPendingEdit()) {
+        if (incoming.isEmpty() || !canAdd.getAsBoolean() || !commitPendingEdit() || !canAdd.getAsBoolean()) {
             return false;
         }
         rows.append(incoming);
