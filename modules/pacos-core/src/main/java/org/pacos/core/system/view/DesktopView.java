@@ -31,6 +31,7 @@ import java.nio.charset.StandardCharsets;
 
 import org.pacos.base.component.editor.NativeCodeMirror;
 import org.pacos.base.event.ModuleEvent;
+import org.pacos.base.event.OpenSettingsRequest;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.notification.NotificationUtils;
@@ -51,6 +52,7 @@ import org.pacos.core.component.settings.view.background.PredefinedBackground;
 import org.pacos.core.component.user.proxy.UserProxyService;
 import org.pacos.core.component.variable.view.config.VariableManagerImpl;
 import org.pacos.core.config.session.UserSessionService;
+import org.pacos.core.system.event.OpenSettingsEvent;
 import org.pacos.core.system.manager.ApplicationManagerImpl;
 import org.pacos.core.system.manager.ClipboardManagerImpl;
 import org.pacos.core.system.manager.DownloadManagerImpl;
@@ -143,6 +145,18 @@ public class DesktopView extends Div implements BeforeEnterObserver {
         uiSystem.subscribe(ModuleEvent.MODULE_REMOVED,
                 e -> windowManager.closeAllInstances((WindowConfig) e));
         uiSystem.subscribe(ModuleEvent.BACKGROUND_CHANGED, e -> setBackground((String) e));
+
+        uiSystem.subscribeOnAttached(this, ModuleEvent.OPEN_SETTINGS, payload -> {
+            if (payload instanceof OpenSettingsRequest request) {
+                getUI().ifPresent(ui -> {
+                    if (UI.getCurrent() == ui && ui.getSession().hasLock()) {
+                        OpenSettingsEvent.fireEvent(windowManager, userSession, request);
+                    } else {
+                        ui.access(() -> OpenSettingsEvent.fireEvent(windowManager, userSession, request));
+                    }
+                });
+            }
+        });
 
         OnboardingWindow.openForEligibleUser(proxyService);
     }

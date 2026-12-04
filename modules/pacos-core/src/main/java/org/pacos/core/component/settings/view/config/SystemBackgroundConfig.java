@@ -2,6 +2,7 @@ package org.pacos.core.component.settings.view.config;
 
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.component.setting.SettingTab;
+import org.pacos.base.component.setting.SettingTabId;
 import org.pacos.base.component.setting.SettingTabName;
 import org.pacos.base.session.UserSession;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
@@ -16,6 +17,11 @@ public class SystemBackgroundConfig implements SettingTab {
 
     public SystemBackgroundConfig(RegistryProxy registryProxy) {
         this.registryProxy = registryProxy;
+    }
+
+    @Override
+    public String getId() {
+        return SettingTabId.SYSTEM_BACKGROUND.getId();
     }
 
     @Override

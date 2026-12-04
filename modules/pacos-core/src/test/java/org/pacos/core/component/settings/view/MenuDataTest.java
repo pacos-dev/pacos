@@ -152,6 +152,28 @@ class MenuDataTest {
         assertEquals(1, matchingTabs);
     }
 
+    @Test
+    void whenTabHasStableIdThenFindOnlyMatchingTab() {
+        SettingTab tab = settingTab("Renamed", "System");
+        when(tab.getId()).thenReturn("plugin.settings");
+        MenuData data = new MenuData(List.of(tab));
+
+        assertEquals(tab, data.findTabById("plugin.settings").orElseThrow().entity());
+        assertTrue(data.findTabById("Renamed").isEmpty());
+        data.reload(List.of());
+        assertTrue(data.findTabById("plugin.settings").isEmpty());
+    }
+
+    @Test
+    void whenTabIdsAreAmbiguousThenRejectNavigation() {
+        SettingTab first = settingTab("First");
+        SettingTab second = settingTab("Second");
+        when(first.getId()).thenReturn("duplicate");
+        when(second.getId()).thenReturn("duplicate");
+
+        assertTrue(new MenuData(List.of(first, second)).findTabById("duplicate").isEmpty());
+    }
+
     private SettingTab settingTab(String title, String... group) {
         SettingTab settingTab = mock(SettingTab.class);
         when(settingTab.getTitle()).thenReturn(title);

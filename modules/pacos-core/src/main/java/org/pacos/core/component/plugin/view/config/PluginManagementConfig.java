@@ -2,6 +2,7 @@ package org.pacos.core.component.plugin.view.config;
 
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.component.setting.SettingTab;
+import org.pacos.base.component.setting.SettingTabId;
 import org.pacos.base.session.UserSession;
 import org.pacos.core.component.plugin.manager.PluginManager;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
@@ -18,6 +19,11 @@ public class PluginManagementConfig implements SettingTab {
     public PluginManagementConfig(PluginManager pluginManager, PluginProxy pluginProxy) {
         this.pluginManager = pluginManager;
         this.pluginProxy = pluginProxy;
+    }
+
+    @Override
+    public String getId() {
+        return SettingTabId.PLUGIN_MANAGEMENT.getId();
     }
 
     @Override

@@ -122,6 +122,13 @@ public class MenuData extends TreeData<MenuNode> {
                 .orElse(null);
     }
 
+    Optional<MenuNode> findTabById(String tabId) {
+        List<MenuNode> matches = tabNodes.values().stream()
+                .filter(node -> Objects.equals(tabId, node.entity().getId()))
+                .toList();
+        return matches.size() == 1 ? Optional.of(matches.getFirst()) : Optional.empty();
+    }
+
     boolean isVisible(MenuNode node, String query) {
         if (isVisibleNode(node, query)) {
             return true;

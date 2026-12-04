@@ -137,6 +137,15 @@ public class PanelSettings extends DesktopWindow {
         }
     }
 
+    /** Selects a currently allowed settings page without recreating cached content. */
+    public boolean selectTab(String tabId) {
+        List<SettingTab> allowed = loadAllowedSettingTabs();
+        if (allowed.stream().filter(tab -> tabId.equals(tab.getId())).count() != 1) {
+            return false;
+        }
+        return menuGrid.selectTab(tabId);
+    }
+
     TreeGrid<MenuNode> getMenuGrid() {
         return menuGrid;
     }

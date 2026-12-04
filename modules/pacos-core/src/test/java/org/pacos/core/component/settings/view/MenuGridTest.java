@@ -127,6 +127,22 @@ class MenuGridTest {
     }
 
     @Test
+    void whenSelectNestedTabThenExpandParentsAndSelectTarget() {
+        SettingTab tab = mock(SettingTab.class);
+        when(tab.getTitle()).thenReturn("Target");
+        when(tab.getId()).thenReturn("plugin.target");
+        when(tab.getGroup()).thenReturn(new String[]{"Parent", "Child"});
+        MenuGrid grid = new MenuGrid(List.of(tab));
+
+        assertTrue(grid.selectTab("plugin.target"));
+        assertEquals(tab, grid.asSingleSelect().getValue().entity());
+        assertTrue(grid.isExpanded(grid.getNodeByName("Parent")));
+        assertTrue(grid.isExpanded(grid.getNodeByName("Child")));
+        assertFalse(grid.selectTab("unknown"));
+        assertEquals(tab, grid.asSingleSelect().getValue().entity());
+    }
+
+    @Test
     void whenGenerateLabelThenSetNodeNameAsText(){
         MenuNode node = new MenuNode("test",null);
         //when
