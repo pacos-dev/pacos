@@ -1,13 +1,11 @@
 package org.pacos.core.component.plugin.view.tab;
 
-import com.vaadin.flow.component.Text;
-import com.vaadin.flow.component.details.Details;
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
-import org.pacos.base.utils.component.DivUtils;
 import org.pacos.base.utils.component.InfoBox;
+import org.pacos.base.utils.component.TabSheetUtils;
 import org.pacos.base.utils.component.VerticalLayoutUtils;
 import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.core.component.plugin.dto.PluginDTO;
@@ -32,9 +30,6 @@ public class PluginManagementTabLayout extends SettingPageLayout {
 
     public PluginManagementTabLayout(PluginManager pluginManager, PluginProxy pluginProxy) {
         VerticalLayoutUtils.configure(this);
-        Details details = new Details(new Text(UPLOAD), new InstallPluginContentLayout(pluginManager, pluginProxy));
-        details.setOpened(false);
-        add(details);
 
         this.userSession = UserSession.getCurrent();
         this.pluginsGrid = new PluginManagementGrid(pluginProxy, pluginManager);
@@ -45,10 +40,18 @@ public class PluginManagementTabLayout extends SettingPageLayout {
         InfoBox box = new InfoBox(INFO);
         box.getStyle().set("margin-bottom", "10px");
 
-        Details details2 = new Details(new Text(PLUGIN_MANAGEMENT), new DivUtils().withComponents(box, pluginsGrid));
-        details2.setSizeFull();
-        details2.setOpened(true);
-        add(details2);
+        pluginsGrid.setSizeFull();
+        VerticalLayoutUtils plugins = VerticalLayoutUtils.defaults(box, pluginsGrid);
+        plugins.setFlexShrink(0, box);
+        plugins.setFlexGrow(1, pluginsGrid);
+        plugins.getStyle().set("min-height", "0");
+
+        TabSheetUtils tabs = new TabSheetUtils()
+                .withTab("Plugins", plugins)
+                .withTab(UPLOAD, new InstallPluginContentLayout(pluginManager, pluginProxy));
+        tabs.getStyle().set("min-height", "0");
+        add(tabs);
+        setFlexGrow(1, tabs);
     }
 
     public static String getSearchIndex() {
