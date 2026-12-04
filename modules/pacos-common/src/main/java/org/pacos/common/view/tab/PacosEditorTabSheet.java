@@ -285,7 +285,7 @@ public final class PacosEditorTabSheet<K> extends Div {
                     if (isLive(document)) {
                         if (outcome.replacementKey() != null
                                 && !Objects.equals(key, outcome.replacementKey())
-                                && !replaceKeyInternal(key, outcome.replacementKey())) {
+                                && !replaceKeyInternal(key, outcome.replacementKey(), origin)) {
                             outcome = new SaveResult<>(SaveResult.Status.COMMITTED_WITH_WARNING,
                                     "Document committed but replacement identity is already open", null);
                         }
@@ -352,10 +352,10 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (disposed || isBusy()) {
             return false;
         }
-        return replaceKeyInternal(previous, replacement);
+        return replaceKeyInternal(previous, replacement, Origin.PROGRAMMATIC);
     }
 
-    private boolean replaceKeyInternal(K previous, K replacement) {
+    private boolean replaceKeyInternal(K previous, K replacement, Origin origin) {
         if (Objects.equals(previous, replacement)) {
             return entries.containsKey(previous);
         }
@@ -365,7 +365,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (Objects.equals(selected, previous)) {
             selected = replacement;
         }
-        emit(EditorTabEvent.Kind.IDENTITY_CHANGED, replacement, previous, -1, -1, null);
+        emit(EditorTabEvent.Kind.IDENTITY_CHANGED, replacement, previous, -1, -1, null, origin);
         return true;
     }
 
@@ -413,7 +413,8 @@ public final class PacosEditorTabSheet<K> extends Div {
             return unavailable();
         }
         return finish(lifecycle.saveAll(documents(keys).stream()
-                .filter(EditorDocument::supportsSave).toList(), this::isLive), origin);
+                .filter(EditorDocument::supportsSave).toList(), this::isLive,
+                (document, result) -> reconcileIdentity(document, result, origin)), origin);
     }
 
     private CompletionStage<BatchResult<K>> closeKeys(List<K> keys) {
@@ -448,7 +449,7 @@ public final class PacosEditorTabSheet<K> extends Div {
                     }
                     removeEntries(documents.stream().map(this::keyOfDocument).filter(Objects::nonNull).toList(), origin);
                     return true;
-                }, executor)), origin).thenComposeAsync(result -> {
+                }, executor), (document, result) -> reconcileIdentity(document, result, origin)), origin).thenComposeAsync(result -> {
             if (reopenDefault && !disposed && !targets.isEmpty() && entries.isEmpty()
                     && result.status() == BatchResult.Status.COMPLETED && emptyDocumentFactory != null) {
                 EditorDocument<K> document = Objects.requireNonNull(emptyDocumentFactory.get(), "default document");
@@ -471,7 +472,6 @@ public final class PacosEditorTabSheet<K> extends Div {
         refresh();
         return operation.thenApplyAsync(result -> {
             if (!disposed) {
-                result = reconcileIdentities(result);
                 refresh();
                 emit(EditorTabEvent.Kind.BATCH_COMPLETED, null, null, -1, -1, result, origin);
             }
@@ -479,22 +479,15 @@ public final class PacosEditorTabSheet<K> extends Div {
         }, executor);
     }
 
-    private BatchResult<K> reconcileIdentities(BatchResult<K> result) {
-        List<BatchResult.Entry<K>> reconciled = new ArrayList<>();
-        boolean collision = false;
-        for (BatchResult.Entry<K> entry : result.entries()) {
-            K replacement = entry.result().replacementKey();
-            if (replacement != null && !Objects.equals(entry.key(), replacement)
-                    && entries.containsKey(entry.key()) && !replaceKeyInternal(entry.key(), replacement)) {
-                collision = true;
-                reconciled.add(new BatchResult.Entry<>(entry.key(),
-                        new SaveResult<>(SaveResult.Status.COMMITTED_WITH_WARNING,
-                                "Document committed but replacement identity is already open", null)));
-            } else {
-                reconciled.add(entry);
-            }
+    private SaveResult<K> reconcileIdentity(EditorDocument<K> document, SaveResult<K> result, Origin origin) {
+        K previous = keyOfDocument(document);
+        K replacement = result.replacementKey();
+        if (replacement != null && previous != null && !Objects.equals(previous, replacement)
+                && !replaceKeyInternal(previous, replacement, origin)) {
+            return new SaveResult<>(SaveResult.Status.COMMITTED_WITH_WARNING,
+                    "Document committed but replacement identity is already open", null);
         }
-        return new BatchResult<>(collision ? BatchResult.Status.FAILED : result.status(), reconciled);
+        return result;
     }
 
     private List<EditorDocument<K>> documents(List<K> keys) {

@@ -156,6 +156,23 @@ class PacosEditorTabSheetTest {
         assertTrue(sheet.keys().isEmpty());
     }
 
+    @Test
+    void whenSaveAndCloseHasReplacementCollisionThenKeepBothTabs() {
+        PacosEditorTabSheet<String> sheet = new PacosEditorTabSheet<>(Runnable::run,
+                documents -> CompletableFuture.completedFuture(CloseDecision.SAVE));
+        EditorDocument<String> first = document("one", true);
+        when(first.save()).thenReturn(CompletableFuture.completedFuture(
+                new SaveResult<>(SaveResult.Status.SAVED, null, "two")));
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+
+        var result = sheet.closeAll().toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.FAILED, result.status());
+        assertEquals(SaveResult.Status.COMMITTED_WITH_WARNING, result.entries().getFirst().result().status());
+        assertEquals(List.of("one", "two"), sheet.keys());
+    }
+
     private PacosEditorTabSheet<String> sheet() {
         return new PacosEditorTabSheet<>(Runnable::run,
                 documents -> CompletableFuture.completedFuture(CloseDecision.CANCEL));

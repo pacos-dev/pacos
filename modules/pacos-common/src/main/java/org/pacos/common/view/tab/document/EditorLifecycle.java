@@ -7,6 +7,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 import java.util.function.Function;
+import java.util.function.BiFunction;
 import java.util.function.Predicate;
 
 /** Sequential document operations. The supplied executor must serialize work on the owning UI. */
@@ -32,9 +33,15 @@ public final class EditorLifecycle<K> {
 
     public CompletionStage<BatchResult<K>> saveAll(List<EditorDocument<K>> documents,
             Predicate<EditorDocument<K>> stillOpen) {
+        return saveAll(documents, stillOpen, (document, result) -> result);
+    }
+
+    public CompletionStage<BatchResult<K>> saveAll(List<EditorDocument<K>> documents,
+            Predicate<EditorDocument<K>> stillOpen,
+            BiFunction<EditorDocument<K>, SaveResult<K>, SaveResult<K>> reconcile) {
         long token = generation + 1;
         return run(documents, stillOpen, targets -> savePrepared(targets, new ArrayList<>(), 0,
-                document -> generation == token && stillOpen.test(document)));
+                document -> generation == token && stillOpen.test(document), reconcile));
     }
 
     /** Invalidates pending work without pretending to undo already committed domain operations. */
@@ -53,6 +60,14 @@ public final class EditorLifecycle<K> {
             Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirm,
             Predicate<EditorDocument<K>> stillOpen,
             Function<List<EditorDocument<K>>, CompletionStage<Boolean>> commitClose) {
+        return close(documents, confirm, stillOpen, commitClose, (document, result) -> result);
+    }
+
+    public CompletionStage<BatchResult<K>> close(List<EditorDocument<K>> documents,
+            Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirm,
+            Predicate<EditorDocument<K>> stillOpen,
+            Function<List<EditorDocument<K>>, CompletionStage<Boolean>> commitClose,
+            BiFunction<EditorDocument<K>, SaveResult<K>, SaveResult<K>> reconcile) {
         Objects.requireNonNull(confirm, "confirm");
         Objects.requireNonNull(stillOpen, "stillOpen");
         Objects.requireNonNull(commitClose, "commitClose");
@@ -73,7 +88,7 @@ public final class EditorLifecycle<K> {
                     return completed(BatchResult.Status.STALE, List.of());
                 }
                 CompletionStage<BatchResult<K>> saved = choice == CloseDecision.SAVE
-                        ? savePrepared(targets, new ArrayList<>(), 0, valid)
+                        ? savePrepared(targets, new ArrayList<>(), 0, valid, reconcile)
                         : completed(BatchResult.Status.COMPLETED, List.of());
                 return saved.thenComposeAsync(result -> {
                     if (result.status() != BatchResult.Status.COMPLETED) {
@@ -152,7 +167,8 @@ public final class EditorLifecycle<K> {
     }
 
     private CompletionStage<BatchResult<K>> savePrepared(List<EditorDocument<K>> targets,
-            List<BatchResult.Entry<K>> entries, int index, Predicate<EditorDocument<K>> stillOpen) {
+            List<BatchResult.Entry<K>> entries, int index, Predicate<EditorDocument<K>> stillOpen,
+            BiFunction<EditorDocument<K>, SaveResult<K>, SaveResult<K>> reconcile) {
         if (index == targets.size()) {
             return completed(BatchResult.Status.COMPLETED, entries);
         }
@@ -163,7 +179,7 @@ public final class EditorLifecycle<K> {
         K key = document.key();
         if (!document.state().requiresConfirmation()) {
             entries.add(new BatchResult.Entry<>(key, new SaveResult<>(SaveResult.Status.SKIPPED, null, null)));
-            return savePrepared(targets, entries, index + 1, stillOpen);
+            return savePrepared(targets, entries, index + 1, stillOpen, reconcile);
         }
         if (!document.canSave()) {
             entries.add(new BatchResult.Entry<>(key,
@@ -177,12 +193,17 @@ public final class EditorLifecycle<K> {
                 error == null && result != null ? result : SaveResult.<K>failed(
                         error == null ? "Missing save result" : error.getMessage()), executor)
                 .thenComposeAsync(result -> {
+                    if (!stillOpen.test(document)) {
+                        entries.add(new BatchResult.Entry<>(key, result));
+                        return completed(BatchResult.Status.STALE, entries);
+                    }
+                    result = reconcile.apply(document, result);
                     entries.add(new BatchResult.Entry<>(key, result));
                     if (!result.permitsClose()) {
                         return completed(result.status() == SaveResult.Status.CANCELLED
                                 ? BatchResult.Status.CANCELLED : BatchResult.Status.FAILED, entries);
                     }
-                    return savePrepared(targets, entries, index + 1, stillOpen);
+                    return savePrepared(targets, entries, index + 1, stillOpen, reconcile);
                 }, executor);
     }
 
