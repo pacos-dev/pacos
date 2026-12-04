@@ -13,6 +13,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.contextmenu.ContextMenu;
@@ -58,6 +59,8 @@ public final class PacosEditorTabSheet<K> extends Div {
     private boolean updating;
     private boolean transitioning;
     private boolean disposed;
+    private Supplier<? extends EditorDocument<K>> emptyDocumentFactory;
+    private final Div emptyActions = new Div();
     private Function<EditorDocument<K>, List<ComponentAction>> contextActions = document -> List.of();
 
     public PacosEditorTabSheet(Executor executor,
@@ -78,7 +81,8 @@ public final class PacosEditorTabSheet<K> extends Div {
             }
         });
         registerStandardActions();
-        add(empty, sheet);
+        emptyActions.add(new ActionBar(prefix, ActionBar.Position.PREFIX));
+        add(emptyActions, empty, sheet);
         refresh();
     }
 
@@ -115,6 +119,11 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     public ActionRegistry suffixActions() {
         return suffix;
+    }
+
+    /** Optional default document created after a successful close of the last tab. */
+    public void setEmptyDocumentFactory(Supplier<? extends EditorDocument<K>> factory) {
+        emptyDocumentFactory = factory;
     }
 
     public void setEmptyContent(Component content) {
@@ -402,7 +411,8 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (disposed || isBusy()) {
             return unavailable();
         }
-        return finish(lifecycle.saveAll(documents(keys), this::isLive), origin);
+        return finish(lifecycle.saveAll(documents(keys).stream()
+                .filter(EditorDocument::supportsSave).toList(), this::isLive), origin);
     }
 
     private CompletionStage<BatchResult<K>> closeKeys(List<K> keys) {
@@ -429,7 +439,14 @@ public final class PacosEditorTabSheet<K> extends Div {
                     }
                     removeEntries(documents.stream().map(this::keyOfDocument).filter(Objects::nonNull).toList(), origin);
                     return true;
-                }, executor)), origin);
+                }, executor)), origin).thenComposeAsync(result -> {
+            if (!disposed && !targets.isEmpty() && entries.isEmpty()
+                    && result.status() == BatchResult.Status.COMPLETED && emptyDocumentFactory != null) {
+                EditorDocument<K> document = Objects.requireNonNull(emptyDocumentFactory.get(), "default document");
+                return openOrSelect(document).thenApply(opened -> result);
+            }
+            return CompletableFuture.completedFuture(result);
+        }, executor);
     }
 
     private boolean isLive(EditorDocument<K> document) {
@@ -581,6 +598,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         ContextMenu menu = new ContextMenu(header);
         menu.setOpenOnClick(false);
         MenuItem save = menu.addItem("Save", event -> save(keyOfDocument(document), Origin.CONTEXT_MENU));
+        save.setVisible(document.supportsSave());
         MenuItem saveAs = menu.addItem("Save as", event -> executeDocumentAction(keyOfDocument(document), EditorDocument::canSaveAs, EditorDocument::saveAs, Origin.CONTEXT_MENU));
         MenuItem rename = menu.addItem("Rename", event -> executeDocumentAction(keyOfDocument(document), EditorDocument::canRename, EditorDocument::rename, Origin.CONTEXT_MENU));
         saveAs.setVisible(document.canSaveAs());
@@ -599,6 +617,7 @@ public final class PacosEditorTabSheet<K> extends Div {
             }
         })));
         menu.addOpenedChangeListener(event -> {
+            save.setVisible(document.supportsSave());
             save.setEnabled(!isBusy() && document.canSave());
             saveAs.setVisible(document.canSaveAs());
             saveAs.setEnabled(!isBusy() && document.canSaveAs());
@@ -614,8 +633,11 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     private void registerStandardActions() {
         suffix.register(action("save", "Save", () -> save(selected, Origin.ACTION_BAR),
+                () -> find(selected).map(EditorDocument::supportsSave).orElse(false),
                 () -> find(selected).map(EditorDocument::canSave).orElse(false)));
-        suffix.register(action("save-all", "Save all", () -> saveKeys(keys(), Origin.ACTION_BAR), () -> !entries.isEmpty()));
+        suffix.register(action("save-all", "Save all", () -> saveKeys(keys(), Origin.ACTION_BAR),
+                () -> entries.values().stream().anyMatch(entry -> entry.document().supportsSave()),
+                () -> entries.values().stream().anyMatch(entry -> entry.document().canSave())));
         suffix.register(action("close-all", "Close all tabs", () -> closeAll(Origin.ACTION_BAR), () -> !entries.isEmpty()));
         suffix.register(action("close-clean", "Close unmodified tabs", () -> closeKeys(unmodifiedKeys(), true, Origin.ACTION_BAR),
                 () -> !entries.isEmpty()));
@@ -623,13 +645,19 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     private ComponentAction action(String id, String label, Runnable command,
             BooleanSupplier enabled) {
-        return new ComponentAction(id, label, label, null, () -> true,
+        return action(id, label, command, () -> true, enabled);
+    }
+
+    private ComponentAction action(String id, String label, Runnable command,
+            BooleanSupplier visible, BooleanSupplier enabled) {
+        return new ComponentAction(id, label, label, null, visible,
                 () -> !disposed && !isBusy() && enabled.getAsBoolean(), command);
     }
 
     private void refresh() {
         sheet.setVisible(!entries.isEmpty());
         empty.setVisible(entries.isEmpty());
+        emptyActions.setVisible(entries.isEmpty());
         entries.values().forEach(entry -> entry.header().refresh(entry.document(), isBusy()));
         prefix.refresh();
         suffix.refresh();

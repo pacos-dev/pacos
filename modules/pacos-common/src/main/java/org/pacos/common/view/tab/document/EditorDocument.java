@@ -21,8 +21,13 @@ public interface EditorDocument<K> {
     /** Registers a state/title change listener. The caller owns its registration. */
     Registration addChangeListener(Runnable listener);
 
+    /** Whether this document type exposes a save operation, regardless of current permissions. */
+    default boolean supportsSave() {
+        return true;
+    }
+
     default boolean canSave() {
-        return !state().readOnly();
+        return supportsSave() && !state().readOnly();
     }
 
     /** Captures pending browser/editor changes before an operation. */

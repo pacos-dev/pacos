@@ -119,6 +119,31 @@ class PacosEditorTabSheetTest {
         assertFalse(sheet.openOrSelect(document("two", false)).toCompletableFuture().join());
     }
 
+    @Test
+    void whenViewerIsSelectedThenHideSaveActions() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        EditorDocument<String> viewer = document("viewer", false);
+        when(viewer.supportsSave()).thenReturn(false);
+        when(viewer.canSave()).thenReturn(false);
+        sheet.openOrSelect(viewer).toCompletableFuture().join();
+
+        assertFalse(sheet.suffixActions().actions().stream()
+                .filter(action -> action.id().startsWith("save"))
+                .anyMatch(action -> action.visible().getAsBoolean()));
+    }
+
+    @Test
+    void whenLastTabClosesThenOpenConfiguredDefault() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.setEmptyDocumentFactory(() -> document("root", false));
+
+        sheet.closeAll().toCompletableFuture().join();
+
+        assertEquals(List.of("root"), sheet.keys());
+        assertEquals("root", sheet.selectedKey());
+    }
+
     private PacosEditorTabSheet<String> sheet() {
         return new PacosEditorTabSheet<>(Runnable::run,
                 documents -> CompletableFuture.completedFuture(CloseDecision.CANCEL));
@@ -131,6 +156,7 @@ class PacosEditorTabSheetTest {
         when(document.title()).thenReturn(key);
         when(document.content()).thenReturn(new Div());
         when(document.state()).thenReturn(new DocumentState(0, dirty, false, false, false));
+        when(document.supportsSave()).thenReturn(true);
         when(document.canSave()).thenReturn(true);
         when(document.prepare()).thenReturn(CompletableFuture.completedFuture(true));
         when(document.save()).thenReturn(CompletableFuture.completedFuture(SaveResult.saved()));
