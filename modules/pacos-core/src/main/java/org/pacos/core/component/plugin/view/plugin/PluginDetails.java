@@ -36,7 +36,13 @@ public class PluginDetails extends Div {
         this.ui = UI.getCurrent();
         this.repository = repository;
         this.addClassName("m-detail");
-        add(PluginListView.createEmptyState("Select a plugin", "Choose a plugin from the list to view its details."));
+        setSizeFull();
+        showEmptyState("Select a plugin", "Choose a plugin from the list to view its details.");
+    }
+
+    private void showEmptyState(String title, String description) {
+        removeAll();
+        add(PluginListView.createEmptyState(title, description));
     }
 
     public void showForPlugin(PluginDTO plugin) {
@@ -92,7 +98,7 @@ public class PluginDetails extends Div {
     void prepareViewContent(PluginDTO plugin) {
         removeAll();
         if (plugin.getPluginInfoDTO() == null) {
-            add(PluginListView.createEmptyState("Plugin details unavailable", "The repository did not provide details for this plugin."));
+            showEmptyState("Plugin details unavailable", "The repository did not provide details for this plugin.");
             return;
         }
 
