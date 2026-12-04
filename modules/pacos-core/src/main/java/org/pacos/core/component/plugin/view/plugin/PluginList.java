@@ -1,5 +1,9 @@
 package org.pacos.core.component.plugin.view.plugin;
 
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.server.VaadinSession;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -11,11 +15,6 @@ import org.pacos.core.component.plugin.PluginPermissions;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.core.component.plugin.service.PluginDownloadState;
-
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.server.VaadinSession;
 
 public class PluginList extends Div {
 
@@ -113,14 +112,14 @@ public class PluginList extends Div {
                 btn.setTooltipText(null);
                 btn.setEnabled(false);
                 btn.setText("Downloading");
-                btn.getStyle().set("color", "var(--lumo-disabled-text-color)");
+                btn.getStyle().set("color", "var(--pacos-color-disabled)");
                 btn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
                 btn.removeThemeVariants(ButtonVariant.LUMO_SUCCESS);
             }
             case INSTALLING -> {
                 btn.setText("Installing ...");
                 btn.setTooltipText("The plugin is started");
-                btn.getStyle().set("color", "var(--lumo-disabled-text-color)");
+                btn.getStyle().set("color", "var(--pacos-color-disabled)");
             }
             case ERROR -> {
                 btn.setText("Error. Try again");

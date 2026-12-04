@@ -4,39 +4,66 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
 
-/** Selects the browser-local appearance on public PacOS screens. */
+/** Selects a browser-local appearance shared across PacOS screens. */
 public class AppearanceSelector extends Div {
+
+    private static final String STORAGE_KEY = "pacos-login-theme";
+    private static final String APPLY_PREFERENCE = """
+            const key = $0;
+            const requested = $1;
+            const selector = $2;
+            const options = ['system', 'light', 'dark'];
+            let stored = document.documentElement.dataset.pacosAppearance;
+            try { stored = localStorage.getItem(key) || stored; } catch (e) {}
+            const current = options.includes(stored) ? stored : 'system';
+            const preference = requested === 'next'
+                ? options[(options.indexOf(current) + 1) % options.length]
+                : options.includes(requested) ? requested : current;
+            if (requested) {
+                try { localStorage.setItem(key, preference); } catch (e) {}
+            }
+            const colorScheme = preference === 'system' ? 'light dark' : preference;
+            document.documentElement.dataset.pacosAppearance = preference;
+            document.documentElement.style.colorScheme = colorScheme;
+            this.style.colorScheme = colorScheme;
+            const updateButtons = root => root.querySelectorAll('[data-login-theme]').forEach(button =>
+                button.setAttribute('aria-pressed', String(button.dataset.loginTheme === preference)));
+            document.querySelectorAll('.theme-selector').forEach(updateButtons);
+            if (selector) updateButtons(selector);
+            """;
 
     public AppearanceSelector(Component target) {
         addClassName("theme-selector");
-        addOption(PacosSvgIcon.SUN, "light", "Light mode");
-        addOption(PacosSvgIcon.APPEARANCE, "system", "System default");
-        addOption(PacosSvgIcon.MOON, "dark", "Dark mode");
+        getElement().setAttribute("role", "group");
+        getElement().setAttribute("aria-label", "Appearance");
+        addOption(target, PacosSvgIcon.SUN, "light", "Light mode");
+        addOption(target, PacosSvgIcon.APPEARANCE, "system", "System default");
+        addOption(target, PacosSvgIcon.MOON, "dark", "Dark mode");
 
-        addAttachListener(event -> getElement().executeJs("""
-                const selector = this;
-                const target = $0;
-                selector.applyLoginTheme = preference => {
-                    target.style.colorScheme = preference === 'system' ? 'light dark' : preference;
-                    selector.querySelectorAll('[data-login-theme]').forEach(button =>
-                        button.setAttribute('aria-pressed', String(button.dataset.loginTheme === preference)));
-                };
-                let preference = 'system';
-                try { preference = localStorage.getItem('pacos-login-theme') || 'system'; } catch (e) {}
-                if (!['light', 'dark', 'system'].includes(preference)) preference = 'system';
-                selector.applyLoginTheme(preference);
-                """, target.getElement()));
+        addAttachListener(event -> target.getElement().executeJs(APPLY_PREFERENCE, STORAGE_KEY, "", getElement()));
     }
 
-    private void addOption(PacosSvgIcon icon, String preference, String label) {
+    /** Applies the stored preference, defaulting to the operating system appearance. */
+    public static void restore(Component target) {
+        select(target, "");
+    }
+
+    /** Applies and stores a browser appearance preference. */
+    public static void select(Component target, String preference) {
+        target.getElement().executeJs(APPLY_PREFERENCE, STORAGE_KEY, preference, null);
+    }
+
+    /** Cycles through System, Light and Dark and stores the resulting preference. */
+    public static void cycle(Component target) {
+        select(target, "next");
+    }
+
+    private void addOption(Component target, PacosSvgIcon icon, String preference, String label) {
         Button button = new Button(icon.create());
         button.getElement().setAttribute("aria-label", label);
         button.getElement().setAttribute("title", label);
         button.getElement().setAttribute("data-login-theme", preference);
-        button.addClickListener(event -> getElement().executeJs("""
-                try { localStorage.setItem('pacos-login-theme', $0); } catch (e) {}
-                this.applyLoginTheme($0);
-                """, preference));
+        button.addClickListener(event -> target.getElement().executeJs(APPLY_PREFERENCE, STORAGE_KEY, preference, getElement()));
         add(button);
     }
 }

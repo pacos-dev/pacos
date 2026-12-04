@@ -14,9 +14,8 @@ import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
 import org.pacos.core.system.event.OpenUserSettingsEvent;
 import org.pacos.core.system.proxy.AppProxy;
-import org.pacos.core.system.theme.ThemeManager;
-import org.pacos.core.system.theme.UITheme;
 import org.pacos.core.system.window.OnboardingWindow;
+import org.pacos.theme.AppearanceSelector;
 import org.pacos.theme.PacosSvgIcon;
 
 /**
@@ -24,11 +23,7 @@ import org.pacos.theme.PacosSvgIcon;
  */
 public class UserPanelPopover extends Popover {
 
-    private Span appearanceDescription;
-
     public UserPanelPopover(AppProxy appProxy, UISystem uiSystem) {
-        Div appearanceAction = createAction("Appearance", "Switch between Light and Dark mode", PacosSvgIcon.APPEARANCE, this::toggleAppearance);
-
         setWidth("300px");
         setThemeVariants(PopoverVariant.ARROW);
         setPosition(PopoverPosition.BOTTOM_END);
@@ -48,8 +43,9 @@ public class UserPanelPopover extends Popover {
             OpenUserSettingsEvent.fireEvent(uiSystem, appProxy.getRegistryProxy());
         }));
 
-        content.add(appearanceAction);
-        updateAppearanceStatus();
+        Div appearance = new Div(new Span("Appearance"), new AppearanceSelector(UI.getCurrent()));
+        appearance.addClassName("user-panel-appearance");
+        content.add(appearance);
 
         Div divider = new Div();
         divider.addClassName("user-panel-divider");
@@ -95,28 +91,11 @@ public class UserPanelPopover extends Popover {
         titleText.addClassName("user-panel-title");
         Span descriptionText = new Span(description);
         descriptionText.addClassName("user-panel-description");
-        if ("Appearance".equals(title)) {
-            appearanceDescription = descriptionText;
-        }
         item.add(actionIcon, titleText, descriptionText);
         item.addClickListener(event -> action.run());
         item.getElement().setAttribute("role", "button");
         item.getElement().setAttribute("tabindex", "0");
         item.getElement().setAttribute("aria-label", title + ". " + description);
         return item;
-    }
-
-    /** Toggles the current UI theme and refreshes the active-theme description. */
-    private void toggleAppearance() {
-        ThemeManager.switchTheme();
-        updateAppearanceStatus();
-        close();
-    }
-
-    /** Updates the appearance action description to match the current UI theme. */
-    private void updateAppearanceStatus() {
-        UITheme current = ThemeManager.getTheme();
-        appearanceDescription.setText("Currently active: "
-                + (UITheme.DARK.equals(current) ? "Dark" : "Light"));
     }
 }

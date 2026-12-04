@@ -31,8 +31,7 @@ import org.pacos.core.component.settings.view.config.SettingsConfig;
 import org.pacos.core.component.user.proxy.UserProxyService;
 import org.pacos.core.component.variable.view.plugin.VariablePlugin;
 import org.pacos.core.system.event.OpenVariablePluginEvent;
-import org.pacos.core.system.theme.ThemeManager;
-import org.pacos.core.system.theme.UITheme;
+import org.pacos.theme.AppearanceSelector;
 import org.pacos.theme.PacosButtonVariant;
 import org.pacos.theme.PacosSvgIcon;
 import org.springframework.context.annotation.Scope;
@@ -54,10 +53,10 @@ public class OnboardingWindow extends DesktopWindow {
         super(config);
         this.registryProxy = registryProxy;
         this.userProxyService = userProxyService;
-        UI.getCurrent().getPage().addStyleSheet("/css/onboarding.css");
+        UI.getCurrent().getPage().addStyleSheet("/css/element/onboarding.css");
         addClassName("onboarding-window");
         setWidth(850, Unit.PIXELS);
-        setHeight(750, Unit.PIXELS);
+        setHeight(810, Unit.PIXELS);
         setCloseOnEsc(false);
         setCloseOnOutsideClick(false);
         getWindowHeader().getMinimizeBtn().setVisible(false);
@@ -120,7 +119,7 @@ public class OnboardingWindow extends DesktopWindow {
                 "Browse and install extensions in App Center.", () -> showWindow(AppStoreWindowConfig.class)));
         tiles.add(createTile(PacosSvgIcon.APPEARANCE, "Make it yours", "04",
                 "Choose the appearance that works best for you.",
-                "Switch between light and dark mode.", this::toggleAppearance));
+                "Choose System, Light or Dark.", () -> AppearanceSelector.cycle(UI.getCurrent())));
         tiles.add(createTile(PacosSvgIcon.CODE, "User variables", "05",
                 "Reuse values across your work and keep them in one place.",
                 "Open the {v} shortcut in the desktop toolbar.",
@@ -207,11 +206,6 @@ public class OnboardingWindow extends DesktopWindow {
             return;
         }
         OpenVariablePluginEvent.fireEvent(uiSystem, variablePlugin, registryProxy);
-    }
-
-    private void toggleAppearance() {
-        UITheme nextTheme = ThemeManager.switchTheme();
-        Notification.show("Appearance changed to " + nextTheme.getThemeName() + " mode.");
     }
 
     /** Opens a configured PacOS window through the active UI system. */

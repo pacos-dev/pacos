@@ -3,7 +3,6 @@
 @import url('element/dock.css');
 @import url('element/topmenu.css');
 @import url('window.css');
-@import url('element/onboarding.css');
 @import url('element/alert.css');
 @import url('element/token-form.css');
 @import url('element/spinner.css');
@@ -24,11 +23,10 @@
 @import url('components/vaadin-dialog-overlay.css');
 @import url('components/vaadin-vertical-layout.css');
 @import url('components/vaadin-horizontal-layout.css');
-/*@import url('./topmenu.css');*/
 
 
 html{
-    color-scheme: light;
+    color-scheme: light dark;
     font-size: 14px;
 
     --vaadin-popover-border-radius: var(--vaadin-radius-s);
@@ -238,4 +236,18 @@ vaadin-notification-card::part(overlay) {
     color: light-dark(#343b44, #e1e3e6);
     border: 1px solid light-dark(#dce1e6, #45484e);
     backdrop-filter: none;
+}
+
+.user-panel-appearance {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    box-sizing: border-box;
+    padding: var(--vaadin-padding-s);
+    gap: var(--vaadin-gap-s);
+}
+
+.user-panel-appearance .theme-selector {
+    margin-inline: 0;
 }

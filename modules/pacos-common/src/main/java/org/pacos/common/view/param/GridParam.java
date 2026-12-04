@@ -1,5 +1,13 @@
 package org.pacos.common.view.param;
 
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.Text;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.grid.GridVariant;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.data.renderer.ComponentRenderer;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -10,18 +18,9 @@ import org.pacos.common.view.grid.decorator.BlurAndFocusDecorator;
 import org.pacos.common.view.param.event.DeleteElementEvent;
 import org.pacos.common.view.param.event.PasteFromClipboardEvent;
 import org.pacos.common.view.param.event.PasteToClipboardSelectedParam;
-
-import com.vaadin.flow.component.Component;
-import com.vaadin.flow.component.Text;
-import com.vaadin.flow.component.button.Button;
 import org.pacos.theme.PacosButtonVariant;
 import org.pacos.theme.PacosColor;
-import com.vaadin.flow.component.checkbox.Checkbox;
-import com.vaadin.flow.component.grid.Grid;
-import com.vaadin.flow.component.grid.GridVariant;
-import com.vaadin.flow.component.html.Span;
 import org.pacos.theme.PacosSvgIcon;
-import com.vaadin.flow.data.renderer.ComponentRenderer;
 
 /**
  * Grid implementation for param. Enable editing, multiselect, copying and pasting
@@ -98,8 +97,8 @@ public class GridParam extends Grid<Param> {
     private static Component generateValue(String value) {
         if (value == null || value.isBlank()) {
             Span placeholder = new Span("Double click to add");
-            placeholder.getStyle().set("color", "var(--lumo-secondary-text-color)");
-            placeholder.getStyle().set("font-size", "var(--lumo-font-size-xxs)");
+            placeholder.getStyle().set("color", "var(--pacos-color-secondary)");
+            placeholder.getStyle().set("font-size", "var(--aura-font-size-xs)");
             return placeholder;
         }
         return new Text(value);

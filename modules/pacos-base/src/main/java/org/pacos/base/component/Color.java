@@ -16,8 +16,8 @@ public enum Color {
     YELLOW(211, 136, 0),
     ORANGE(235, 152, 0),
 
-    TEXT("var(--lumo-body-text-color)"),
-    HEADER("var(--app-header)");
+    TEXT("var(--pacos-color-text)"),
+    HEADER("var(--pacos-background-secondary)");
 
     private final String rgb;
 

@@ -101,7 +101,7 @@ public class VariablePlugin extends Dialog {
                 collectionDTOSelect,
                 manageCollectionBtn,
                 helpBtn);
-        content.getStyle().set("background-color", "var(--app-header-2)");
+        content.getStyle().set("background-color", "var(--pacos-background-secondary)");
 
         content.setPadding(true);
         add(content);
@@ -109,7 +109,7 @@ public class VariablePlugin extends Dialog {
         add(new Scroller(variableGrid));
         variableGrid.setEmptyStateComponent(variableGridNoContent);
         add(new DivUtils()
-                .withStyle("background-color", "var(--app-header-2)")
+                .withStyle("background-color", "var(--pacos-background-secondary)")
                 .withComponents(new DivUtils().withText("Global scope")
                         .withStyle("padding-top", "6px")
                         .withStyle("margin", "auto")

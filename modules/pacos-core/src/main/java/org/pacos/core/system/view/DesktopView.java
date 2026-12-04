@@ -60,9 +60,8 @@ import org.pacos.core.system.manager.DownloadManagerImpl;
 import org.pacos.core.system.manager.ShortcutManagerImpl;
 import org.pacos.core.system.manager.WindowManagerImpl;
 import org.pacos.core.system.proxy.AppProxy;
-import org.pacos.core.system.theme.ThemeManager;
-import org.pacos.core.system.theme.UITheme;
 import org.pacos.core.system.window.OnboardingWindow;
+import org.pacos.theme.AppearanceSelector;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -109,7 +108,6 @@ public class DesktopView extends Div implements BeforeEnterObserver {
         if (unprivilegedAccess(proxyService)) {
             return;
         }
-        ThemeManager.setTheme(UITheme.LIGHT);
         showWelcomeNotification();
         setBackground(null);
         VariableManagerImpl variableManager = new VariableManagerImpl(PluginResource.getAllVariableProvider());
@@ -122,7 +120,10 @@ public class DesktopView extends Div implements BeforeEnterObserver {
                 applicationManager, shortcutManager, clipboardManager);
         UserSession.getCurrent().setUiSystem(uiSystem);
 
-        addAttachListener(e -> onAttachedEvent(variableManager));
+        addAttachListener(event -> {
+            AppearanceSelector.restore(event.getUI());
+            onAttachedEvent(variableManager);
+        });
         addDetachListener(this::onDetachEvent);
 
         add(downloadManager);
