@@ -49,7 +49,7 @@ vaadin-button[theme~="danger"]:not([disabled]):hover {
         transparent
     );
 }
-vaadin-button:is([theme~="neutral"], [theme~="grid-button"]) {
+:is(vaadin-button, vaadin-menu-bar-button):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="tertiary"], [theme~="tertiary-inline"], [theme~="icon"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="tab"], [theme~="tab-close"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"]) {
     font-weight: 500;
     border-radius: var(--vaadin-radius-s);
     color: var(--pacos-color-text);
@@ -58,12 +58,12 @@ vaadin-button:is([theme~="neutral"], [theme~="grid-button"]) {
     box-shadow: none;
 }
 
-vaadin-button:is([theme~="neutral"], [theme~="grid-button"]):not([disabled]):hover {
+:is(vaadin-button, vaadin-menu-bar-button):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="tertiary"], [theme~="tertiary-inline"], [theme~="icon"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="tab"], [theme~="tab-close"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"]):not([disabled]):hover {
     background: light-dark(#e2e5e9, #41444a);
     cursor: pointer;
 }
 
-vaadin-button:is([theme~="neutral"], [theme~="grid-button"]):not([disabled]):active {
+:is(vaadin-button, vaadin-menu-bar-button):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="tertiary"], [theme~="tertiary-inline"], [theme~="icon"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="tab"], [theme~="tab-close"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"]):not([disabled]):active {
     background: light-dark(#d5d9de, #303237);
 }
 
