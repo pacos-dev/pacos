@@ -1,6 +1,8 @@
 package org.pacos.core.component.plugin.view.plugin;
 
+import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.Text;
+import com.vaadin.flow.component.UIDetachedException;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
@@ -20,9 +22,10 @@ import org.pacos.config.repository.data.AppRepository;
 import org.pacos.config.repository.info.PluginRelease;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.event.LoadPluginDetailEvent;
+import org.pacos.core.component.plugin.loader.PluginDetailsLoader;
+import org.pacos.config.repository.info.PluginInfo;
 
 public class PluginDetails extends Div {
-    private final UI ui;
     private final transient AppRepository repository;
     private PluginDTO currentDisplayed;
     private Button passedBtn;
@@ -33,7 +36,6 @@ public class PluginDetails extends Div {
     }
 
     public PluginDetails(AppRepository repository) {
-        this.ui = UI.getCurrent();
         this.repository = repository;
         this.addClassName("m-detail");
         setSizeFull();
@@ -60,14 +62,41 @@ public class PluginDetails extends Div {
     }
 
     public void displayDetails(PluginDTO plugin) {
-        if (currentDisplayed != plugin) {
-            return;
-        }
-        ui.access(() -> {
-            if (currentDisplayed == plugin) {
-                prepareViewContent(plugin);
+        renderForCurrentUi(plugin, () -> prepareViewContent(plugin));
+    }
+
+    public void refreshDetails(PluginDTO plugin, PluginInfo details) {
+        renderForCurrentUi(plugin, () -> {
+            plugin.setPluginInfoDTO(details);
+            prepareViewContent(plugin);
+        });
+    }
+
+    private void renderForCurrentUi(PluginDTO plugin, Runnable render) {
+        getUI().ifPresent(ui -> {
+            Runnable guardedRender = () -> {
+                if (getUI().orElse(null) == ui && currentDisplayed == plugin) {
+                    render.run();
+                }
+            };
+            try {
+                if (UI.getCurrent() == ui && ui.getSession() != null && ui.getSession().hasLock()) {
+                    guardedRender.run();
+                } else {
+                    ui.access(guardedRender::run);
+                }
+            } catch (UIDetachedException ignored) {
+                // The view was detached before the update could be scheduled.
             }
         });
+    }
+
+    @Override
+    protected void onDetach(DetachEvent detachEvent) {
+        PluginDetailsLoader.killProcess(this);
+        currentDisplayed = null;
+        showEmptyState("Select a plugin", "Choose a plugin from the list to view its details.");
+        super.onDetach(detachEvent);
     }
 
     public void setBtnAndSynchronize(Button passedBtn) {
