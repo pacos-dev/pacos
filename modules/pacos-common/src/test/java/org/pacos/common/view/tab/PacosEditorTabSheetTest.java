@@ -188,6 +188,8 @@ class PacosEditorTabSheetTest {
         when(document.supportsSave()).thenReturn(true);
         when(document.canSave()).thenReturn(true);
         when(document.prepare()).thenReturn(CompletableFuture.completedFuture(true));
+        when(document.preSave()).thenReturn(CompletableFuture.completedFuture(true));
+        when(document.postSave(any())).thenReturn(CompletableFuture.completedFuture(null));
         when(document.save()).thenReturn(CompletableFuture.completedFuture(SaveResult.saved()));
         when(document.addChangeListener(any())).thenReturn(() -> {});
         return document;

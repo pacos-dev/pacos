@@ -186,18 +186,13 @@ public final class EditorLifecycle<K> {
                     new SaveResult<>(SaveResult.Status.PERMISSION_DENIED, null, null)));
             return completed(BatchResult.Status.FAILED, entries);
         }
-        return CompletableFuture.completedFuture(true).thenComposeAsync(ignored ->
-                stillOpen.test(document) && document.canSave() ? document.save()
-                        : CompletableFuture.completedFuture(new SaveResult<K>(
-                                SaveResult.Status.CANCELLED, null, null)), executor).handleAsync((result, error) ->
-                error == null && result != null ? result : SaveResult.<K>failed(
-                        error == null ? "Missing save result" : error.getMessage()), executor)
+        return DocumentSavePipeline.execute(document, stillOpen, EditorDocument::canSave,
+                EditorDocument::save, result -> reconcile.apply(document, result), executor)
                 .thenComposeAsync(result -> {
                     if (!stillOpen.test(document)) {
                         entries.add(new BatchResult.Entry<>(key, result));
                         return completed(BatchResult.Status.STALE, entries);
                     }
-                    result = reconcile.apply(document, result);
                     entries.add(new BatchResult.Entry<>(key, result));
                     if (!result.permitsClose()) {
                         return completed(result.status() == SaveResult.Status.CANCELLED

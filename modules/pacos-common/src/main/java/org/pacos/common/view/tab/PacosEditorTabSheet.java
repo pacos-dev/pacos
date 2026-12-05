@@ -34,6 +34,7 @@ import org.pacos.common.view.tab.document.CloseDecision;
 import org.pacos.common.view.tab.document.EditorDocument;
 import org.pacos.common.view.tab.document.EditorLifecycle;
 import org.pacos.common.view.tab.document.SaveResult;
+import org.pacos.common.view.tab.document.DocumentSavePipeline;
 
 /** Reusable editor tabs with guarded operations and component-local notifications.
  * All public operations must be called on the owning UI thread.
@@ -246,17 +247,17 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     /** Executes an optional domain-owned Save as workflow. */
     public CompletionStage<SaveResult<K>> saveAs(K key) {
-        return executeDocumentAction(key, EditorDocument::canSaveAs, EditorDocument::saveAs, Origin.PROGRAMMATIC);
+        return executeDocumentAction(key, EditorDocument::canSaveAs, EditorDocument::saveAs, Origin.PROGRAMMATIC, true);
     }
 
     /** Executes an optional domain-owned rename workflow. */
     public CompletionStage<SaveResult<K>> rename(K key) {
-        return executeDocumentAction(key, EditorDocument::canRename, EditorDocument::rename, Origin.PROGRAMMATIC);
+        return executeDocumentAction(key, EditorDocument::canRename, EditorDocument::rename, Origin.PROGRAMMATIC, false);
     }
 
     private CompletionStage<SaveResult<K>> executeDocumentAction(K key,
             Predicate<EditorDocument<K>> allowed,
-            Function<EditorDocument<K>, CompletionStage<SaveResult<K>>> operation, Origin origin) {
+            Function<EditorDocument<K>, CompletionStage<SaveResult<K>>> operation, Origin origin, boolean saveAction) {
         EditorDocument<K> document = find(key).orElse(null);
         if (disposed || isBusy() || document == null) {
             return CompletableFuture.completedFuture(new SaveResult<>(SaveResult.Status.CANCELLED, null, null));
@@ -276,14 +277,16 @@ public final class PacosEditorTabSheet<K> extends Div {
                     if (!allowed.test(document)) {
                         return CompletableFuture.completedFuture(new SaveResult<K>(SaveResult.Status.PERMISSION_DENIED, null, null));
                     }
-                    return operation.apply(document);
+                    return saveAction ? DocumentSavePipeline.execute(document, this::isLive, allowed,
+                            operation, result -> reconcileIdentity(document, result, origin), executor)
+                            : operation.apply(document);
                 }, executor)
                 .handleAsync((result, error) -> {
                     transitioning = false;
                     SaveResult<K> outcome = error == null && result != null ? result
                             : SaveResult.failed(error == null ? "Missing operation result" : error.getMessage());
                     if (isLive(document)) {
-                        if (outcome.replacementKey() != null
+                        if (!saveAction && outcome.replacementKey() != null
                                 && !Objects.equals(key, outcome.replacementKey())
                                 && !replaceKeyInternal(key, outcome.replacementKey(), origin)) {
                             outcome = new SaveResult<>(SaveResult.Status.COMMITTED_WITH_WARNING,
@@ -597,10 +600,10 @@ public final class PacosEditorTabSheet<K> extends Div {
                 document::supportsSave, document::canSave));
         commands.add(action("save-as", "Save as",
                 () -> executeDocumentAction(keyOfDocument(document), EditorDocument::canSaveAs,
-                        EditorDocument::saveAs, Origin.CONTEXT_MENU), document::canSaveAs, document::canSaveAs));
+                        EditorDocument::saveAs, Origin.CONTEXT_MENU, true), document::canSaveAs, document::canSaveAs));
         commands.add(action("rename", "Rename",
                 () -> executeDocumentAction(keyOfDocument(document), EditorDocument::canRename,
-                        EditorDocument::rename, Origin.CONTEXT_MENU), document::canRename, document::canRename));
+                        EditorDocument::rename, Origin.CONTEXT_MENU, false), document::canRename, document::canRename));
         commands.add(action("close", "Close",
                 () -> closeKeys(documentsKey(document), false, Origin.CONTEXT_MENU), () -> true));
         commands.add(action("close-others", "Close others",

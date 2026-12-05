@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -110,6 +111,8 @@ class EditorLifecycleTest {
         when(document.state()).thenReturn(new DocumentState(0, dirty, false, false, false));
         when(document.canSave()).thenReturn(true);
         when(document.prepare()).thenReturn(CompletableFuture.completedFuture(true));
+        when(document.preSave()).thenReturn(CompletableFuture.completedFuture(true));
+        when(document.postSave(any())).thenReturn(CompletableFuture.completedFuture(null));
         return document;
     }
 }

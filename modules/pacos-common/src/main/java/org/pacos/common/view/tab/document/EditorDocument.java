@@ -35,6 +35,16 @@ public interface EditorDocument<K> {
         return CompletableFuture.completedFuture(true);
     }
 
+    /** Validates and prepares the domain save after general editor preparation. */
+    default CompletionStage<Boolean> preSave() {
+        return CompletableFuture.completedFuture(true);
+    }
+
+    /** Synchronizes domain views after a committed save. Failure does not roll back persistence. */
+    default CompletionStage<Void> postSave(SaveResult<K> result) {
+        return CompletableFuture.completedFuture(null);
+    }
+
     /** Persists the document and updates authoritative state on success. */
     CompletionStage<SaveResult<K>> save();
 
