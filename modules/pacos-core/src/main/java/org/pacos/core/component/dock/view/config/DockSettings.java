@@ -48,7 +48,9 @@ public class DockSettings extends SettingPageLayout {
     private final Map<String, List<CheckboxUtils>> checkboxes = new LinkedHashMap<>();
     private DesktopWindow owner;
     private CompletableFuture<Boolean> pendingClose;
+    @SuppressWarnings("java:S1450") // Shared with value-change callbacks during restoration.
     private boolean restoring;
+    @SuppressWarnings("java:S1450") // Shared with dialog close callbacks during accepted closure.
     private boolean closingAccepted;
     private boolean disposed;
 

@@ -368,6 +368,7 @@ class PanelSettingsTest {
     private static final class TestPage extends SettingPageLayout {
 
         @Override
+        @SuppressWarnings("java:S1186")
         public void onShortCutDetected(ShortcutType shortcutType) {
         }
     }

@@ -72,6 +72,7 @@ class SettingPageLayoutTest {
             }
 
             @Override
+            @SuppressWarnings("java:S1186")
             public void onShortCutDetected(ShortcutType shortcutType) {
             }
         };

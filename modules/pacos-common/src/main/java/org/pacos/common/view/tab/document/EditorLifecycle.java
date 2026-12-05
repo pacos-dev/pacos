@@ -154,19 +154,21 @@ public final class EditorLifecycle<K> {
                                     && revisionUnchanged(document, targets, baseline), reconcile)
                     : completed(BatchResult.Status.COMPLETED, List.of());
             return saved.thenComposeAsync(result -> finishClose(targets, baseline, valid, commitClose,
-                    keyResolver, choice, !protectedTargets.isEmpty(), result), executor);
+                    keyResolver, new CloseSelection(choice, !protectedTargets.isEmpty()), result), executor);
         }, executor);
+    }
+
+    private record CloseSelection(CloseDecision choice, boolean confirmationRequired) {
     }
 
     private CompletionStage<BatchResult<K>> finishClose(List<EditorDocument<K>> targets,
             List<DocumentState> baseline, Predicate<EditorDocument<K>> valid,
             Function<CloseContext<K>, CompletionStage<CloseCommitResult>> commitClose,
-            Function<EditorDocument<K>, K> keyResolver, CloseDecision choice,
-            boolean confirmationRequired, BatchResult<K> result) {
+            Function<EditorDocument<K>, K> keyResolver, CloseSelection selection, BatchResult<K> result) {
         if (result.status() != BatchResult.Status.COMPLETED) {
             return CompletableFuture.completedFuture(result);
         }
-        if (!canCommitClose(targets, baseline, valid, choice)) {
+        if (!canCommitClose(targets, baseline, valid, selection.choice())) {
             return completed(BatchResult.Status.STALE, result.entries());
         }
         List<DocumentState> commitBaseline = targets.stream().map(EditorDocument::state).toList();
@@ -175,7 +177,7 @@ public final class EditorLifecycle<K> {
                         && targets.stream().allMatch(EditorDocument::canClose)
                         ? commitClose.apply(new CloseContext<>(targets.stream()
                                 .map(document -> new CloseContext.Target<>(keyResolver.apply(document),
-                                        document, document.state())).toList(), choice, confirmationRequired))
+                                        document, document.state())).toList(), selection.choice(), selection.confirmationRequired()))
                         : CompletableFuture.completedFuture(CloseCommitResult.rejected()), executor)
                 .handleAsync((committed, error) -> closeOutcome(committed, error, result), executor);
     }

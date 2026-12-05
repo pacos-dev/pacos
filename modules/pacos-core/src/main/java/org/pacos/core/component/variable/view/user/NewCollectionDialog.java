@@ -30,7 +30,7 @@ public final class NewCollectionDialog extends Dialog {
         name.setMaxLength(255);
         name.setValueChangeMode(ValueChangeMode.EAGER);
         name.setErrorMessage("Enter 3 to 255 characters");
-        create.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        create.addThemeVariants(ButtonVariant.PRIMARY);
         create.setEnabled(false);
         name.addValueChangeListener(event -> {
             boolean valid = isValidName(event.getValue());

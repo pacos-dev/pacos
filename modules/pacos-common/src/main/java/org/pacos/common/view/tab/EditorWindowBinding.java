@@ -21,15 +21,17 @@ import org.pacos.common.view.tab.EditorTabEvent.Origin;
 public final class EditorWindowBinding implements AutoCloseable {
 
     private final DesktopWindow owner;
-    private final Supplier<? extends PacosEditorTabSheet<?>> activeSheet;
+    private final Supplier<PacosEditorTabSheet<?>> activeSheet;
     private final Registration saveRegistration;
     private boolean closed;
     private boolean closePending;
 
+    @SuppressWarnings("java:S4968") // Accept typed suppliers from plugin workbenches.
     public EditorWindowBinding(DesktopWindow owner, ShortcutManager shortcuts,
             Supplier<? extends PacosEditorTabSheet<?>> activeSheet) {
         this.owner = Objects.requireNonNull(owner, "owner");
-        this.activeSheet = Objects.requireNonNull(activeSheet, "activeSheet");
+        Objects.requireNonNull(activeSheet, "activeSheet");
+        this.activeSheet = activeSheet::get;
         Objects.requireNonNull(shortcuts, "shortcuts");
         saveRegistration = shortcuts.registerShortcutSequence(owner,
                 new ShortcutSequence(ShortcutType.SAVE.getShortcut()), event -> saveActive());

@@ -14,6 +14,7 @@ public final class DocumentSavePipeline {
     private DocumentSavePipeline() {
     }
 
+    @SuppressWarnings("java:S4276") // Preserve the public function-based plugin contract.
     public static <K> CompletionStage<SaveResult<K>> execute(EditorDocument<K> document,
             Predicate<EditorDocument<K>> valid, Predicate<EditorDocument<K>> allowed,
             Function<EditorDocument<K>, CompletionStage<SaveResult<K>>> persist,

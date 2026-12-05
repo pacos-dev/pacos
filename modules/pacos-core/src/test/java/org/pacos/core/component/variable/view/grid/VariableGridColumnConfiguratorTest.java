@@ -114,6 +114,7 @@ class VariableGridColumnConfiguratorTest {
         }
 
         @Override
+        @SuppressWarnings("java:S1186")
         public void onElemStateChange() {
         }
     }
