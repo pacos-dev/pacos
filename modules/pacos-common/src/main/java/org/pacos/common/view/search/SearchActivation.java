@@ -60,6 +60,13 @@ public final class SearchActivation<T, K> implements AutoCloseable {
         listener.accept(new Outcome(status, error));
     }
 
+    /** Invalidates pending reveal without clearing the newly selected page. */
+    public void invalidate() {
+        if (!closed) {
+            generation++;
+        }
+    }
+
     @Override
     public void close() {
         if (!closed) {

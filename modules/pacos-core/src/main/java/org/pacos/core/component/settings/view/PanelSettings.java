@@ -26,6 +26,7 @@ import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.component.SplitterUtils;
+import org.pacos.base.utils.component.TextHighlighter;
 import org.pacos.base.utils.notification.NotificationUtils;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.shortcut.ShortcutType;
@@ -56,7 +57,7 @@ public class PanelSettings extends DesktopWindow {
         super(moduleConfig);
         setSize(1100, 600);
         this.userSession = UserSession.getCurrent();
-        this.menuGrid = new MenuGrid(loadAllowedSettingTabs());
+        this.menuGrid = new MenuGrid(loadAllowedSettingTabs(), Runnable::run, this::highlightSearchContent);
 
         add(new SplitterUtils(menuGrid, content, 25).orientation(SplitLayout.Orientation.HORIZONTAL));
         menuGrid.addSelectionListener(e -> menuItemSelectListener(e.getFirstSelectedItem()));
@@ -148,6 +149,7 @@ public class PanelSettings extends DesktopWindow {
     @Override
     public void close() {
         disposed = true;
+        menuGrid.disposeSearch();
         List.copyOf(contentMap.keySet()).forEach(this::releasePage);
         super.close();
     }
@@ -159,12 +161,20 @@ public class PanelSettings extends DesktopWindow {
         }
     }
 
+    private void highlightSearchContent(String query) {
+        if (content.getContent() instanceof SettingPageLayout page) {
+            TextHighlighter.highlight(page, query);
+        }
+    }
+
     private void menuItemSelectListener(Optional<MenuNode> menuNodeOpt) {
+        highlightSearchContent("");
         if (menuNodeOpt.isEmpty()) {
             NoContent noContent = new NoContent("No result was found", "");
             content.setContent(noContent);
         } else {
             showContentForSelectedItem(menuNodeOpt.get());
+            highlightSearchContent(menuGrid.getSearchQuery().strip());
         }
     }
 
@@ -244,7 +254,6 @@ public class PanelSettings extends DesktopWindow {
 
     void reloadSettingMenu() {
         menuGrid.reload(loadAllowedSettingTabs());
-        menuGrid.getDataProvider().refreshAll();
     }
 
     protected void addTabWhenPluginInstalled() {

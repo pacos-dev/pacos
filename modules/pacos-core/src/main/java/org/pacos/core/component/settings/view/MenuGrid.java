@@ -1,19 +1,30 @@
 package org.pacos.core.component.settings.view;
 
 import java.util.ArrayList;
-import java.util.List;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Executor;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import org.pacos.base.component.Style;
 import org.pacos.base.component.Theme;
+import org.pacos.base.component.search.FieldMatch;
+import org.pacos.base.component.search.SearchField;
+import org.pacos.base.component.search.SearchMatch;
+import org.pacos.base.component.search.SearchScope;
+import org.pacos.base.component.search.SearchTarget;
 import org.pacos.base.component.setting.SettingTab;
-import org.pacos.base.utils.component.TextHighlighter;
-import org.pacos.base.utils.component.TextFieldUtils;
 import org.pacos.common.event.ColumnFilterEvent;
-import org.pacos.common.view.grid.decorator.SearchBarDecorator;
+import org.pacos.common.view.search.InMemorySearchProvider;
+import org.pacos.common.view.search.SearchBinding;
+import org.pacos.common.view.search.SearchGridOptions;
+import org.pacos.common.view.search.SearchVisibility;
+import org.pacos.common.view.search.TreeGridSearchAdapter;
 
 import com.vaadin.flow.component.grid.GridSingleSelectionModel;
 import com.vaadin.flow.component.grid.GridVariant;
@@ -21,41 +32,81 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.treegrid.TreeGrid;
 import com.vaadin.flow.data.provider.hierarchy.HierarchicalConfigurableFilterDataProvider;
 import com.vaadin.flow.data.provider.hierarchy.HierarchicalDataProvider;
-import com.vaadin.flow.data.provider.hierarchy.HierarchicalQuery;
 import com.vaadin.flow.data.provider.hierarchy.TreeDataProvider;
-import com.vaadin.flow.function.SerializableBiFunction;
 import com.vaadin.flow.function.SerializablePredicate;
 
+/** Settings navigation backed by the common search binding. */
 public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
 
+    private static final String TITLE_FIELD = "title";
     private final MenuData menuData;
-    private final HierarchicalConfigurableFilterDataProvider<MenuNode, Void, String> filterProvider;
-    private String searchQuery;
-    private final TextFieldUtils searchField;
-    private boolean navigating;
+    private final HierarchicalConfigurableFilterDataProvider<MenuNode, Void, SearchVisibility<MenuSearchKey>> filterProvider;
+    private final SearchBinding<MenuNode, MenuSearchKey> search;
     private final Set<String> modifiedTabs = new HashSet<>();
 
     public MenuGrid(List<SettingTab> settingsTab) {
-        this.menuData = new MenuData(settingsTab);
+        this(settingsTab, Runnable::run, query -> { });
+    }
+
+    MenuGrid(List<SettingTab> settingsTab, Executor executor, Consumer<String> highlightContent) {
+        menuData = new MenuData(settingsTab);
         configureStyle();
-
         var column = addComponentHierarchyColumn(this::renderLabel).setSortable(false);
-
-        searchField = SearchBarDecorator.configureFor(this, column, this);
-        SerializableBiFunction<Void, String, SerializablePredicate<MenuNode>> filterCombiner =
-                (ignored, query) -> (MenuNode node) -> {
-                    if (query == null || query.isBlank()) {
-                        return true;
-                    }
-                    if(node.entity()==null || node.entity().getSearchIndex()==null){
-                        return false;
-                    }
-                    return menuData.isVisible(node, query.toLowerCase().trim());
-                };
-        TreeDataProvider<MenuNode> baseProvider = new TreeDataProvider<>(menuData, HierarchicalDataProvider.HierarchyFormat.FLATTENED);
-        this.filterProvider
-                = baseProvider.withConfigurableFilter(filterCombiner);
+        var baseProvider = new TreeDataProvider<>(menuData, HierarchicalDataProvider.HierarchyFormat.FLATTENED);
+        filterProvider = baseProvider.withConfigurableFilter(
+                (ignored, visibility) -> (SerializablePredicate<MenuNode>) node ->
+                        visibility == null || visibility.includes(MenuSearchKey.of(node)));
         setDataProvider(filterProvider);
+        var provider = new InMemorySearchProvider<>(menuData::getRootItems, menuData::getChildren,
+                MenuSearchKey::of, MenuGrid::rowFields, MenuGrid::contentFields);
+        SearchScope<MenuNode> scope = new SearchScope<>(Integer.MAX_VALUE,
+                node -> node.entity() != null && node.entity().getSearchIndex() != null,
+                node -> true, true);
+        search = SearchBinding.create(this, provider, scope, executor, "Search",
+                selection -> new TreeGridSearchAdapter<>(this, MenuSearchKey::of,
+                        SearchGridOptions.defaults(), filterProvider::setFilter, selection,
+                        match -> pathTo(match.item())),
+                adapter -> new SearchTarget<MenuNode, MenuSearchKey>() {
+                    @Override
+                    public CompletionStage<Boolean> reveal(
+                            SearchMatch<MenuNode, MenuSearchKey> match, FieldMatch occurrence,
+                            String query, BooleanSupplier isCurrent) {
+                        return adapter.reveal(match, occurrence, query, isCurrent).thenApply(accepted -> {
+                            if (Boolean.TRUE.equals(accepted) && isCurrent.getAsBoolean()) {
+                                highlightContent.accept(query);
+                                return true;
+                            }
+                            return false;
+                        });
+                    }
+
+                    @Override
+                    public void clear() {
+                        highlightContent.accept("");
+                    }
+                }, outcome -> { });
+        prependHeaderRow().getCell(column).setComponent(search.bar());
+    }
+
+    private static List<SearchField> rowFields(MenuNode node) {
+        return List.of(new SearchField(TITLE_FIELD, "Title", node.name(), SearchField.Kind.ROW, null));
+    }
+
+    private static List<SearchField> contentFields(MenuNode node) {
+        if (node.entity() == null) {
+            return List.of();
+        }
+        String index = node.entity().getSearchIndex();
+        return index == null ? List.of() : List.of(
+                new SearchField("index", "Settings keywords", index, SearchField.Kind.CONTENT, null));
+    }
+
+    private List<MenuNode> pathTo(MenuNode node) {
+        List<MenuNode> path = new ArrayList<>();
+        for (MenuNode current = node; current != null; current = menuData.getParent(current)) {
+            path.addFirst(current);
+        }
+        return path;
     }
 
     static Span generateLabel(MenuNode node) {
@@ -69,7 +120,7 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
         if (node.entity() != null && modifiedTabs.contains(node.entity().getId())) {
             label.addClassName("pacos-settings-tab-dirty");
         }
-        return label;
+        return search == null ? label : search.decorateLabel(label, node, TITLE_FIELD, true);
     }
 
     void setTabModified(String tabId, boolean modified) {
@@ -91,53 +142,15 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
         getStyle().set(Style.USER_SELECT.value(), "none");
     }
 
-    private void selectFirstFound(String query) {
-        MenuNode selected = asSingleSelect().getValue();
-        if (selected != null && MenuData.isVisibleNode(selected, query)) {
-            return;
-        }
-        Optional<MenuNode> firstItem = getDataProvider()
-                .fetch(new HierarchicalQuery<>(null, null))
-                .findFirst();
-        if (firstItem.isPresent()) {
-            MenuNode item = firstItem.get();
-            if (MenuData.isVisibleNode(item, query)) {
-                select(item);
-            } else {
-                getDataCommunicator().expand(item);
-                Optional<MenuNode> found = menuData.getChildren(item).stream().filter(node -> menuData.isVisible(node, query))
-                        .findFirst();
-                found.ifPresent(this::select);
-            }
-        } else {
-            select(null);
-        }
-
-    }
-
     void selectFirstItem() {
-        if (!menuData.getRootItems().isEmpty()) {
+        if (!menuData.getRootItems().isEmpty() && getSearchQuery().isBlank()) {
             select(menuData.getRootItems().getFirst());
         }
     }
 
     @Override
     public void onFilterSet(String query) {
-        this.searchQuery = query;
-        if (query == null || query.isBlank()) {
-            filterProvider.setFilter(null);
-        } else {
-            String lowerQuery = query.toLowerCase().trim();
-            filterProvider.setFilter(lowerQuery);
-        }
-        getDataCommunicator().reset();
-        getDataProvider().refreshAll();
-        if (!navigating) {
-            selectFirstFound(query == null ? "" : query);
-        }
-        this.getParent().ifPresent(parent->
-                TextHighlighter.highlight(parent, searchQuery));
-
+        search.bar().setQuery(query);
     }
 
     boolean selectTab(String tabId) {
@@ -145,35 +158,40 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
         if (target.isEmpty()) {
             return false;
         }
+        search.bar().setQuery("");
         MenuNode node = target.get();
-        navigating = true;
-        try {
-            if (!searchField.isEmpty()) {
-                searchField.clear();
-            } else if (searchQuery != null && !searchQuery.isBlank()) {
-                onFilterSet("");
-            }
-            List<MenuNode> parents = new ArrayList<>();
-            for (MenuNode parent = menuData.getParent(node); parent != null; parent = menuData.getParent(parent)) {
-                parents.addFirst(parent);
-            }
-            parents.forEach(this::expand);
-            select(node);
-            if (isAttached()) {
-                scrollToItem(node);
-            }
-            return true;
-        } finally {
-            navigating = false;
+        List<MenuNode> path = pathTo(node);
+        path.subList(0, path.size() - 1).forEach(this::expand);
+        select(node);
+        if (isAttached()) {
+            scrollToItem(node);
         }
+        return true;
     }
 
     String getSearchQuery() {
-        return searchQuery;
+        return search.bar().query();
+    }
+
+    int searchResultCount() {
+        return search.state().resultCount();
     }
 
     void reload(List<SettingTab> settingTabs) {
         menuData.reload(settingTabs);
+        if (getSearchQuery().isBlank()) {
+            getDataProvider().refreshAll();
+        } else {
+            search.refresh();
+        }
+    }
+
+    void disposeSearch() {
+        search.close();
+    }
+
+    void focusSearch() {
+        search.bar().focusSearch();
     }
 
     MenuNode getNodeByName(String node) {

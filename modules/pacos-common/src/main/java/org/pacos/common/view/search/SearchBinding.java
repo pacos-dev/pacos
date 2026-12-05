@@ -103,6 +103,7 @@ public final class SearchBinding<T, K> implements AutoCloseable {
     private void selectionChanged(K key) {
         if (!closed && !suspended && !synchronizingSelection) {
             synchronizingSelection = true;
+            activation.invalidate();
             try {
                 controller.select(key);
             } finally {

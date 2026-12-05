@@ -1,153 +1,131 @@
 package org.pacos.core.component.settings.view;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.any;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.when;
-
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
-import org.pacos.base.utils.component.TextHighlighter;
-import org.pacos.base.component.setting.SettingTab;
-import org.pacos.core.component.settings.view.config.SystemAccessConfig;
-import org.springframework.context.ApplicationContext;
 
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridSingleSelectionModel;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.data.provider.hierarchy.HierarchicalQuery;
+import org.junit.jupiter.api.Test;
+import org.pacos.base.component.setting.SettingTab;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class MenuGridTest {
 
-    private MenuGrid menuGrid;
-
-    @BeforeEach
-    void setUp() {
-        ApplicationContext context = mock(ApplicationContext.class);
-        List<SettingTab> settingsTabs = List.of(new SystemAccessConfig(context));
-        menuGrid = spy(new MenuGrid(settingsTabs));
-        doReturn(Optional.of(new Span())).when(menuGrid).getParent();
-    }
-
     @Test
     void whenInitializedThenSelectionModeIsSingleAndDeselectIsDisallowed() {
-        //given
+        MenuGrid grid = new MenuGrid(List.of());
+        GridSingleSelectionModel<MenuNode> selectionModel = (GridSingleSelectionModel<MenuNode>) grid.getSelectionModel();
 
-        //when
-        GridSingleSelectionModel<MenuNode> selectionModel = (GridSingleSelectionModel<MenuNode>) menuGrid.getSelectionModel();
-
-        //then
-        assertEquals(Grid.SelectionMode.SINGLE, menuGrid.getSelectionMode());
+        assertEquals(Grid.SelectionMode.SINGLE, grid.getSelectionMode());
         assertFalse(selectionModel.isDeselectAllowed());
     }
 
     @Test
-    void whenFilterSetWithEmptyThenFilterIsCleared() {
-        //given
-        String query = "";
+    void whenSearchMatchesNestedContentThenKeepAncestorsAndSelectPage() {
+        SettingTab tab = tab("target", "Target", "credentials permissions", "Parent", "Child");
+        SettingTab other = tab("other", "Other", "unrelated");
+        List<String> highlights = new ArrayList<>();
+        MenuGrid grid = new MenuGrid(List.of(tab, other), Runnable::run, highlights::add);
 
-        try (MockedStatic<TextHighlighter> textHighlighterMockedStatic = mockStatic(TextHighlighter.class)) {
-            //when
-            menuGrid.onFilterSet(query);
-            //then
-            assertEquals("",menuGrid.getSearchQuery());
-            textHighlighterMockedStatic.verify(() -> TextHighlighter.highlight(any(), eq("")));
-        }
+        grid.onFilterSet("  PERMISSIONS  ");
+
+        assertEquals(1, grid.searchResultCount());
+        assertEquals(tab, grid.asSingleSelect().getValue().entity());
+        assertEquals(List.of("Parent"), grid.getDataProvider().fetch(new HierarchicalQuery<>(null, null))
+                .map(MenuNode::name).toList());
+        assertTrue(grid.isExpanded(grid.getNodeByName("Parent")));
+        assertTrue(grid.isExpanded(grid.getNodeByName("Child")));
+        assertEquals("PERMISSIONS", highlights.getLast());
+        verify(tab, never()).generateContent();
+        verify(other, never()).generateContent();
     }
 
     @Test
-    void whenFilterSetWithQueryThenSearchQueryIsStored() {
-        //given
-        String query = "  System  ";
+    void whenClearQueryThenRestoreAllRoots() {
+        MenuGrid grid = new MenuGrid(List.of(tab("a", "Alpha", "alpha"), tab("b", "Beta", "beta")));
+        grid.onFilterSet("alpha");
+        grid.onFilterSet("");
 
-        try (MockedStatic<TextHighlighter> textHighlighterMockedStatic = mockStatic(TextHighlighter.class)) {
-            //when
-            menuGrid.onFilterSet(query);
-
-            //then
-            assertEquals("  System  ", menuGrid.getSearchQuery());
-            textHighlighterMockedStatic.verify(() -> TextHighlighter.highlight(any(), eq("  System  ")));
-        }
+        assertEquals(0, grid.searchResultCount());
+        assertEquals(2, grid.getDataProvider().getChildCount(new HierarchicalQuery<>(null, null)));
     }
 
     @Test
-    void whenOnFilterSetCalledThenDataProviderIsRefreshed() {
-        //given
-        String query = "test";
+    void whenLegacyTabHasNullIndexThenExcludeItFromSearch() {
+        MenuGrid grid = new MenuGrid(List.of(tab("a", "Alpha", null)));
+        grid.onFilterSet("alpha");
 
-        try (MockedStatic<TextHighlighter> textHighlighterMockedStatic = mockStatic(TextHighlighter.class)) {
-            //when
-            menuGrid.onFilterSet(query);
-
-            //then
-            long count = menuGrid.getDataProvider().fetch(new HierarchicalQuery<>(null, null)).count();
-            assertTrue(count >= 0);
-        }
+        assertEquals(0, grid.searchResultCount());
+        assertEquals(0, grid.getDataProvider().getChildCount(new HierarchicalQuery<>(null, null)));
     }
 
     @Test
     void whenSelectFirstItemCalledThenFirstRootIsSelected() {
-        //given
-        SettingTab tab = mock(SettingTab.class);
-        when(tab.getTitle()).thenReturn("RootTitle");
-        menuGrid = new MenuGrid(List.of(tab));
+        MenuGrid grid = new MenuGrid(List.of(tab("root", "RootTitle", null)));
+        grid.selectFirstItem();
 
-        //when
-        menuGrid.selectFirstItem();
-
-        //then
-        Optional<MenuNode> selected = menuGrid.asSingleSelect().getOptionalValue();
-        assertTrue(selected.isPresent());
-        assertEquals("RootTitle", selected.get().name());
+        assertEquals("RootTitle", grid.asSingleSelect().getValue().name());
     }
 
     @Test
-    void whenReloadCalledThenDataIsUpdated() {
-        //given
-        SettingTab tab = mock(SettingTab.class);
-        when(tab.getTitle()).thenReturn("NewTitle");
-        List<SettingTab> newTabs = List.of(tab);
+    void whenReloadCalledThenRefreshActiveSearch() {
+        MenuGrid grid = new MenuGrid(List.of(tab("a", "Alpha", "permissions")));
+        grid.onFilterSet("permissions");
+        SettingTab replacement = tab("b", "Beta", "permissions");
+        grid.reload(List.of(replacement));
 
-        //when
-        menuGrid.reload(newTabs);
-
-        //then
-        assertNotNull(menuGrid.getNodeByName("NewTitle"));
+        assertNotNull(grid.getNodeByName("Beta"));
+        assertEquals(1, grid.searchResultCount());
+        assertEquals(replacement, grid.asSingleSelect().getValue().entity());
     }
 
     @Test
-    void whenSelectNestedTabThenExpandParentsAndSelectTarget() {
-        SettingTab tab = mock(SettingTab.class);
-        when(tab.getTitle()).thenReturn("Target");
-        when(tab.getId()).thenReturn("plugin.target");
-        when(tab.getGroup()).thenReturn(new String[]{"Parent", "Child"});
-        MenuGrid grid = new MenuGrid(List.of(tab));
+    void whenSelectNestedTabThenClearSearchAndExpandParents() {
+        SettingTab target = tab("plugin.target", "Target", "target", "Parent", "Child");
+        MenuGrid grid = new MenuGrid(List.of(target, tab("other", "Other", "other")));
+        grid.onFilterSet("other");
 
         assertTrue(grid.selectTab("plugin.target"));
-        assertEquals(tab, grid.asSingleSelect().getValue().entity());
+        assertEquals("", grid.getSearchQuery());
+        assertEquals(target, grid.asSingleSelect().getValue().entity());
         assertTrue(grid.isExpanded(grid.getNodeByName("Parent")));
         assertTrue(grid.isExpanded(grid.getNodeByName("Child")));
         assertFalse(grid.selectTab("unknown"));
-        assertEquals(tab, grid.asSingleSelect().getValue().entity());
     }
 
     @Test
-    void whenGenerateLabelThenSetNodeNameAsText(){
-        MenuNode node = new MenuNode("test",null);
-        //when
-        Span result = MenuGrid.generateLabel(node);
-        //then
-        assertEquals("test",result.getText());
+    void whenRenderMatchedDirtyTabThenPreserveDirtyClass() {
+        MenuGrid grid = new MenuGrid(List.of(tab("a", "Alpha", "alpha")));
+        grid.setTabModified("a", true);
+        grid.onFilterSet("alpha");
+
+        Span label = grid.renderLabel(grid.getNodeByName("Alpha"));
+        assertTrue(label.getClassNames().contains("pacos-settings-tab-dirty"));
+        assertTrue(label.getChildren().findFirst().orElseThrow().getElement()
+                .getClassList().contains("pacos-search-match"));
+    }
+
+    @Test
+    void whenGenerateLabelThenSetNodeNameAsText() {
+        assertEquals("test", MenuGrid.generateLabel(new MenuNode("test", null)).getText());
+    }
+
+    private static SettingTab tab(String id, String title, String index, String... group) {
+        SettingTab tab = mock(SettingTab.class);
+        when(tab.getId()).thenReturn(id);
+        when(tab.getTitle()).thenReturn(title);
+        when(tab.getSearchIndex()).thenReturn(index);
+        when(tab.getGroup()).thenReturn(group);
+        return tab;
     }
 }
