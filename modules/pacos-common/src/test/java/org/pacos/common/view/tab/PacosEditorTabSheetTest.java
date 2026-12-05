@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -174,6 +175,33 @@ class PacosEditorTabSheetTest {
         assertEquals(List.of("one", "two"), sheet.keys());
     }
 
+    @Test
+    void whenPreOpenRejectsThenDoNotRegisterDocument() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        EditorDocument<String> document = document("one", false);
+        when(document.preOpen()).thenReturn(CompletableFuture.completedFuture(false));
+
+        assertFalse(sheet.openOrSelect(document).toCompletableFuture().join());
+        assertTrue(sheet.keys().isEmpty());
+        verify(document).dispose();
+    }
+
+    @Test
+    void whenOpenAndCloseThenInvokeLifecycleHooks() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        EditorDocument<String> document = document("one", false);
+
+        sheet.openOrSelect(document).toCompletableFuture().join();
+        sheet.close("one").toCompletableFuture().join();
+
+        var order = inOrder(document);
+        order.verify(document).preOpen();
+        order.verify(document).postOpen();
+        order.verify(document).preClose();
+        order.verify(document).postClose();
+        order.verify(document).dispose();
+    }
+
     private PacosEditorTabSheet<String> sheet() {
         return new PacosEditorTabSheet<>(Runnable::run,
                 documents -> CompletableFuture.completedFuture(CloseDecision.CANCEL));
@@ -183,6 +211,7 @@ class PacosEditorTabSheetTest {
     private EditorDocument<String> document(String key, boolean dirty) {
         EditorDocument<String> document = mock(EditorDocument.class);
         when(document.canClose()).thenReturn(true);
+        when(document.preOpen()).thenReturn(CompletableFuture.completedFuture(true));
         when(document.preClose()).thenReturn(CompletableFuture.completedFuture(true));
         when(document.key()).thenReturn(key);
         when(document.title()).thenReturn(new Span(key));

@@ -34,6 +34,15 @@ public interface EditorDocument<K> {
         return supportsSave() && !state().readOnly();
     }
 
+    /** Checks access and prepares resources before a new tab is registered. */
+    default CompletionStage<Boolean> preOpen() {
+        return CompletableFuture.completedFuture(true);
+    }
+
+    /** Notifies the adapter after its tab has been registered. */
+    default void postOpen() {
+    }
+
     /** Whether the document may currently be closed by a user operation. */
     default boolean canClose() {
         return true;

@@ -111,11 +111,27 @@ public final class PacosEditorTabSheet<K> extends Div {
             resolver.apply(key).filter(document -> Objects.equals(key, document.key()))
                     .ifPresent(restored::add);
         }
-        restored.forEach(document -> addDocument(document, null, Origin.RESTORE));
-        K target = entries.containsKey(snapshot.selectedKey()) ? snapshot.selectedKey()
-                : keys().isEmpty() ? null : keys().getLast();
-        return select(target, Origin.RESTORE);
+        transitioning = true;
+        refresh();
+        CompletionStage<Boolean> preparation = CompletableFuture.completedFuture(true);
+        for (EditorDocument<K> document : restored) {
+            preparation = preparation.thenComposeAsync(ignored ->
+                    registerPreparedDocument(document, null, Origin.RESTORE), executor);
+        }
+        return preparation.handleAsync((ignored, error) -> {
+            transitioning = false;
+            refresh();
+            return !disposed && error == null;
+        }, executor).thenComposeAsync(accepted -> {
+            if (!accepted) {
+                return CompletableFuture.completedFuture(false);
+            }
+            K target = entries.containsKey(snapshot.selectedKey()) ? snapshot.selectedKey()
+                    : keys().isEmpty() ? null : keys().getLast();
+            return select(target, Origin.RESTORE);
+        }, executor);
     }
+
 
     public ActionRegistry prefixActions() {
         return prefix;
@@ -210,8 +226,31 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (entries.containsKey(key)) {
             return select(key);
         }
-        addDocument(document, decoration, Origin.PROGRAMMATIC);
-        return select(key);
+        transitioning = true;
+        refresh();
+        return registerPreparedDocument(document, decoration, Origin.PROGRAMMATIC)
+                .handleAsync((opened, error) -> {
+                    transitioning = false;
+                    refresh();
+                    return !disposed && error == null && Boolean.TRUE.equals(opened);
+                }, executor).thenComposeAsync(opened -> opened ? select(key)
+                        : CompletableFuture.completedFuture(false), executor);
+    }
+
+    private CompletionStage<Boolean> registerPreparedDocument(EditorDocument<K> document,
+            Component decoration, Origin origin) {
+        return CompletableFuture.completedFuture(true)
+                .thenComposeAsync(ignored -> disposed ? CompletableFuture.completedFuture(false)
+                        : document.preOpen(), executor)
+                .handleAsync((prepared, error) -> {
+                    if (disposed || error != null || !Boolean.TRUE.equals(prepared)) {
+                        runCleanup(document::dispose);
+                        return false;
+                    }
+                    addDocument(document, decoration, origin);
+                    runCleanup(document::postOpen);
+                    return true;
+                }, executor);
     }
 
     private void addDocument(EditorDocument<K> document, Component decoration, Origin origin) {
@@ -580,7 +619,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         try {
             action.run();
         } catch (RuntimeException exception) {
-            LOG.warn("Editor cleanup failed after removal", exception);
+            LOG.warn("Editor lifecycle callback failed", exception);
         }
     }
 
