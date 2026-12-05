@@ -73,8 +73,8 @@ class DockSettingsTest {
         page.onShortCutDetected(ShortcutType.SAVE);
 
         assertFalse(page.hasUnsavedChanges());
-        verify(proxy).saveRegistry(eq(RegistryName.DEFAULT_DOCK_CONFIG),
-                eq(new ActivatorConfig(List.of(new TestWindowConfig().activatorClass().getSimpleName()))));
+        verify(proxy).saveRegistry(RegistryName.DEFAULT_DOCK_CONFIG,
+                new ActivatorConfig(List.of(new TestWindowConfig().activatorClass().getSimpleName())));
     }
 
     @Test

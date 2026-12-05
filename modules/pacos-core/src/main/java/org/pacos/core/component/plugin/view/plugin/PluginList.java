@@ -24,6 +24,8 @@ import org.pacos.theme.PacosSvgIcon;
 
 public class PluginList extends Div {
 
+    private static final String INSTALLED = "Installed";
+
     private final transient PluginProxy pluginProxy;
     private final transient PluginHandler pluginHandler;
     private final Map<PluginDTO, Button> btnMap = new HashMap<>();
@@ -86,7 +88,7 @@ public class PluginList extends Div {
                 button.setText("Update");
                 button.addClickListener(e -> installPlugin(pluginInMarket));
             } else {
-                button.setText("Installed");
+                button.setText(INSTALLED);
                 button.setEnabled(false);
             }
         } else {
@@ -114,14 +116,14 @@ public class PluginList extends Div {
         Span status = rowStatuses.get(button);
         if (status != null) {
             String text = button.getText();
-            boolean installed = "Installed".equals(text);
+            boolean installed = INSTALLED.equals(text);
             button.setVisible(!installed);
             status.removeAll();
             if (installed) {
-                status.add(PacosSvgIcon.CHECK.create(), new Span("Installed"));
+                status.add(PacosSvgIcon.CHECK.create(), new Span(INSTALLED));
             }
             status.setClassName("app-center-row-status");
-            if ("Installed".equals(text)) {
+            if (INSTALLED.equals(text)) {
                 status.addClassName("installed");
             }
             button.removeThemeVariants(ButtonVariant.LUMO_SUCCESS, ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_ERROR);
@@ -195,7 +197,7 @@ public class PluginList extends Div {
                 btn.setEnabled(hasInstallPermission(installerContext));
             }
             case FINISHED -> {
-                btn.setText("Installed");
+                btn.setText(INSTALLED);
                 btn.removeThemeVariants(ButtonVariant.LUMO_PRIMARY);
                 btn.addThemeVariants(ButtonVariant.LUMO_SUCCESS);
                 btn.setEnabled(false);

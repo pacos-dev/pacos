@@ -36,6 +36,34 @@ class SettingPageLayoutTest {
         assertEquals(List.of(true), states);
     }
 
+    @Test
+    void whenSharedDecisionCancelsThenRejectClose() {
+        var page = page(false);
+
+        assertFalse(page.requestPageClose(SettingsCloseDecision.CANCEL).toCompletableFuture().join());
+        assertFalse(page.requestPageClose(null).toCompletableFuture().join());
+    }
+
+    @Test
+    void whenCleanPageReceivesSharedDecisionThenAllowClose() {
+        var page = page(false);
+
+        assertTrue(page.supportsSharedCloseDecision());
+        assertTrue(page.canSaveChanges());
+        assertTrue(page.requestPageClose(SettingsCloseDecision.SAVE).toCompletableFuture().join());
+        assertTrue(page.requestPageClose(SettingsCloseDecision.DISCARD).toCompletableFuture().join());
+    }
+
+    @Test
+    void whenDirtyPageHasNoSharedPolicyThenRejectBothDecisions() {
+        var page = page(true);
+
+        assertFalse(page.supportsSharedCloseDecision());
+        assertFalse(page.canSaveChanges());
+        assertFalse(page.requestPageClose(SettingsCloseDecision.SAVE).toCompletableFuture().join());
+        assertFalse(page.requestPageClose(SettingsCloseDecision.DISCARD).toCompletableFuture().join());
+    }
+
     private SettingPageLayout page(boolean dirty) {
         return new SettingPageLayout() {
             @Override

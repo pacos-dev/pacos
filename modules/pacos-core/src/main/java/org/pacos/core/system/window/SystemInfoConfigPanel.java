@@ -28,6 +28,8 @@ import org.springframework.context.annotation.Scope;
 @Scope("prototype")
 public class SystemInfoConfigPanel extends DesktopWindow {
 
+    private static final String INFO_SECTION = "info-section";
+
     private static final String START_TIME = TimeToStringUtils.format(LocalDateTime.now());
 
     public SystemInfoConfigPanel(SystemInfoConfig moduleConfig, RegistryProxy registryProxy) {
@@ -68,7 +70,7 @@ public class SystemInfoConfigPanel extends DesktopWindow {
         panel.add(header);
 
         Div information = new Div();
-        information.addClassNames("info-section", "info-details", "info-timestamps");
+        information.addClassNames(INFO_SECTION, "info-details", "info-timestamps");
         information.add(label("Started at"), value(START_TIME),
                 label("Last updated"), value(registryProxy.readTime(RegistryName.LAST_UPDATE_TIME, "—")));
         panel.add(information);
@@ -76,7 +78,7 @@ public class SystemInfoConfigPanel extends DesktopWindow {
         boolean systemUpdate = registryProxy.isSystemToUpdate();
         int pluginUpdates = registryProxy.readRegistry(RegistryName.AVAILABLE_PLUGINS_COUNT_TO_UPDATE, Integer.class, 0);
         Div updates = new Div();
-        updates.addClassNames("info-section", "info-updates");
+        updates.addClassNames(INFO_SECTION, "info-updates");
         UserSession session = UserSession.getCurrent();
         boolean settingsAllowed = new SettingsConfig().isAllowedForCurrentSession(session);
         updates.add(updateRow("System", PacosSvgIcon.SETTINGS, systemUpdate,
@@ -96,7 +98,7 @@ public class SystemInfoConfigPanel extends DesktopWindow {
         releaseNotes.add(PacosSvgIcon.FILE_TEXT.create(), new Span("Release notes"),
                 new Span("↗"));
         HorizontalLayout footer = new HorizontalLayout(website, releaseNotes);
-        footer.addClassNames("info-section", "info-footer");
+        footer.addClassNames(INFO_SECTION, "info-footer");
         footer.setWidthFull();
         footer.setPadding(false);
         footer.setSpacing(false);

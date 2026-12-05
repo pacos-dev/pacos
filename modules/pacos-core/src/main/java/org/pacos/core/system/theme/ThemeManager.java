@@ -10,13 +10,15 @@ import org.pacos.theme.PacosSvgIcon;
  */
 public class ThemeManager {
 
+    private static final String COLOR_SCHEME = "color-scheme";
+
     private ThemeManager() {
 
     }
 
     /** Toggles the active theme and updates the supplied theme button icon. */
     public static void changeTheme(Button button) {
-        String current = UI.getCurrent().getElement().getStyle().get("color-scheme");
+        String current = UI.getCurrent().getElement().getStyle().get(COLOR_SCHEME);
 
         UITheme next = Objects.equals(current, UITheme.DARK.getThemeName()) ? UITheme.LIGHT : UITheme.DARK;
         button.setIcon((next == UITheme.DARK ? PacosSvgIcon.MOON : PacosSvgIcon.SUN).create());
@@ -26,7 +28,7 @@ public class ThemeManager {
     /** Applies the given theme to the current Vaadin UI. */
     public static void setTheme(UITheme theme) {
         UI.getCurrent().getElement().getStyle()
-                .set("color-scheme", theme.getThemeName());
+                .set(COLOR_SCHEME, theme.getThemeName());
     }
 
     /** Toggles the active theme and returns the new theme. */
@@ -37,7 +39,7 @@ public class ThemeManager {
     }
 
     public static UITheme getTheme() {
-        String current = UI.getCurrent().getElement().getStyle().get("color-scheme");
+        String current = UI.getCurrent().getElement().getStyle().get(COLOR_SCHEME);
         return Objects.equals(current, UITheme.DARK.getThemeName()) ? UITheme.DARK : UITheme.LIGHT;
     }
 }

@@ -1,5 +1,6 @@
 package org.pacos.base.window;
 
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.icon.SvgIcon;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 
@@ -79,7 +80,7 @@ class ModalWindowTest {
         ModalWindow modalWindow = new ModalWindow(windowConfig);
 
         assertTrue(modalWindow.getContent().getChildren()
-                .flatMap(component -> component.getChildren())
+                .flatMap(Component::getChildren)
                 .anyMatch(SvgIcon.class::isInstance));
     }
 }
