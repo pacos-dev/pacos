@@ -142,6 +142,122 @@ class EditorLifecycleTest {
         assertEquals(0, commits.get());
     }
 
+    @Test
+    void whenWorkspacePreparationRejectedThenSkipDocumentPreparation() {
+        var lifecycle = new EditorLifecycle<String>(Runnable::run);
+        var document = document("one", true);
+        lifecycle.setWorkspacePrepare(() -> CompletableFuture.completedFuture(false));
+
+        assertEquals(BatchResult.Status.CANCELLED, lifecycle.saveAll(List.of(document)).toCompletableFuture().join().status());
+        verify(document, never()).prepare();
+        assertFalse(lifecycle.isBusy());
+    }
+
+    @Test
+    void whenWorkspacePreparationFailsThenReleaseBusyState() {
+        var lifecycle = new EditorLifecycle<String>(Runnable::run);
+        lifecycle.setWorkspacePrepare(() -> CompletableFuture.failedFuture(new IllegalStateException("Preparation failed")));
+
+        assertEquals(BatchResult.Status.FAILED, lifecycle.saveAll(List.of()).toCompletableFuture().join().status());
+        assertFalse(lifecycle.isBusy());
+    }
+
+    @Test
+    void whenDocumentPreparationRejectedThenSkipSave() {
+        var lifecycle = new EditorLifecycle<String>(Runnable::run);
+        var document = document("one", true);
+        when(document.prepare()).thenReturn(CompletableFuture.completedFuture(false));
+
+        assertEquals(BatchResult.Status.CANCELLED, lifecycle.saveAll(List.of(document)).toCompletableFuture().join().status());
+        verify(document, never()).save();
+    }
+
+    @Test
+    void whenDocumentNoLongerOpenThenRejectOperationAsStale() {
+        var lifecycle = new EditorLifecycle<String>(Runnable::run);
+        var document = document("one", true);
+
+        assertEquals(BatchResult.Status.STALE, lifecycle.saveAll(List.of(document), value -> false)
+                .toCompletableFuture().join().status());
+        verify(document, never()).prepare();
+    }
+
+    @Test
+    void whenCleanDocumentSavedThenSkipPersistence() {
+        var lifecycle = new EditorLifecycle<String>(Runnable::run);
+        var document = document("one", false);
+
+        var result = lifecycle.saveAll(List.of(document)).toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.COMPLETED, result.status());
+        assertEquals(SaveResult.Status.SKIPPED, result.entries().getFirst().result().status());
+        verify(document, never()).save();
+    }
+
+    @Test
+    void whenDirtyDocumentCannotSaveThenReportPermissionDenied() {
+        var lifecycle = new EditorLifecycle<String>(Runnable::run);
+        var document = document("one", true);
+        when(document.canSave()).thenReturn(false);
+
+        var result = lifecycle.saveAll(List.of(document)).toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.FAILED, result.status());
+        assertEquals(SaveResult.Status.PERMISSION_DENIED, result.entries().getFirst().result().status());
+        verify(document, never()).save();
+    }
+
+    @Test
+    void whenCleanDocumentClosedThenCommitWithoutConfirmation() {
+        var lifecycle = new EditorLifecycle<String>(Runnable::run);
+        var document = document("one", false);
+
+        var result = lifecycle.close(List.of(document), targets -> {
+            throw new AssertionError("Unexpected confirmation");
+        }, target -> true, targets -> CompletableFuture.completedFuture(true)).toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.COMPLETED, result.status());
+        verify(document, never()).save();
+    }
+
+    @Test
+    void whenConfirmationReturnsNullThenCancelClose() {
+        var lifecycle = new EditorLifecycle<String>(Runnable::run);
+        var document = document("one", true);
+
+        var result = lifecycle.close(List.of(document), targets -> CompletableFuture.completedFuture(null),
+                target -> true, targets -> {
+                    throw new AssertionError("Unexpected close");
+                }).toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.CANCELLED, result.status());
+    }
+
+    @Test
+    void whenCloseCommitRejectedThenReportFailure() {
+        var lifecycle = new EditorLifecycle<String>(Runnable::run);
+        var document = document("one", false);
+
+        var result = lifecycle.close(List.of(document), targets -> CompletableFuture.completedFuture(CloseDecision.DISCARD),
+                target -> true, targets -> CompletableFuture.completedFuture(false)).toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.FAILED, result.status());
+    }
+
+    @Test
+    void whenCloseCommittedWithWarningsThenPreserveWarnings() {
+        var lifecycle = new EditorLifecycle<String>(Runnable::run);
+        var document = document("one", false);
+
+        var result = lifecycle.closeWithOutcome(List.of(document),
+                targets -> CompletableFuture.completedFuture(CloseDecision.DISCARD),
+                target -> true, context -> CompletableFuture.completedFuture(CloseCommitResult.accepted(List.of("Refresh failed"))),
+                (target, saved) -> saved, EditorDocument::key).toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.COMMITTED_WITH_WARNING, result.status());
+        assertEquals(List.of("Refresh failed"), result.warnings());
+    }
+
     @SuppressWarnings("unchecked")
     private EditorDocument<String> document(String key, boolean dirty) {
         EditorDocument<String> document = mock(EditorDocument.class);
