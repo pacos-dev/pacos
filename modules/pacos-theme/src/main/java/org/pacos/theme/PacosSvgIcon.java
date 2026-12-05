@@ -44,6 +44,8 @@ public enum PacosSvgIcon {
     MINUS("minus.svg"),
     CLOSE("x.svg"),
     SAVE("save.svg"),
+    ARROW_UP("arrow-up.svg"),
+    ARROW_DOWN("arrow-down.svg"),
     ARROW_LEFT("arrow-left.svg"),
     ARROW_RIGHT("arrow-right.svg"),
     ELLIPSIS_VERTICAL("ellipsis-vertical.svg"),

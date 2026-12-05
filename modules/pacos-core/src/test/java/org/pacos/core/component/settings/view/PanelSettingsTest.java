@@ -7,9 +7,9 @@ import com.vaadin.flow.data.provider.hierarchy.HierarchicalQuery;
 import com.vaadin.flow.shared.Registration;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.stream.Stream;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 import org.pacos.base.component.setting.SettingsCloseDecision;
 import java.util.concurrent.CompletableFuture;
 
@@ -200,6 +200,27 @@ class PanelSettingsTest {
     }
 
     @Test
+    void whenSearchHasNoMatchesThenHidePageWithoutDisposingItsChanges() {
+        var page = page();
+        var panel = panelWithPages(Map.of("Dock", page));
+        var grid = (MenuGrid) panel.getMenuGrid();
+        when(page.hasUnsavedChanges()).thenReturn(true);
+
+        grid.onFilterSet("Dock");
+        grid.onFilterSet("Dock xyz");
+
+        assertTrue(grid.asSingleSelect().isEmpty());
+        assertTrue(page.getParent().isEmpty());
+        verify(page, never()).dispose();
+
+        grid.onFilterSet("Dock");
+        assertEquals("Dock", grid.asSingleSelect().getValue().name());
+        assertTrue(page.getParent().isPresent());
+        assertTrue(page.hasUnsavedChanges());
+        verify(page, never()).dispose();
+    }
+
+    @Test
     void whenSearchHasNoMatchesThenShowIllustratedEmptyState() {
         var panel = panelWithPages(Map.of("Variables", page()));
         var grid = (MenuGrid) panel.getMenuGrid();
@@ -229,6 +250,7 @@ class PanelSettingsTest {
         pages.forEach((name, page) -> {
             var config = mock(SettingTab.class);
             when(config.getTitle()).thenReturn(name);
+            when(config.getSearchIndex()).thenReturn(name);
             when(config.getId()).thenReturn(name);
             when(config.generateContent()).thenReturn(page);
             when(config.shouldBeDisplayed(any())).thenReturn(true);
