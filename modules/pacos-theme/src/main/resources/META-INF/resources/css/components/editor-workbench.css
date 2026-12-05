@@ -139,6 +139,7 @@ vaadin-tab.pacos-editor-tab vaadin-button.pacos-editor-tab-close[theme~="tab-clo
     background: var(--pacos-background-input);
 }
 
-.pacos-settings-tab-dirty {
-    color: var(--pacos-tab-selected-text);
+.pacos-settings-tab-dirty,
+.pacos-unsaved-label {
+    color: var(--pacos-color-unsaved);
 }

@@ -14,11 +14,15 @@ import org.pacos.core.component.variable.system.global.GlobalVariableSystem;
 import org.vaadin.addons.variablefield.data.Scope;
 
 import java.util.List;
+import java.util.Set;
+
+import com.vaadin.flow.component.html.Span;
 
 public class SystemVariableGrid extends Grid<SystemVariableDTO> {
 
     private final transient List<SystemVariableDTO> items;
     private final GlobalVariableSystem system;
+    private Set<Integer> modifiedIds = Set.of();
     private final Notifier refreshListener = value -> refreshEntry((SystemVariableDTO) value);
     private final Notifier addListener = value -> addItem((SystemVariableDTO) value);
     private final Notifier removeListener = value -> removeEntry((SystemVariableDTO) value);
@@ -28,7 +32,7 @@ public class SystemVariableGrid extends Grid<SystemVariableDTO> {
         super(SystemVariableDTO.class, false);
         this.system = system;
         system.setVariableGrid(this);
-        addColumn(SystemVariableDTO::getName).setHeader(new VariableMenuBar(system));
+        addComponentColumn(this::renderName).setHeader(new VariableMenuBar(system));
         this.items = system.getSystemVariableProxy().loadVariables();
         setHeightFull();
         setItems(items);
@@ -41,6 +45,24 @@ public class SystemVariableGrid extends Grid<SystemVariableDTO> {
         system.subscribe(GlobalVariableEvent.REFRESH_ENTRY, refreshListener);
         system.subscribe(GlobalVariableEvent.ADD_NEW_VARIABLE_TO_GRID, addListener);
         system.subscribe(GlobalVariableEvent.REMOVED_ENTRY, removeListener);
+    }
+
+    Span renderName(SystemVariableDTO variable) {
+        Span label = new Span(variable.getName());
+        label.setClassName("pacos-unsaved-label", variable.getId() != null && modifiedIds.contains(variable.getId()));
+        return label;
+    }
+
+    void setModifiedVariables(List<Integer> ids) {
+        Set<Integer> next = Set.copyOf(ids);
+        if (!next.equals(modifiedIds)) {
+            Set<Integer> previous = modifiedIds;
+            modifiedIds = next;
+            items.stream()
+                    .filter(item -> item.getId() != null
+                            && previous.contains(item.getId()) != next.contains(item.getId()))
+                    .forEach(getDataProvider()::refreshItem);
+        }
     }
 
     void dispose() {

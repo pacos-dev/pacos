@@ -28,6 +28,7 @@ public class SystemVariableSettings extends SettingPageLayout {
 
     private final SystemVariableTabSheet tabSheet;
     private final SystemVariableGrid variableGrid;
+    private final Registration gridStateRegistration;
 
     public SystemVariableSettings(SystemVariableProxy globalVariableProxy) {
         setSizeFull();
@@ -36,6 +37,8 @@ public class SystemVariableSettings extends SettingPageLayout {
 
         variableGrid = new SystemVariableGrid(system);
         this.tabSheet = new SystemVariableTabSheet(system);
+        gridStateRegistration = tabSheet.getTabSheet().addWorkspaceStateListener(
+                state -> variableGrid.setModifiedVariables(state.unsavedKeys()));
 
         ButtonUtils helpButton = new ButtonUtils("Variable help", PacosSvgIcon.HELP.create(),
                 e -> system.getUiSystem().getWindowManager().showWindow(VariableHelpConfig.class))
@@ -78,6 +81,7 @@ public class SystemVariableSettings extends SettingPageLayout {
     }
 
     public void dispose() {
+        gridStateRegistration.remove();
         tabSheet.dispose();
         variableGrid.dispose();
     }

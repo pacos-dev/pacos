@@ -2,7 +2,7 @@ vaadin-tabs {
     --pacos-tab-bar-background: light-dark(#f5f6f7, #242629);
     --pacos-tab-selected-background: light-dark(#e4ecfc, #253653);
     --pacos-tab-selected-border: light-dark(#a7bce8, #38578a);
-    --pacos-tab-selected-text: light-dark(#315fa9, #8ab4f8);
+    --pacos-tab-selected-text: var(--pacos-color-unsaved);
     --vaadin-tabs-padding: 0px;
     --vaadin-tabs-gap: 4px;
     --vaadin-tabs-background: transparent;
