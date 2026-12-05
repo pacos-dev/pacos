@@ -176,7 +176,7 @@ class UserVariableTabSheetTest {
         variableSystem.notify(UserVariableEvent.DELETE_SHORTCUT_EVENT);
         //then
         assertTrue(tabSheet.getSelectedTab().isPresent());
-        assertTrue(tabSheet.getSelectedTab().get().getVariableGrid().getVariables().isEmpty());
+        assertTrue(tabSheet.getSelectedTab().get().getVariableGrid().rows().isEmpty());
     }
 
     @Test

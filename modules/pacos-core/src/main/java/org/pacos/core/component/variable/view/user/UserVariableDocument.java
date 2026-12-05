@@ -66,6 +66,11 @@ final class UserVariableDocument implements EditorDocument<UserVariableDocumentK
     }
 
     @Override
+    public CompletionStage<Boolean> preSave() {
+        return CompletableFuture.completedFuture(form.isValid());
+    }
+
+    @Override
     public CompletionStage<SaveResult<UserVariableDocumentKey>> save() {
         return CompletableFuture.completedFuture(SaveUserVariableEvent.persist(system, collection, form));
     }

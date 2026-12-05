@@ -2,22 +2,21 @@ package org.pacos.core.component.variable.view.user;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.shared.Registration;
-import org.pacos.common.view.grid.decorator.BlurAndFocusDecorator;
+import org.pacos.common.view.grid.EditableGridEvent;
+import org.pacos.common.view.grid.PacosEditableGrid;
 import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
 import org.pacos.core.component.variable.system.user.UserVariableSystem;
-import org.pacos.core.component.variable.view.grid.RemoveEvent;
-import org.pacos.core.component.variable.view.grid.SaveEvent;
-import org.pacos.core.component.variable.view.grid.VariableGrid;
 
 public class UserVariableForm extends VerticalLayout {
-    private final VariableGrid variableGrid;
+    private final PacosEditableGrid<UserVariableDTO, UUID> variableGrid;
     private final UserVariableCollectionDTO variableCollection;
     private List<RowState> baseline = List.of();
     private List<RowState> current = List.of();
@@ -25,52 +24,55 @@ public class UserVariableForm extends VerticalLayout {
     private final List<Runnable> listeners = new ArrayList<>();
 
     public UserVariableForm(UserVariableSystem system, UserVariableCollectionDTO variableCollection) {
-        this.variableGrid = new VariableGrid() {
-            @Override
-            public RemoveEvent onRemoveEvent() {
-                return e -> markAsChanged();
-            }
-
-            @Override
-            public SaveEvent onSaveEvent() {
-                return e -> {
-                    if (e.getId() == null && (e.getCurrentValue() == null || e.getCurrentValue().isEmpty())) {
-                        e.setCurrentValue(e.getInitialValue());
-                    }
-                    getDataCommunicator().refresh(e);
-                    markAsChanged();
-                };
-            }
-
-            @Override
-            public void onElemStateChange() {
-                markAsChanged();
-            }
-        };
-        this.variableGrid.configurator()
-                .withCheckBoxColumn()
-                .withNameColumn(true)
-                .withInitValueColumn(true)
-                .withCurrentValueColumn(true)
-                .withButtonColumn();
-        this.variableGrid.enableEditor(true);
         this.variableCollection = variableCollection;
+        variableGrid = new PacosEditableGrid<>(UserVariableDTO::getUuid, this::newVariable);
+        UserVariableGridConfiguration.configure(variableGrid);
+        variableGrid.addMutationListener(this::onMutation);
         setVariables(system.getUserVariableProxy().loadVariables(variableCollection.getId()));
+        setSizeFull();
+        setPadding(false);
         add(variableGrid);
+    }
 
-        BlurAndFocusDecorator.configureFor(variableGrid);
+    private UserVariableDTO newVariable() {
+        UserVariableDTO row = new UserVariableDTO();
+        row.setCollectionId(variableCollection.getId());
+        row.setName("");
+        row.setInitialValue("");
+        row.setCurrentValue("");
+        return row;
+    }
+
+    private void onMutation(EditableGridEvent<UserVariableDTO, UUID> event) {
+        if (event.kind() == EditableGridEvent.Kind.EDITED) {
+            UserVariableDTO row = event.row();
+            if (row.getId() == null && (row.getCurrentValue() == null || row.getCurrentValue().isEmpty())) {
+                row.setCurrentValue(row.getInitialValue());
+                variableGrid.getDataProvider().refreshItem(row);
+            }
+        }
+        markAsChanged();
+    }
+
+    public boolean isValid() {
+        List<UserVariableDTO> rows = variableGrid.rows();
+        return rows.stream().allMatch(row -> validName(row.getName()))
+                && rows.stream().map(row -> row.getName().toLowerCase(Locale.ROOT)).distinct().count() == rows.size();
+    }
+
+    private boolean validName(String name) {
+        return name != null && !name.isBlank() && name.length() <= 255;
     }
 
     public List<UserVariableDTO> getVariables() {
-        return this.variableGrid.getVariables();
+        return variableGrid.rows();
     }
 
     /**
-     * Set stored/saved collection. This will also replace current colection hash,
-     * so no changes will be detected
+     * Replaces the persisted baseline without marking the document dirty.
      */
     public void setVariables(List<UserVariableDTO> collections) {
-        this.variableGrid.setVariables(collections == null ? List.of() : collections);
+        variableGrid.loadRows(collections == null ? List.of() : collections);
         baseline = snapshot();
         current = baseline;
         notifyChange();
@@ -90,15 +92,8 @@ public class UserVariableForm extends VerticalLayout {
     }
 
     public boolean prepareSave() {
-        var editor = variableGrid.getEditor();
-        if (editor.isOpen()) {
-            if (!editor.getBinder().isValid()) {
-                return false;
-            }
-            editor.save();
-            if (editor.isOpen()) {
-                editor.closeEditor();
-            }
+        if (!variableGrid.commitPendingEdit()) {
+            return false;
         }
         markAsChanged();
         return true;
@@ -109,7 +104,7 @@ public class UserVariableForm extends VerticalLayout {
      */
     public void modifyVariables(List<UserVariableDTO> variables) {
         variables.forEach(v -> v.setCollectionId(variableCollection.getId()));
-        this.variableGrid.setVariables(variables);
+        variableGrid.loadRows(variables);
         markAsChanged();
     }
 
@@ -147,8 +142,13 @@ public class UserVariableForm extends VerticalLayout {
      */
     public void refreshVariableChangesFromPlugin(UserVariableDTO variable) {
         if (Objects.equals(variable.getCollectionId(), variableCollection.getId())) {
-            this.variableGrid.updateVariable(variable);
-            markAsChanged();
+            variableGrid.rows().stream()
+                    .filter(row -> row.getId() != null && Objects.equals(row.getId(), variable.getId()))
+                    .forEach(row -> {
+                        row.setEnabled(variable.isEnabled());
+                        variableGrid.rowEdited(row);
+                        variableGrid.getDataProvider().refreshItem(row);
+                    });
         }
     }
 
@@ -157,14 +157,14 @@ public class UserVariableForm extends VerticalLayout {
     }
 
     public void removeParam(UserVariableDTO userVariableDTO) {
-        variableGrid.removeParam(userVariableDTO);
+        variableGrid.removeRow(userVariableDTO.getUuid());
     }
 
     public boolean isEditorClosed() {
         return !variableGrid.getEditor().isOpen();
     }
 
-    public VariableGrid getVariableGrid() {
+    public PacosEditableGrid<UserVariableDTO, UUID> getVariableGrid() {
         return variableGrid;
     }
 }
