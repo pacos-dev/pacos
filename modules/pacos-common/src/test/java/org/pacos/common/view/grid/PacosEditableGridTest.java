@@ -70,6 +70,23 @@ class PacosEditableGridTest {
         assertTrue(grid.rows().isEmpty());
     }
 
+    @Test
+    void whenRowsExceedCompactLimitThenEnableVirtualScrolling() {
+        PacosEditableGrid<Row, Integer> grid = grid();
+        grid.addColumn(Row::value);
+        grid.installAddRowFooter();
+        grid.setCompactRowLimit(1);
+
+        grid.addRow();
+        assertTrue(grid.isAllRowsVisible());
+
+        grid.addRow();
+        assertFalse(grid.isAllRowsVisible());
+
+        grid.removeRow(2);
+        assertTrue(grid.isAllRowsVisible());
+    }
+
     private PacosEditableGrid<Row, Integer> grid() {
         AtomicInteger sequence = new AtomicInteger();
         return new PacosEditableGrid<>(Row::id, () -> new Row(sequence.incrementAndGet(), ""));

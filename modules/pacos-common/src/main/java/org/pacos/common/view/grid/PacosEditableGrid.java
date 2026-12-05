@@ -24,7 +24,7 @@ import com.vaadin.flow.component.grid.editor.Editor;
 import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.data.provider.ListDataProvider;
 import com.vaadin.flow.shared.Registration;
-import org.pacos.base.utils.component.ButtonUtils;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import org.pacos.common.view.grid.decorator.BlurAndFocusDecorator;
 
 /**
@@ -36,12 +36,13 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
     private final EditableGridRows<T, K> rows;
     private final Supplier<T> factory;
     private final List<Consumer<EditableGridEvent<T, K>>> listeners = new ArrayList<>();
-    private final Button addButton = new ButtonUtils("Add new row").asNeutral();
+    private final Button addButton = new Button("Add new row", VaadinIcon.PLUS.create());
     private BooleanSupplier canAdd = () -> true;
     private Predicate<T> canEdit = row -> true;
     private Predicate<T> canRemove = row -> true;
     private boolean bufferedConfigured;
     private boolean footerInstalled;
+    private int compactRowLimit = 12;
     private boolean pastePending;
     private long revision;
     private long pasteGeneration;
@@ -53,9 +54,10 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         this.rows = new EditableGridRows<>(identity);
         this.factory = Objects.requireNonNull(factory, "factory");
         addClassName("pacos-editable-grid");
+        setWidthFull();
         addButton.addClassName("pacos-grid-add-row");
         addButton.setAriaLabel("Add new row");
-        addButton.addClickListener(event -> addRow());
+        addButton.addClickListener(event -> addAndEditRow());
         BlurAndFocusDecorator.configureFor(this);
         addDetachListener(event -> {
             revision++;
@@ -84,6 +86,43 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         var footer = appendFooterRow();
         footer.getCell(column).setComponent(addButton);
         footerInstalled = true;
+        updateHeightPolicy();
+    }
+
+    /** Fits small tables to their rows; larger tables retain virtual scrolling. */
+    public void setCompactRowLimit(int limit) {
+        if (limit < 0) {
+            throw new IllegalArgumentException("Compact row limit must not be negative");
+        }
+        compactRowLimit = limit;
+        updateHeightPolicy();
+    }
+
+    private void updateHeightPolicy() {
+        if (!footerInstalled) {
+            return;
+        }
+        boolean compact = rows.snapshot().size() <= compactRowLimit && compactRowLimit > 0;
+        setAllRowsVisible(compact);
+        if (compact) {
+            setHeight(null);
+        } else {
+            setHeightFull();
+        }
+    }
+
+    private void addAndEditRow() {
+        if (!addRow()) {
+            return;
+        }
+        T row = rows.snapshot().getLast();
+        if (bufferedConfigured && isRowEditable(row)) {
+            scrollToItem(row);
+            getEditor().editItem(row);
+            getColumns().stream().map(Column::getEditorComponent)
+                    .filter(Focusable.class::isInstance)
+                    .findFirst().ifPresent(component -> ((Focusable<?>) component).focus());
+        }
     }
 
     /** Loads rows without publishing user mutation events. */
@@ -325,7 +364,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
             }
         };
         setDataProvider(provider);
-        rows.snapshot().stream().filter(row -> selected.contains(rows.key(row))).forEach(this::select);
+        updateHeightPolicy();        rows.snapshot().stream().filter(row -> selected.contains(rows.key(row))).forEach(this::select);
     }
 
     private void emit(EditableGridEvent.Kind kind, T row) {

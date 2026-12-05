@@ -61,7 +61,23 @@
     min-width: 0;
 }
 
+.pacos-editable-grid {
+    max-height: 100%;
+    flex-shrink: 1;
+}
+
 .pacos-grid-add-row {
     color: var(--pacos-color-secondary);
+    background: transparent;
+    border: 0;
+    box-shadow: none;
     white-space: nowrap;
+    min-height: 24px;
+    padding: 2px 6px;
+    --vaadin-icon-size: 14px;
+}
+
+.pacos-grid-add-row:hover {
+    color: var(--pacos-color-text);
+    background: var(--pacos-background-input);
 }

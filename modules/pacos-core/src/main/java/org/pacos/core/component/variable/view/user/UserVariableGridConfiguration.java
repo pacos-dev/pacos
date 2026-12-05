@@ -28,7 +28,7 @@ final class UserVariableGridConfiguration {
         grid.addThemeVariants(GridVariant.LUMO_COLUMN_BORDERS, GridVariant.LUMO_WRAP_CELL_CONTENT);
         grid.addThemeName(Theme.SMALL.getName());
         grid.addClassName("no-select");
-        grid.setSizeFull();
+        grid.setWidthFull();
         grid.setMultiSort(true);
         GridMultiSelectExtension.extend(grid);
 
@@ -39,7 +39,7 @@ final class UserVariableGridConfiguration {
         var initial = grid.addColumn(UserVariableDTO::getInitialValue).setHeader("Initial value").setSortable(true).setResizable(true);
         var current = grid.addColumn(UserVariableDTO::getCurrentValue).setHeader("Current value").setSortable(true).setResizable(true);
         grid.addColumn(new ComponentRenderer<>(row -> removeButton(grid, row)))
-                .setWidth("40px").setFlexGrow(0);
+                .setWidth("56px").setFlexGrow(0);
 
         Binder<UserVariableDTO> binder = new Binder<>(UserVariableDTO.class);
         TextField nameField = field(grid);
