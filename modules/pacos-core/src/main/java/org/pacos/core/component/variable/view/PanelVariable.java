@@ -42,8 +42,6 @@ public class PanelVariable extends DesktopWindow {
                 variableTabs,
                 30).orientation(SplitLayout.Orientation.HORIZONTAL));
 
-        Button originalClose = getWindowHeader().getCloseBtn();
-        getWindowHeader().getLeft().remove(originalClose);
         Button close = new Button(PacosSvgIcon.CLOSE.create(), event -> requestClose());
         close.setClassName("header-btn btn-close");
         close.setAriaLabel("Close window");

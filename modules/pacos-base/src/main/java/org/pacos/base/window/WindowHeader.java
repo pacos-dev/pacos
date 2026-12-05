@@ -1,5 +1,7 @@
 package org.pacos.base.window;
 
+import java.util.Objects;
+
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
@@ -55,18 +57,40 @@ public class WindowHeader extends Div {
     }
 
     public void addCloseButton(Button closeBtn) {
+        replaceControl(this.closeBtn, closeBtn);
         this.closeBtn = closeBtn;
-        addToLeftSide(closeBtn);
+        orderControls();
     }
 
     public void addExpandButton(Button expandBtn) {
+        replaceControl(this.expandBtn, expandBtn);
         this.expandBtn = expandBtn;
-        addToLeftSide(expandBtn);
+        orderControls();
     }
 
     public void addMinimizeButton(Button minimizeBtn) {
+        replaceControl(this.minimizeBtn, minimizeBtn);
         this.minimizeBtn = minimizeBtn;
-        addToLeftSide(minimizeBtn);
+        orderControls();
+    }
+
+    private void replaceControl(Button previous, Button replacement) {
+        Objects.requireNonNull(replacement, "window control");
+        if (previous != null && previous != replacement && previous.getParent().orElse(null) == left) {
+            left.remove(previous);
+        }
+        if (replacement.getParent().orElse(null) != left) {
+            left.add(replacement);
+        }
+    }
+
+    private void orderControls() {
+        int index = 0;
+        for (Button control : new Button[]{closeBtn, minimizeBtn, expandBtn}) {
+            if (control != null && control.getParent().orElse(null) == left) {
+                left.addComponentAtIndex(index++, control);
+            }
+        }
     }
 
     public void onHeaderDblClick() {
