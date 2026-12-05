@@ -13,19 +13,29 @@
     --vaadin-padding-inline-container: var(--vaadin-padding-s);
 }
 
-/* Neutral icon-only tertiary actions in the desktop UI. */
-vaadin-button[theme~="icon"][theme~="tertiary"]:not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]) {
-    --vaadin-button-text-color: var(--pacos-color-secondary);
+/* Aura uses its accent for ordinary buttons. PacOS defaults to neutral text
+ * and icons, leaving explicitly semantic and specialized variants untouched. */
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]) {
+    --vaadin-button-text-color: var(--pacos-color-text);
     --vaadin-icon-color: currentColor;
-    color: var(--pacos-color-secondary);
+    color: var(--vaadin-button-text-color);
 }
 
-vaadin-button[theme~="icon"][theme~="tertiary"]:not([disabled], [theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]):hover {
-    color: var(--pacos-color-text);
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]):is([theme~="icon"], [theme~="tertiary"], [theme~="tertiary-inline"]) {
+    --vaadin-button-text-color: var(--pacos-color-secondary);
 }
 
-vaadin-button[theme~="icon"][theme~="tertiary"][disabled]:not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]) {
-    color: var(--pacos-color-disabled);
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]) > :where(vaadin-icon, svg) {
+    --vaadin-icon-color: currentColor;
+    color: inherit;
+}
+
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]):is([theme~="icon"], [theme~="tertiary"], [theme~="tertiary-inline"]):not([disabled]):hover {
+    --vaadin-button-text-color: var(--pacos-color-text);
+}
+
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"])[disabled] {
+    --vaadin-button-text-color: var(--pacos-color-disabled);
 }
 
 vaadin-button[theme~="menu-btn"] {
@@ -79,21 +89,23 @@ vaadin-button[theme~="danger"]:not([disabled]):hover {
         transparent
     );
 }
-:is(vaadin-button, vaadin-menu-bar-button):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="tertiary"], [theme~="tertiary-inline"], [theme~="icon"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"]) {
+/* Neutral surfaces also apply to icon-only ordinary buttons. */
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"], [theme~="tertiary"], [theme~="tertiary-inline"]) {
     font-weight: 500;
     border-radius: var(--vaadin-radius-s);
-    color: var(--pacos-color-text);
-    background: light-dark(#eef0f2, #36383c);
-    border: 1px solid light-dark(#c9cdd2, #45484e);
+    --vaadin-button-background: light-dark(#eef0f2, #36383c);
+    --vaadin-button-border-color: light-dark(#c9cdd2, #45484e);
+    background: var(--vaadin-button-background);
+    border: 1px solid var(--vaadin-button-border-color);
     box-shadow: none;
 }
 
-:is(vaadin-button, vaadin-menu-bar-button):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="tertiary"], [theme~="tertiary-inline"], [theme~="icon"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"]):not([disabled]):hover {
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"], [theme~="tertiary"], [theme~="tertiary-inline"]):not([disabled]):hover {
     background: light-dark(#e2e5e9, #41444a);
     cursor: pointer;
 }
 
-:is(vaadin-button, vaadin-menu-bar-button):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="tertiary"], [theme~="tertiary-inline"], [theme~="icon"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"]):not([disabled]):active {
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"], [theme~="tertiary"], [theme~="tertiary-inline"]):not([disabled]):active {
     background: light-dark(#d5d9de, #303237);
 }
 

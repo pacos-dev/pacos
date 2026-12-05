@@ -1,9 +1,3 @@
-/* Neutral desktop toolbar actions; semantic variants retain their colors. */
-vaadin-menu-bar-button:not([disabled], [theme~="primary"], [theme~="error"], [theme~="danger"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"]) {
-    --vaadin-button-text-color: var(--pacos-color-text);
-    color: var(--pacos-color-text);
-}
-
 /* Keep ordinary menu buttons and adjacent single-line toolbar fields aligned. */
 vaadin-menu-bar-button:where(:not([theme~="xsmall"], [theme~="medium"], [theme~="large"], [theme~="xlarge"])) {
     --vaadin-button-height: var(--pacos-input-height-small);
@@ -78,4 +72,10 @@ vaadin-menu-bar-item[theme~="menu-destructive"]::before {
 
 vaadin-menu-bar-item:has([theme~="menu-action"])[disabled] {
     color: var(--pacos-color-disabled);
+}
+
+/* An icon with an integrated dropdown affordance does not need Aura's second
+ * chevron. Keep aria-haspopup and the native submenu interaction intact. */
+vaadin-menu-bar-button[aria-haspopup="true"]:has(> vaadin-menu-bar-item.pacos-dropdown-icon)::part(suffix) {
+    display: none;
 }

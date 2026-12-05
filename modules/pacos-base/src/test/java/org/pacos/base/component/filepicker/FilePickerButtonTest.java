@@ -1,6 +1,7 @@
 package org.pacos.base.component.filepicker;
 
 import java.nio.file.Path;
+import java.util.Set;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
@@ -11,7 +12,10 @@ import org.pacos.base.mock.VaadinMock;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 class FilePickerButtonTest {
 
@@ -22,14 +26,23 @@ class FilePickerButtonTest {
     }
 
     @Test
+    void whenCreatePickerButtonThenUseNeutralCompactIconVariant() {
+        var button = new FilePickerButton(event -> {});
+
+        assertTrue(button.getThemeNames().containsAll(Set.of("neutral", "small", "icon", "tertiary")));
+        assertTrue(button.getClassNames().contains("pacos-file-picker-button"));
+        assertEquals("Choose a file", button.getElement().getAttribute("aria-label"));
+    }
+
+    @Test
     void whenOpenDialogThenAddWindowToUi() {
         VaadinMock.mockSystem();
         doNothing().when(UI.getCurrent()).add(any(Component.class));
         var captor = ArgumentCaptor.forClass(FilePickerDialog.class);
-        //when
+
         new FilePickerButton(e -> {
         }).openDialog();
-        //then
+
         verify(UI.getCurrent()).add(captor.capture());
     }
 
@@ -38,12 +51,12 @@ class FilePickerButtonTest {
         VaadinMock.mockSystem();
         doNothing().when(UI.getCurrent()).add(any(Component.class));
         var captor = ArgumentCaptor.forClass(FilePickerDialog.class);
-        //when
+
         FilePickerButton filePickerButton = new FilePickerButton(e -> {
         });
         filePickerButton.openDialog();
         filePickerButton.openDialog();
-        //then
+
         verify(UI.getCurrent(), times(2)).add(captor.capture());
         assertEquals(captor.getAllValues().get(0), captor.getAllValues().get(1));
     }
@@ -52,9 +65,9 @@ class FilePickerButtonTest {
     void whenSetOnlyDirThenReturnTrue() {
         FilePickerButton fb = new FilePickerButton(e -> {
         });
-        //when
+
         fb.showOnlyDirs(true);
-        //then
+
         assertTrue(fb.isShowOnlyDirs());
     }
 
@@ -63,9 +76,9 @@ class FilePickerButtonTest {
         FilePickerButton fb = new FilePickerButton(e -> {
         });
         Path test = Path.of("test");
-        //when
+
         fb.setSelectedFile(test);
-        //then
+
         assertEquals(test, fb.getSelectedFile());
     }
 

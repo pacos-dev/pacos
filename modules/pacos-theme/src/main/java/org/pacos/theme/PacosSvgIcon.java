@@ -29,6 +29,7 @@ public enum PacosSvgIcon {
     COPY("copy.svg"),
     PASTE("clipboard-paste.svg"),
     PLUS("plus.svg"),
+    PLUS_DROPDOWN("plus-dropdown.svg"),
     PLAY_CIRCLE("circle-play.svg"),
     STOP("square.svg"),
     ERROR("circle-exclamation-point.svg"),

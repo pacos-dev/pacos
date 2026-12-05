@@ -4,6 +4,7 @@ import com.vaadin.flow.component.icon.VaadinIcon;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PacosThemeContractTest {
@@ -15,6 +16,12 @@ class PacosThemeContractTest {
         assertEquals("grid-button", PacosButtonVariant.GRID_BUTTON.getVariantName());
         assertEquals("danger", PacosButtonVariant.DANGER.getVariantName());
         assertEquals("neutral", PacosButtonVariant.NEUTRAL.getVariantName());
+    }
+
+    @Test
+    void whenDropdownPlusRequestedThenProvidePackagedIcon() {
+        assertNotNull(PacosSvgIcon.class.getClassLoader().getResource("META-INF/resources/icons/plus-dropdown.svg"));
+        assertEquals("/icons/plus-dropdown.svg", PacosSvgIcon.PLUS_DROPDOWN.createImage("Create").getSrc());
     }
 
     @Test

@@ -72,3 +72,6 @@ public class MyWindow extends DesktopWindow {
    
 }
 ```
+### File picker appearance
+
+`FilePickerField` uses the ordinary PacOS text-field height, with a neutral compact icon-only prefix button. Labels and validation indicators retain their native layout. The shared Aura theme owns button colors; explicit semantic variants remain colored.

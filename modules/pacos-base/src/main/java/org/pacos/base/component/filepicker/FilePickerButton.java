@@ -1,17 +1,17 @@
 package org.pacos.base.component.filepicker;
 
-import org.pacos.theme.PacosButtonVariant;
 import java.nio.file.Path;
 import java.util.List;
-
-import org.pacos.base.file.FileInfo;
 
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.icon.VaadinIcon;
 
+import org.pacos.base.file.FileInfo;
+import org.pacos.theme.PacosButtonVariant;
+
 /**
- * Creates and manage a button action for FilePickerFiled
+ * Opens the shared file chooser from a compact, neutral field prefix.
  */
 class FilePickerButton extends Button {
 
@@ -30,7 +30,9 @@ class FilePickerButton extends Button {
         this.startPoint = RootDirsLoader.getRootDirLocation(rootDirs);
         setIcon(VaadinIcon.FILE_TREE.create());
         addClickListener(e -> openDialog());
-        addThemeVariants(ButtonVariant.SMALL);
+        addThemeVariants(ButtonVariant.SMALL, ButtonVariant.LUMO_ICON, ButtonVariant.LUMO_TERTIARY);
+        addClassName("pacos-file-picker-button");
+        setAriaLabel("Choose a file");
         addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
     }
 

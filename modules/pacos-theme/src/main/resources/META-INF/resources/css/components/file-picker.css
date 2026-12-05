@@ -1,0 +1,39 @@
+/* A file picker is a standard TextField with a small neutral prefix.
+ * Constrain the input part rather than the field host so labels and validation
+ * messages retain their usual layout. */
+vaadin-text-field.pacos-file-picker-field {
+    --pacos-file-picker-height: var(--pacos-input-height);
+    --vaadin-input-field-height: var(--pacos-file-picker-height);
+    --vaadin-field-baseline-input-height: var(--pacos-file-picker-height);
+    --vaadin-input-field-padding: 0 6px;
+    --vaadin-padding-block-container: 0px;
+}
+
+vaadin-text-field.pacos-file-picker-field[theme~="small"] {
+    --pacos-file-picker-height: var(--pacos-input-height-small);
+}
+
+vaadin-text-field.pacos-file-picker-field::part(input-field) {
+    box-sizing: border-box;
+    height: var(--pacos-file-picker-height);
+    min-height: var(--pacos-file-picker-height);
+    padding-block: 0;
+}
+
+vaadin-text-field.pacos-file-picker-field > vaadin-button.pacos-file-picker-button {
+    --pacos-file-picker-button-size: calc(var(--pacos-file-picker-height) - 4px);
+    --vaadin-button-height: var(--pacos-file-picker-button-size);
+    --vaadin-icon-size: 15px;
+    --vaadin-icon-visual-size: 15px;
+    box-sizing: border-box;
+    flex: 0 0 var(--pacos-file-picker-button-size);
+    width: var(--pacos-file-picker-button-size);
+    min-width: var(--pacos-file-picker-button-size);
+    height: var(--pacos-file-picker-button-size);
+    min-height: var(--pacos-file-picker-button-size);
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+}

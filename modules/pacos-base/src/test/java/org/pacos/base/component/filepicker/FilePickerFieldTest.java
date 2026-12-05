@@ -34,6 +34,12 @@ class FilePickerFieldTest {
     }
 
     @Test
+    void whenCreatePickerFieldThenUseSharedCompactStyles() {
+        assertTrue(filePickerField.getClassNames().contains("pacos-file-picker-field"));
+        assertTrue(filePickerField.getChildren().anyMatch(FilePickerButton.class::isInstance));
+    }
+
+    @Test
     void whenSetValueWithValidPathThenNoException() {
         String validPath = "valid/path/to/file.txt";
 

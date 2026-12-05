@@ -25,6 +25,7 @@ public class FilePickerField extends TextField {
 
     public FilePickerField() {
         this.filePicker = new FilePickerButton(e -> setValue(e.getFile().getAbsolutePath()));
+        addClassName("pacos-file-picker-field");
         addToPrefix(filePicker);
         setPlaceholder("pick a file or enter path");
         setValueChangeMode(ValueChangeMode.EAGER);
