@@ -9,17 +9,26 @@ import java.util.concurrent.Executor;
 import java.util.function.Function;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /** Sequential document operations. The supplied executor must serialize work on the owning UI. */
 public final class EditorLifecycle<K> {
 
     private final Executor executor;
     private boolean busy;
+    private Supplier<CompletionStage<Boolean>> workspacePrepare = () -> CompletableFuture.completedFuture(true);
     private long generation;
     private CompletableFuture<BatchResult<K>> active;
 
     public EditorLifecycle(Executor executor) {
         this.executor = Objects.requireNonNull(executor, "executor");
+    }
+
+    public void setWorkspacePrepare(Supplier<CompletionStage<Boolean>> prepare) {
+        if (busy) {
+            throw new IllegalStateException("Cannot configure a running lifecycle");
+        }
+        workspacePrepare = Objects.requireNonNull(prepare, "prepare");
     }
 
     public boolean isBusy() {
@@ -135,7 +144,12 @@ public final class EditorLifecycle<K> {
         long token = ++generation;
         CompletableFuture<BatchResult<K>> result = new CompletableFuture<>();
         active = result;
-        prepare(targets, 0, token, stillOpen).thenComposeAsync(prepared ->
+        CompletableFuture.completedFuture(true)
+                .thenComposeAsync(ignored -> token == generation ? workspacePrepare.get()
+                        : CompletableFuture.completedFuture(false), executor)
+                .thenComposeAsync(prepared -> Boolean.TRUE.equals(prepared)
+                        ? prepare(targets, 0, token, stillOpen) : CompletableFuture.completedFuture(false), executor)
+                .thenComposeAsync(prepared ->
                 token != generation || !targets.stream().allMatch(stillOpen)
                         ? completed(BatchResult.Status.STALE, List.of())
                         : prepared ? operation.apply(targets)

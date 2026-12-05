@@ -54,6 +54,7 @@ public final class PacosEditorTabSheet<K> extends Div {
             documents -> CompletableFuture.completedFuture(true);
     private Function<List<K>, CompletionStage<Boolean>> orderCommit =
             order -> CompletableFuture.completedFuture(true);
+    private Supplier<CompletionStage<Boolean>> workspacePrepare = () -> CompletableFuture.completedFuture(true);
     private K selected;
     private boolean updating;
     private boolean transitioning;
@@ -133,6 +134,15 @@ public final class PacosEditorTabSheet<K> extends Div {
     }
 
     /** Sets the domain batch commit, executed before any headers are removed. */
+    /** Configures capture of workspace-owned state before a document operation. */
+    public void setWorkspacePrepare(Supplier<CompletionStage<Boolean>> prepare) {
+        if (isBusy()) {
+            throw new IllegalStateException("Cannot configure a running workspace");
+        }
+        workspacePrepare = Objects.requireNonNull(prepare, "prepare");
+        lifecycle.setWorkspacePrepare(workspacePrepare);
+    }
+
     public void setCloseCommit(Function<List<EditorDocument<K>>, CompletionStage<Boolean>> commit) {
         closeCommit = Objects.requireNonNull(commit, "commit");
     }
@@ -224,6 +234,9 @@ public final class PacosEditorTabSheet<K> extends Div {
         EditorDocument<K> previous = find(selected).orElse(null);
         return CompletableFuture.completedFuture(true)
                 .thenComposeAsync(ignored -> disposed ? CompletableFuture.completedFuture(false)
+                        : workspacePrepare.get(), executor)
+                .thenComposeAsync(prepared -> disposed || !Boolean.TRUE.equals(prepared)
+                        ? CompletableFuture.completedFuture(false)
                         : previous == null ? CompletableFuture.completedFuture(true) : previous.prepare(), executor)
                 .handleAsync((prepared, error) -> {
                     transitioning = false;
@@ -268,8 +281,10 @@ public final class PacosEditorTabSheet<K> extends Div {
         transitioning = true;
         refresh();
         return CompletableFuture.completedFuture(true)
-                .thenComposeAsync(ignored -> isLive(document) ? document.prepare()
+                .thenComposeAsync(ignored -> isLive(document) ? workspacePrepare.get()
                         : CompletableFuture.completedFuture(false), executor)
+                .thenComposeAsync(prepared -> Boolean.TRUE.equals(prepared) && isLive(document)
+                        ? document.prepare() : CompletableFuture.completedFuture(false), executor)
                 .thenComposeAsync(prepared -> {
                     if (!Boolean.TRUE.equals(prepared) || !isLive(document)) {
                         return CompletableFuture.completedFuture(new SaveResult<K>(SaveResult.Status.CANCELLED, null, null));
