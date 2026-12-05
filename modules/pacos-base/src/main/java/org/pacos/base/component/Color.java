@@ -5,8 +5,9 @@ package org.pacos.base.component;
  * moved to pacos-base
  *
  * @deprecated Does not respect dynamic light/dark theme changes. Use
- * {@code org.pacos.theme.PacosColor} instead. Scheduled for removal in 4.0.0.
+ * {@code org.pacos.theme.PacosColor} instead. Scheduled for removal in 3.9.0.
  */
+@SuppressWarnings("java:S1133") // Retained for plugin compatibility until 3.9.0.
 @Deprecated(forRemoval = true)
 public enum Color {
     RED(223, 12, 0),

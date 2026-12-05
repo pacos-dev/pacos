@@ -23,6 +23,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@SuppressWarnings({"java:S1874", "java:S5738", "deprecation", "removal"})
 class ButtonUtilsTest {
 
     private ButtonUtils buttonUtils;

@@ -14,9 +14,10 @@ import org.pacos.common.view.grid.PacosEditableGrid;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
 
 /**
- * @deprecated Use {@link PacosEditableGrid} for new editable views.
+ * @deprecated Use {@link PacosEditableGrid} for new editable views. Scheduled for removal in 3.9.0.
  */
-@Deprecated(forRemoval = false)
+@SuppressWarnings("java:S1133") // Retained until PluginVariableGrid is migrated in 3.9.0.
+@Deprecated(forRemoval = true)
 public abstract class VariableGrid extends Grid<UserVariableDTO> {
 
     private final transient VariableGridColumnConfigurator configurator;

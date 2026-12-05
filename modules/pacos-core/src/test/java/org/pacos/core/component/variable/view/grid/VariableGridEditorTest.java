@@ -16,6 +16,7 @@ import org.pacos.core.component.variable.dto.UserVariableDTO;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.textfield.TextField;
 
+@SuppressWarnings({"java:S1874", "java:S5738", "deprecation", "removal"})
 class VariableGridEditorTest {
 
     private TestVariableGrid grid;

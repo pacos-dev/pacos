@@ -46,43 +46,49 @@ public class ButtonUtils extends Button {
     public ButtonUtils() {
     }
 
-    /** @deprecated Use theme variants instead of the legacy info layout. */
-    @Deprecated(since = "3.7.0", forRemoval = false)
+    /** @deprecated Use theme variants instead of the legacy info layout. Scheduled for removal in 3.9.0. */
+    @SuppressWarnings("java:S1133") // Retained for plugin compatibility until 3.9.0.
+    @Deprecated(since = "3.7.0", forRemoval = true)
     public ButtonUtils infoLayout() {
         addThemeName("info_l");
         return this;
     }
 
-    /** @deprecated Use explicit tab action styling and button variants. */
-    @Deprecated(since = "3.7.0", forRemoval = false)
+    /** @deprecated Use explicit tab action styling and button variants. Scheduled for removal in 3.9.0. */
+    @SuppressWarnings("java:S1133") // Retained for plugin compatibility until 3.9.0.
+    @Deprecated(since = "3.7.0", forRemoval = true)
     public ButtonUtils tabsheetBtn() {
         addThemeName("tab");
         withVariants(ButtonVariant.LUMO_ICON);
         return this;
     }
 
-    /** @deprecated Use the danger theme variant. */
-    @Deprecated(since = "3.7.0", forRemoval = false)
+    /** @deprecated Use the danger theme variant. Scheduled for removal in 3.9.0. */
+    @SuppressWarnings("java:S1133") // Retained for plugin compatibility until 3.9.0.
+    @Deprecated(since = "3.7.0", forRemoval = true)
     public ButtonUtils errorLayout() {
         addThemeName("error_l");
         return this;
     }
 
-    /** @deprecated Use theme-aware success styling. */
-    @Deprecated(since = "3.7.0", forRemoval = false)
+    /** @deprecated Use theme-aware success styling. Scheduled for removal in 3.9.0. */
+    @SuppressWarnings("java:S1133") // Retained for plugin compatibility until 3.9.0.
+    @Deprecated(since = "3.7.0", forRemoval = true)
     public ButtonUtils successLayout() {
         addThemeName("success_l");
         return this;
     }
 
-    /** @deprecated Use {@link #asPrimary()} instead. */
-    @Deprecated(since = "3.7.0", forRemoval = false)
+    /** @deprecated Use {@link #asPrimary()} instead. Scheduled for removal in 3.9.0. */
+    @SuppressWarnings("java:S1133") // Retained for plugin compatibility until 3.9.0.
+    @Deprecated(since = "3.7.0", forRemoval = true)
     public ButtonUtils primaryLayout() {
         return asPrimary();
     }
 
-    /** @deprecated Use explicit tab close action styling. */
-    @Deprecated(since = "3.7.0", forRemoval = false)
+    /** @deprecated Use explicit tab close action styling. Scheduled for removal in 3.9.0. */
+    @SuppressWarnings("java:S1133") // Retained for plugin compatibility until 3.9.0.
+    @Deprecated(since = "3.7.0", forRemoval = true)
     public ButtonUtils tabCloseBtn() {
         setIcon(PacosSvgIcon.CLOSE.create());
         getElement().setAttribute("aria-label", "Close tab");

@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+@SuppressWarnings({"java:S1874", "java:S5738", "deprecation", "removal"})
 class VariableGridColumnConfiguratorTest {
 
     private TestGrid grid;
