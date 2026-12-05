@@ -26,6 +26,7 @@ import org.pacos.common.view.tab.EditorTabEvent.Origin;
 import org.pacos.common.view.tab.EditorTabRegistry.Entry;
 import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.common.view.tab.document.CloseDecision;
+import org.pacos.common.view.tab.document.DocumentCommandPipeline;
 import org.pacos.common.view.tab.document.EditorDocument;
 import org.pacos.common.view.tab.document.EditorLifecycle;
 import org.pacos.common.view.tab.document.DocumentSavePipeline;
@@ -275,42 +276,33 @@ public final class PacosEditorTabSheet<K> extends Div {
         }
         transitioning = true;
         refresh();
-        return CompletableFuture.completedFuture(true)
-                .thenComposeAsync(ignored -> isLive(document) ? workspacePrepare.get()
-                        : CompletableFuture.completedFuture(false), executor)
-                .thenComposeAsync(prepared -> Boolean.TRUE.equals(prepared) && isLive(document)
-                        ? document.prepare() : CompletableFuture.completedFuture(false), executor)
-                .thenComposeAsync(prepared -> {
-                    if (!Boolean.TRUE.equals(prepared) || !isLive(document)) {
-                        return CompletableFuture.completedFuture(new SaveResult<K>(SaveResult.Status.CANCELLED, null, null));
-                    }
-                    if (!allowed.test(document)) {
-                        return CompletableFuture.completedFuture(new SaveResult<K>(SaveResult.Status.PERMISSION_DENIED, null, null));
-                    }
-                    return saveAction ? DocumentSavePipeline.execute(document, this::isLive, allowed,
-                            operation, result -> reconcileIdentity(document, result, origin), executor)
-                            : operation.apply(document);
-                }, executor)
-                .handleAsync((result, error) -> {
-                    transitioning = false;
-                    SaveResult<K> outcome = error == null && result != null ? result
-                            : SaveResult.failed(error == null ? "Missing operation result" : error.getMessage());
-                    if (isLive(document)) {
-                        if (!saveAction && outcome.replacementKey() != null
-                                && !Objects.equals(key, outcome.replacementKey())
-                                && !replaceKeyInternal(key, outcome.replacementKey(), origin)) {
-                            outcome = new SaveResult<>(SaveResult.Status.COMMITTED_WITH_WARNING,
-                                    "Document committed but replacement identity is already open", null);
-                        }
-                        refresh();
-                        emit(EditorTabEvent.Kind.BATCH_COMPLETED, keyOfDocument(document), key, -1, -1,
-                                new BatchResult<>(outcome.permitsClose() ? BatchResult.Status.COMPLETED
-                                        : outcome.status() == SaveResult.Status.CANCELLED
-                                        ? BatchResult.Status.CANCELLED : BatchResult.Status.FAILED,
-                                        List.of(new BatchResult.Entry<>(key, outcome))), origin);
-                    }
-                    return outcome;
-                }, executor);
+        Function<EditorDocument<K>, CompletionStage<SaveResult<K>>> command = saveAction
+                ? target -> DocumentSavePipeline.execute(target, this::isLive, allowed, operation,
+                        result -> reconcileIdentity(target, result, origin), executor)
+                : operation;
+        return DocumentCommandPipeline.execute(document, workspacePrepare, this::isLive, allowed, command, executor)
+                .thenApplyAsync(result -> completeDocumentAction(document, key, result, origin, saveAction), executor);
+    }
+
+    private SaveResult<K> completeDocumentAction(EditorDocument<K> document, K key,
+            SaveResult<K> result, Origin origin, boolean saveAction) {
+        transitioning = false;
+        if (!isLive(document)) {
+            return result;
+        }
+        SaveResult<K> outcome = saveAction ? result : reconcileIdentity(document, result, origin);
+        refresh();
+        emit(EditorTabEvent.Kind.BATCH_COMPLETED, keyOfDocument(document), key, -1, -1,
+                new BatchResult<>(batchStatus(outcome), List.of(new BatchResult.Entry<>(key, outcome))), origin);
+        return outcome;
+    }
+
+    private BatchResult.Status batchStatus(SaveResult<K> result) {
+        if (result.permitsClose()) {
+            return BatchResult.Status.COMPLETED;
+        }
+        return result.status() == SaveResult.Status.CANCELLED
+                ? BatchResult.Status.CANCELLED : BatchResult.Status.FAILED;
     }
 
     public CompletionStage<BatchResult<K>> saveAll() {
