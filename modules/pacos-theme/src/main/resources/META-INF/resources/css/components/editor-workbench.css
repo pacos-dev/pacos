@@ -63,17 +63,24 @@
     flex-shrink: 1;
 }
 
-/* Compact grids must retain their natural height. The bounded parent scrolls,
-   rather than clipping Vaadin's all-rows-visible footer. */
+/* Keep compact grids content-sized until the available height is exhausted.
+   Vaadin's internal table scrolls and keeps the header/footer sticky. */
 .pacos-editable-grid.pacos-editable-grid-compact {
-    max-height: none;
-    flex-shrink: 0;
+    min-height: 0;
+    max-height: 100%;
+    flex: 0 1 auto;
 }
 
 .pacos-editable-grid-container {
+    box-sizing: border-box;
     min-height: 0;
     min-width: 0;
-    overflow: auto;
+    overflow: hidden;
+}
+
+.pacos-editable-grid-container > .pacos-editable-grid {
+    min-height: 0;
+    max-height: 100%;
 }
 
 .pacos-variable-tabs {

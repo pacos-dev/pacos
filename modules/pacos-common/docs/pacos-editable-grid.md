@@ -99,7 +99,7 @@ grid.setCompactRowLimit(20);    // Small lists fit their content
 // grid.setCompactRowLimit(0); // Always use full-height virtual scrolling
 ```
 
-The footer button adds a real row, not a sentinel. With an installed footer, small lists use all-rows-visible mode; larger lists use full height and virtual scrolling, with the footer at the grid edge. Provide a height-constrained parent for the latter mode (e.g. a full-height tab content layout). For compact mode, use a bounded, scrollable parent with the shared CSS class `pacos-editable-grid-container` to prevent clipping if the content is taller than the viewport. The compact grid does not shrink; the parent scrolls. This is a row-count heuristic, not a measurement of viewport height. The footer does not scroll as a data row.
+The footer button adds a real row, not a sentinel. With an installed footer, small lists use all-rows-visible mode; larger lists use full height and virtual scrolling, with the footer at the grid edge. Provide a height-constrained parent for the latter mode (e.g. a full-height tab content layout). Use a height-constrained parent with the shared CSS class `pacos-editable-grid-container`. Compact grids retain their natural height until the available space is exhausted, then shrink to fit the parent. The intended scrolling surface is Vaadin's internal table, whose native header and footer are sticky; the parent itself must not scroll. The row-count threshold controls rendering/virtualization, not the available viewport height. Verify scrolling and footer visibility on the supported Vaadin version in a browser.
 
 ```java
 var container = new VerticalLayout(grid);
