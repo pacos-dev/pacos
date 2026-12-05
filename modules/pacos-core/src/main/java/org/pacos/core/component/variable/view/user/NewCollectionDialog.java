@@ -15,6 +15,7 @@ public final class NewCollectionDialog extends Dialog {
 
     private final TextField name = new TextField("Collection name");
     private final Button create = new Button("Create");
+    private final Button cancel = new Button("Cancel", event -> close());
 
     public NewCollectionDialog(Predicate<String> onCreate) {
         Objects.requireNonNull(onCreate, "onCreate");
@@ -47,12 +48,20 @@ public final class NewCollectionDialog extends Dialog {
             }
         });
         add(name);
-        getFooter().add(new Button("Cancel", event -> close()), create);
+        getFooter().add(cancel, create);
         addOpenedChangeListener(event -> {
             if (event.isOpened()) {
                 name.focus();
             }
         });
+    }
+
+    Button getCreateButton() {
+        return create;
+    }
+
+    Button getCancelButton() {
+        return cancel;
     }
 
     static boolean isValidName(String value) {

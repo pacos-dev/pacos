@@ -2,7 +2,6 @@ package org.pacos.core.component.variable.view.user;
 
 import java.util.function.Predicate;
 
-import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.textfield.TextField;
 import org.config.VaadinMock;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,7 +47,7 @@ class NewCollectionDialogTest {
     void whenNameChangesThenUpdateCreateButtonAndValidation() {
         var dialog = new NewCollectionDialog(value -> true);
         var name = name(dialog);
-        var create = button(dialog, "Create");
+        var create = dialog.getCreateButton();
 
         assertFalse(create.isEnabled());
         name.setValue("ab");
@@ -70,7 +69,7 @@ class NewCollectionDialogTest {
         dialog.setOpened(true);
         name(dialog).setValue("  Collection  ");
 
-        button(dialog, "Create").click();
+        dialog.getCreateButton().click();
 
         verify(callback).test("Collection");
         assertFalse(dialog.isOpened());
@@ -83,7 +82,7 @@ class NewCollectionDialogTest {
         dialog.setOpened(true);
         name(dialog).setValue("Collection");
 
-        button(dialog, "Create").click();
+        dialog.getCreateButton().click();
 
         verify(callback).test("Collection");
         assertTrue(dialog.isOpened());
@@ -96,7 +95,7 @@ class NewCollectionDialogTest {
         dialog.setOpened(true);
         name(dialog).setValue("Collection");
 
-        button(dialog, "Cancel").click();
+        dialog.getCancelButton().click();
 
         assertFalse(dialog.isOpened());
         verifyNoInteractions(callback);
@@ -105,12 +104,6 @@ class NewCollectionDialogTest {
     private TextField name(NewCollectionDialog dialog) {
         return dialog.getChildren().filter(TextField.class::isInstance)
                 .map(TextField.class::cast).findFirst().orElseThrow();
-    }
-
-    private Button button(NewCollectionDialog dialog, String label) {
-        return dialog.getFooter().getChildren().filter(Button.class::isInstance)
-                .map(Button.class::cast).filter(button -> label.equals(button.getText()))
-                .findFirst().orElseThrow();
     }
 
     @SuppressWarnings("unchecked")
