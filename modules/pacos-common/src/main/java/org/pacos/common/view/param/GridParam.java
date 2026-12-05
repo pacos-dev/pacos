@@ -1,8 +1,10 @@
 package org.pacos.common.view.param;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.Focusable;
 import com.vaadin.flow.component.Text;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridVariant;
@@ -30,6 +32,8 @@ public class GridParam extends Grid<Param> {
     protected Param last;
     protected transient List<Param> items;
     private final List<ValueChangeListener<Param>> listeners = new ArrayList<>();
+    private boolean fixedAddRowFooter;
+    private boolean addingRow;
 
     public GridParam(List<Param> paramList) {
         this(paramList, false);
@@ -73,7 +77,59 @@ public class GridParam extends Grid<Param> {
         last.setEnabled(true);
 
         items.add(last);
+        addingRow = false;
+        refreshRows();
+    }
+
+    /**
+     * Keeps the add-row action visible while the body scrolls within a bounded parent.
+     * The existing empty draft is revealed only while being edited; the default
+     * all-rows-visible behavior remains unchanged for existing consumers.
+     */
+    public void enableFixedAddRowFooter() {
+        if (fixedAddRowFooter) {
+            return;
+        }
+        Column<Param> nameColumn = getColumns().stream()
+                .filter(column -> column.getEditorComponent() != null).findFirst().orElseThrow();
+        Button add = new Button("Add new row", PacosSvgIcon.PLUS.create());
+        add.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+        add.addClassName("pacos-grid-add-row");
+        add.addClickListener(event -> beginNewRow());
+        appendFooterRow().getCell(nameColumn).setComponent(add);
+        fixedAddRowFooter = true;
+        addingRow = false;
+        setAllRowsVisible(false);
+        setHeightFull();
+        addClassName("pacos-param-grid-bounded");
+        applyRowFilter();
+    }
+
+    private void beginNewRow() {
+        if (getEditor().isOpen()) {
+            if (getEditor().getItem() == last || !getEditor().getBinder().validate().isOk()) {
+                return;
+            }
+            getEditor().cancel();
+        }
+        addingRow = true;
+        getDataProvider().refreshAll();
+        scrollToItem(last);
+        getEditor().editItem(last);
+        getColumns().stream().map(Column::getEditorComponent)
+                .filter(Focusable.class::isInstance)
+                .findFirst().ifPresent(component -> ((Focusable<?>) component).focus());
+    }
+
+    private void refreshRows() {
         setItems(items);
+        applyRowFilter();
+    }
+
+    private void applyRowFilter() {
+        if (fixedAddRowFooter) {
+            getListDataView().setFilter(param -> addingRow || !isLast(param));
+        }
     }
 
     private void configureColumnsAndEditor(boolean withEnabledColumn) {
@@ -130,11 +186,12 @@ public class GridParam extends Grid<Param> {
     }
 
     public void editorCloseListener(Param param) {
+        addingRow = false;
         if (!last.isEmpty() || !items.contains(last)) {
             last = new Param();
             last.setEnabled(true);
             items.add(last);
-            setItems(items);
+            refreshRows();
         }
         getDataProvider().refreshAll();
         listeners.forEach(e -> e.valueEvent(param));

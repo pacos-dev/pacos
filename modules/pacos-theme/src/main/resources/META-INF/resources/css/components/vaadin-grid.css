@@ -30,3 +30,19 @@ vaadin-grid vaadin-grid-cell-content vaadin-grid-tree-toggle > vaadin-icon:first
 vaadin-grid vaadin-grid-cell-content vaadin-grid-tree-toggle > span > vaadin-icon:first-child {
     margin-inline-end: 5px;
 }
+
+/* Bounded parameter grids keep the footer outside the scrollable body. */
+vaadin-grid.pacos-param-grid-bounded {
+    min-height: 0;
+    min-width: 0;
+    --vaadin-grid-cell-padding: 2px 6px;
+}
+
+vaadin-grid.pacos-param-grid-bounded::part(footer-cell) {
+    background: var(--pacos-background);
+}
+
+vaadin-grid.pacos-param-grid-bounded vaadin-button.pacos-grid-add-row {
+    margin: 0;
+    white-space: nowrap;
+}

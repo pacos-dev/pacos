@@ -36,6 +36,46 @@ class GridParamTest {
 
 
     @Test
+    void whenEnableFixedFooterThenBoundGridAndHidePassiveDraft() {
+        Param existing = new Param("name", "value");
+        GridParam grid = new GridParam(List.of(existing));
+        grid.enableFixedAddRowFooter();
+        grid.enableFixedAddRowFooter();
+
+        assertFalse(grid.isAllRowsVisible());
+        assertTrue(grid.getClassNames().contains("pacos-param-grid-bounded"));
+        assertEquals(1, grid.getFooterRows().size());
+        assertEquals(List.of(existing), grid.getListDataView().getItems().toList());
+        assertEquals(List.of(existing), grid.getItems());
+    }
+
+    @Test
+    void whenReplaceFixedFooterGridItemsThenKeepDraftHidden() {
+        GridParam grid = new GridParam(List.of());
+        grid.enableFixedAddRowFooter();
+        Param existing = new Param("name", "value");
+
+        grid.setParam(List.of(existing));
+
+        assertEquals(List.of(existing), grid.getListDataView().getItems().toList());
+        assertFalse(grid.isAllRowsVisible());
+    }
+
+    @Test
+    void whenCommitDraftInFixedFooterGridThenKeepNewEmptyDraftHidden() {
+        GridParam grid = new GridParam(List.of());
+        grid.enableFixedAddRowFooter();
+        Param draft = grid.last;
+        draft.setName("name");
+        draft.setValue("value");
+
+        grid.editorCloseListener(draft);
+
+        assertEquals(List.of(draft), grid.getListDataView().getItems().toList());
+        assertEquals(List.of(draft), grid.getItems());
+    }
+
+    @Test
     void whenGetItemsThenDoNotReturnEmptyLastElement() {
         GridParam grid = new GridParam(new ArrayList<>());
         assertTrue(grid.getItems().isEmpty());
