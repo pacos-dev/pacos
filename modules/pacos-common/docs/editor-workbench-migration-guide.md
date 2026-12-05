@@ -191,7 +191,7 @@ Clipboard completion is asynchronous; copySelectedRows returns request acceptanc
 | Consumer | Required migration behavior |
 | --- | --- |
 | PanelVariable (reference) | Both components; UUID rows; collection/global key; clipboard name merge; navigation focus; guarded close; external deletion; named collection dialog |
-| Settings Global Variables | Sheet only; existing JavaScript form and Test action; stable system variable identity; independent draft/baseline; EDIT_GLOBAL_VARIABLE; external rename/refresh/deletion; close without edit permission |
+| Settings Global Variables (implemented; verification pending) | Sheet only; existing JavaScript form and Test action; stable system variable identity; independent draft/baseline; EDIT_GLOBAL_VARIABLE; external rename/refresh/deletion; close without edit permission |
 | Explorer | Read-only navigation documents, distinct tab instance IDs, directory history/search, file operations, maximum tab count, root fallback after last interactive close, no fallback on workspace shutdown |
 | ApiNity | Request/response synchronization, HTTP badge, archive and deleted-request recovery, save-as replacement identity, buffered/inline field behavior, clipboard formats and persisted grid preferences |
 | Database | Externally hosted editor, per-document capture before selection, execution previews, persisted order, draft recovery across session failure, no silent save of existing SQL files, atomic close/checkpoint and committed warnings |

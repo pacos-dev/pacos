@@ -120,3 +120,15 @@ Grid data columns default to sorting/resizing; multisort, reorder and visibility
 ### Remaining migration order
 
 Settings Global Variables → Explorer → ApiNity → Database. Keep issue #114 open until consumer-specific preservation and cross-plugin regression gates are met. Do not merge the workbench into Aura; synchronize onto dev after Aura merges.
+
+## Settings Global Variables migration — 2026-12-05
+
+Implementation on the workbench branch: `99ffaae`, `c3e00e8`, `eb92b6b`, `810c5e3`. The Settings page now uses `PacosEditorTabSheet<Integer>` and `SystemVariableDocument`; the navigation grid and JavaScript form remain domain components. No new editable-grid dependency or shared API change was introduced.
+
+- Persisted IDs are document keys; opening an existing ID reuses the draft. The form owns independent immutable value snapshots and revision tracking, creates a separate DTO for persistence and updates the original only after a successful save.
+- The adapter enforces EDIT_GLOBAL_VARIABLE on save; fields are initialized read-only/disabled without edit permission. Read-only documents can close. The existing Test action and JavaScript editor remain.
+- Successful save updates the title and baseline, then notifies the domain grid/variable manager. Shared batch notification replaces per-save success feedback. Refresh of an unopened variable is ignored; refresh of a dirty document preserves its draft. No new database optimistic-lock policy is introduced.
+- The existing Settings shortcut dispatcher routes save to the shared sheet. Header selection synchronizes the navigation list; rejected opening restores the active selection. Confirmed domain deletions use removeCommittedDocument, including busy reconciliation.
+- PanelSettings supplies the owning window for confirmation and routes its header close through the cached Variables page even when another settings page is visible. Forced close disposes the tab workspace and unsubscribes its grid and sheet listeners; temporary page detach is not disposal.
+
+Verification outstanding: Maven compilation and test execution; real browser CodeMirror edit/revert/save and read-only behavior, confirmation for hidden Settings page, tab selection and external refresh/delete. Existing cross-session concurrency semantics and JavaScript editor client synchronization require browser verification. Explorer remains the next migration after validation.
