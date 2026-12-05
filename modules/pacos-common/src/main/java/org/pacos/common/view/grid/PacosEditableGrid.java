@@ -22,6 +22,7 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.editor.Editor;
 import com.vaadin.flow.data.binder.Binder;
+import com.vaadin.flow.function.ValueProvider;
 import com.vaadin.flow.data.provider.ListDataProvider;
 import com.vaadin.flow.shared.Registration;
 import com.vaadin.flow.component.icon.VaadinIcon;
@@ -35,6 +36,8 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
 
     private final EditableGridRows<T, K> rows;
     private final Supplier<T> factory;
+    private final List<T> providerItems = new ArrayList<>();
+    private ListDataProvider<T> rowProvider;
     private final List<Consumer<EditableGridEvent<T, K>>> listeners = new ArrayList<>();
     private final Button addButton = new Button("Add new row", VaadinIcon.PLUS.create());
     private BooleanSupplier canAdd = () -> true;
@@ -55,6 +58,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         this.factory = Objects.requireNonNull(factory, "factory");
         addClassName("pacos-editable-grid");
         setWidthFull();
+        setMultiSort(false);
         addButton.addClassName("pacos-grid-add-row");
         addButton.setAriaLabel("Add new row");
         addButton.addClickListener(event -> addAndEditRow());
@@ -65,6 +69,12 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
             pastePending = false;
         });
         refreshRows();
+    }
+
+    /** Data columns are sortable and resizable by default. Renderer/action columns remain explicit. */
+    @Override
+    public <V> Column<T> addColumn(ValueProvider<T, V> valueProvider) {
+        return super.addColumn(valueProvider).setSortable(true).setResizable(true);
     }
 
     /** Installs the accessible add-row button in a footer of the first configured column. */
@@ -357,13 +367,19 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
 
     private void refreshRows() {
         Set<K> selected = selectedKeys();
-        ListDataProvider<T> provider = new ListDataProvider<>(rows.snapshot()) {
-            @Override
-            public Object getId(T item) {
-                return rows.key(item);
-            }
-        };
-        setDataProvider(provider);
+        providerItems.clear();
+        providerItems.addAll(rows.snapshot());
+        if (rowProvider == null) {
+            rowProvider = new ListDataProvider<>(providerItems) {
+                @Override
+                public Object getId(T item) {
+                    return rows.key(item);
+                }
+            };
+            setDataProvider(rowProvider);
+        } else {
+            rowProvider.refreshAll();
+        }
         updateHeightPolicy();        rows.snapshot().stream().filter(row -> selected.contains(rows.key(row))).forEach(this::select);
     }
 

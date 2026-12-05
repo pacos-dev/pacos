@@ -4,11 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.vaadin.flow.data.renderer.ComponentRenderer;
+import com.vaadin.flow.component.html.Span;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 class PacosEditableGridTest {
 
@@ -85,6 +88,35 @@ class PacosEditableGridTest {
 
         grid.removeRow(2);
         assertTrue(grid.isAllRowsVisible());
+    }
+
+    @Test
+    void whenAddDataColumnThenEnableSortingAndResizing() {
+        var grid = grid();
+        var column = grid.addColumn(Row::value);
+
+        assertTrue(column.isSortable());
+        assertTrue(column.isResizable());
+    }
+
+    @Test
+    void whenAddActionColumnThenDoNotEnableSorting() {
+        var grid = grid();
+        var column = grid.addColumn(new ComponentRenderer<>(row -> new Span("Action")));
+
+        assertFalse(column.isSortable());
+    }
+
+    @Test
+    void whenAddRowThenPreserveDataProviderAndRegisteredOrder() {
+        var grid = grid();
+        var provider = grid.getDataProvider();
+        grid.loadRows(List.of(new Row(10, "z"), new Row(11, "a")));
+
+        grid.addRow();
+
+        assertSame(provider, grid.getDataProvider());
+        assertEquals(List.of(10, 11, 1), grid.rows().stream().map(Row::id).toList());
     }
 
     private PacosEditableGrid<Row, Integer> grid() {

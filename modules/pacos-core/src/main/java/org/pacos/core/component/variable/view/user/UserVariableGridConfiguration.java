@@ -29,15 +29,14 @@ final class UserVariableGridConfiguration {
         grid.addThemeName(Theme.SMALL.getName());
         grid.addClassName("no-select");
         grid.setWidthFull();
-        grid.setMultiSort(true);
         GridMultiSelectExtension.extend(grid);
 
         grid.addColumn(new ComponentRenderer<>(row -> enabledCheckbox(grid, row)))
                 .setHeader("Enabled").setWidth("80px").setFlexGrow(0)
                 .setComparator(UserVariableDTO::isEnabled);
-        var name = grid.addColumn(UserVariableDTO::getName).setHeader("Name").setSortable(true).setResizable(true);
-        var initial = grid.addColumn(UserVariableDTO::getInitialValue).setHeader("Initial value").setSortable(true).setResizable(true);
-        var current = grid.addColumn(UserVariableDTO::getCurrentValue).setHeader("Current value").setSortable(true).setResizable(true);
+        var name = grid.addColumn(UserVariableDTO::getName).setHeader("Name");
+        var initial = grid.addColumn(UserVariableDTO::getInitialValue).setHeader("Initial value");
+        var current = grid.addColumn(UserVariableDTO::getCurrentValue).setHeader("Current value");
         grid.addColumn(new ComponentRenderer<>(row -> removeButton(grid, row)))
                 .setWidth("56px").setFlexGrow(0);
 
