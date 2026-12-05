@@ -119,7 +119,7 @@ Grid data columns default to sorting/resizing; multisort, reorder and visibility
 
 ### Remaining migration order
 
-Settings Global Variables → Explorer → ApiNity → Database. Keep issue #114 open until consumer-specific preservation and cross-plugin regression gates are met. Do not merge the workbench into Aura; synchronize onto dev after Aura merges.
+Platform quality gates → Aura integration and workbench merge → shared search component (#115) → Explorer → ApiNity → Database. Keep issue #114 open until consumer-specific preservation and cross-plugin regression gates are met. Do not merge the workbench into Aura; synchronize onto dev after Aura merges.
 
 ## Settings Global Variables migration — 2026-12-05
 
@@ -131,4 +131,13 @@ Implementation on the workbench branch: `99ffaae`, `c3e00e8`, `eb92b6b`, `810c5e
 - The existing Settings shortcut dispatcher routes save to the shared sheet. Header selection synchronizes the navigation list; rejected opening restores the active selection. Confirmed domain deletions use removeCommittedDocument, including busy reconciliation.
 - PanelSettings supplies the owning window for confirmation and routes its header close through the cached Variables page even when another settings page is visible. Forced close disposes the tab workspace and unsubscribes its grid and sheet listeners; temporary page detach is not disposal.
 
-Verification outstanding: Maven compilation and test execution; real browser CodeMirror edit/revert/save and read-only behavior, confirmation for hidden Settings page, tab selection and external refresh/delete. Existing cross-session concurrency semantics and JavaScript editor client synchronization require browser verification. Explorer remains the next migration after validation.
+Verification outstanding: Maven compilation and test execution; real browser CodeMirror edit/revert/save and read-only behavior, confirmation for hidden Settings page, tab selection and external refresh/delete. Existing cross-session concurrency semantics and JavaScript editor client synchronization require browser verification. Explorer follows the independent shared search component (#115) after platform validation.
+
+
+## Final platform integration notes — 2026-12-05
+
+The Settings Variables and Dock reference pages now use the public SettingPageLayout contract for observable unsaved changes, page close decisions, window ownership and definitive disposal. Multiple dirty pages that support a shared decision use one owner confirmation; single pages and legacy implementations retain page-specific confirmation. Shared save/discard runs sequentially and stops at rejection. Prior successful saves are not rolled back. See the [migration guide](../modules/pacos-common/docs/editor-workbench-migration-guide.md) for the full contract.
+
+For final workspace shutdown, use BatchResult.isCommittedClose() and verify keys().isEmpty(); a committed warning alone does not block shutdown. This policy applies to PanelVariable, SystemVariableSettings and EditorWindowBinding. Restore resolves documents lazily; a throwing resolver returns false, retains previously restored documents and attempts to select the available fallback. A mismatched resolved identity is released and skipped. Failed registration releases the state subscription, menu and document. Consumers must avoid constructing duplicates before openOrSelect.
+
+Quality gates remain open: full Maven verify, at least 80% new-code coverage in Sonar, browser regression, dynamic plugin compatibility and final PR retarget after Aura integration. Source review and added tests are not measured coverage.

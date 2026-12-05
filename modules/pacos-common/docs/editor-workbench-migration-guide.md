@@ -162,15 +162,15 @@ public Registration addUnsavedChangesListener(Consumer<Boolean> listener) {
 @Override
 public CompletionStage<Boolean> requestPageClose() {
     return tabs.requestWorkspaceClose().thenApply(result ->
-            (result.status() == BatchResult.Status.COMPLETED
-                || result.status() == BatchResult.Status.COMMITTED_WITH_WARNING)
-                && tabs.keys().isEmpty());
+            result.isCommittedClose() && tabs.keys().isEmpty());
 }
 ```
 
 Override `setWindowOwner(DesktopWindow)` if managed child dialogs need an owner and `dispose()` to release resources on definitive removal. A page without a TabSheet may implement these methods with its own Binder/draft state and asynchronous save/discard confirmation. Publish state changes to listeners and return false on cancellation or failure. Return true only after successful resolution of pending operations and drafts; do not mark dirty data as clean merely to permit closing.
 
-PanelSettings invokes each instantiated page's close policy sequentially, including hidden cached pages, stops at rejection, and rechecks that no current page is dirty before shutdown. Previously committed saves/closes are not rolled back if another page rejects close. No new pages may be silently included after the close snapshot. Forced removal calls dispose, not an interactive confirmation. The parent navigation marks dirty pages independently of visibility. Remove registrations on definitive disposal, not on temporary detach.
+PanelSettings inspects every instantiated page, including hidden cached pages. When more than one page is dirty and all dirty pages support a shared decision, it presents one general confirmation. Otherwise it retains page-specific confirmation for compatibility. It resolves pages sequentially, stops at rejection, and rechecks that no current page is dirty before shutdown. Previously committed saves/closes are not rolled back if another page rejects close. No new pages may be silently included after the close snapshot. Forced removal calls dispose, not an interactive confirmation. The parent navigation marks dirty pages independently of visibility. Remove registrations on definitive disposal, not on temporary detach.
+
+For a page that supports a shared Settings decision, also override `supportsSharedCloseDecision()`, `canSaveChanges()` and `requestPageClose(SettingsCloseDecision)`. The overloaded close method must apply the owner's decision without opening another confirmation. For a sheet-backed page, map SAVE/DISCARD to the common `CloseDecision` and call `tabs.requestWorkspaceClose(choice)`. Return false on CANCEL or an unresolved/failed close; return true only for a committed close with no remaining documents. Keep the no-argument close method for standalone/page-specific confirmation. See SystemVariableSettings for the complete adapter and DockSettings for a simple form.
 
 Reference implementations: `UserVariableTabSheet` / `UserVariableCollectionGrid` / `UserCollectionValueProvider` (including Global collection's stable key before and after persistence), and `SystemVariableSettings` / `SystemVariableGrid` / `PanelSettings`. Do not change the persisted display name or derive dirty state from rendered CSS.
 
@@ -186,7 +186,7 @@ Call this only after external deletion is confirmed and committed in the domain.
 
 Pending committed removals are excluded from fallback selection. A deletion arriving during asynchronous close commit can invalidate the selection previously passed to the domain. The sheet reports COMMITTED_WITH_WARNING when the actual fallback differs. Reconcile persisted selection with selectedKey() on batch completion; do not repeat closeCommit. A later external deletion is a separate domain update.
 
-For final window shutdown use requestWorkspaceClose(), which does not reopen a default document. Check outcome and empty workspace before shutdown. A committed warning requires explicit reconciliation. EditorWindowBinding shuts down only on COMPLETED and an empty sheet. Forced teardown calls dispose() without interactive confirmation. Temporary detach/minimize is not disposal.
+For final window shutdown use requestWorkspaceClose(), which does not reopen a default document. Check outcome and empty workspace before shutdown. A committed warning requires explicit reconciliation. EditorWindowBinding shuts down on a committed close (COMPLETED or COMMITTED_WITH_WARNING) and an empty sheet. Use BatchResult.isCommittedClose() for close outcomes only; save warnings do not authorize shutdown. Forced teardown calls dispose() without interactive confirmation. Temporary detach/minimize is not disposal.
 
 When replacing an owner header close button, use WindowHeader.addCloseButton(replacement); the header owns replacement and standard Close/Minimize/Maximize ordering. No manual removal is needed. Release only registrations owned by the consumer.
 
@@ -257,7 +257,9 @@ Remove obsolete local maps, dirty CSS logic, menu builders, redundant save/close
 - [ ] Tab click (including current tab) focuses content; external navigation does not; text editors retain native shortcuts.
 - [ ] If grid migrated: stable equal rows, buffered/inline validation, add/remove/edit, footer and viewport, clipboard failure/stale response, column preference restoration.
 - [ ] Browser light/dark visuals, DnD, focus, clipboard and modal behavior.
-- [ ] Maven tests, CI/Sonar, plugin packaging and dynamic installation/runtime/binary compatibility.
+- [ ] Maven tests, CI/Sonar with at least 80% new-code coverage, plugin packaging and dynamic installation/runtime/binary compatibility.
+- [ ] Multiple dirty Settings pages: shared save/discard/cancel, failure, permission change, legacy fallback and hidden pages.
+- [ ] Restore resolver failure, mismatched identity and disposal during pending open; no leaked registrations.
 
 Use focused JUnit tests with when...Then... method names and no explanatory comments in new tests. Record which tests were actually executed and the validated commit; distinguish static review, owner-reported manual checks and automated results.
 
@@ -267,8 +269,8 @@ Current reference: [PanelVariable](../../pacos-core/src/main/java/org/pacos/core
 
 Shared sources: [PacosEditorTabSheet](../src/main/java/org/pacos/common/view/tab/PacosEditorTabSheet.java), [EditorDocument](../src/main/java/org/pacos/common/view/tab/document/EditorDocument.java), [PacosEditableGrid](../src/main/java/org/pacos/common/view/grid/PacosEditableGrid.java). Tests: [PacosEditorTabSheetTest](../src/test/java/org/pacos/common/view/tab/PacosEditorTabSheetTest.java), [PacosEditableGridTest](../src/test/java/org/pacos/common/view/grid/PacosEditableGridTest.java).
 
-Migration sequence: PanelVariable → Settings Global Variables → Explorer → ApiNity → Database. Keep changes reviewable and update the consumer issue and documentation after each migration. Workbench PR #117 must not merge into Aura; merge Aura into dev first, synchronize and retarget the workbench branch, then verify the release gates. See the [implementation plan](../../../docs/issue-114-implementation-plan.md).
+Delivery sequence: validate the platform workbench and its internal reference consumers, integrate the platform after Aura, implement the independent search component (#115), then migrate Explorer → ApiNity → Database. Keep #114 open through the external consumer migrations and final regression. Keep changes reviewable and update the consumer issue and documentation after each migration. Workbench PR #117 must not merge into Aura; merge Aura into dev first, synchronize and retarget the workbench branch, then verify the release gates. See the [implementation plan](../../../docs/issue-114-implementation-plan.md).
 
 ### Settings without an editor workbench
 
-`DockSettings` is a reference for a simple form: compare current selected activator keys with the persisted snapshot, publish Boolean transitions via `addUnsavedChangesListener`, update the baseline only after registry persistence succeeds, and restore the actual controls on discard. `requestPageClose()` returns true for clean state or a completed save/discard decision, false for dismissal. Failed save retains the draft and keeps the confirmation open. No TabSheet dependency is required.
+`DockSettings` is a reference for a simple form: compare current selected activator keys with the persisted snapshot, publish Boolean transitions via `addUnsavedChangesListener`, update the baseline only after registry persistence succeeds, and restore the actual controls on discard. `requestPageClose()` returns true for clean state or a completed save/discard decision, false for dismissal. Failed save retains the draft and keeps the confirmation open. No TabSheet dependency is required. The explicit shared decision invokes the same save/discard methods without displaying another dialog.

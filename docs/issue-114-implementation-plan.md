@@ -158,4 +158,21 @@ Implementation on the workbench branch: `99ffaae`, `c3e00e8`, `eb92b6b`, `810c5e
 - The existing Settings shortcut dispatcher routes save to the shared sheet. Header selection synchronizes the navigation list; rejected opening restores the active selection. Confirmed domain deletions use removeCommittedDocument, including busy reconciliation.
 - PanelSettings supplies the owning window for confirmation and routes its header close through the cached Variables page even when another settings page is visible. Forced close disposes the tab workspace and unsubscribes its grid and sheet listeners; temporary page detach is not disposal.
 
-Verification outstanding: Maven compilation and test execution; real browser CodeMirror edit/revert/save and read-only behavior, confirmation for hidden Settings page, tab selection and external refresh/delete. Existing cross-session concurrency semantics and JavaScript editor client synchronization require browser verification. Explorer remains the next migration after validation.
+Verification outstanding: Maven compilation and test execution; real browser CodeMirror edit/revert/save and read-only behavior, confirmation for hidden Settings page, tab selection and external refresh/delete. Existing cross-session concurrency semantics and JavaScript editor client synchronization require browser verification. Explorer follows the shared search component (#115), after the platform workbench is validated and integrated.
+
+
+## Platform closeout — 2026-12-05
+
+Implementation is complete for the shared components and internal reference consumers. The final focused source review covered Settings close/disposal, owner close warnings, action registration, grid configuration and editor registration/restore. Regression commits: 9fba9ee, 418a10b, 80de481, e786af4. The owner previously reported successful local functional use; this does not establish verification of the final revision.
+
+- [x] Internal Settings Variables migration and aggregate dirty labels in both Variables navigation grids.
+- [x] Generic Settings lifecycle contract, Dock reference, shared multi-page confirmation and migration documentation.
+- [x] Focused closeout fixes and regression test additions for owner close decisions, committed warnings, registration removal, grid footer/policies/binder and restore/registration cleanup.
+- [ ] Full Maven verify and CI on final revision; obtain actual JaCoCo/Sonar report and reach >=80% new-code coverage.
+- [ ] Browser verification: shared Settings confirmation and failure paths, native editor synchronization, DnD, focus, clipboard, light/dark.
+- [ ] Verify previously compiled plugin installation/runtime compatibility.
+- [ ] Aura integration first; confirm integration branch, synchronize workbench and retarget draft PR #117. Do not merge into Aura.
+- [ ] Implement independent search component #115 before external consumer migrations (Explorer, ApiNity, Database).
+- [ ] Complete external consumer migrations and final cross-plugin regression before closing #114.
+
+No local Maven or coverage execution is claimed for the closeout commits. Do not conflate source-review completion with release approval.
