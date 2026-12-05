@@ -268,3 +268,7 @@ Current reference: [PanelVariable](../../pacos-core/src/main/java/org/pacos/core
 Shared sources: [PacosEditorTabSheet](../src/main/java/org/pacos/common/view/tab/PacosEditorTabSheet.java), [EditorDocument](../src/main/java/org/pacos/common/view/tab/document/EditorDocument.java), [PacosEditableGrid](../src/main/java/org/pacos/common/view/grid/PacosEditableGrid.java). Tests: [PacosEditorTabSheetTest](../src/test/java/org/pacos/common/view/tab/PacosEditorTabSheetTest.java), [PacosEditableGridTest](../src/test/java/org/pacos/common/view/grid/PacosEditableGridTest.java).
 
 Migration sequence: PanelVariable → Settings Global Variables → Explorer → ApiNity → Database. Keep changes reviewable and update the consumer issue and documentation after each migration. Workbench PR #117 must not merge into Aura; merge Aura into dev first, synchronize and retarget the workbench branch, then verify the release gates. See the [implementation plan](../../../docs/issue-114-implementation-plan.md).
+
+### Settings without an editor workbench
+
+`DockSettings` is a reference for a simple form: compare current selected activator keys with the persisted snapshot, publish Boolean transitions via `addUnsavedChangesListener`, update the baseline only after registry persistence succeeds, and restore the actual controls on discard. `requestPageClose()` returns true for clean state or a completed save/discard decision, false for dismissal. Failed save retains the draft and keeps the confirmation open. No TabSheet dependency is required.
