@@ -13,6 +13,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Executor;
+import com.vaadin.flow.component.UI;
 
 import org.pacos.base.component.NoContent;
 import org.pacos.base.component.setting.SettingPageLayout;
@@ -26,8 +30,6 @@ import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.settings.view.config.SettingsConfig;
-import org.pacos.core.component.variable.view.global.SystemVariableSettings;
-import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.theme.PacosLayoutVariant;
 import org.pacos.theme.PacosSvgIcon;
 import org.slf4j.Logger;
@@ -76,24 +78,46 @@ public class PanelSettings extends DesktopWindow {
         if (closePending || disposed) {
             return;
         }
-        Optional<SystemVariableSettings> variables = contentMap.values().stream()
-                .filter(SystemVariableSettings.class::isInstance)
-                .map(SystemVariableSettings.class::cast)
-                .findFirst();
-        if (variables.isEmpty()) {
-            shutDown();
-            return;
-        }
         closePending = true;
-        variables.get().requestWorkspaceClose().whenComplete((result, error) -> {
+        UI ui = UI.getCurrent();
+        Executor executor = command -> {
+            if (UI.getCurrent() == ui) {
+                command.run();
+            } else {
+                ui.access(command::run);
+            }
+        };
+        List<SettingPageLayout> pages = contentMap.entrySet().stream()
+                .sorted(Comparator.comparing(entry -> entry.getKey().entity().getId()))
+                .map(Map.Entry::getValue).toList();
+        CompletionStage<Boolean> decision = CompletableFuture.completedFuture(true);
+        for (SettingPageLayout page : pages) {
+            decision = decision.thenComposeAsync(accepted -> {
+                if (!Boolean.TRUE.equals(accepted) || disposed) {
+                    return CompletableFuture.completedFuture(false);
+                }
+                if (!contentMap.containsValue(page)) {
+                    return CompletableFuture.completedFuture(true);
+                }
+                return page.requestPageClose();
+            }, executor);
+        }
+        decision.whenCompleteAsync((accepted, error) -> {
             closePending = false;
-            if (!disposed && error == null && result != null
-                    && (result.status() == BatchResult.Status.COMPLETED
-                        || result.status() == BatchResult.Status.COMMITTED_WITH_WARNING)
-                    && variables.get().isWorkspaceEmpty()) {
+            if (disposed) {
+                return;
+            }
+            if (error != null) {
+                LOG.error("Settings close failed", error);
+                NotificationUtils.error("Could not close settings");
+                return;
+            }
+            if (Boolean.TRUE.equals(accepted)
+                    && pages.containsAll(contentMap.values())
+                    && contentMap.values().stream().noneMatch(SettingPageLayout::hasUnsavedChanges)) {
                 shutDown();
             }
-        });
+        }, executor);
     }
 
     @Override
@@ -129,9 +153,6 @@ public class PanelSettings extends DesktopWindow {
                 content.setContent(noContent);
             } else {
                 SettingPageLayout tabLayout = contentMap.computeIfAbsent(menuNode, this::createPage);
-                if (tabLayout instanceof SystemVariableSettings variables) {
-                    variables.setWindowOwner(this);
-                }
                 tabLayout.addThemeName(PacosLayoutVariant.SURFACE.getVariantName());
                 tabLayout.setSizeFull();
                 content.setContent(tabLayout);
@@ -144,6 +165,7 @@ public class PanelSettings extends DesktopWindow {
 
     private SettingPageLayout createPage(MenuNode node) {
         SettingPageLayout page = node.entity().generateContent();
+        page.setWindowOwner(this);
         Registration registration = page.addUnsavedChangesListener(
                 modified -> menuGrid.setTabModified(node.entity().getId(), modified));
         pageStateRegistrations.put(node, registration);
@@ -188,8 +210,8 @@ public class PanelSettings extends DesktopWindow {
         }
         menuGrid.setTabModified(node.entity().getId(), false);
         SettingPageLayout page = contentMap.remove(node);
-        if (page instanceof SystemVariableSettings variables) {
-            variables.dispose();
+        if (page != null) {
+            page.dispose();
         }
     }
 

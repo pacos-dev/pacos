@@ -72,6 +72,20 @@ public class SystemVariableSettings extends SettingPageLayout {
                 state -> listener.accept(state.hasUnsavedChanges()));
     }
 
+    @Override
+    public boolean hasUnsavedChanges() {
+        return tabSheet.getTabSheet().workspaceState().hasUnsavedChanges();
+    }
+
+    @Override
+    public CompletionStage<Boolean> requestPageClose() {
+        return requestWorkspaceClose().thenApply(result ->
+                (result.status() == BatchResult.Status.COMPLETED
+                    || result.status() == BatchResult.Status.COMMITTED_WITH_WARNING)
+                    && isWorkspaceEmpty());
+    }
+
+    @Override
     public void setWindowOwner(DesktopWindow owner) {
         tabSheet.setOwner(owner);
     }
@@ -84,6 +98,7 @@ public class SystemVariableSettings extends SettingPageLayout {
         return tabSheet.getTabSheet().keys().isEmpty();
     }
 
+    @Override
     public void dispose() {
         gridStateRegistration.remove();
         tabSheet.dispose();
