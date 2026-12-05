@@ -43,12 +43,13 @@ class AddNewCollectionEventTest {
         UserVariableSystem systemMock = mock(UserVariableSystem.class);
 
         UserVariableCollectionProxy proxyMock = mock(UserVariableCollectionProxy.class);
+        VaadinMock.mockSystem();
 
         when(systemMock.getUserVariableCollectionProxy()).thenReturn(proxyMock);
         when(proxyMock.createNewCollection(anyInt(), eq("My collection"))).thenThrow(new RuntimeException("Error creating collection"));
         try (MockedStatic<NotificationUtils> notifications = mockStatic(NotificationUtils.class)) {
 
-            AddNewCollectionEvent.fireEvent(systemMock);
+            assertFalse(AddNewCollectionEvent.create(systemMock, "My collection"));
 
             notifications.verify(()->NotificationUtils.error("Error creating collection"));
         }
