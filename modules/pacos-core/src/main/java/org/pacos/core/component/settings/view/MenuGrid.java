@@ -43,6 +43,8 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
     private final HierarchicalConfigurableFilterDataProvider<MenuNode, Void, SearchVisibility<MenuSearchKey>> filterProvider;
     private final SearchBinding<MenuNode, MenuSearchKey> search;
     private final Set<String> modifiedTabs = new HashSet<>();
+    private String lastHiddenTabId;
+    private boolean searchDisposed;
 
     public MenuGrid(List<SettingTab> settingsTab) {
         this(settingsTab, Runnable::run, query -> { });
@@ -64,7 +66,7 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
                 node -> true, true);
         search = SearchBinding.create(this, provider, scope, executor, "Search",
                 selection -> new TreeGridSearchAdapter<>(this, MenuSearchKey::of,
-                        SearchGridOptions.defaults(), filterProvider::setFilter, selection,
+                        SearchGridOptions.defaults(), this::applySearchVisibility, selection,
                         match -> pathTo(match.item())),
                 adapter -> new SearchTarget<MenuNode, MenuSearchKey>() {
                     @Override
@@ -86,6 +88,37 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
                     }
                 }, outcome -> { });
         prependHeaderRow().getCell(column).setComponent(search.bar());
+    }
+
+    private void applySearchVisibility(SearchVisibility<MenuSearchKey> visibility) {
+        if (visibility.filtered() && visibility.visibleKeys().isEmpty()) {
+            MenuNode selected = asSingleSelect().getValue();
+            if (selected != null && selected.entity() != null) {
+                lastHiddenTabId = selected.entity().getId();
+            }
+            filterProvider.setFilter(visibility);
+            deselectAll();
+            return;
+        }
+
+        filterProvider.setFilter(visibility);
+        if (!searchDisposed && !visibility.filtered() && getSearchQuery().isBlank() && asSingleSelect().isEmpty()) {
+            String previousTabId = lastHiddenTabId;
+            lastHiddenTabId = null;
+            Optional<MenuNode> previous = previousTabId == null
+                    ? Optional.empty() : menuData.findTabById(previousTabId);
+            if (previous.isPresent()) {
+                MenuNode node = previous.get();
+                List<MenuNode> path = pathTo(node);
+                path.subList(0, path.size() - 1).forEach(this::expand);
+                select(node);
+            } else {
+                selectFirstItem();
+            }
+        }
+        if (visibility.filtered()) {
+            lastHiddenTabId = null;
+        }
     }
 
     private static List<SearchField> rowFields(MenuNode node) {
@@ -187,6 +220,7 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
     }
 
     void disposeSearch() {
+        searchDisposed = true;
         search.close();
     }
 

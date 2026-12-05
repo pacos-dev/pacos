@@ -134,6 +134,34 @@ class MenuGridTest {
         assertEquals("vari", highlights.getLast());
     }
 
+    @Test
+    void whenSearchHasNoMatchesThenDeselectActivePageAndRestoreItOnClear() {
+        SettingTab dock = tab("dock", "Dock", "dock");
+        MenuGrid grid = new MenuGrid(List.of(dock));
+        grid.onFilterSet("dock");
+        grid.onFilterSet("dock xyz");
+
+        assertEquals(0, grid.searchResultCount());
+        assertTrue(grid.asSingleSelect().isEmpty());
+        assertEquals(0, grid.getDataProvider().getChildCount(new HierarchicalQuery<>(null, null)));
+
+        grid.onFilterSet("");
+        assertEquals(dock, grid.asSingleSelect().getValue().entity());
+    }
+
+    @Test
+    void whenSearchHasMatchesAgainThenSelectMatchingPage() {
+        SettingTab dock = tab("dock", "Dock", "dock");
+        SettingTab variables = tab("variables", "Variables", "variables");
+        MenuGrid grid = new MenuGrid(List.of(dock, variables));
+        grid.onFilterSet("dock");
+        grid.onFilterSet("missing");
+        grid.onFilterSet("var");
+
+        assertEquals(variables, grid.asSingleSelect().getValue().entity());
+        assertEquals(1, grid.searchResultCount());
+    }
+
     private static SettingTab tab(String id, String title, String index, String... group) {
         SettingTab tab = mock(SettingTab.class);
         when(tab.getId()).thenReturn(id);
