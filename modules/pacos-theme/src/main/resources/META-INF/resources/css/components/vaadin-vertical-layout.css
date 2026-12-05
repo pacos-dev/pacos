@@ -1,0 +1,3 @@
+vaadin-vertical-layout[theme~="surface"] {
+    background-color: var(--vaadin-background-color);
+}

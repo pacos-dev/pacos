@@ -2,7 +2,9 @@
  * Contains DesktopWindow implementation - base user interface object on pacos
  * To create a new application window, you need {@link org.pacos.base.window.DesktopWindow} and {@link org.pacos.base.window.config.WindowConfig} implementation.
  * All DesktopWindow implementations are detected during system startup based on {@link org.pacos.base.window.config.WindowConfig} and managed by pacos.
- * PacOS is responsible for object initialization and dependency injection
+ * PacOS is responsible for object initialization and dependency injection.
+ * Declare stylesheet URLs in WindowConfig.stylesheets(); DesktopWindow loads them on every attach.
+ * Place plugin CSS under META-INF/resources and use unique URLs and scoped selectors.
  * <p>
  * Example of usage
  * </p>
@@ -14,8 +16,6 @@
  *    @Autowired
  *    public MyWindow(MyServiceBean myService) {
  *        add(new Span("Hello world"));
- *        addAttachListener(attachEvent -> attachEvent.getUI().getPage().addStyleSheet("/css/database.css"));
- *        // Place database.css under META-INF/resources/css in the plugin JAR.
  *    }
  *
  *    @Override
@@ -32,6 +32,11 @@
  * </code>
  * <code>
  * public MyWindowConfig implements WindowConfig{
+ *     @Override
+ *     public java.util.List<String> stylesheets() {
+ *         return java.util.List.of("/css/my-plugin.css");
+ *     }
+ *
  *     @Override
  *     public String title() {
  *         return "My window";

@@ -1,5 +1,7 @@
 package org.pacos.core.component.dock.view.config;
 
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.html.Hr;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -16,8 +18,6 @@ import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
-
-import com.vaadin.flow.component.html.Hr;
 
 /**
  * Dock setting panel displayed on Settings window
@@ -45,6 +45,7 @@ public class DockSettings extends SettingPageLayout {
             final CheckboxUtils checkbox = new CheckboxUtils(moduleConfig.title());
             appIconContent.withComponents(createIconWithCheckbox(moduleConfig, checkbox));
             final String activatorName = moduleConfig.activatorClass().getSimpleName();
+            checkbox.getStyle().setPaddingLeft("10px");
             checkbox.setValue(activatorConfiguration.contains(activatorName));
             checkbox.addValueChangeListener(e -> {
                 if (e.getValue() != null && e.getValue()) {
@@ -55,7 +56,7 @@ public class DockSettings extends SettingPageLayout {
             });
         }
         add(new Hr());
-        add(new ButtonUtils("Save configuration", e -> saveConfiguration()).primaryLayout());
+        add(new ButtonUtils("Save configuration", e -> saveConfiguration()).withVariants(ButtonVariant.PRIMARY));
     }
 
     private static DivUtils createIconWithCheckbox(WindowConfig moduleConfig, CheckboxUtils checkbox) {

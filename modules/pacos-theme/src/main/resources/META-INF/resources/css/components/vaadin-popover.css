@@ -1,0 +1,11 @@
+vaadin-dialog::part(overlay),
+vaadin-popover::part(overlay) {
+    --aura-surface-color-solid: light-dark(#ffffff, #2b2d30);
+    --aura-surface-opacity: 1;
+}
+vaadin-popover[theme~="dock"] {
+    color-scheme: dark;
+   --vaadin-text-color: white;
+   --aura-font-size-m: 12px;
+   text-shadow: 1px 1px 1px black;
+}

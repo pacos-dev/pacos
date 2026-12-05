@@ -1,51 +1,9 @@
 package org.pacos.core.system.view;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-
-import org.pacos.base.component.editor.NativeCodeMirror;
-import org.pacos.base.event.ModuleEvent;
-import org.pacos.base.event.UISystem;
-import org.pacos.base.session.UserSession;
-import org.pacos.base.utils.notification.NotificationUtils;
-import org.pacos.base.window.DesktopWindow;
-import org.pacos.base.window.config.WindowConfig;
-import org.pacos.base.window.manager.ApplicationManager;
-import org.pacos.base.window.manager.ShortcutManager;
-import org.pacos.base.window.manager.WindowManager;
-import org.pacos.config.property.ApplicationProperties;
-import org.pacos.config.property.PropertyName;
-import org.pacos.core.component.dock.view.dock.OsDock;
-import org.pacos.core.component.dock.view.dock.OsDockWrapper;
-import org.pacos.core.component.menu.MenuSystem;
-import org.pacos.core.component.plugin.manager.PluginResource;
-import org.pacos.core.component.registry.proxy.RegistryProxy;
-import org.pacos.core.component.registry.service.RegistryName;
-import org.pacos.core.component.settings.view.background.PredefinedBackground;
-import org.pacos.core.component.user.proxy.UserProxyService;
-import org.pacos.core.component.variable.view.config.VariableManagerImpl;
-import org.pacos.core.config.session.UserSessionService;
-import org.pacos.core.system.manager.ApplicationManagerImpl;
-import org.pacos.core.system.manager.ClipboardManagerImpl;
-import org.pacos.core.system.manager.DownloadManagerImpl;
-import org.pacos.core.system.manager.ShortcutManagerImpl;
-import org.pacos.core.system.manager.WindowManagerImpl;
-import org.pacos.core.system.proxy.AppProxy;
-import org.pacos.core.system.theme.ThemeManager;
-import org.pacos.core.system.theme.UITheme;
-import org.pacos.core.system.window.OnboardingWindow;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.vaadin.addons.variablefield.field.VariableTextField;
-import org.vaadin.addons.variablefield.modal.VariableModal;
-
-import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.combobox.ComboBox;
-import com.vaadin.flow.component.dependency.StyleSheet;
 import com.vaadin.flow.component.dependency.Uses;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Div;
@@ -68,7 +26,46 @@ import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.PreserveOnRefresh;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.theme.lumo.Lumo;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
+import org.pacos.base.component.editor.NativeCodeMirror;
+import org.pacos.base.event.ModuleEvent;
+import org.pacos.base.event.OpenSettingsRequest;
+import org.pacos.base.event.UISystem;
+import org.pacos.base.session.UserSession;
+import org.pacos.base.utils.notification.NotificationUtils;
+import org.pacos.base.window.DesktopWindow;
+import org.pacos.base.window.config.WindowConfig;
+import org.pacos.base.window.manager.ApplicationManager;
+import org.pacos.base.window.manager.ShortcutManager;
+import org.pacos.base.window.manager.WindowManager;
+import org.pacos.config.property.ApplicationProperties;
+import org.pacos.config.property.PropertyName;
+import org.pacos.core.component.dock.view.dock.OsDock;
+import org.pacos.core.component.dock.view.dock.OsDockWrapper;
+import org.pacos.core.component.menu.MenuSystem;
+import org.pacos.core.component.plugin.manager.PluginResource;
+import org.pacos.core.component.registry.proxy.RegistryProxy;
+import org.pacos.core.component.registry.service.RegistryName;
+import org.pacos.core.component.settings.view.background.PredefinedBackground;
+import org.pacos.core.component.user.proxy.UserProxyService;
+import org.pacos.core.component.variable.view.config.VariableManagerImpl;
+import org.pacos.core.config.session.UserSessionService;
+import org.pacos.core.system.event.OpenSettingsEvent;
+import org.pacos.core.system.manager.ApplicationManagerImpl;
+import org.pacos.core.system.manager.ClipboardManagerImpl;
+import org.pacos.core.system.manager.DownloadManagerImpl;
+import org.pacos.core.system.manager.ShortcutManagerImpl;
+import org.pacos.core.system.manager.WindowManagerImpl;
+import org.pacos.core.system.proxy.AppProxy;
+import org.pacos.core.system.window.OnboardingWindow;
+import org.pacos.theme.AppearanceSelector;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.vaadin.addons.variablefield.field.VariableTextField;
+import org.vaadin.addons.variablefield.modal.VariableModal;
 
 @PageTitle("Pac OS")
 @Route(value = "desktop")
@@ -94,8 +91,8 @@ import com.vaadin.flow.theme.lumo.Lumo;
 @Uses(NativeCodeMirror.class)
 @Uses(RadioButtonGroup.class)
 
-@StyleSheet(Lumo.STYLESHEET)
-@StyleSheet("css/styles.css")
+//@StyleSheet(Aura.STYLESHEET)
+//@StyleSheet("css/pacos.css")
 public class DesktopView extends Div implements BeforeEnterObserver {
 
     private static final Logger LOG = LoggerFactory.getLogger(DesktopView.class);
@@ -110,7 +107,6 @@ public class DesktopView extends Div implements BeforeEnterObserver {
         if (unprivilegedAccess(proxyService)) {
             return;
         }
-        ThemeManager.setTheme(UITheme.LIGHT);
         showWelcomeNotification();
         setBackground(null);
         VariableManagerImpl variableManager = new VariableManagerImpl(PluginResource.getAllVariableProvider());
@@ -121,10 +117,23 @@ public class DesktopView extends Div implements BeforeEnterObserver {
         ApplicationManager applicationManager = new ApplicationManagerImpl();
         UISystem uiSystem = new UISystem(downloadManager, variableManager, windowManager,
                 applicationManager, shortcutManager, clipboardManager);
-        UserSession.getCurrent().setUiSystem(uiSystem);
+        UserSession userSession = UserSession.getCurrent();
+        userSession.setUiSystem(uiSystem);
 
-        addAttachListener(e -> onAttachedEvent(variableManager));
-        addDetachListener(this::onDetachEvent);
+        addAttachListener(event -> {
+            UI ui = event.getUI();
+            restoreUiSystem(userSession, uiSystem, ui);
+            // Preserved windows can attach their variable fields before the desktop content.
+            ui.getElement().insertChild(0, variableManager.getElement());
+            AppearanceSelector.restore(ui);
+            onAttachedEvent();
+        });
+
+        addDetachListener(event -> {
+            if (variableManager.getElement().getParent() == event.getUI().getElement()) {
+                variableManager.getElement().removeFromParent();
+            }
+        });
 
         add(downloadManager);
         add(clipboardManager);
@@ -136,6 +145,18 @@ public class DesktopView extends Div implements BeforeEnterObserver {
         uiSystem.subscribe(ModuleEvent.MODULE_REMOVED,
                 e -> windowManager.closeAllInstances((WindowConfig) e));
         uiSystem.subscribe(ModuleEvent.BACKGROUND_CHANGED, e -> setBackground((String) e));
+
+        uiSystem.subscribeOnAttached(this, ModuleEvent.OPEN_SETTINGS, payload -> {
+            if (payload instanceof OpenSettingsRequest request) {
+                getUI().ifPresent(ui -> {
+                    if (UI.getCurrent() == ui && ui.getSession().hasLock()) {
+                        OpenSettingsEvent.fireEvent(windowManager, userSession, request);
+                    } else {
+                        ui.access(() -> OpenSettingsEvent.fireEvent(windowManager, userSession, request));
+                    }
+                });
+            }
+        });
 
         OnboardingWindow.openForEligibleUser(proxyService);
     }
@@ -150,10 +171,9 @@ public class DesktopView extends Div implements BeforeEnterObserver {
     /**
      * Import all resources when view is loaded. On first enter and on refresh
      */
-    void onAttachedEvent(VariableManagerImpl variableManager) {
+    void onAttachedEvent() {
         importEagerResources();
         initializeAnalytics();
-        add(variableManager);
         PacosJS.initializeScripts();
     }
 
@@ -180,20 +200,15 @@ public class DesktopView extends Div implements BeforeEnterObserver {
         }
     }
 
-    /**
-     * In case when page on webBrowser is refreshed, new UI is created and UISystem assigned to detached UI must be
-     * assigned to newly createdUI
-     */
-    void onDetachEvent(DetachEvent e) {
-        if (UserSession.getCurrent() != null && UI.getCurrent() != null) {
-            UserSession.getCurrent().restoreUISystem(e.getUI());
-            //rebind all shortcuts
-            UISystem.getCurrent().getShortcutManager().refreshShortcuts();
+    void restoreUiSystem(UserSession userSession, UISystem uiSystem, UI ui) {
+        if (userSession.getUISystem(ui) != uiSystem) {
+            userSession.setUiSystem(uiSystem);
+            uiSystem.getShortcutManager().refreshShortcuts();
         }
     }
 
     private static void importEagerResources() {
-        UI.getCurrent().getPage().addStyleSheet("/css/index.css");
+        UI.getCurrent().getPage().addStyleSheet("/css/pacos.css");
         UI.getCurrent().getPage().addJavaScript("/js/system.js");
         UI.getCurrent().getPage().addJavaScript("/js/clock/clock.js");
         UI.getCurrent().getPage().addJavaScript("/js/drag/dragscript.js");

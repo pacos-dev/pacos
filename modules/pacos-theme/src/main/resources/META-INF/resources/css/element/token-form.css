@@ -1,0 +1,36 @@
+.api-token-form {
+    gap: 12px;
+    box-sizing: border-box;
+}
+
+.api-token-form-row {
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.api-token-form-row > vaadin-text-field {
+    flex: 1;
+    min-width: 180px;
+    max-width: 320px;
+}
+
+.api-token-form-row > vaadin-date-picker {
+    width: 150px;
+}
+
+.api-token-form-row > vaadin-checkbox,
+.api-token-form-row > vaadin-button {
+    flex-shrink: 0;
+}
+
+.api-token-value {
+    --vaadin-input-field-value-font-size: 12px;
+}
+
+.api-token-value::part(input-field) {
+    font-family: var(--pacos-font-family-mono);
+}
+
+.api-token-value::part(helper-text) {
+    color: var(--pacos-color-warning);
+}

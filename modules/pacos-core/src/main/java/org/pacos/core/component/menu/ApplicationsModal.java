@@ -1,18 +1,5 @@
 package org.pacos.core.component.menu;
 
-import java.nio.file.Path;
-import java.util.Set;
-
-import org.pacos.base.event.ModuleEvent;
-import org.pacos.base.event.UISystem;
-import org.pacos.base.session.UserSession;
-import org.pacos.base.utils.component.ImageUtils;
-import org.pacos.base.utils.component.TextFieldUtils;
-import org.pacos.base.window.DesktopWindow;
-import org.pacos.base.window.config.WindowConfig;
-import org.pacos.core.component.plugin.manager.PluginResource;
-import org.pacos.core.component.plugin.manager.PluginState;
-
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.KeyDownEvent;
 import com.vaadin.flow.component.Unit;
@@ -20,8 +7,24 @@ import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.Icon;
+import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.textfield.Autocomplete;
+import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.value.ValueChangeMode;
 import com.vaadin.flow.server.streams.DownloadHandler;
+import java.nio.file.Path;
+import java.util.Set;
+
+import org.pacos.base.event.ModuleEvent;
+import org.pacos.base.event.UISystem;
+import org.pacos.base.session.UserSession;
+import org.pacos.base.utils.component.ImageUtils;
+import org.pacos.base.window.DesktopWindow;
+import org.pacos.base.window.config.WindowConfig;
+import org.pacos.core.component.plugin.manager.PluginResource;
+import org.pacos.core.component.plugin.manager.PluginState;
+import org.pacos.theme.TopMenuClass;
 
 public class ApplicationsModal extends Dialog {
 
@@ -29,13 +32,14 @@ public class ApplicationsModal extends Dialog {
     private transient Set<WindowConfig> applications;
     private final Div board;
     private final ApplicationsModal dialog;
-    final TextFieldUtils searchField;
+    final TextField searchField;
     final UserSession userSession;
     private final transient PluginState pluginState;
 
     public ApplicationsModal(PluginState pluginState) {
         this.pluginState = pluginState;
         this.userSession = UserSession.getCurrent();
+        addClassName("applications-modal");
         setCloseOnEsc(true);
         setCloseOnOutsideClick(true);
         getFooter().removeAll();
@@ -44,17 +48,22 @@ public class ApplicationsModal extends Dialog {
         setHeight(335, Unit.PIXELS);
         this.dialog = this;
 
-        this.searchField = TextFieldUtils.configureSearchField("Find application");
-        searchField.removeThemeName("no-border");
+        this.searchField = new TextField();
+        searchField.setClassName("search-filter");
+        searchField.setClearButtonVisible(true);
+        searchField.setPlaceholder("Find application");
+        searchField.setAutocomplete(Autocomplete.OFF);
+        searchField.setPrefixComponent(new Icon(VaadinIcon.SEARCH));
         searchField.setValueChangeMode(ValueChangeMode.EAGER);
         searchField.focus();
+        searchField.setWidthFull();
         searchField.addValueChangeListener(e -> displayApplicationList());
         searchField.addKeyDownListener(this::onKeyDownEvent);
 
         add(searchField);
 
         this.board = new Div();
-        board.addClassName("board");
+        board.addClassName(TopMenuClass.BOARD.getName());
         add(board);
         setTop("19px");
         setLeft("34px");
@@ -78,15 +87,14 @@ public class ApplicationsModal extends Dialog {
                 .forEach(e -> board.add(buildIconElement(e, dialog)));
         pluginState.isInstallationInProgress().ifPresent(plugin -> {
             Div element = new Div();
-            element.addClassName("app_icon");
-            element.addClassName("blink-image");
+            element.addClassNames(TopMenuClass.ICON_TILE.getName(), TopMenuClass.BLINK_IMAGE.getName());
             Path icon = plugin.getIconAbsolutePath();
 
             final Image image = ImageUtils.fromLocation(icon, plugin.getArtifactName());
-            image.addClassName("appicon");
+            image.addClassName(TopMenuClass.ICON_IMAGE.getName());
             element.add(image);
             final Span title = new Span(plugin.getName());
-            title.addClassNames("title");
+            title.addClassName(TopMenuClass.TITLE.getName());
             element.add(title);
             board.add(element);
 
@@ -95,7 +103,7 @@ public class ApplicationsModal extends Dialog {
 
     private static Div buildIconElement(WindowConfig config, Dialog appDialog) {
         Div element = new Div();
-        element.addClassName("app_icon");
+        element.addClassName(TopMenuClass.ICON_TILE.getName());
         Image image;
         try {
             image = new Image(DownloadHandler.forClassResource(
@@ -103,10 +111,10 @@ public class ApplicationsModal extends Dialog {
         } catch (Exception e) {
             image = new Image();
         }
-        image.addClassName("appicon");
+        image.addClassName(TopMenuClass.ICON_IMAGE.getName());
         element.add(image);
         final Span title = new Span(config.title());
-        title.addClassNames("title");
+        title.addClassName(TopMenuClass.TITLE.getName());
         element.add(title);
         element.addClickListener(e -> onClickListener(config, appDialog));
         return element;

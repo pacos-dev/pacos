@@ -1,5 +1,6 @@
 package org.pacos.core.component.settings.view;
 
+import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.orderedlayout.Scroller;
 import com.vaadin.flow.component.splitlayout.SplitLayout;
 import com.vaadin.flow.component.treegrid.TreeGrid;
@@ -24,6 +25,8 @@ import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.settings.view.config.SettingsConfig;
+import org.pacos.theme.PacosLayoutVariant;
+import org.pacos.theme.PacosSvgIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Scope;
@@ -42,7 +45,7 @@ public class PanelSettings extends DesktopWindow {
 
     public PanelSettings(SettingsConfig moduleConfig) {
         super(moduleConfig);
-        setSize(900, 500);
+        setSize(1100, 600);
         this.userSession = UserSession.getCurrent();
         this.menuGrid = new MenuGrid(loadAllowedSettingTabs());
 
@@ -76,10 +79,15 @@ public class PanelSettings extends DesktopWindow {
         try {
             SettingTab settingTab = menuNode.entity();
             if (settingTab == null) {
-                NoContent noContent = new NoContent("No definition for this tab was found", "");
+                Image illustration = PacosSvgIcon.SETTINGS_EMPTY_STATE.createImage("");
+                illustration.setWidth("120px");
+                illustration.setHeight("120px");
+                NoContent noContent = new NoContent(illustration, "Select a settings category",
+                        "Choose an item from the navigation panel to view and manage its settings.");
                 content.setContent(noContent);
             } else {
                 SettingPageLayout tabLayout = contentMap.computeIfAbsent(menuNode, node -> node.entity().generateContent());
+                tabLayout.addThemeName(PacosLayoutVariant.SURFACE.getVariantName());
                 tabLayout.setSizeFull();
                 content.setContent(tabLayout);
             }
@@ -127,6 +135,15 @@ public class PanelSettings extends DesktopWindow {
         if (this.getUi() != null && this.getUi().getSession() != null) {
             this.getUi().getSession().access(this::reloadSettingMenu);
         }
+    }
+
+    /** Selects a currently allowed settings page without recreating cached content. */
+    public boolean selectTab(String tabId) {
+        List<SettingTab> allowed = loadAllowedSettingTabs();
+        if (allowed.stream().filter(tab -> tabId.equals(tab.getId())).count() != 1) {
+            return false;
+        }
+        return menuGrid.selectTab(tabId);
     }
 
     TreeGrid<MenuNode> getMenuGrid() {

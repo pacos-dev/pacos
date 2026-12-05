@@ -13,6 +13,12 @@ import org.pacos.core.component.plugin.loader.PluginRefreshListener;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
 
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.data.value.ValueChangeMode;
+import org.pacos.base.utils.component.TextFieldUtils;
+import org.pacos.theme.PacosSvgIcon;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.orderedlayout.Scroller;
 import com.vaadin.flow.component.splitlayout.SplitLayout;
@@ -39,8 +45,7 @@ public class PluginListView extends Div implements PluginRefreshListener {
         this.installerContext = installerContext;
         add(new Spinner().center());
         this.ui = UI.getCurrent();
-        getStyle().set("min-height", "0");
-        getStyle().set("overflow-y", "auto");
+        addClassName("app-center-catalog");
     }
 
     @Override
@@ -59,21 +64,59 @@ public class PluginListView extends Div implements PluginRefreshListener {
         });
     }
 
+    static NoContent createEmptyState(String title, String description) {
+        Image illustration = PacosSvgIcon.PLUGIN_EMPTY_STATE.createImage("");
+        illustration.setWidth("120px");
+        illustration.setHeight("120px");
+        return new NoContent(illustration, title, description);
+    }
+
     private void reloadViewInBackground(List<Plugin> pluginList, PluginHandler handler) {
         removeAll();
         if (pluginList == null) {
-            NotificationUtils.error("Can't load plugin list from remote server. " +
-                    "Check your internet connection or firewall configuration");
+            if (installerContext) {
+                NotificationUtils.error("Can't load plugin list from remote server. "
+                        + "Check your internet connection or firewall configuration");
+            }
         }
 
         if (handler.getPluginToDisplay().isEmpty()) {
-            add(new NoContent("There is no plugin to display here now", ""));
+            if (installerContext) {
+                add(new NoContent("There is no plugin to display here now", ""));
+            } else {
+                add(createEmptyState(pluginList == null
+                        ? "Repository unavailable" : "No plugins available",
+                        pluginList == null
+                                ? "Check the repository URL, network connection or firewall configuration, then select a repository again."
+                                : "This repository does not contain any available plugins."));
+            }
             return;
         }
         PluginDetails details = new PluginDetails(repository);
         PluginList pluginListDiv = new PluginList(pluginProxy, handler, details, installerContext);
-        SplitLayout splitLayout = new SplitLayout(new Scroller(pluginListDiv), details, SplitLayout.Orientation.HORIZONTAL);
-        splitLayout.setSplitterPosition(47);
+        Scroller scroller = new Scroller(pluginListDiv);
+        scroller.setSizeFull();
+        scroller.addClassName("app-center-list-scroll");
+        VerticalLayout sidebar = new VerticalLayout();
+        sidebar.addClassName("app-center-sidebar");
+        sidebar.setSizeFull();
+        sidebar.setPadding(false);
+        sidebar.setSpacing(false);
+        TextFieldUtils search = TextFieldUtils.configureSearchField("Search plugins...");
+        search.setPrefixComponent(PacosSvgIcon.SEARCH.create());
+        search.setValueChangeMode(ValueChangeMode.EAGER);
+        Span count = new Span();
+        count.addClassName("app-center-count");
+        if (!installerContext) {
+            sidebar.add(search);
+            search.addValueChangeListener(event -> count.setText(
+                    pluginListDiv.filter(event.getValue()) + " plugins"));
+        }
+        count.setText(handler.getPluginToDisplay().size() + " plugins");
+        sidebar.add(scroller, count);
+        sidebar.setFlexGrow(1, scroller);
+        SplitLayout splitLayout = new SplitLayout(sidebar, details, SplitLayout.Orientation.HORIZONTAL);
+        splitLayout.setSplitterPosition(35);
         splitLayout.setSizeFull();
         add(splitLayout);
     }

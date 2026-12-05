@@ -1,9 +1,12 @@
 package org.pacos.common.view.tab;
 
 import com.vaadin.flow.component.html.Span;
+
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TabMonitoringTest {
 
@@ -30,7 +33,8 @@ class TabMonitoringTest {
         monitoring.markChanges(true);
         //then
         assertTrue(monitoring.getChildren().findFirst().isPresent());
-        assertEquals("changes",monitoring.getChildren().findFirst().get().getClassName());
+        assertTrue(monitoring.getChildren().findFirst().orElseThrow().hasClassName("changes"));
+        assertTrue(monitoring.hasThemeName("warning"));
     }
 
     @Test
@@ -40,7 +44,9 @@ class TabMonitoringTest {
         //then
         monitoring.markChanges(false);
         assertTrue(monitoring.getChildren().findFirst().isPresent());
-        assertNull(monitoring.getChildren().findFirst().get().getClassName());
+        assertFalse(monitoring.getChildren().findFirst().orElseThrow().hasClassName("changes"));
+        assertTrue(monitoring.getChildren().findFirst().orElseThrow().hasClassName("pacos-tab-label"));
+        assertFalse(monitoring.hasThemeName("warning"));
     }
 
 }

@@ -1,11 +1,11 @@
 package org.pacos.core.component.variable.view.grid;
 
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
+import org.pacos.theme.PacosSvgIcon;
+import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosColor;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.grid.Grid;
-import com.vaadin.flow.component.icon.Icon;
-import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 import lombok.Getter;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
@@ -75,11 +75,11 @@ public class VariableGridColumnConfigurator {
             if (variableGrid.isLast(param)) {
                 button.setVisible(false);
             }
-            button.addThemeVariants(ButtonVariant.LUMO_ICON,
-                    ButtonVariant.LUMO_TERTIARY);
+            button.addThemeNames(PacosButtonVariant.GRID_ACTION.getVariantName(),
+                    PacosButtonVariant.DANGER.getVariantName());
             button.addClassName("grid");
             button.addClickListener(e -> variableGrid.removeParam(param));
-            button.setIcon(new Icon(VaadinIcon.TRASH));
+            button.setIcon(PacosSvgIcon.TRASH.create(PacosColor.ERROR));
         })).setWidth("20px").setHeader("");
         return this;
     }

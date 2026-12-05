@@ -1,5 +1,7 @@
 package org.pacos.base.component.filepicker;
 
+import com.vaadin.flow.component.button.ButtonVariant;
+import org.pacos.theme.PacosButtonVariant;
 import com.vaadin.flow.component.ModalityMode;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.Unit;
@@ -11,19 +13,20 @@ import com.vaadin.flow.component.grid.GridVariant;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.treegrid.TreeGrid;
 import com.vaadin.flow.data.selection.SelectionEvent;
-import org.pacos.base.exception.PacosException;
-import org.pacos.base.file.FileInfo;
-import org.pacos.base.window.DialogJS;
-
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import org.pacos.base.exception.PacosException;
+import org.pacos.base.file.FileInfo;
+import org.pacos.base.window.DialogJS;
+
 public class FilePickerDialog extends Dialog {
 
     private final TreeGrid<FilePickerRow> fileGrid;
+    private final FilePickerDataProvider dataProvider;
     private FilePickerRow selectedItem;
 
     private final List<FileChangeListener<FileInfo>> valueChangeListeners = new ArrayList<>();
@@ -46,7 +49,6 @@ public class FilePickerDialog extends Dialog {
             throw new PacosException("Root dirs not configured");
         }
         addThemeVariants(DialogVariant.LUMO_NO_PADDING);
-        addThemeName("app-modal");
         addThemeName("app-dialog");
         addClassName("app-window");
 
@@ -69,7 +71,8 @@ public class FilePickerDialog extends Dialog {
         fileGrid.addThemeVariants(GridVariant.LUMO_NO_ROW_BORDERS);
 
         fileGrid.addComponentHierarchyColumn(FilePickerRow::getLabel);
-        fileGrid.setDataProvider(new FilePickerDataProvider(rootDirs, displayOnlyDir, allowedExtension));
+        dataProvider = new FilePickerDataProvider(rootDirs, displayOnlyDir, allowedExtension);
+        fileGrid.setDataProvider(dataProvider);
         fileGrid.addSelectionListener(this::selectionListenerEvent);
 
         add(fileGrid);
@@ -79,8 +82,11 @@ public class FilePickerDialog extends Dialog {
         for (FileInfo root : rootDirs) {
             fileGrid.expand(new FilePickerRow(root));
         }
-        getFooter().add(new Button("Cancel", e -> super.close()));
-        getFooter().add(new Button("Ok", e -> okButtonClickEvent()));
+        Button cancel = new Button("Cancel", e -> super.close());
+        cancel.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
+        Button ok = new Button("Ok", e -> okButtonClickEvent());
+        ok.addThemeVariants(ButtonVariant.PRIMARY);
+        getFooter().add(cancel, ok);
 
     }
 
@@ -106,6 +112,10 @@ public class FilePickerDialog extends Dialog {
 
     void setSelectedFile(Path path) {
         if (path != null && path.toFile().exists()) {
+            path = path.toAbsolutePath().normalize();
+            if (dataProvider.getIndexPath(path).length == 0) {
+                return;
+            }
             Path cursor = path;
             while (cursor != null) {
                 cursor = cursor.getParent();
@@ -124,6 +134,12 @@ public class FilePickerDialog extends Dialog {
         UI.getCurrent().add(this);
         DialogJS.moveToFront(this);
         super.open();
+        if (selectedItem != null) {
+            int[] indexPath = dataProvider.getIndexPath(selectedItem.fileInfo().getFile().toPath());
+            if (indexPath.length > 0) {
+                fileGrid.scrollToIndex(indexPath);
+            }
+        }
     }
 
 }

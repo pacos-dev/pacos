@@ -3,6 +3,8 @@ package org.pacos.core.component.plugin.view.plugin;
 import java.util.List;
 
 import com.vaadin.flow.component.button.Button;
+import org.pacos.core.component.plugin.loader.PluginDetailsLoader;
+import org.mockito.MockedStatic;
 import org.config.VaadinMock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,6 +15,9 @@ import org.pacos.config.repository.info.PluginRelease;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.mockStatic;
 
 class PluginDetailsTest {
 
@@ -48,4 +53,31 @@ class PluginDetailsTest {
         assertDoesNotThrow(() -> details.prepareViewContent(pluginDTO));
     }
 
+    @Test
+    void whenDisplayDetailsWithoutAttachedUiThenSkipRendering() {
+        PluginDTO plugin = new PluginDTO(new Plugin("org.pacos", "test", "test", "1.0", "", ""));
+        PluginDetails details = new PluginDetails();
+        try (MockedStatic<PluginDetailsLoader> loader = mockStatic(PluginDetailsLoader.class)) {
+            details.showForPlugin(plugin);
+            long children = details.getChildren().count();
+
+            details.displayDetails(plugin);
+
+            assertEquals(children, details.getChildren().count());
+        }
+    }
+
+    @Test
+    void whenRefreshDetailsWithoutAttachedUiThenIgnoreMetadata() {
+        PluginDTO plugin = new PluginDTO(new Plugin("org.pacos", "test", "test", "1.0", "", ""));
+        PluginDetails details = new PluginDetails();
+        try (MockedStatic<PluginDetailsLoader> loader = mockStatic(PluginDetailsLoader.class)) {
+            details.showForPlugin(plugin);
+            PluginInfo info = new PluginInfo("name", "1.0", "icon", "test", "test", List.of());
+
+            details.refreshDetails(plugin, info);
+
+            assertNull(plugin.getPluginInfoDTO());
+        }
+    }
 }

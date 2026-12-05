@@ -1,68 +1,115 @@
-/* Styl główny dla przycisku z klasą menu-btn */
-vaadin-button.menu-btn {
+/* Use Aura's compact size for desktop buttons unless a size is explicitly requested. */
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):where(
+    :not([theme~="xsmall"], [theme~="small"], [theme~="medium"], [theme~="large"], [theme~="xlarge"])
+) {
+    --aura-base-size: var(--_base-size-s);
+    --vaadin-gap-xs: round(var(--aura-base-size) * 0.25 * 1px, 1px);
+    --vaadin-gap-s: round(var(--aura-base-size) * 0.5 * 1px, 1px);
+    --vaadin-gap-m: round(var(--aura-base-size) * 0.75 * 1px, 1px);
+    --vaadin-padding-xs: round(var(--aura-base-size) * 0.25 * 1px, 1px);
+    --vaadin-padding-s: round(var(--aura-base-size) * 0.5 * 1px, 1px);
+    --vaadin-padding-m: round(var(--aura-base-size) * 0.75 * 1px, 1px);
+    --vaadin-padding-block-container: round(var(--vaadin-padding-s) / 1.4, 1px);
+    --vaadin-padding-inline-container: var(--vaadin-padding-s);
+}
+
+/* Neutral icon-only tertiary actions in the desktop UI. */
+vaadin-button[theme~="icon"][theme~="tertiary"]:not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]) {
+    --vaadin-button-text-color: var(--pacos-color-secondary);
+    --vaadin-icon-color: currentColor;
+    color: var(--pacos-color-secondary);
+}
+
+vaadin-button[theme~="icon"][theme~="tertiary"]:not([disabled], [theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]):hover {
+    color: var(--pacos-color-text);
+}
+
+vaadin-button[theme~="icon"][theme~="tertiary"][disabled]:not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]) {
+    color: var(--pacos-color-disabled);
+}
+
+vaadin-button[theme~="menu-btn"] {
     background: none;
     color: white;
-    border: none;
-    margin: 0;
+    border:none;
+    box-shadow: none;
     height: 20px;
+    min-height: 0;
+    margin-block: 0;
+    padding-block: 0;
+    grid-area: 1 / 1;
+    justify-self: start;
+    font-size: 13px;
+    --vaadin-icon-visual-size: 15px;
+    --vaadin-icon-size: 15px;
+    --vaadin-icon-stroke-width: 2;
 }
-
-/* Obsługa atrybutów theme na przyciskach Vaadin */
-vaadin-button[theme~="no-border"] {
-    border-radius: 0;
-}
-
-vaadin-button[theme~='tab'] {
+vaadin-button[theme~="grid-action"] {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    min-height: 26px;
+    padding: 0;
     margin: 0;
-    border-radius: 0;
-    height: 28px;
-    background-color: var(--lumo-base-color4);
+
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    border-radius: var(--vaadin-radius-s);
+
+    color: var(--pacos-color-secondary);
+
+    --vaadin-icon-size: 16px;
+    --vaadin-icon-visual-size: 16px;
+    --vaadin-icon-stroke-width: 1.75;
+
+    cursor: pointer;
 }
 
-vaadin-button[theme~='info_l'] {
-    color: #525252;
-    text-shadow: 0 1px 1px white;
-    background: #eeeeee;
-    background: linear-gradient(to bottom, #eeeeee 0%, #cccccc 100%);
+vaadin-button[theme~="grid-action"]:not([disabled]):hover {
+    background: var(--vaadin-background-container-strong);
+    color: var(--pacos-color-text);
 }
 
-vaadin-button[theme~='error_l'] {
-    color: white;
-    text-shadow: 0 1px 1px black;
-    background: #ff1a00;
-    background: linear-gradient(to bottom, #ff1a00 0%, #b70000 100%);
+vaadin-button[theme~="danger"]:not([disabled]):hover {
+    color: var(--pacos-color-error);
+    background: color-mix(
+        in srgb,
+        var(--pacos-color-error) 10%,
+        transparent
+    );
+}
+:is(vaadin-button, vaadin-menu-bar-button):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="tertiary"], [theme~="tertiary-inline"], [theme~="icon"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"]) {
+    font-weight: 500;
+    border-radius: var(--vaadin-radius-s);
+    color: var(--pacos-color-text);
+    background: light-dark(#eef0f2, #36383c);
+    border: 1px solid light-dark(#c9cdd2, #45484e);
+    box-shadow: none;
 }
 
-vaadin-button[theme~='primary_l'] {
-    color: white;
-    text-shadow: 0 1px 1px #093766;
-    background: #388ff5;
-    background: linear-gradient(to bottom, #3a76e4 0%, #1e56ab 100%);
+:is(vaadin-button, vaadin-menu-bar-button):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="tertiary"], [theme~="tertiary-inline"], [theme~="icon"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"]):not([disabled]):hover {
+    background: light-dark(#e2e5e9, #41444a);
+    cursor: pointer;
 }
 
-vaadin-button[theme~='success_l'] {
-    color: white;
-    text-shadow: 0px 1px 1px #035709;
-    background: #22864a;
-    background: linear-gradient(to bottom, #22864a 0%, #196035 100%);
+:is(vaadin-button, vaadin-menu-bar-button):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="tertiary"], [theme~="tertiary-inline"], [theme~="icon"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"]):not([disabled]):active {
+    background: light-dark(#d5d9de, #303237);
 }
 
-vaadin-button[theme~='tab-close'] {
-    right: 0;
-    position: absolute;
-}
-
-vaadin-button[theme~='small'] {
-    height: 19px;
+vaadin-button[theme~="grid-button"] {
+    height: 26px;
+    min-height: 26px;
+    padding: 0 10px;
     margin: 0;
-}
-vaadin-button.header-btn {
-    border-radius: 80px;
-    background: none;
-    font-size: var(--lumo-font-size-l);
-    height: 16px;
+    font-size: inherit;
+    white-space: nowrap;
 }
 
-vaadin-button.btn-close {
-    font-size: var(--lumo-font-size-s);
+vaadin-button[theme~="grid-action"][theme~="danger"]:not([disabled]) {
+    color: var(--pacos-color-error);
+}
+
+vaadin-button[theme~="grid-action"][disabled] vaadin-icon {
+    color: var(--pacos-color-disabled) !important;
 }

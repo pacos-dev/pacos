@@ -1,8 +1,16 @@
 package org.pacos.base.window;
 
+import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.ComponentUtil;
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.page.Page;
+import java.util.List;
+import com.vaadin.flow.component.icon.SvgIcon;
 import com.vaadin.flow.component.ShortcutEventListener;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+
+import org.pacos.theme.PacosButtonVariant;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +35,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -186,6 +197,13 @@ class DesktopWindowTest {
     }
 
     @Test
+    void whenWithCancelFooterBtnThenApplyNeutralVariant() {
+        window.withCancelFooterBtn();
+        assertTrue(window.getFooter().getElement().getChild(0).getThemeList()
+                .contains(PacosButtonVariant.NEUTRAL.getVariantName()));
+    }
+
+    @Test
     void whenAddWindowToMasterWindowThenChildListContainsWindow() {
         //given
         ModalWindowConfig modalConfig = new ModalWindowConfig();
@@ -289,6 +307,86 @@ class DesktopWindowTest {
             //then
             mock.verify(()->DialogJS.cleanUpWindowOnFront(window));
         }
+    }
+
+    @Test
+    void whenInitializeWindowHeaderThenControlsArePlacedOnCorrectSides() {
+        WindowHeader header = window.getWindowHeader();
+        assertSame(header.getLeft(), header.getCloseBtn().getParent().orElseThrow());
+        assertSame(header.getLeft(), header.getExpandBtn().getParent().orElseThrow());
+        assertSame(header.getLeft(), header.getMinimizeBtn().getParent().orElseThrow());
+        assertSame(header.getCenter(), header.getTitleLabel().getParent().orElseThrow());
+        assertSame(header.getCloseBtn(), header.getLeft().getComponentAt(0));
+        assertSame(header.getMinimizeBtn(), header.getLeft().getComponentAt(1));
+        assertSame(header.getExpandBtn(), header.getLeft().getComponentAt(2));
+    }
+
+    @Test
+    void whenToggleExpandedWindowThenChangeControlIcon() {
+        WindowHeader header = window.getWindowHeader();
+        assertEquals("icons/window-maximize.svg", ((SvgIcon) header.getExpandBtn().getIcon()).getSrc());
+        header.onHeaderDblClick();
+        assertEquals("icons/window-restore.svg", ((SvgIcon) header.getExpandBtn().getIcon()).getSrc());
+        header.onHeaderDblClick();
+        assertEquals("icons/window-maximize.svg", ((SvgIcon) header.getExpandBtn().getIcon()).getSrc());
+    }
+
+    @Test
+    void whenWindowConfigHasNoStylesheetsThenReturnEmptyList() {
+        assertTrue(config.stylesheets().isEmpty());
+    }
+
+    @Test
+    void whenWindowAttachesThenRegisterStylesheetsInDeclaredOrder() {
+        WindowConfigTest styledConfig = new WindowConfigTest() {
+            @Override
+            public List<String> stylesheets() {
+                return List.of("/css/first.css", "/css/second.css");
+            }
+        };
+        DesktopWindow styledWindow = new DesktopWindowTestImpl(styledConfig);
+        UI attachedUi = mock(UI.class);
+        Page page = mock(Page.class);
+        when(attachedUi.getPage()).thenReturn(page);
+
+        verifyNoInteractions(page);
+        AttachEvent event = mock(AttachEvent.class);
+        when(event.getSource()).thenReturn(styledWindow);
+        when(event.getUI()).thenReturn(attachedUi);
+        ComponentUtil.fireEvent(styledWindow, event);
+
+        var order = inOrder(page);
+        order.verify(page).addStyleSheet("/css/first.css");
+        order.verify(page).addStyleSheet("/css/second.css");
+    }
+
+    @Test
+    void whenWindowReattachesThenRegisterStylesheetsInNewUi() {
+        WindowConfigTest styledConfig = new WindowConfigTest() {
+            @Override
+            public List<String> stylesheets() {
+                return List.of("/css/window.css");
+            }
+        };
+        DesktopWindow styledWindow = new DesktopWindowTestImpl(styledConfig);
+        UI firstUi = mock(UI.class);
+        UI secondUi = mock(UI.class);
+        Page firstPage = mock(Page.class);
+        Page secondPage = mock(Page.class);
+        when(firstUi.getPage()).thenReturn(firstPage);
+        when(secondUi.getPage()).thenReturn(secondPage);
+
+        AttachEvent firstEvent = mock(AttachEvent.class);
+        when(firstEvent.getSource()).thenReturn(styledWindow);
+        when(firstEvent.getUI()).thenReturn(firstUi);
+        AttachEvent secondEvent = mock(AttachEvent.class);
+        when(secondEvent.getSource()).thenReturn(styledWindow);
+        when(secondEvent.getUI()).thenReturn(secondUi);
+        ComponentUtil.fireEvent(styledWindow, firstEvent);
+        ComponentUtil.fireEvent(styledWindow, secondEvent);
+
+        verify(firstPage).addStyleSheet("/css/window.css");
+        verify(secondPage).addStyleSheet("/css/window.css");
     }
 
     static class WindowConfigTest implements WindowConfig {

@@ -1,5 +1,15 @@
 package org.pacos.core.component.plugin.view.tab;
 
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.formlayout.FormLayout;
+import com.vaadin.flow.component.html.Anchor;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.component.upload.Upload;
+import com.vaadin.flow.data.binder.Binder;
+import com.vaadin.flow.server.streams.UploadHandler;
+
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.component.ButtonUtils;
@@ -14,16 +24,6 @@ import org.pacos.core.component.plugin.service.PluginMetaInfoReader;
 import org.pacos.core.component.plugin.service.UploadedPluginInfo;
 import org.pacos.core.component.plugin.view.plugin.DownloadPluginStatus;
 import org.pacos.core.component.session.service.ServiceListener;
-
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.formlayout.FormLayout;
-import com.vaadin.flow.component.html.Anchor;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-import com.vaadin.flow.component.textfield.TextField;
-import com.vaadin.flow.component.upload.Upload;
-import com.vaadin.flow.data.binder.Binder;
-import com.vaadin.flow.server.streams.UploadHandler;
 
 public class InstallPluginContentLayout extends VerticalLayout {
     public static final String INFO = "Upload custom plugin. The source code of example skeleton " +
@@ -53,7 +53,6 @@ public class InstallPluginContentLayout extends VerticalLayout {
         Anchor anchor = new Anchor("https://github.com/pacos-dev/skeleton",
                 SKELETON_APP);
         anchor.setTarget("_blank");
-        anchor.getStyle().set("color", "blue");
         anchor.getStyle().set("margin-left", "5px");
         infoBox.add(anchor);
         add(infoBox);
@@ -65,7 +64,7 @@ public class InstallPluginContentLayout extends VerticalLayout {
             binder.readBean(new PluginDTO());
             installBtn.setEnabled(false);
         });
-        Button upload = new ButtonUtils(UPLOAD_PLUGIN).withEnabledForPermission(PluginPermissions.INSTALL_PLUGIN);
+        Button upload = new ButtonUtils(UPLOAD_PLUGIN).asNeutral().withEnabledForPermission(PluginPermissions.INSTALL_PLUGIN);
         singleFileUpload.setUploadButton(upload);
         add(singleFileUpload);
 
@@ -97,7 +96,7 @@ public class InstallPluginContentLayout extends VerticalLayout {
         FormLayout pluginLayout = new FormLayout();
         pluginLayout.add(name, author, artifactName, groupId, version);
 
-        installBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        installBtn.addThemeVariants(ButtonVariant.PRIMARY);
         installBtn.setEnabled(false);
         installBtn.addClickListener(e -> installUploadedLibrary());
         pluginLayout.add(installBtn);

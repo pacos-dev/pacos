@@ -1,13 +1,12 @@
 package org.pacos.core.component.plugin.view.tab;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verify;
+import com.vaadin.flow.component.html.Span;
 
 import org.config.VaadinMock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.pacos.base.utils.component.TabSheetUtils;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.PluginLifecycle;
 import org.pacos.core.component.plugin.manager.PluginManager;
@@ -18,6 +17,11 @@ import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.core.component.plugin.service.PluginDownloadState;
 import org.pacos.core.component.plugin.service.PluginService;
 import org.pacos.core.component.plugin.view.plugin.DownloadPluginStatus;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 class PluginManagementTabLayoutTest {
 
@@ -72,4 +76,18 @@ class PluginManagementTabLayoutTest {
 
     }
 
+
+    @Test
+    void whenInitializeTabLayoutThenGridTabIsSelected() {
+        var layout = new PluginManagementTabLayout(pluginManager, pluginProxy);
+        TabSheetUtils tabs = layout.getChildren()
+                .filter(TabSheetUtils.class::isInstance)
+                .map(TabSheetUtils.class::cast)
+                .findFirst()
+                .orElseThrow();
+        assertEquals(0, tabs.getSelectedIndex());
+        Span label = tabs.getSelectedTab().getChildren().filter(Span.class::isInstance)
+                .map(Span.class::cast).findFirst().orElseThrow();
+        assertEquals("Plugins", label.getText());
+    }
 }

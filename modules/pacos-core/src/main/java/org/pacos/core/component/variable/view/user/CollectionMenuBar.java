@@ -1,6 +1,7 @@
 package org.pacos.core.component.variable.view.user;
 
-import org.pacos.base.component.Color;
+import org.pacos.theme.PacosColor;
+import org.pacos.theme.PacosSvgIcon;
 import org.pacos.common.view.menu.ModuleMenuBar;
 import org.pacos.core.component.variable.event.user.AddNewCollectionEvent;
 import org.pacos.core.component.variable.event.user.CloneCollectionEvent;
@@ -8,7 +9,6 @@ import org.pacos.core.component.variable.event.user.RemoveCollectionEvent;
 import org.pacos.core.component.variable.event.user.ShowVariableHelpWindowEvent;
 import org.pacos.core.component.variable.system.user.UserVariableSystem;
 
-import com.vaadin.flow.component.icon.VaadinIcon;
 
 public class CollectionMenuBar extends ModuleMenuBar {
 
@@ -16,19 +16,19 @@ public class CollectionMenuBar extends ModuleMenuBar {
         super();
 
         addMenuItem(() -> "Add new collection",
-                colorIcon(VaadinIcon.PLUS, Color.GREEN),
+                PacosSvgIcon.PLUS.create(PacosColor.SUCCESS),
                 e -> AddNewCollectionEvent.fireEvent(system));
 
         addMenuItem(() -> "Clone collection",
-                colorIcon(VaadinIcon.COPY, Color.BLACK_LITGHT),
+                PacosSvgIcon.COPY.create(PacosColor.TEXT),
                 e -> CloneCollectionEvent.fireEvent(system));
 
 
         addMenuItem(() -> "Remove collection [del]",
-                colorIcon(VaadinIcon.TRASH, Color.RED),
+                PacosSvgIcon.TRASH.create(PacosColor.ERROR),
                 e -> RemoveCollectionEvent.fireEvent(system));
         addMenuItem(() -> "About variables",
-                colorIcon(VaadinIcon.QUESTION_CIRCLE, Color.YELLOW),
+                PacosSvgIcon.HELP.create(PacosColor.WARNING),
                 e -> ShowVariableHelpWindowEvent.fireEvent(system));
     }
 }

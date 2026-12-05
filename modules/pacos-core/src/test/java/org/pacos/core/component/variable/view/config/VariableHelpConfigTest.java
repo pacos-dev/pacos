@@ -13,7 +13,7 @@ class VariableHelpConfigTest {
 
     @Test
     void whenTitleThenReturnsVariableHelp() {
-        assertEquals("Variable help", variableHelpConfig.title());
+        assertEquals("Variables – Help & Playground", variableHelpConfig.title());
     }
 
     @Test

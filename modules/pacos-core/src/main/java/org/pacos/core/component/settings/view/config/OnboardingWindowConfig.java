@@ -1,5 +1,7 @@
 package org.pacos.core.component.settings.view.config;
 
+import java.util.List;
+
 import org.pacos.base.component.icon.PacosIcon;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
@@ -25,6 +27,11 @@ public class OnboardingWindowConfig implements WindowConfig {
     @Override
     public Class<? extends DesktopWindow> activatorClass() {
         return OnboardingWindow.class;
+    }
+
+    @Override
+    public List<String> stylesheets() {
+        return List.of("/css/element/onboarding.css");
     }
 
     @Override

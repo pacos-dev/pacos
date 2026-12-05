@@ -1,321 +1,340 @@
-html {
-    --pacos-green: #5B8F53;
-    --text-color: white;
-}
+@import '../aura/aura.css';
+@import url('fonts.css');
+@import url('element/brand.css');
+@import url('element/welcome.css');
+@import url('components/vaadin-progress-bar.css');
 
 .installer {
-    background-size: cover;
-    width: 100%;
-    height: 100%;
     position: absolute;
-    background: radial-gradient(#2B2F31, #15181a);
-    font-family: system-ui;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: safe center;
+    gap: 12px;
+    padding: 16px;
+    box-sizing: border-box;
+    overflow: auto;
+    font-size: 13px;
 }
 
-.installer .logo {
-    display: flex;
-    justify-content: center;
-    align-items: center;
+.installer-content,
+.installer-footer {
+    width: min(560px, 100%);
 }
 
 .installer .box {
-    width: 560px;
-    height: 520px;
-    background: #323638;
-    box-shadow: 4px 4px 9px -2px #0000004d;
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    user-select: none;
-    border: solid 1px #50504E;
-    border-radius: 2px;
-    z-index: 2;
-    color: var(--text-color);
+    box-sizing: border-box;
+    width: 100%;
+    min-height: min(520px, calc(100dvh - 90px));
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    gap: 12px;
+    color: var(--pacos-welcome-text);
+    background: var(--pacos-welcome-surface);
+    border: 1px solid var(--pacos-welcome-border);
+    border-radius: 8px;
+    box-shadow: var(--pacos-welcome-shadow);
 }
 
 .installer .page-title {
     display: flex;
     align-items: center;
-    gap: 6px;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--pacos-welcome-border);
+}
+
+.installer .wizard-label {
+    color: var(--pacos-welcome-secondary);
+    font-size: 12px;
 }
 
 .installer .title {
-    color: var(--text-color);
     font-size: 16px;
-}
-
-.installer .page-title img {
-    padding: 8px;
-}
-
-.installer hr {
-    background-color: hsl(0deg 0% 100% / 10%);
+    font-weight: 600;
 }
 
 .installer .content {
-    padding-top: 16px;
-    margin-left: 24px;
-    height: 384px;
-    padding-right: 24px;
+    order: 0;
+    flex: 1;
+    min-height: 0;
+    overflow: visible;
+    padding: 4px 2px;
 }
 
-.installer span.text-line {
-    color: var(--text-color);
+.installer .text-line {
     display: block;
-    font-weight: 100;
-    padding-bottom: 11px;
+    margin-bottom: 12px;
     font-size: 13px;
+    line-height: 1.5;
+    color: var(--pacos-welcome-secondary);
 }
 
-.installer vaadin-button {
-    font-size: 11px;
+.installer .installer-navigation {
+    order: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid var(--pacos-welcome-border);
+    padding-top: 12px;
+    gap: 8px;
+}
+
+.installer vaadin-button.next-btn,
+.installer vaadin-button.back-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 14px;
+    min-width: 80px;
+    height: 34px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: center;
+    margin: 0;
 }
 
 .installer vaadin-button.next-btn {
-    float: right;
-    border-radius: 4px 0 0 8px;
-    color: var(--text-color);
-    margin-top: 16px;
-    min-width: 80px;
-    background-color: var(--pacos-green);
-    font-size: 13px;
-    height: 28px;
-    display: block;
+    margin-left: auto;
+    color: white;
+    background: var(--pacos-welcome-accent);
+    border: none;
 }
 
 .installer vaadin-button.back-btn {
-    border-radius: 0px 4px 8px 0px;
-    color: var(--text-color);
-    margin-top: 16px;
-    min-width: 80px;
-    background-color: #303436;
-    font-size: 13px;
-    height: 28px;
-    border: solid 2px var(--pacos-green);
-    border-left: none;
+    color: var(--pacos-welcome-text);
+    background: transparent;
+    border: 1px solid var(--pacos-welcome-border);
 }
+
+.installer vaadin-button[disabled] {
+    opacity: 0.5;
+}
+
+.installer .mode-layout {
+    gap: 12px;
+    align-items: stretch;
+}
+
 .installer .mode {
-    width: 50%;
-    height: 240px;
-    border: solid 1px #767676;
-    border-radius: 2px;
-    box-shadow: 1px 1px 2px #4b4b4b47;
-    background-color: #525252;
-    font-size: 12px;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 12px;
+    gap: 8px;
+    border: 1px solid var(--pacos-welcome-border);
+    border-radius: 8px;
+    background: light-dark(#f6f7f8, #2c3036);
+    cursor: pointer;
+    box-sizing: border-box;
 }
 
-.installer .mode img {
-    margin: 16px auto 0 40%;
-    border: solid 2px #4b4b4b;
-    border-radius: 19px;
-    box-shadow: 2px 2px 2px #545454;
-    filter: hue-rotate(-89deg) saturate(50%);
-}
-
-.installer .mode-title {
-    display: block;
-    width: 100%;
-    text-align: center;
-    font-size: 14px;
-    font-weight: 400;
-}
-
-.installer span.mode-value {
-    display: block;
-    font-weight: 100;
-    padding-left: 16px;
+.installer .mode:hover {
+    background: light-dark(#edf0f3, #393e45);
 }
 
 .installer .mode.active {
-    box-shadow: 0px 0px 10px var(--pacos-green);
+    border-color: var(--pacos-welcome-accent);
+    background: light-dark(#f2f7e9, #3e4835);
 }
 
-.installer .mode.active img {
-    box-shadow: 0px 0px 10px var(--pacos-green);
-    border: solid 2px var(--pacos-green);
+.installer .mode:focus-visible {
+    outline: 2px solid var(--pacos-welcome-accent);
+    outline-offset: -2px;
 }
 
-.installer my-spinner {
-    width: 16px;
-    height: 16px;
-    border: 2px solid var(--lumo-primary-text-color);
-    border-bottom-color: transparent;
-    border-radius: 50%;
-    display: block;
-    box-sizing: border-box;
-    animation: rotationSpin 1s linear infinite;
-    margin-right: 3px;
-    margin-top: 16px;
+.installer .mode-icon {
+    width: 42px;
+    height: 42px;
+    color: var(--pacos-welcome-secondary);
 }
 
-.installer .module-info {
-    border: solid 1px hsl(210deg 3.59% 54.81%);
-    border-radius: 2px;
-    box-shadow: 0 0 2px hsl(0deg 0% 0%) inset;
-    width: 100%;
-    display: flex;
-    align-items: flex-start;
+.installer .mode.active .mode-icon {
+    color: var(--pacos-welcome-accent);
 }
 
-.installer .m-block {
-    margin: 2px;
-    font-size: 10px;
+.installer .mode-title {
+    font-weight: 600;
+    font-size: 15px;
+    margin-bottom: 8px;
 }
 
-.installer .m-bold {
-    font-weight: 400;
+.installer .mode-value {
+    align-self: stretch;
+    font-size: 12px;
+    line-height: 1.4;
 }
 
-.installer .m-desc {
-    text-indent: 8px;
-    margin-top: 0px;
-    margin-bottom: 0px;
-    font-weight: 100;
+.installer .mode-value::before {
+    content: '✓';
+    color: var(--pacos-welcome-secondary);
+    margin-right: 8px;
 }
 
-.installer .m-block img {
-    padding: 2px;
-    max-width: 56px;
-    max-height: 56px;
-    background-size: cover;
+.installer vaadin-progress-bar.install-bar {
+    --vaadin-progress-bar-height: 6px;
+    height: 6px;
+    flex: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    --pacos-progress-accent: var(--pacos-welcome-accent);
+    --pacos-progress-track: var(--pacos-welcome-border);
 }
 
-.installer .m-block-image {
-    width: 80px;
-    height: 56px;
-    max-height: 56px;
-    background-size: cover;
-    padding: 2px;
-}
 
-.installer .m-btn {
-    text-align: right;
-}
 
-.installer .m-deleted {
-    opacity: 0.4;
-    text-decoration: line-through;
-}
-
-.installer .inline {
-    display: inline-block;
-}
-
-.installer .add-btn {
-    margin-top: -2px;
-    margin-right: -2px;
-    border-radius: 0px 2px 0 8px;
-}
-
-.installer .module-info.active {
-    border-color: #00a1ff;
-    box-shadow: 0px 0px 3px #70c2ff;
-}
-
-.installer .version {
-    text-align: right;
-    display: block;
-    margin-top: -18px;
-    margin-right: 11px;
-}
-
-.installer .search {
-    margin-top: -4px;
-    margin-bottom: 4px;
-    width: 512px;
-}
-
-.installer vaadin-progress-bar.install-bar::part(value) {
-    background-color: var(--pacos-green);
-}
-.installer vaadin-progress-bar.install-bar::part(bar) {
-    background-color: rgb(91 143 83 / 20%);
-}
 .installer vaadin-text-field,
 .installer vaadin-password-field {
-    --vaadin-input-field-background: #252a2c;
-    --vaadin-input-field-value-color: white;
-    --vaadin-input-field-label-color: white;
-    --vaadin-input-field-focused-label-color: var(--pacos-green);
-    --vaadin-input-field-hovered-label-color: white;
-    --vaadin-input-field-required-indicator-color: #b8b8b8;
-    --vaadin-input-field-border-color: #626966;
+    --vaadin-input-field-background: var(--pacos-welcome-input);
+    --vaadin-input-field-value-color: var(--pacos-welcome-text);
+    --vaadin-text-color: var(--pacos-welcome-text);
+    --vaadin-input-field-label-color: var(--pacos-welcome-text);
+    --vaadin-input-field-label-font-weight: 400;
+    --vaadin-input-field-label-font-size: 13px;
+    --vaadin-input-field-focused-label-color: var(--pacos-welcome-text);
+    --vaadin-input-field-hovered-label-color: var(--pacos-welcome-text);
+    --vaadin-input-field-border-color: transparent;
     --vaadin-input-field-border-radius: 6px;
-    --vaadin-input-field-error-color: #e88b8b;
-    --vaadin-focus-ring-color: var(--pacos-green);
-    --vaadin-input-field-icon-color: #b8b8b8;
+    --vaadin-input-field-error-color: light-dark(#ac0101, #ff9999);
+    --vaadin-focus-ring-color: light-dark(#8294a8, #8394aa);
+    --vaadin-input-field-icon-color: var(--pacos-welcome-secondary);
+    --vaadin-input-field-required-indicator-color: var(--pacos-welcome-secondary);
+    font-size: 13px;
 }
 
 .installer vaadin-text-field::part(input-field),
 .installer vaadin-password-field::part(input-field) {
-    background: #252a2c;
-    border: 1px solid #626966;
+    background: var(--pacos-welcome-input);
+    border: 1px solid transparent;
+    min-height: 34px;
     border-radius: 6px;
 }
 
-.installer vaadin-text-field::part(label),
-.installer vaadin-password-field::part(label) {
-    color: white;
-    font-family: system-ui;
-    font-size: 13px;
-    font-weight: 400;
+.installer vaadin-text-field:focus-within::part(input-field),
+.installer vaadin-password-field:focus-within::part(input-field) {
+    border-color: light-dark(#8294a8, #8394aa);
+}
+
+.installer vaadin-text-field[invalid]::part(input-field),
+.installer vaadin-password-field[invalid]::part(input-field) {
+    background: light-dark(#ffe8e8, #502b30);
 }
 
 .installer vaadin-text-field::part(required-indicator),
-.installer vaadin-password-field::part(required-indicator) {
-    color: #b8b8b8;
+.installer vaadin-password-field::part(required-indicator),
+.installer vaadin-text-field > label[slot="label"]::after,
+.installer vaadin-password-field > label[slot="label"]::after {
+    color: var(--pacos-welcome-secondary);
 }
 
-.installer vaadin-password-field::part(reveal-button) {
-    color: #b8b8b8;
+.installer vaadin-password-field::part(reveal-button),
+.installer vaadin-password-field::part(suffix) {
+    color: var(--pacos-welcome-secondary);
 }
 
-.installer vaadin-text-field::part(error-message),
-.installer vaadin-password-field::part(error-message) {
-    color: #e88b8b;
-    font-size: 12px;
-    font-weight: 400;
-}
-.installer vaadin-text-field::part(input-field),
-.installer vaadin-password-field::part(input-field) {
-    border-color: var(--pacos-green);
-    font-size: 13px;
-}
-.installer vaadin-text-field[focused]::part(input-field),
-.installer vaadin-password-field[focused]::part(input-field) {
-    border-color: var(--pacos-green);
-}
 .installer vaadin-checkbox {
-    --vaadin-checkbox-size: 18px;
-    --vaadin-checkbox-marker-size: 14px;
-    --vaadin-checkbox-background: #252a2c;
-    --vaadin-checkbox-border-radius: 4px;
-    --vaadin-checkbox-label-color: white;
+    --vaadin-checkbox-size: 16px;
+    --vaadin-checkbox-label-color: var(--pacos-welcome-text);
     --vaadin-checkbox-label-font-size: 13px;
-}
-
-.installer vaadin-checkbox::part(checkbox) {
-    border: 1px solid #777e7a;
+    --vaadin-checkbox-label-font-weight: 400;
 }
 
 .installer vaadin-checkbox[checked]::part(checkbox) {
-    background-color: var(--pacos-green);
-    border-color: var(--pacos-green);
+    background-color: var(--pacos-welcome-accent);
+    border-color: var(--pacos-welcome-accent);
 }
 
-.installer vaadin-password-field[invalid]::part(input-field) {
-    background-color: #493131;
+.installer vaadin-checkbox[checked]::part(checkbox)::after {
+    filter: brightness(0) invert(1);
 }
 
-/* Preserve error background on focus */
-.installer vaadin-password-field[invalid]:focus-within::part(input-field) {
-    background-color: #483131;
+.installer .installer-settings {
+    gap: 6px;
 }
 
-/* Keep text and icons consistent */
-.installer vaadin-password-field[invalid]::part(value),
-.installer vaadin-password-field[invalid]::part(prefix),
-.installer vaadin-password-field[invalid]::part(reveal-button) {
-    color: #e88b8b;
+.installer .setting-section {
+    font-weight: 600;
+    margin-top: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--pacos-welcome-border);
+    width: 100%;
+}
+
+.installer .setting-section:first-child {
+    border-top: none;
+    margin-top: 0;
+    padding-top: 0;
+}
+
+.installer .setting-description {
+    font-size: 12px;
+    color: var(--pacos-welcome-secondary);
+    padding-left: 24px;
+    line-height: 1.4;
+}
+
+.installer-footer {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--pacos-welcome-secondary);
+    font-size: 12px;
+}
+
+.installer-footer a {
+    color: light-dark(#0876a5, #70b8ff);
+}
+
+@media (max-width: 440px) {
+    .installer .mode-layout {
+        flex-wrap: wrap;
+    }
+    .installer .mode {
+        flex-basis: 100%;
+    }
+}
+
+.installer vaadin-text-field > label[slot="label"],
+.installer vaadin-password-field > label[slot="label"] {
+    color: var(--pacos-welcome-text);
+    font-weight: 400;
+    font-family: inherit;
+}
+
+.installer .installer-navigation vaadin-button {
+    flex: none;
+    width: auto;
+}
+
+.installer .page-title {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.installer-content,
+.installer-footer {
+    flex-shrink: 0;
+}
+
+.installer .mode-illustration {
+    display: block;
+    width: 100%;
+    max-width: 220px;
+    height: 112px;
+    object-fit: contain;
+    margin-bottom: 4px;
+}
+.installer .mode {
+    padding: 14px 12px 18px;
+}
+.installer .mode.active .mode-illustration {
+    filter: drop-shadow(0 3px 8px rgb(130 173 41 / 12%));
 }

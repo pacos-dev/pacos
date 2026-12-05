@@ -1,39 +1,45 @@
 package org.pacos.core.component.menu;
 
+import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.ComponentUtil;
+import com.vaadin.flow.component.DetachEvent;
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.icon.SvgIcon;
 import java.time.Instant;
 
-import org.pacos.base.component.Style;
-import org.pacos.base.component.icon.IconClass;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.DivUtils;
 import org.pacos.core.component.variable.view.plugin.VariablePlugin;
+import org.pacos.core.component.registry.proxy.RegistryProxy;
+import org.pacos.core.component.registry.service.RegistryName;
 import org.pacos.core.system.event.OpenSystemInfoEvent;
 import org.pacos.core.system.event.OpenVariablePluginEvent;
 import org.pacos.core.system.event.ShowLogoutWindowEvent;
 import org.pacos.core.system.proxy.AppProxy;
-
-import com.vaadin.flow.component.ComponentUtil;
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.icon.Icon;
-import com.vaadin.flow.component.icon.VaadinIcon;
+import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosColor;
+import org.pacos.theme.PacosIconVariant;
+import org.pacos.theme.PacosStyle;
+import org.pacos.theme.PacosSvgIcon;
 
 /** Builds the desktop toolbar with application, session, user and system actions. */
 public class MenuSystem extends Div {
 
+    private final VariablePlugin variablePlugin;
+
     public MenuSystem(AppProxy appProxy) {
         setWidth("100%");
-        getElement().setAttribute("theme", "menu-system");
+        setClassName(PacosStyle.MENU_SYSTEM.getStyle());
 
         ApplicationsModal modal = new ApplicationsModal(appProxy.getPluginState());
-        final Button homeButton = new ButtonUtils("Applications", new Icon(VaadinIcon.SEARCH))
+        final Button homeButton = new ButtonUtils("Applications", PacosSvgIcon.SEARCH.create())
                 .withClickListener(e -> modal.open())
-                .withStyle(Style.USER_SELECT.value(), "none")
-                .withClassName("menu-btn");
+                .withThemes(PacosButtonVariant.MENU_BTN.getVariantName());
         UserSession userSession = UserSession.getCurrent();
 
         add(homeButton);
@@ -45,53 +51,73 @@ public class MenuSystem extends Div {
         clock.getElement().setAttribute("title", "Server time");
         add(clock);
 
-        final String btnClassName = "menu-btn";
-
         UISystem uiSystem = userSession.getUISystem();
-        Icon powerOffBtn = VaadinIcon.POWER_OFF.create();
+        SvgIcon powerOffBtn = PacosSvgIcon.POWER_OFF.create();
         if (appProxy.getRegistryProxy().isRestartRequired()) {
-            powerOffBtn.addClassName(IconClass.RED_CIRCLE.getName());
+            powerOffBtn.getElement().getThemeList().add(PacosIconVariant.RED_CIRCLE.getVariantName());
         } else {
             UISystem.getCurrent().subscribe(ModuleEvent.RESTART_REQUIRED, e ->
-                    getUI().ifPresent(ui -> ui.access(() -> powerOffBtn.addClassName(IconClass.RED_CIRCLE.getName()))));
+                    getUI().ifPresent(ui -> ui.access(() -> powerOffBtn.getElement().getThemeList().add(PacosIconVariant.RED_CIRCLE.getVariantName()))));
         }
 
-        ButtonUtils logoutButton = new ButtonUtils(powerOffBtn).withClassName(btnClassName)
-                .floatRight()
+        ButtonUtils logoutButton = new ButtonUtils(powerOffBtn)
+                .withThemes(PacosButtonVariant.MENU_BTN.getVariantName())
                 .withTooltip("Logout")
                 .withClickListener(e -> ShowLogoutWindowEvent.fireEvent(uiSystem));
         logoutButton.setId("logout-button");
-        add(logoutButton);
 
-        ButtonUtils userPanelButton = new ButtonUtils(VaadinIcon.USER.create()).withClassName(btnClassName)
-                .floatRight()
+        ButtonUtils userPanelButton = new ButtonUtils(PacosSvgIcon.USER.create())
+                .withThemes(PacosButtonVariant.MENU_BTN.getVariantName())
                 .withTooltip("User panel");
         UserPanelPopover userPanel = new UserPanelPopover(appProxy, uiSystem);
         userPanel.setTarget(userPanelButton);
-        add(userPanelButton, userPanel);
 
-        ButtonUtils buttonUtils = new ButtonUtils("{v}").withClassName(btnClassName)
-                .floatRight().withStyle("min-width", "10px").withStyle("height", "19px")
+        ButtonUtils buttonUtils = new ButtonUtils(PacosSvgIcon.VARIABLE.create())
+                .withThemes(PacosButtonVariant.MENU_BTN.getVariantName())
                 .withTooltip("User variables");
-        add(buttonUtils);
 
-        VariablePlugin variablePlugin = new VariablePlugin(appProxy.getUserVariableCollectionProxy(),
+        variablePlugin = new VariablePlugin(appProxy.getUserVariableCollectionProxy(),
                 appProxy.getUserVariableProxy(), appProxy.getUserProxyService());
-        ComponentUtil.setData(UI.getCurrent(), VariablePlugin.class, variablePlugin);
-        add(variablePlugin);
-
         buttonUtils.addClickListener(e -> OpenVariablePluginEvent.fireEvent(uiSystem, variablePlugin, appProxy.getRegistryProxy()));
 
-        boolean updateAvailable = appProxy.getRegistryProxy().isSystemToUpdate();
-        Icon icon = VaadinIcon.INFO_CIRCLE.create();
-        if (updateAvailable) {
-            icon.addClassName(IconClass.RED_CIRCLE.getName());
-        }
-        UISystem.getCurrent().subscribe(ModuleEvent.UPDATE_AVAILABLE, e -> icon.addClassName(IconClass.RED_CIRCLE.getName()));
-        add(new ButtonUtils(icon).withClassName(btnClassName)
-                .floatRight()
-                .withTooltip("About PacOS")
-                .withClickListener(e -> OpenSystemInfoEvent.fireEvent(uiSystem)));
+        ButtonUtils aboutButton = new ButtonUtils(PacosSvgIcon.INFO.create())
+                .withThemes(PacosButtonVariant.MENU_BTN.getVariantName())
+                .withClickListener(e -> OpenSystemInfoEvent.fireEvent(uiSystem));
+        RegistryProxy registry = appProxy.getRegistryProxy();
+        refreshAboutButton(aboutButton, registry);
+        addAttachListener(event -> refreshAboutButton(aboutButton, registry));
+        uiSystem.subscribeOnAttached(this, ModuleEvent.UPDATE_AVAILABLE, e ->
+                getUI().ifPresent(ui -> ui.access(() -> refreshAboutButton(aboutButton, registry))));
+
+        Div actions = new Div(aboutButton, buttonUtils, userPanelButton, logoutButton);
+        actions.addClassName(PacosStyle.MENU_ACTIONS.getStyle());
+        add(actions, userPanel, variablePlugin);
     }
 
+    static void refreshAboutButton(Button button, RegistryProxy registry) {
+        boolean systemUpdate = registry.isSystemToUpdate();
+        boolean pluginUpdate = registry.readRegistry(RegistryName.AVAILABLE_PLUGINS_COUNT_TO_UPDATE, Integer.class, 0) > 0;
+        boolean available = systemUpdate || pluginUpdate;
+        button.setIcon(available ? PacosSvgIcon.ARROW_CIRCLE_UP.create(PacosColor.WARNING) : PacosSvgIcon.INFO.create());
+        String tooltip = systemUpdate && pluginUpdate ? "System and plugin updates available"
+                : systemUpdate ? "System update available"
+                : pluginUpdate ? "Plugin updates available" : "About PacOS";
+        button.setTooltipText(tooltip);
+        button.getElement().setAttribute("aria-label", tooltip);
+    }
+
+    @Override
+    protected void onAttach(AttachEvent event) {
+        super.onAttach(event);
+        ComponentUtil.setData(event.getUI(), VariablePlugin.class, variablePlugin);
+    }
+
+    @Override
+    protected void onDetach(DetachEvent event) {
+        UI ui = event.getUI();
+        if (ComponentUtil.getData(ui, VariablePlugin.class) == variablePlugin) {
+            ComponentUtil.setData(ui, VariablePlugin.class, null);
+        }
+        super.onDetach(event);
+    }
 }

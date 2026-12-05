@@ -3,6 +3,7 @@ package org.pacos.base.event;
 import java.io.Serializable;
 
 import org.pacos.base.session.UserSession;
+import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.manager.ApplicationManager;
 import org.pacos.base.window.manager.ClipboardManager;
 import org.pacos.base.window.manager.DownloadManager;
@@ -35,6 +36,16 @@ public class UISystem extends SystemEvent<EventType> implements Serializable {
         this.clipboardManager = clipboardManager;
     }
 
+
+    /** Requests navigation to a settings page in this UI. */
+    public void openSettings(String tabId) {
+        notify(ModuleEvent.OPEN_SETTINGS, new OpenSettingsRequest(tabId));
+    }
+
+    /** Requests navigation and closes the originating window after target validation and before opening Settings. */
+    public void openSettings(String tabId, DesktopWindow source) {
+        notify(ModuleEvent.OPEN_SETTINGS, new OpenSettingsRequest(tabId, source));
+    }
 
     public VariableManager getVariableManager() {
         return variableManager;

@@ -1,0 +1,275 @@
+@import '../../aura/aura.css';
+@import url('../fonts.css');
+@import url('brand.css');
+@import url('welcome.css');
+
+.login-content {
+    font-family: var(--vaadin-font-family, 'Inter', Arial, sans-serif);
+    z-index: 2;
+}
+
+/* Background and layout */
+
+.welcome-background {
+    background-size: cover;
+    width: 100%;
+    height: 100%;
+    position: absolute;
+}
+
+.center {
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.login-content .window {
+    width: 360px;
+    box-sizing: border-box;
+    max-width: calc(100vw - 32px);
+    background: var(--pacos-welcome-surface);
+    padding: 16px;
+    border-radius: 8px;
+    box-shadow: var(--pacos-welcome-shadow);
+    border: 1px solid light-dark(#ffffff12, #454b53);
+}
+
+.login-content .clock {
+    height: 100%;
+    width: 160px;
+    display: block;
+    float: left;
+}
+
+/* Buttons */
+
+.login-content .login-btn {
+    color: #ffffff;
+    margin-top: 12px;
+    min-width: 80px;
+    background-color: var(--pacos-welcome-accent);
+    font-size: 13px;
+    height: 34px;
+    width: 160px;
+    display: block;
+    margin-inline: auto;
+}
+
+.login-content .login-invert-btn {
+    color: #ffffff;
+    margin-top: 12px;
+    min-width: 80px;
+    background-color: #303436;
+    font-size: 13px;
+    height: 34px;
+    width: 160px;
+    display: block;
+    border: solid 2px #5B8F53;
+    margin-inline: auto;
+}
+
+.login-content .login-guest-btn {
+    background: linear-gradient(270deg, rgba(242, 117, 35, 1) 0%, rgba(175, 48, 102, 1) 100%);
+    border: none;
+    margin-inline: auto;
+}
+
+/* Registration */
+
+.login-content .register {
+    color: light-dark(#767676, #b0b6bf);
+    margin-top: 12px;
+    display: block;
+    margin-left: auto;
+    margin-right: auto;
+    width: fit-content;
+    text-align: center;
+    cursor: pointer;
+    font-size: 13px;
+}
+
+.login-content .register:hover {
+    color: light-dark(#545454, #ffffff);
+    text-decoration: underline;
+}
+
+/* Footer */
+
+.login-content .footer {
+    text-align: right;
+    margin-top: 12px;
+    color: light-dark(#737373, #b0b6bf);
+    font-size: 12px;
+}
+
+.login-content .footer a {
+    color: #0097ff;
+    padding-left: 4px;
+    padding-right: 4px;
+}
+
+.login-content .footer .point {
+    background-color: light-dark(#737373, #b0b6bf);
+    width: 6px;
+    height: 6px;
+    border-radius: 8px;
+    display: inline-block;
+    margin-right: 4px;
+    margin-bottom: 1px;
+}
+
+/* TextField and PasswordField */
+
+.login-content vaadin-text-field,
+.login-content vaadin-password-field {
+    --vaadin-input-field-background: var(--pacos-welcome-input);
+    --vaadin-input-field-border-color: transparent;
+    --vaadin-input-field-border-width: 0;
+    --vaadin-input-field-border-radius: 7px;
+    --vaadin-input-field-value-color: light-dark(#5d6878, #c2c9d2);
+    --vaadin-input-field-placeholder-color: light-dark(#5d6878, #c2c9d2);
+
+    color: light-dark(#5d6878, #c2c9d2);
+    font-family: var(--vaadin-font-family, 'Inter', Arial, sans-serif);
+    font-size: 12px;
+    margin-bottom: 12px;
+}
+
+.login-content vaadin-text-field::part(input-field),
+.login-content vaadin-password-field::part(input-field) {
+    min-height: 34px;
+    background-color: var(--pacos-welcome-input);
+    color: light-dark(#5d6878, #c2c9d2);
+    border: none;
+    border-radius: 5px;
+    box-shadow: none;
+    transition: background-color 120ms ease;
+}
+
+.login-content vaadin-text-field::before,
+.login-content vaadin-password-field::before {
+    display: none;
+    content: none;
+}
+
+.login-content vaadin-text-field:hover::part(input-field),
+.login-content vaadin-password-field:hover::part(input-field) {
+    background-color: light-dark(#e4e9ed, #30363e);
+}
+
+.login-content vaadin-text-field:focus-within::part(input-field),
+.login-content vaadin-password-field:focus-within::part(input-field) {
+    background-color: var(--pacos-welcome-input);
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+.login-content vaadin-text-field::part(value),
+.login-content vaadin-password-field::part(value) {
+    color: light-dark(#5d6878, #c2c9d2);
+}
+
+.login-content vaadin-text-field::part(value)::placeholder,
+.login-content vaadin-password-field::part(value)::placeholder {
+    color: light-dark(#5d6878, #c2c9d2);
+    opacity: 1;
+}
+
+.login-content vaadin-text-field::part(prefix),
+.login-content vaadin-password-field::part(prefix),
+.login-content vaadin-password-field::part(reveal-button) {
+    color: light-dark(#748192, #a2adbb);
+}
+
+/* Validation */
+
+.login-content vaadin-text-field::part(error-message),
+.login-content vaadin-password-field::part(error-message) {
+    color: light-dark(#ac0101, #ff9999);
+}
+
+.login-content vaadin-password-field[invalid]::part(input-field) {
+    background-color: light-dark(#ffe8e8, #502b30);
+}
+
+.login-content vaadin-password-field[invalid]:focus-within::part(input-field) {
+    background-color: light-dark(#ffe8e8, #502b30);
+}
+
+.login-content vaadin-password-field[invalid]::part(value),
+.login-content vaadin-password-field[invalid]::part(prefix),
+.login-content vaadin-password-field[invalid]::part(reveal-button) {
+    color: light-dark(#5d6878, #c2c9d2);
+}
+
+/* Checkbox */
+
+.login-content vaadin-checkbox {
+    --vaadin-checkbox-label-color: light-dark(#30343b, #dce1e6);
+    --vaadin-input-field-label-color: light-dark(#30343b, #dce1e6);
+    font-family: var(--vaadin-font-family, 'Inter', Arial, sans-serif);
+    color: light-dark(#29384d, #dce1e6);
+}
+
+.login-content vaadin-checkbox[checked]::part(checkbox) {
+    background-color: var(--pacos-welcome-accent);
+    border-color: var(--pacos-welcome-accent);
+}
+
+.login-content vaadin-checkbox[checked]::part(checkbox)::after {
+    filter: brightness(0) invert(1) !important;
+}
+
+.login-content .footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+.login-content vaadin-text-field:focus-within::part(input-field),
+.login-content vaadin-password-field:focus-within::part(input-field) {
+    box-shadow: 0 0 0 1px light-dark(#8294a8, #8394aa);
+}
+
+/* Login is rendered before the desktop theme is initialized. */
+.login-content {
+    --vaadin-font-family: 'Inter', Arial, sans-serif;
+    color: light-dark(#30343b, #dce1e6);
+}
+.login-content vaadin-checkbox::part(label) {
+    color: light-dark(#30343b, #dce1e6);
+}
+.login-content > .pacos-brand {
+    margin: 0 auto 16px;
+}
+
+/* Authentication controls */
+.login-content vaadin-checkbox,
+.login-content vaadin-checkbox::part(label),
+.login-content vaadin-checkbox label,
+.login-content vaadin-checkbox > [slot="label"] {
+    color: light-dark(#30343b, #dce1e6);
+    --vaadin-text-color: light-dark(#30343b, #dce1e6);
+}
+.login-content .login-btn,
+.login-content .login-invert-btn,
+.login-content .login-guest-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    line-height: normal;
+    font-weight: 500;
+    text-align: center;
+}
+.login-content .login-btn::part(label),
+.login-content .login-invert-btn::part(label),
+.login-content .login-guest-btn::part(label) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: normal;
+    color: #ffffff;
+}

@@ -1,13 +1,14 @@
 package org.pacos.e2e;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-
+import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.BrowserType;
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.PlaywrightException;
+import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.WaitForSelectorState;
+import com.vaadin.flow.server.VaadinSession;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -59,12 +60,13 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-import com.microsoft.playwright.Browser;
-import com.microsoft.playwright.BrowserType;
-import com.microsoft.playwright.Page;
-import com.microsoft.playwright.Playwright;
-import com.microsoft.playwright.PlaywrightException;
-import com.vaadin.flow.server.VaadinSession;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @Isolated("The application bootstrap uses JVM-wide system properties and a file-backed database.")
 @SpringBootTest(
@@ -217,135 +219,58 @@ class InstallerContextE2ETest {
                 assertTrue(response.status() < 400);
 
                 // Complete the installer through the actual Vaadin UI.
-                page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
+                page.getByRole(AriaRole.BUTTON,
                         new Page.GetByRoleOptions().setName("Next")).click();
                 page.getByText("Group", new Page.GetByTextOptions().setExact(true)).click();
-                page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
+                page.getByRole(AriaRole.BUTTON,
                         new Page.GetByRoleOptions().setName("Next")).click();
 
                 // Group mode requires an explicit administrator account.
                 page.getByLabel("Login", new Page.GetByLabelOptions().setExact(true)).fill("admin-e2e");
                 page.getByLabel("Password", new Page.GetByLabelOptions().setExact(true)).fill("E2e-admin-password-2026!");
                 page.getByLabel("Repeat password", new Page.GetByLabelOptions().setExact(true)).fill("E2e-admin-password-2026!");
-                page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
+                page.getByRole(AriaRole.BUTTON,
                         new Page.GetByRoleOptions().setName("Next")).click();
 
-                // Vaadin updates the wizard asynchronously. Do not click the next "Next" button
-                // while the administrator form is still displayed, or the same step may be
-                // submitted twice before the client has rendered the transition.
-                page.getByLabel("Repeat password", new Page.GetByLabelOptions().setExact(true))
-                        .waitFor(new com.microsoft.playwright.Locator.WaitForOptions()
-                                .setState(com.microsoft.playwright.options.WaitForSelectorState.HIDDEN));
+                page.getByRole(AriaRole.BUTTON,
+                        new Page.GetByRoleOptions().setName("Finish configuration").setExact(true)).click();
 
-                page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
-                        new Page.GetByRoleOptions().setName("Next")).click();
+                // The installer closes its Vaadin session. Load the login page in a fresh document.
+                page.waitForURL("**/login");
+                page.navigate("http://127.0.0.1:" + port + "/login");
+                userProxyService.dismissOnboarding(userProxyService.loadUserByLogin("admin-e2e").orElseThrow().getId());
 
-                // The plugin catalog may load asynchronously and either advance to module selection
-                // or remain on the step with a "Skip & Install" action if the remote catalog is unavailable.
-                try {
-                    page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
-                                    new Page.GetByRoleOptions().setName("Skip & Install"))
-                            .or(page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
-                                    new Page.GetByRoleOptions().setName("Complete setup")))
-                            .waitFor();
-                } catch (PlaywrightException exception) {
-                    System.err.println("[E2E installer timeout] URL: " + page.url());
-                    try {
-                        System.err.println("[E2E installer timeout] title: " + page.title());
-                        System.err.println("[E2E installer timeout] body:\n" + page.locator("body").innerText());
-                    } catch (PlaywrightException diagnosticException) {
-                        System.err.println("[E2E installer timeout] Could not read page content: "
-                                + diagnosticException.getMessage());
-                    }
-                    try {
-                        Path screenshot = Path.of("target", "playwright-installer-timeout.png");
-                        Files.createDirectories(screenshot.getParent());
-                        page.screenshot(new Page.ScreenshotOptions().setPath(screenshot).setFullPage(true));
-                        System.err.println("[E2E installer timeout] screenshot: " + screenshot.toAbsolutePath());
-                    } catch (PlaywrightException | IOException diagnosticException) {
-                        System.err.println("[E2E installer timeout] Could not save screenshot: "
-                                + diagnosticException.getMessage());
-                    }
-                    throw exception;
-                }
-                if (page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
-                        new Page.GetByRoleOptions().setName("Skip & Install")).isVisible()) {
-                    page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
-                            new Page.GetByRoleOptions().setName("Skip & Install")).click();
-                }
-                if (page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
-                        new Page.GetByRoleOptions().setName("Complete setup")).isVisible()) {
-                    page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
-                            new Page.GetByRoleOptions().setName("Complete setup")).click();
-                }
+                var username = page.locator("#login-username input");
+                var password = page.locator("#login-password input");
+                username.fill("admin-e2e");
+                username.press("Tab");
+                password.fill("E2e-admin-password-2026!");
+                password.press("Tab");
+                page.getByRole(AriaRole.BUTTON,
+                        new Page.GetByRoleOptions().setName("Log in").setExact(true)).click();
+                page.waitForURL("**/desktop");
 
-                // The installer creates the administrator account configured in Group mode.
-                var username = page.locator("#login-username");
-                var password = page.locator("#login-password");
-                username.waitFor();
-                username.getByRole(com.microsoft.playwright.options.AriaRole.TEXTBOX).waitFor();
-                password.getByRole(com.microsoft.playwright.options.AriaRole.TEXTBOX).waitFor();
-
-                // Vaadin fields expose their editable input inside Shadow DOM. Wait for the
-                // component to be attached and hydrated before interacting with the inner input.
-                username.getByRole(com.microsoft.playwright.options.AriaRole.TEXTBOX).click();
-                username.getByRole(com.microsoft.playwright.options.AriaRole.TEXTBOX).fill("admin-e2e");
-                username.getByRole(com.microsoft.playwright.options.AriaRole.TEXTBOX).press("Tab");
-                assertEquals("admin-e2e",
-                        username.getByRole(com.microsoft.playwright.options.AriaRole.TEXTBOX).inputValue(),
-                        "Username must be populated before submitting the login form");
-                password.getByRole(com.microsoft.playwright.options.AriaRole.TEXTBOX).fill("E2e-admin-password-2026!");
-                // The login PasswordField uses ValueChangeMode.LAZY. Blur it so the final
-                // value is synchronized with the Vaadin server before submitting the form.
-                password.getByRole(com.microsoft.playwright.options.AriaRole.TEXTBOX).press("Tab");
-                assertEquals("E2e-admin-password-2026!",
-                        password.getByRole(com.microsoft.playwright.options.AriaRole.TEXTBOX).inputValue(),
-                        "Password must be populated before submitting the login form");
-                page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
-                        new Page.GetByRoleOptions().setName("Log in")).click();
-
-                // The desktop menu is rendered only after successful authentication.
-                var applicationsButton = page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
-                        new Page.GetByRoleOptions().setName("Applications"));
-                try {
-                    applicationsButton.waitFor();
-                } catch (PlaywrightException exception) {
-                    System.err.println("[E2E login timeout] URL: " + page.url());
-                    try {
-                        System.err.println("[E2E login timeout] title: " + page.title());
-                        System.err.println("[E2E login timeout] body:\\n" + page.locator("body").innerText());
-                        System.err.println("[E2E login timeout] password invalid: "
-                                + password.getAttribute("invalid"));
-                    } catch (PlaywrightException diagnosticException) {
-                        System.err.println("[E2E login timeout] Could not read page content: "
-                                + diagnosticException.getMessage());
-                    }
-                    try {
-                        Path screenshot = Path.of("target", "playwright-login-timeout.png");
-                        Files.createDirectories(screenshot.getParent());
-                        page.screenshot(new Page.ScreenshotOptions().setPath(screenshot).setFullPage(true));
-                        System.err.println("[E2E login timeout] screenshot: " + screenshot.toAbsolutePath());
-                    } catch (PlaywrightException | IOException diagnosticException) {
-                        System.err.println("[E2E login timeout] Could not save screenshot: "
-                                + diagnosticException.getMessage());
-                    }
-                    throw exception;
-                }
+                var applicationsButton = page.locator(".menu-system vaadin-button")
+                        .filter(new Locator.FilterOptions().setHasText("Applications"));
 
                 // Open the real App center and install the plugin from the isolated Maven repository.
-                page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
-                        new Page.GetByRoleOptions().setName("Applications")).click();
-                page.locator("vaadin-text-field.search-filter input").fill("App center");
-                page.getByText("App center", new Page.GetByTextOptions().setExact(true)).click();
-                page.getByText("Skeleton app", new Page.GetByTextOptions().setExact(true)).waitFor();
-                page.getByText("Skeleton app", new Page.GetByTextOptions().setExact(true)).click();
+                applicationsButton.click();
+                page.locator(".applications-modal vaadin-text-field.search-filter input").fill("App center");
+                page.locator(".applications-modal span.title")
+                        .filter(new Locator.FilterOptions().setHasText("App center")).click();
+                page.getByRole(AriaRole.BUTTON,
+                        new Page.GetByRoleOptions().setName("Add repository").setExact(true)).click();
+                page.getByLabel("Repository name", new Page.GetByLabelOptions().setExact(true)).fill("Test repository");
+                page.getByLabel("Maven repository URL", new Page.GetByLabelOptions().setExact(true)).fill(pluginRepository.url());
+                page.getByRole(AriaRole.BUTTON,
+                        new Page.GetByRoleOptions().setName("Add").setExact(true)).click();
+
                 var skeletonRow = page.locator(".m-info")
-                        .filter(new com.microsoft.playwright.Locator.FilterOptions().setHasText("Skeleton app"));
-                skeletonRow.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
-                        new com.microsoft.playwright.Locator.GetByRoleOptions().setName("Install").setExact(true)).click();
-                skeletonRow.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
-                        new com.microsoft.playwright.Locator.GetByRoleOptions().setName("Installed").setExact(true))
-                        .waitFor(new com.microsoft.playwright.Locator.WaitForOptions().setTimeout(30_000));
+                        .filter(new Locator.FilterOptions().setHasText("Skeleton app"));
+                skeletonRow.getByRole(AriaRole.BUTTON,
+                        new Locator.GetByRoleOptions().setName("Install").setExact(true)).click();
+                skeletonRow.getByText("Installed", new Locator.GetByTextOptions().setExact(true))
+                        .waitFor(new Locator.WaitForOptions().setTimeout(30_000));
 
                 PluginDTO installedSkeleton = new PluginDTO();
                 installedSkeleton.setGroupId("org.pacos.plugin");
@@ -361,30 +286,32 @@ class InstallerContextE2ETest {
                         "The plugin must be started, not merely downloaded");
 
                 // The skeleton plugin contributes the ToDo list application to Applications.
-                page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
-                        new Page.GetByRoleOptions().setName("Applications")).click();
+                applicationsButton.click();
                 page.locator("vaadin-text-field[placeholder=\"Find application\"] input").fill("ToDo list");
-                page.getByText("ToDo list", new Page.GetByTextOptions().setExact(true)).waitFor();
-                page.getByText("ToDo list", new Page.GetByTextOptions().setExact(true)).click();
-                page.locator(".header-label").filter(new com.microsoft.playwright.Locator.FilterOptions().setHasText("ToDo list")).waitFor();
+                page.locator(".applications-modal span.title")
+                        .filter(new Locator.FilterOptions().setHasText("ToDo list")).click();
+                page.locator(".header-label").filter(new Locator.FilterOptions().setHasText("ToDo list")).waitFor();
 
                 // Open Settings from Applications, then navigate to Plugin management.
-                page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
-                        new Page.GetByRoleOptions().setName("Applications")).click();
-                page.locator("vaadin-text-field.search-filter input").fill("Settings");
-                page.locator("span.title").filter(new com.microsoft.playwright.Locator.FilterOptions().setHasText("Settings")).waitFor();
-                page.locator("span.title").filter(new com.microsoft.playwright.Locator.FilterOptions().setHasText("Settings")).click();
+                applicationsButton.click();
+                page.locator(".applications-modal vaadin-text-field.search-filter input").fill("Settings");
+                page.locator(".applications-modal span.title").filter(new Locator.FilterOptions().setHasText("Settings")).waitFor();
+                page.locator(".applications-modal span.title").filter(new Locator.FilterOptions().setHasText("Settings")).click();
                 var pluginManagementItem = page.locator("vaadin-grid-cell-content")
-                        .filter(new com.microsoft.playwright.Locator.FilterOptions().setHasText("Plugin management"));
+                        .filter(new Locator.FilterOptions().setHasText("Plugin management"));
                 pluginManagementItem.last().waitFor();
                 pluginManagementItem.last().click();
-                scrollPluginGridToUninstallColumn(page);
-                var uninstallButton = page.locator("vaadin-button.plugin-uninstall-button");
-                uninstallButton.waitFor(new com.microsoft.playwright.Locator.WaitForOptions().setTimeout(10_000));
-                uninstallButton.scrollIntoViewIfNeeded();
-                uninstallButton.click();
+                var actionsButton = page.locator("vaadin-grid vaadin-menu-bar vaadin-menu-bar-button:visible");
+                boolean opensOverflowMenu = "More options".equals(actionsButton.getAttribute("aria-label"));
+                actionsButton.click();
+                if (opensOverflowMenu) {
+                    page.locator("vaadin-menu-bar-item:visible")
+                            .filter(new Locator.FilterOptions().setHasText("Actions")).click();
+                }
+                page.locator("vaadin-menu-bar-item:visible")
+                        .filter(new Locator.FilterOptions().setHasText("Uninstall plugin")).click();
                 page.getByText("Are you sure?", new Page.GetByTextOptions().setExact(true)).waitFor();
-                page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
+                page.getByRole(AriaRole.BUTTON,
                         new Page.GetByRoleOptions().setName("Ok").setExact(true)).click();
 
                 long uninstallDeadline = System.nanoTime() + java.time.Duration.ofSeconds(30).toNanos();
@@ -395,8 +322,7 @@ class InstallerContextE2ETest {
                 assertFalse(pluginState.getPlugins().stream().anyMatch(p -> p.getArtifactName().equals("skeleton")),
                         "The uninstalled plugin must be removed from runtime Applications");
 
-                page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
-                        new Page.GetByRoleOptions().setName("Applications")).click();
+                applicationsButton.click();
                 page.locator("vaadin-text-field[placeholder=\"Find application\"] input").fill("ToDo list");
                 assertFalse(page.getByText("ToDo list",
                         new Page.GetByTextOptions().setExact(true)).isVisible(),
@@ -406,7 +332,7 @@ class InstallerContextE2ETest {
 
                 // Open the real logout confirmation window and confirm logout.
                 page.locator("#logout-button").click();
-                page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
+                page.getByRole(AriaRole.BUTTON,
                         new Page.GetByRoleOptions().setName("Log out")).click();
 
                 // Closing the Vaadin session can close the current browser page as well.
@@ -426,8 +352,8 @@ class InstallerContextE2ETest {
                 // A logged-out user must not be able to remain on the protected desktop route.
                 var protectedResponse = page.navigate("http://127.0.0.1:" + port + "/desktop");
                 assertNotNull(protectedResponse);
-                page.locator("#login-username").getByRole(com.microsoft.playwright.options.AriaRole.TEXTBOX).waitFor();
-                assertTrue(page.locator("#login-username").getByRole(com.microsoft.playwright.options.AriaRole.TEXTBOX).isVisible(),
+                page.locator("#login-username").getByRole(AriaRole.TEXTBOX).waitFor();
+                assertTrue(page.locator("#login-username").getByRole(AriaRole.TEXTBOX).isVisible(),
                         "Unauthenticated desktop access should show the login form");
             } finally {
                 browser.close();
@@ -544,32 +470,14 @@ class InstallerContextE2ETest {
                 "Uninstalled plugin should be removed from the persistent catalog");
     }
 
-    private static void scrollPluginGridToUninstallColumn(Page page) {
-        // The Uninstall column is beyond the grid's horizontal viewport. Scroll both the
-        // Vaadin grid and nested shadow-DOM scrollers to expose the action column.
-        page.locator("vaadin-grid")
-                .filter(new com.microsoft.playwright.Locator.FilterOptions()
-                        .setHasText("NameVersionAutomatic startup"))
-                .evaluate("grid => {"
-                        + " const visit = root => {"
-                        + "   for (const el of root.querySelectorAll('*')) {"
-                        + "     if (el.scrollWidth > el.clientWidth) el.scrollLeft = el.scrollWidth;"
-                        + "     if (el.shadowRoot) visit(el.shadowRoot);"
-                        + "   }"
-                        + " };"
-                        + " visit(grid.shadowRoot);"
-                        + " grid.scrollLeft = grid.scrollWidth;"
-                        + "}");
-    }
-
     private static void closeOpenApplicationWindows(Page page) {
         // More than one modeless window can remain open (e.g. Skeleton app and Settings).
         // Close the full collection instead of using a strict-mode locator as a singleton.
         var openDialogs = page.locator("vaadin-dialog[opened]");
         openDialogs.evaluateAll("dialogs => dialogs.forEach(dialog => { dialog.opened = false; })");
         page.locator("vaadin-dialog[opened]").first().waitFor(
-                new com.microsoft.playwright.Locator.WaitForOptions()
-                        .setState(com.microsoft.playwright.options.WaitForSelectorState.HIDDEN)
+                new Locator.WaitForOptions()
+                        .setState(WaitForSelectorState.HIDDEN)
                         .setTimeout(5_000));
     }
 

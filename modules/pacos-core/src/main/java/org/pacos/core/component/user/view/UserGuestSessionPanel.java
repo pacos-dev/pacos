@@ -15,7 +15,7 @@ public class UserGuestSessionPanel extends DesktopWindow {
 
     public UserGuestSessionPanel(UserGuestSessionConfig moduleConfig, UserProxyService userProxyService) {
         super(moduleConfig);
-        setSize(450, 300);
+        setSize(450, 450);
         setModality(ModalityMode.STRICT);
         setResizable(false);
         setDraggable(false);

@@ -10,7 +10,7 @@ public class BadgeUtils extends Span {
     public static BadgeUtils create() {
         BadgeUtils badge = new BadgeUtils();
         badge.getElement().getThemeList().add("badge");
-        badge.getStyle().set("margin-inline-start", "var(--lumo-space-xs)");
+        badge.getStyle().set("margin-inline-start", "var(--vaadin-gap-xs)");
         badge.getStyle().set("background-color", "rgb(23, 136, 171)");
         badge.getStyle().set("font-size", "11px");
         badge.getStyle().set("color", "white");

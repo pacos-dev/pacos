@@ -12,36 +12,37 @@ import org.pacos.core.component.installer.view.steps.helper.BoxMode;
 public class Step2ChooseInstallationMode extends Box {
 
 
-    private static final String ACTIVE = "active";
     private final BoxMode singleMode;
     private final BoxMode multiMode;
     private final Button nextButton;
     private final transient InstallerSettings settings;
 
     public Step2ChooseInstallationMode(InstallerView installerView) {
-        super(installerView, "Pac OS - Installation mode");
-        setProgressBarValue(0.2);
+        super(installerView, "Installation mode");
+        setProgressBarValue(0.5);
         this.settings = installerView.getSettings();
         BoxContent content = new BoxContent();
         content.addTextLine("Select one of the available installation modes");
 
         HorizontalLayout modeLayout = new HorizontalLayout();
         modeLayout.setWidthFull();
+        modeLayout.setPadding(false);
+        modeLayout.addClassName("mode-layout");
 
         this.singleMode = new BoxMode();
-        singleMode.setImage("icons/user.png");
+        singleMode.setImage("/img/installer/personal.svg");
         singleMode.addTitle("Personal");
-        singleMode.addListItem("- Local machine");
-        singleMode.addListItem("- Automatic access");
-        singleMode.addListItem("- No user management");
+        singleMode.addListItem("Local machine");
+        singleMode.addListItem("Automatic access");
+        singleMode.addListItem("No user management");
         singleMode.addClickListener(e -> setModeEvent(InstallationMode.SINGLE));
 
         this.multiMode = new BoxMode();
-        multiMode.setImage("icons/user_group.png");
+        multiMode.setImage("/img/installer/group.svg");
         multiMode.addTitle("Group");
-        multiMode.addListItem("- Server machine");
-        multiMode.addListItem("- User management");
-        multiMode.addListItem("- Login panel");
+        multiMode.addListItem("Server installation");
+        multiMode.addListItem("User management");
+        multiMode.addListItem("Login panel");
         multiMode.addClickListener(e -> setModeEvent(InstallationMode.MULTI));
 
         modeLayout.add(singleMode);
@@ -75,19 +76,12 @@ public class Step2ChooseInstallationMode extends Box {
     protected void setModeEvent(InstallationMode mode) {
         this.nextButton.setVisible(true);
         this.settings.setInstallationMode(mode);
-        singleMode.removeClassName(ACTIVE);
-        multiMode.removeClassName(ACTIVE);
         setActiveElement(mode);
     }
 
     private void setActiveElement(InstallationMode mode) {
-        if (mode != null) {
-            if (mode.isSingle()) {
-                singleMode.addClassName(ACTIVE);
-            } else {
-                multiMode.addClassName(ACTIVE);
-            }
-        }
+        singleMode.setSelected(mode == InstallationMode.SINGLE);
+        multiMode.setSelected(mode == InstallationMode.MULTI);
     }
 
 }

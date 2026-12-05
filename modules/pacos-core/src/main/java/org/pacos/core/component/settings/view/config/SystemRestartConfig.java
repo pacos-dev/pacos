@@ -2,6 +2,7 @@ package org.pacos.core.component.settings.view.config;
 
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.component.setting.SettingTab;
+import org.pacos.base.component.setting.SettingTabId;
 import org.pacos.base.component.setting.SettingTabName;
 import org.pacos.base.session.UserSession;
 import org.pacos.core.component.security.SystemPermissions;
@@ -10,6 +11,11 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class SystemRestartConfig implements SettingTab {
+
+    @Override
+    public String getId() {
+        return SettingTabId.SYSTEM_RESTART.getId();
+    }
 
     @Override
     public String getTitle() {

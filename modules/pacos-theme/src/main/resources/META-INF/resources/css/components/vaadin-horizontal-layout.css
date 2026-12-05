@@ -1,3 +1,12 @@
-vaadin-horizontal-layout[theme~='group-bar'] {
-    gap: 0;
+vaadin-horizontal-layout[theme~="inline-form"] {
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+vaadin-horizontal-layout[theme~="inline-form"] > vaadin-button,
+vaadin-horizontal-layout[theme~="inline-form"] > vaadin-checkbox {
+    flex-shrink: 0;
 }

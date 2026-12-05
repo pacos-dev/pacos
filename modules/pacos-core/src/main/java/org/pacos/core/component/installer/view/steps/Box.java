@@ -1,19 +1,19 @@
 package org.pacos.core.component.installer.view.steps;
 
-import org.pacos.base.utils.component.SpanUtils;
-import org.pacos.core.component.installer.view.InstallerView;
-
-import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.progressbar.ProgressBar;
+
+import org.pacos.core.component.installer.view.InstallerView;
+import org.pacos.theme.PacosBrand;
+import org.pacos.theme.ProgressBarTheme;
 
 /** Provides the shared layout and navigation controls for installer steps. */
 public abstract class Box extends Div {
 
     private final ProgressBar progressBar;
+    private final Div navigation = new Div();
     protected final InstallerView installerView;
 
     Box(InstallerView installerView, String title) {
@@ -22,18 +22,22 @@ public abstract class Box extends Div {
 
         Div pageTitle = new Div();
         pageTitle.setClassName("page-title");
-        Image image = new Image("/img/icon.png", "icon");
-        image.setWidth(40, Unit.PIXELS);
-
-        pageTitle.add(image);
-        pageTitle.add(SpanUtils.ofClass("title").withText(title));
-
+        pageTitle.add(new PacosBrand(74));
+        Span wizard = new Span("Setup wizard");
+        wizard.addClassName("wizard-label");
+        pageTitle.add(wizard);
         add(pageTitle);
+        Span heading = new Span(title);
+        heading.addClassName("title");
+        add(heading);
 
         this.progressBar = new ProgressBar();
         progressBar.setValue(0.0);
         progressBar.setClassName("install-bar");
+        progressBar.addThemeName(ProgressBarTheme.BRAND_PROGRESS.getVariantName());
         add(progressBar);
+        navigation.addClassName("installer-navigation");
+        add(navigation);
 
     }
 
@@ -44,18 +48,16 @@ public abstract class Box extends Div {
     Button addNextBtn(String label) {
         Button btn = new Button(label);
         btn.setClassName("next-btn");
-        btn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         btn.addClickListener(e -> nextBtnEvent());
-        add(btn);
+        navigation.add(btn);
         return btn;
     }
 
     Button addBackBtn() {
         Button btn = new Button("Back");
         btn.setClassName("back-btn");
-        btn.addThemeVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_CONTRAST);
         btn.addClickListener(e -> backBtnEvent());
-        add(btn);
+        navigation.addComponentAsFirst(btn);
         return btn;
     }
 

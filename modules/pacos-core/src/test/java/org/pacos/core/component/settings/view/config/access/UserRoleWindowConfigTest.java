@@ -1,15 +1,15 @@
 package org.pacos.core.component.settings.view.config.access;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.pacos.base.component.icon.PacosIcon;
+import org.pacos.base.session.ShortUserDTO;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.pacos.base.component.icon.PacosIcon;
-import org.pacos.base.session.ShortUserDTO;
 
 class UserRoleWindowConfigTest {
 
@@ -60,12 +60,8 @@ class UserRoleWindowConfigTest {
     }
 
     @Test
-    void whenIsAllowMultipleInstanceCalledThenReturnTrue() {
-        //when
-        boolean result = config.isAllowMultipleInstance();
-
-        //then
-        assertTrue(result);
+    void whenIsAllowMultipleInstanceCalledThenReturnFalse() {
+        assertFalse(config.isAllowMultipleInstance());
     }
 
     @Test

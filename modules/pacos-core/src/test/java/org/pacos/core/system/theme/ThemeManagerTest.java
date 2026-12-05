@@ -9,9 +9,10 @@ import org.junit.jupiter.api.Test;
 
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.icon.Icon;
-import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.icon.SvgIcon;
+import org.pacos.theme.PacosSvgIcon;
 import com.vaadin.flow.dom.Element;
+import com.vaadin.flow.dom.Style;
 
 class ThemeManagerTest {
 
@@ -20,13 +21,13 @@ class ThemeManagerTest {
         UI mockUi = mock(UI.class);
         UI.setCurrent(mockUi);
         when(mockUi.getElement()).thenReturn(mock(Element.class));
-        when(mockUi.getElement().getAttribute("theme")).thenReturn("dark");
-        Button button = new Button(VaadinIcon.MOON.create());
-        //when
+        Style style = mock(Style.class);
+        when(mockUi.getElement().getStyle()).thenReturn(style);
+        when(style.get("color-scheme")).thenReturn("dark");
+        Button button = new Button(PacosSvgIcon.MOON.create());
         ThemeManager.changeTheme(button);
-        //then
-        assertEquals(VaadinIcon.SUN.create().getIcon(), ((Icon) button.getIcon()).getIcon());
-        verify(mockUi.getElement()).setAttribute("theme","light");
+        assertEquals(PacosSvgIcon.SUN.create().getSrc(), ((SvgIcon) button.getIcon()).getSrc());
+        verify(style).set("color-scheme","light");
     }
 
     @Test
@@ -34,12 +35,12 @@ class ThemeManagerTest {
         UI mockUi = mock(UI.class);
         UI.setCurrent(mockUi);
         when(mockUi.getElement()).thenReturn(mock(Element.class));
-        when(mockUi.getElement().getAttribute("theme")).thenReturn("light");
-        Button button = new Button(VaadinIcon.SUN.create());
-        //when
+        Style style = mock(Style.class);
+        when(mockUi.getElement().getStyle()).thenReturn(style);
+        when(style.get("color-scheme")).thenReturn("light");
+        Button button = new Button(PacosSvgIcon.SUN.create());
         ThemeManager.changeTheme(button);
-        //then
-        assertEquals(VaadinIcon.MOON.create().getIcon(), ((Icon) button.getIcon()).getIcon());
-        verify(mockUi.getElement()).setAttribute("theme","dark");
+        assertEquals(PacosSvgIcon.MOON.create().getSrc(), ((SvgIcon) button.getIcon()).getSrc());
+        verify(style).set("color-scheme","dark");
     }
 }

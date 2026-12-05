@@ -1,7 +1,5 @@
 package org.pacos.core.component.variable.view.global;
 
-import java.util.Objects;
-
 import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.html.Hr;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -10,6 +8,8 @@ import com.vaadin.flow.data.binder.ValidationResult;
 import com.vaadin.flow.data.binder.ValueContext;
 import com.vaadin.flow.data.validator.AbstractValidator;
 import com.vaadin.flow.data.validator.RegexpValidator;
+import java.util.Objects;
+
 import org.pacos.base.component.editor.ContentMode;
 import org.pacos.base.component.editor.NativeCodeMirror;
 import org.pacos.base.utils.component.ButtonUtils;
@@ -50,9 +50,19 @@ public class VariableForm extends VerticalLayout {
 
 
         NativeCodeMirror transformClass = new NativeCodeMirror().withLanguage(ContentMode.JAVASCRIPT);
+        transformClass.getElement().getStyle()
+                .set("display", "block")
+                .set("min-height", "180px")
+                .set("min-width", "0")
+                .set("flex-shrink", "0")
+                .set("overflow", "hidden")
+                .set("box-sizing", "border-box")
+                .set("border", "1px solid var(--pacos-border-color)")
+                .set("border-radius", "var(--vaadin-radius-s)");
         binder.forField(transformClass)
                 .bind(SystemVariableDTO::getJs, SystemVariableDTO::setJs);
 
+        getStyle().set("min-height", "0").set("overflow-y", "auto");
         add(new FormLayout(nameField, descriptionField));
         add(transformClass);
         add(new Hr());
@@ -60,7 +70,7 @@ public class VariableForm extends VerticalLayout {
         TextFieldUtils generationResult = new TextFieldUtils();
         generationResult.setEnabled(false);
 
-        ButtonUtils testBtn = new ButtonUtils("Test").primaryLayout().withClickListener(e -> {
+        ButtonUtils testBtn = new ButtonUtils("Test").asNeutral().withClickListener(e -> {
             try {
                 generationResult.setValue(DynamicJavaScriptRunner.runCode(transformClass.getValue()));
             } catch (DynamicJavaScriptException error) {

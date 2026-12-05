@@ -1,16 +1,16 @@
 package org.pacos.core;
 
-import org.pacos.config.property.WorkingDir;
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.scheduling.annotation.EnableAsync;
-
 import com.vaadin.flow.component.dependency.NpmPackage;
 import com.vaadin.flow.component.page.AppShellConfigurator;
 import com.vaadin.flow.component.page.Push;
 import com.vaadin.flow.server.LoadDependenciesOnStartup;
 import com.vaadin.flow.server.PWA;
 import com.vaadin.flow.spring.annotation.EnableVaadin;
+
+import org.pacos.config.property.WorkingDir;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableAsync;
 
 /**
  * The entry point of the Spring Boot application.
@@ -25,6 +25,7 @@ import com.vaadin.flow.spring.annotation.EnableVaadin;
 @NpmPackage(value = "line-awesome", version = "1.3.0")
 @Push
 @LoadDependenciesOnStartup({ConfigView.class})
+//@StyleSheet(Aura.STYLESHEET)
 public class Application implements AppShellConfigurator {
 
     public static void main(String[] args) {

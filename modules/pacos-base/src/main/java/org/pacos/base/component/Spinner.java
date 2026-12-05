@@ -19,7 +19,7 @@ public class Spinner extends HtmlComponent {
         setHeight("40px");
         getStyle().set("margin-left", "30px");
         getStyle().set("margin-bottom", "10px");
-        getStyle().set("border", "4px solid var(--lumo-primary-text-color)");
+        getStyle().set("border", "4px solid var(--pacos-color-info)");
         getStyle().set("border-bottom-color", "transparent");
         return this;
     }

@@ -1,12 +1,30 @@
-vaadin-split-layout[theme~='app-style'],
-vaadin-split-layout[theme~='small'] {
-    transform: inherit;
-}
-
-vaadin-split-layout[theme~='locked']::part(splitter) {
-    display: none;
-}
-
 vaadin-split-layout {
-    background: var(--lumo-base-color);
+    --vaadin-split-layout-splitter-size: 4px;
+}
+
+vaadin-split-layout::part(splitter) {
+    background: transparent;
+    box-shadow: none;
+    transition: background-color 120ms ease;
+}
+
+vaadin-split-layout::part(handle) {
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+
+vaadin-split-layout::part(splitter):hover,
+vaadin-split-layout::part(splitter):active,
+vaadin-split-layout::part(splitter):focus-visible {
+    background-color: var(--pacos-border-color);
+}
+
+vaadin-split-layout::part(splitter):hover::before {
+    opacity: 1;
+}
+
+vaadin-split-layout::part(handle):hover,
+vaadin-split-layout:active::part(handle),
+vaadin-split-layout:focus-within::part(handle) {
+    opacity: 1;
 }

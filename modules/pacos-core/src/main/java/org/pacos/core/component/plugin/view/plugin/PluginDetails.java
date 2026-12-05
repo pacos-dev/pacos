@@ -1,13 +1,16 @@
 package org.pacos.core.component.plugin.view.plugin;
 
+import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.Text;
+import com.vaadin.flow.component.UIDetachedException;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.orderedlayout.Scroller;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.tabs.TabSheet;
-import org.pacos.base.component.NoContent;
 import org.pacos.base.component.Spinner;
 import org.pacos.base.component.Style;
 import org.pacos.base.utils.component.DivUtils;
@@ -19,9 +22,10 @@ import org.pacos.config.repository.data.AppRepository;
 import org.pacos.config.repository.info.PluginRelease;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.event.LoadPluginDetailEvent;
+import org.pacos.core.component.plugin.loader.PluginDetailsLoader;
+import org.pacos.config.repository.info.PluginInfo;
 
 public class PluginDetails extends Div {
-    private final UI ui;
     private final transient AppRepository repository;
     private PluginDTO currentDisplayed;
     private Button passedBtn;
@@ -32,9 +36,15 @@ public class PluginDetails extends Div {
     }
 
     public PluginDetails(AppRepository repository) {
-        this.ui = UI.getCurrent();
         this.repository = repository;
         this.addClassName("m-detail");
+        setSizeFull();
+        showEmptyState("Select a plugin", "Choose a plugin from the list to view its details.");
+    }
+
+    private void showEmptyState(String title, String description) {
+        removeAll();
+        add(PluginListView.createEmptyState(title, description));
     }
 
     public void showForPlugin(PluginDTO plugin) {
@@ -52,10 +62,41 @@ public class PluginDetails extends Div {
     }
 
     public void displayDetails(PluginDTO plugin) {
-        if (currentDisplayed != plugin) {
-            return;
-        }
-        ui.access(() -> prepareViewContent(plugin));
+        renderForCurrentUi(plugin, () -> prepareViewContent(plugin));
+    }
+
+    public void refreshDetails(PluginDTO plugin, PluginInfo details) {
+        renderForCurrentUi(plugin, () -> {
+            plugin.setPluginInfoDTO(details);
+            prepareViewContent(plugin);
+        });
+    }
+
+    private void renderForCurrentUi(PluginDTO plugin, Runnable render) {
+        getUI().ifPresent(ui -> {
+            Runnable guardedRender = () -> {
+                if (getUI().orElse(null) == ui && currentDisplayed == plugin) {
+                    render.run();
+                }
+            };
+            try {
+                if (UI.getCurrent() == ui && ui.getSession() != null && ui.getSession().hasLock()) {
+                    guardedRender.run();
+                } else {
+                    ui.access(guardedRender::run);
+                }
+            } catch (UIDetachedException ignored) {
+                // The view was detached before the update could be scheduled.
+            }
+        });
+    }
+
+    @Override
+    protected void onDetach(DetachEvent detachEvent) {
+        PluginDetailsLoader.killProcess(this);
+        currentDisplayed = null;
+        showEmptyState("Select a plugin", "Choose a plugin from the list to view its details.");
+        super.onDetach(detachEvent);
     }
 
     public void setBtnAndSynchronize(Button passedBtn) {
@@ -63,10 +104,17 @@ public class PluginDetails extends Div {
         cloneBtnSettings();
     }
 
+    void synchronizeIfSelected(Button source) {
+        if (passedBtn == source) {
+            cloneBtnSettings();
+        }
+    }
+
     private void cloneBtnSettings() {
         if(this.btn!=null && passedBtn!=null) {
             this.btn.setText(passedBtn.getText());
             this.btn.setEnabled(passedBtn.isEnabled());
+            // Preserve the action state independently of the selected list row.
             this.btn.removeThemeNames(btn.getThemeNames().toArray(new String[0]));
             this.btn.addThemeNames(passedBtn.getThemeNames().toArray(new String[0]));
         }
@@ -79,23 +127,26 @@ public class PluginDetails extends Div {
     void prepareViewContent(PluginDTO plugin) {
         removeAll();
         if (plugin.getPluginInfoDTO() == null) {
-            add(new NoContent("Can't found details about this plugin", ""));
+            showEmptyState("Plugin details unavailable", "The repository did not provide details for this plugin.");
             return;
         }
 
+        if (passedBtn == null) {
+            return;
+        }
         this.btn = new Button(passedBtn.getText());
         btn.addClickListener(e -> passedBtn.click());
+        btn.addClassName("app-center-install");
         cloneBtnSettings();
 
-        Div topicContent = new DivUtils().withStyle("flex", "1 1 30px");
-        //Title
-        topicContent.add(DivUtils.ofClass("m-bold").withText(plugin.getName())
-                .withStyle("font-size", "18px"));
-        //Button with version
-        topicContent.add(new DivUtils().withStyle(Style.MARGIN_TOP.value(), "10px")
-                .withComponents(btn, SpanUtils.ofClass("plugin")
-                        .withStyle(Style.MARGIN_LEFT.value(), "20px")
-                        .withText(plugin.getPluginInfoDTO().version())));
+        Div topicContent = new Div();
+        topicContent.addClassName("app-center-detail-header");
+        Image icon = new Image(plugin.getIcon() == null ? "icons/noimage.png" : plugin.getIcon(), "");
+        icon.addClassName("app-center-detail-icon");
+        Div title = new Div(new Span(plugin.getName()), new Span(
+                "v" + plugin.getPluginInfoDTO().version() + " · " + plugin.getAuthor()));
+        title.addClassName("app-center-detail-title");
+        topicContent.add(icon, title, btn);
 
         Span overviewContent = prepareOverview(plugin.getPluginInfoDTO().description());
         SpanUtils releaseNote = SpanUtils.ofClass("m-over");
@@ -112,10 +163,15 @@ public class PluginDetails extends Div {
             releaseNote.add(ulList);
         }
 
+        Scroller overviewScroll = new Scroller(overviewContent);
+        overviewScroll.setSizeFull();
+        Scroller releaseScroll = new Scroller(releaseNote);
+        releaseScroll.setSizeFull();
         TabSheet tabs = new TabSheetUtils()
-                .withTab("Overview", overviewContent)
-                .withTab("Release note", releaseNote);
-        tabs.getStyle().set("margin-top", "10px");
+                .withTab("Overview", overviewScroll)
+                .withTab("Release notes", releaseScroll);
+        tabs.addClassName("app-center-detail-tabs");
+        tabs.setSizeFull();
         add(topicContent, tabs);
     }
 

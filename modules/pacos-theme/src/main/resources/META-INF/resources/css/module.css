@@ -1,83 +1,242 @@
-.m-info {
-    width: 100%;
+.app-center-shell {
+    overflow: hidden;
+}
+
+.app-center {
+    min-height: 0;
+    overflow: hidden;
+    color: var(--pacos-color-text);
+}
+
+.app-center .app-center-toolbar {
+    box-sizing: border-box;
+    padding: 6px 8px;
+    gap: 6px;
+    border-bottom: 1px solid var(--pacos-border-color);
+    background: var(--pacos-background-secondary);
+}
+
+.app-center .app-center-catalog,
+.app-center .app-center-sidebar {
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.app-center .app-center-sidebar {
+    box-sizing: border-box;
+    padding: 8px;
+    gap: 6px;
+    background: var(--pacos-background);
+    border-inline-end: 1px solid var(--pacos-border-color);
+}
+
+.app-center .app-center-list-scroll {
+    min-height: 0;
+}
+
+.app-center .app-center-count {
+    color: var(--pacos-color-secondary);
+    font-size: 11px;
+    padding: 2px 6px;
+}
+
+.app-center .m-list {
     display: flex;
-    align-items: flex-start;
-    padding-top: 8px;
-    border-bottom: solid 1px var(--app-border);
+    flex-direction: column;
+    gap: 3px;
 }
 
-.m-info:hover {
-    background-color: var(--app-hover);
+.app-center .m-info {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    gap: 8px;
+    padding: 6px;
+    border: 1px solid transparent;
+    border-radius: var(--vaadin-radius-m);
+    cursor: pointer;
 }
 
-.m-info .btn-group {
-    margin-right: 16px;
-    margin-top: 8px;
+.app-center .m-info:hover {
+    background: var(--pacos-launcher-hover);
 }
 
-.m-list {
-    border-left: solid 1px var(--app-border);
-    border-right: solid 1px var(--app-border);
-    border-top: solid 1px var(--app-border);
+.app-center .m-info.selected {
+    background: color-mix(in srgb, var(--vaadin-focus-ring-color, #3574f0) 12%, var(--pacos-background));
+    border-color: var(--pacos-border-color);
 }
 
-.m-block-image {
-    width: 64px;
-    height: 64px;
-    min-width: 64px;
-    min-height: 64px;
-    text-align: center;
+.app-center .m-block {
+    min-width: 0;
 }
 
-.m-block-image img {
-    width: 36px;
-    height: 36px;
+.app-center .m-block-image {
+    flex: 0 0 32px;
 }
 
-.m-block .inline.details {
-    padding-top: 12px;
-    font-weight: 100;
+.app-center .m-block-image img {
+    width: 32px;
+    height: 32px;
+    max-width: 100%;
+    object-fit: contain;
+    display: block;
 }
 
-.m-desc {
-    text-indent: 8px;
-    margin-top: 4px;
-    margin-bottom: 4px;
+.app-center .m-info .m-bold {
+    font-weight: 500;
+    overflow-wrap: anywhere;
 }
 
-.m-bold {
+.app-center .m-info .details {
+    color: var(--pacos-color-secondary);
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+
+.app-center .app-center-row-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.app-center .app-center-row-action {
+    flex: none;
+    margin: 0;
+    font-size: 11px;
+    min-height: var(--pacos-input-height-small);
+}
+
+.app-center .app-center-toolbar vaadin-button,
+.app-center vaadin-button.app-center-row-action,
+.app-center vaadin-button.app-center-install {
+    color: var(--pacos-color-text);
+    background: var(--pacos-background-input);
+    border: 1px solid var(--pacos-border-color);
+    box-shadow: none;
+}
+
+.app-center .app-center-toolbar vaadin-button:not([disabled]):hover,
+.app-center vaadin-button.app-center-row-action:not([disabled]):hover,
+.app-center vaadin-button.app-center-install:not([disabled]):hover {
+    background: var(--pacos-launcher-hover);
+}
+
+.app-center .app-center-toolbar vaadin-button vaadin-icon {
+    color: inherit;
+}
+
+.app-center .app-center-repository-label {
+    flex: none;
+    gap: 6px;
+    color: var(--pacos-color-secondary);
+    font-size: 12px;
+}
+
+.app-center .app-center-repository-label vaadin-icon {
+    width: 16px;
+    height: 16px;
+}
+
+.app-center .app-center-detail-header .app-center-install {
+    display: none;
+}
+
+.app-center .m-detail {
+    box-sizing: border-box;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.app-center .app-center-detail-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.app-center .app-center-detail-icon {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    flex: none;
+}
+
+.app-center .app-center-detail-title {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.app-center .app-center-detail-title > :first-child {
+    font-size: 18px;
     font-weight: 600;
 }
 
-.m-btn {
-    text-align: right;
+.app-center .app-center-detail-title > :last-child {
+    font-size: 12px;
+    color: var(--pacos-color-secondary);
 }
 
-.m-deleted {
-    opacity: 0.4;
-    text-decoration: line-through;
+.app-center .app-center-detail-tabs {
+    flex: 1;
+    min-height: 0;
 }
 
-.m-over {
-    line-height: 20px;
-    white-space: pre-line;
+.app-center .m-over {
+    display: block;
+    padding: 8px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
 }
 
-.m-over p {
-    text-indent: 1.5em;
+.app-center .m-over p {
+    margin: 0 0 10px;
 }
 
-.m-point {
+.app-center .m-over .m-bold {
+    font-weight: 500;
+    margin: 10px 0 4px;
+}
+
+.app-center .m-over .m-point {
     display: list-item;
-    list-style-type: square;
     list-style-position: inside;
 }
 
-.m-detail {
-    padding: 8px;
-    border: solid 1px var(--app-border);
-    display: flex;
-    flex-direction: column;
-    transform: inherit;
-    overflow: hidden !important;
+.app-center .app-center-row-status {
+    flex: none;
+    margin-inline-start: auto;
+    font-size: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--pacos-color-secondary);
+}
+
+.app-center .app-center-row-status.installed {
+    color: var(--pacos-color-success);
+}
+
+.app-center .app-center-row-status.update {
+    color: var(--pacos-color-warning);
+}
+
+.app-center .app-center-row-status:empty {
+    display: none;
+}
+
+.app-center .app-center-row-status vaadin-icon {
+    width: 12px;
+    height: 12px;
 }

@@ -1,6 +1,13 @@
 package org.pacos.core.component.plugin.view.window.tab;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.button.Button;
+import org.pacos.base.window.config.impl.ConfirmationWindowConfig;
+import org.pacos.base.event.UISystem;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import com.vaadin.flow.component.textfield.TextField;
+import org.pacos.core.component.repository.service.RepositoryFieldException;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import org.config.ProxyMock;
@@ -17,6 +24,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -93,6 +101,82 @@ class MarketplaceViewTest {
 
         verify(repositoryService, never()).selectRepository(2L);
         assertEquals(selected, selector.getValue());
+    }
+
+    @Test
+    void whenRepositoryFieldsAreBlankThenMarkBothInvalid() {
+        TextField name = new TextField();
+        TextField url = new TextField();
+
+        assertFalse(MarketplaceView.validateRepositoryFields(name, url));
+        assertTrue(name.isInvalid());
+        assertTrue(url.isInvalid());
+        assertEquals("Repository name is required", name.getErrorMessage());
+        assertEquals("Repository URL is required", url.getErrorMessage());
+    }
+
+    @Test
+    void whenRepositoryFieldsAreCorrectedThenClearRequiredErrors() {
+        TextField name = new TextField();
+        TextField url = new TextField();
+        MarketplaceView.validateRepositoryFields(name, url);
+        name.setValue("Partner");
+        url.setValue("https://repo.example.com/maven");
+
+        assertTrue(MarketplaceView.validateRepositoryFields(name, url));
+        assertFalse(name.isInvalid());
+        assertFalse(url.isInvalid());
+    }
+
+    @Test
+    void whenRepositoryNameIsRejectedThenShowErrorOnNameField() {
+        TextField name = new TextField();
+        TextField url = new TextField();
+
+        MarketplaceView.showRepositoryFieldError(name, url,
+                new RepositoryFieldException(RepositoryFieldException.Field.NAME, "Duplicate name"));
+
+        assertTrue(name.isInvalid());
+        assertEquals("Duplicate name", name.getErrorMessage());
+        assertFalse(url.isInvalid());
+    }
+
+    @Test
+    void whenRepositoryUrlIsRejectedThenShowErrorOnUrlField() {
+        TextField name = new TextField();
+        TextField url = new TextField();
+
+        MarketplaceView.showRepositoryFieldError(name, url,
+                new RepositoryFieldException(RepositoryFieldException.Field.URL, "Invalid URL"));
+
+        assertTrue(url.isInvalid());
+        assertEquals("Invalid URL", url.getErrorMessage());
+        assertFalse(name.isInvalid());
+    }
+
+    @Test
+    void whenRemoveRepositoryClickedThenRequireConfirmationBeforeDeletion() {
+        UISystem uiSystem = VaadinMock.mockSystem();
+        PluginProxy pluginProxy = ProxyMock.pluginProxyMock();
+        PluginRepositoryService repositoryService = pluginProxy.getPluginRepositoryService();
+        PluginRepository selected = repository(1L);
+        PluginRepository other = repository(2L);
+        when(repositoryService.findAll()).thenReturn(List.of(selected, other));
+        when(repositoryService.getSelectedRepository()).thenReturn(selected);
+        when(repositoryService.toAppRepository(selected)).thenReturn(AppRepository.pluginRepo());
+        MarketplaceView view = new MarketplaceView(pluginProxy);
+
+        Button remove = view.getChildren()
+                .filter(HorizontalLayout.class::isInstance)
+                .flatMap(Component::getChildren)
+                .filter(Button.class::isInstance)
+                .map(Button.class::cast)
+                .filter(button -> "Remove repository".equals(button.getElement().getAttribute("aria-label")))
+                .findFirst().orElseThrow();
+        remove.click();
+
+        verify(uiSystem.getWindowManager()).showModalWindow(any(ConfirmationWindowConfig.class));
+        verify(repositoryService, never()).deleteRepository(anyLong());
     }
 
     private static PluginRepository repository(Long id) {

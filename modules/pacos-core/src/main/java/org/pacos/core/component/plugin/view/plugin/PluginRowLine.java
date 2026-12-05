@@ -20,7 +20,7 @@ public class PluginRowLine extends Div {
         }
         block = new Span();
         block.addClassName("m-block");
-        block.getStyle().set("width", "inherit");
+        block.addClassName("app-center-row-meta");
         add(block);
 
         Div nameBlock = new Div();
@@ -33,7 +33,7 @@ public class PluginRowLine extends Div {
         Div detailsBlock = new Div();
         detailsBlock.addClassName("inline");
         detailsBlock.addClassName("details");
-        detailsBlock.setText(module.getVersion() + " | " + module.getAuthor());
+        detailsBlock.setText(module.getVersion() + " · " + module.getAuthor());
         block.add(detailsBlock);
     }
 }

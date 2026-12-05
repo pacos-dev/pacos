@@ -1,0 +1,63 @@
+#green-line {
+    border-bottom: solid 2px var(--pacos-green-line-color);
+    width: 100%;
+    height: 1px;
+    position: fixed;
+    bottom: 0;
+}
+
+#dockContainer {
+    margin-top: 8px;
+    width: 36px;
+    border-radius: 0 4px 4px 0;
+    -webkit-backdrop-filter: blur(5px) saturate(120%);
+    backdrop-filter: blur(5px) saturate(120%);
+    background-color: var(--pacos-dock-background);
+    border: 1px solid var(--pacos-dock-border-color);
+    box-shadow: 0 3px 24px var(--pacos-dock-shadow-color);
+}
+
+.osx-dock {
+    user-select: none;
+    padding-left: 4px;
+}
+
+.osx-dock li {
+    display: block;
+    transition: transform 150ms linear;
+}
+
+.osx-dock li p {
+    transition: transform 150ms linear;
+    margin-block: 2px;
+}
+
+.osx-dock li p img {
+    width: 28px;
+    height: 28px;
+}
+
+.osx-dock li:hover p {
+    transform: scale(1.15);
+}
+
+.osx-dock.draggable li:hover {
+    margin-left: 0;
+    margin-right: 0;
+    z-index: 1;
+}
+
+.osx-dock.draggable li:hover p {
+    transform: none;
+}
+
+.osx-dock .active div.flara {
+    background: var(--pacos-dock-indicator-color);
+    width: 4px;
+    height: 4px;
+    display: block;
+    border-radius: 50%;
+    position: absolute;
+    margin-top: -20px;
+    margin-left: -5px;
+}

@@ -1,0 +1,136 @@
+/** allow move window by catching header */
+vaadin-dialog:is(.app-window, [theme~="app-dialog"]) {
+    --pacos-window-header-background: light-dark(#f2f3f5, #242629);
+    --pacos-window-border: light-dark(#c5c8ce, #333333);
+}
+
+.pacos-window-header{
+
+    --pacos-window-close-color: #ff5f57;
+    --pacos-window-minimize-color: #febc2e;
+    --pacos-window-maximize-color: #28c840;
+}
+
+.pacos-window-header,
+.pacos-window-header > .header-left,
+.pacos-window-header > .header-center,
+.pacos-window-header > .header-right {
+    pointer-events: none;
+}
+
+.pacos-window-header vaadin-button {
+    pointer-events: auto;
+}
+.pacos-window-header vaadin-button.header-btn {
+    color: #fff;
+    --vaadin-icon-stroke-width: 2.5;
+}
+
+.pacos-window-header vaadin-button.header-btn vaadin-icon {
+    color: #fff;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 100ms ease;
+}
+
+.pacos-window-header .header-left:hover vaadin-button.header-btn vaadin-icon,
+.pacos-window-header vaadin-button.header-btn[focus-ring] vaadin-icon,
+.pacos-window-header vaadin-button.header-btn:focus-visible vaadin-icon {
+    opacity: 1;
+}
+
+
+.pacos-window-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    gap: 8px;
+}
+
+.pacos-window-header > .header-left,
+.pacos-window-header > .header-center,
+.pacos-window-header > .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.pacos-window-header > .header-right {
+    justify-content: flex-end;
+}
+
+.pacos-window-header > .header-center {
+    justify-content: center;
+}
+
+.pacos-window-header .header-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--pacos-color-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pacos-window-header,
+.pacos-window-header > .header-left,
+.pacos-window-header > .header-center,
+.pacos-window-header > .header-right {
+    pointer-events: none;
+}
+
+.pacos-window-header > :is(.header-left, .header-center, .header-right) > :not(.header-label) {
+    pointer-events: auto;
+}
+
+.pacos-window-header vaadin-button.header-btn:is(.btn-close, .btn-expand, .btn-minimize) {
+    width: 14px;
+    height: 14px;
+    min-width: 14px;
+    min-height: 14px;
+    padding: 0;
+    margin: 0;
+    border-radius: 50%;
+    border: 1px solid var(--window-control-border);
+    background: linear-gradient(180deg, var(--window-control-light), var(--window-control-dark));
+    box-shadow: inset 0 1px 1px rgb(255 255 255 / 35%),
+                inset 0 -1px 1px rgb(0 0 0 / 8%),
+                0 1px 2px rgb(0 0 0 / 12%);
+    color: rgb(0 0 0 / 65%);
+    --vaadin-icon-size: 10px;
+    --vaadin-icon-visual-size: 10px;
+    --vaadin-icon-stroke-width: 3.5;
+}
+
+.pacos-window-header .btn-close {
+    --window-control-light: #ff8178;
+    --window-control-dark: #f34d42;
+    --window-control-border: #db493e;
+}
+
+.pacos-window-header .btn-minimize {
+    --window-control-light: #ffda65;
+    --window-control-dark: #f6b923;
+    --window-control-border: #dca319;
+}
+
+.pacos-window-header .btn-expand {
+    --window-control-light: #80dd58;
+    --window-control-dark: #35b82e;
+    --window-control-border: #319e26;
+}
+
+.pacos-window-header vaadin-button.header-btn:is(.btn-close, .btn-expand, .btn-minimize) vaadin-icon {
+    color: rgb(0 0 0 / 65%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 100ms ease;
+}
+
+.pacos-window-header .header-left:has(vaadin-button.header-btn:hover) vaadin-button.header-btn vaadin-icon,
+.pacos-window-header vaadin-button.header-btn:is(:focus-visible, [focus-ring]) vaadin-icon {
+    opacity: 1;
+}

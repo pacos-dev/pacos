@@ -1,22 +1,14 @@
 package org.pacos.core.system.view;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.contains;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.page.Page;
+import com.vaadin.flow.internal.CurrentInstance;
+import com.vaadin.flow.router.BeforeEnterEvent;
+import com.vaadin.flow.server.VaadinSession;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
-import java.util.Set;
 
 import org.config.ProxyMock;
 import org.config.VaadinMock;
@@ -35,18 +27,22 @@ import org.pacos.config.property.PropertyName;
 import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
 import org.pacos.core.component.variable.service.provider.VariableProviderHandler;
-import org.pacos.core.component.variable.view.config.VariableManagerImpl;
 import org.pacos.core.config.session.UserSessionService;
 import org.pacos.core.system.proxy.AppProxy;
 import org.pacos.core.system.window.OnboardingWindow;
 import org.springframework.context.ApplicationContext;
 
-import com.vaadin.flow.component.DetachEvent;
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.page.Page;
-import com.vaadin.flow.internal.CurrentInstance;
-import com.vaadin.flow.router.BeforeEnterEvent;
-import com.vaadin.flow.server.VaadinSession;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 class DesktopViewTest {
 
@@ -162,9 +158,9 @@ class DesktopViewTest {
             userSession.when(() -> UserSessionService.isLogIn(appProxy.getUserProxyService())).thenReturn(true);
             //when
             DesktopView view = new DesktopView(appProxy);
-            view.onAttachedEvent(new VariableManagerImpl(Set.of()));
+            view.onAttachedEvent();
             //then
-            verify(UI.getCurrent().getPage()).addStyleSheet("/css/index.css");
+            verify(UI.getCurrent().getPage()).addStyleSheet("/css/pacos.css");
             verify(UI.getCurrent().getPage()).addJavaScript("/js/system.js");
             verify(UI.getCurrent().getPage()).addJavaScript("/js/clock/clock.js");
             verify(UI.getCurrent().getPage()).addJavaScript("/js/drag/dragscript.js");
@@ -183,7 +179,7 @@ class DesktopViewTest {
             applicationProperties.when(ApplicationProperties::get).thenReturn(properties);
 
             DesktopView view = new DesktopView(appProxy);
-            view.onAttachedEvent(new VariableManagerImpl(Set.of()));
+            view.onAttachedEvent();
 
             verify(page).addJavaScript("/js/analytics/ga4.js?measurementId=G-ABC%2F123");
         }
@@ -200,14 +196,14 @@ class DesktopViewTest {
             applicationProperties.when(ApplicationProperties::get).thenReturn(properties);
 
             DesktopView view = new DesktopView(appProxy);
-            view.onAttachedEvent(new VariableManagerImpl(Set.of()));
+            view.onAttachedEvent();
 
             verify(page, never()).addJavaScript(contains("/js/analytics/ga4.js"));
         }
     }
 
     @Test
-    void whenDesktopDetachedThenRestoreUiSystemAndRefreshShortcuts() {
+    void whenDesktopAttachesToNewUiThenRestoreUiSystemAndRefreshShortcuts() {
         DesktopView view = new DesktopView(appProxy);
         UserSession userSession = UserSession.getCurrent();
         UI detachedUI = mock(UI.class);
@@ -219,10 +215,8 @@ class DesktopViewTest {
         UI.setCurrent(detachedUI);
         userSession.setUiSystem(uiSystem);
         UI.setCurrent(attachedUI);
-        DetachEvent event = mock(DetachEvent.class);
-        when(event.getUI()).thenReturn(detachedUI);
 
-        view.onDetachEvent(event);
+        view.restoreUiSystem(userSession, uiSystem, attachedUI);
 
         assertSame(uiSystem, userSession.getUISystem(attachedUI));
         verify(shortcutManager).refreshShortcuts();

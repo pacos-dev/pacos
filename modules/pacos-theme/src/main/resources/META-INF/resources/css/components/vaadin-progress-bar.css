@@ -1,0 +1,20 @@
+vaadin-progress-bar[theme~="brand-progress"] {
+    --vaadin-progress-bar-value-background: var(--pacos-progress-accent, var(--pacos-color-success, #82ad29));
+    --vaadin-progress-bar-background: var(--pacos-progress-track, var(--vaadin-background-container));
+    --vaadin-progress-bar-border-width: 0;
+    --vaadin-progress-bar-border-color: transparent;
+    --vaadin-progress-bar-border-radius: 3px;
+    --vaadin-progress-bar-padding: 0;
+}
+
+vaadin-progress-bar[theme~="brand-progress"]::part(value) {
+    background: var(--vaadin-progress-bar-value-background);
+    box-shadow: none;
+    border: 0;
+}
+
+vaadin-progress-bar[theme~="brand-progress"]::part(bar) {
+    background: var(--vaadin-progress-bar-background);
+    box-shadow: none;
+    border: 0;
+}

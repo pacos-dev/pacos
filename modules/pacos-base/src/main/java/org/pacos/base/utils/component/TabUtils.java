@@ -10,6 +10,8 @@ public class TabUtils extends Tab {
 
     public TabUtils(String label, Component... components) {
         this.labelComponent.setText(label);
+        this.labelComponent.addClassName("pacos-tab-label");
+        this.labelComponent.getElement().setAttribute("title", label);
         add(labelComponent);
         add(components);
     }

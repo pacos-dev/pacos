@@ -3,7 +3,11 @@ package org.pacos.base.component;
 /**
  * Color definitions that match the interface
  * moved to pacos-base
+ *
+ * @deprecated Does not respect dynamic light/dark theme changes. Use
+ * {@code org.pacos.theme.PacosColor} instead. Scheduled for removal in 4.0.0.
  */
+@Deprecated(forRemoval = true)
 public enum Color {
     RED(223, 12, 0),
     GREEN(60, 150, 70),
@@ -12,8 +16,8 @@ public enum Color {
     YELLOW(211, 136, 0),
     ORANGE(235, 152, 0),
 
-    TEXT("var(--lumo-body-text-color)"),
-    HEADER("var(--app-header)");
+    TEXT("var(--pacos-color-text)"),
+    HEADER("var(--pacos-background-secondary)");
 
     private final String rgb;
 

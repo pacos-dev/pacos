@@ -206,8 +206,9 @@ class PluginRepositoryServiceTest {
         when(repository.count()).thenReturn(1L);
         when(repository.existsByUrlIgnoreCase("https://repo.example.com/maven")).thenReturn(true);
 
-        assertThrows(IllegalArgumentException.class,
+        RepositoryFieldException exception = assertThrows(RepositoryFieldException.class,
                 () -> service.addRepository("Partner", "https://repo.example.com/maven///"));
+        assertEquals(RepositoryFieldException.Field.URL, exception.getField());
 
         verify(repository, never()).save(ArgumentMatchers.any());
         verifyNoInteractions(registryProxy);
@@ -256,8 +257,9 @@ class PluginRepositoryServiceTest {
         when(repository.count()).thenReturn(1L);
         when(repository.existsByNameIgnoreCase("Official")).thenReturn(true);
 
-        assertThrows(IllegalArgumentException.class,
+        RepositoryFieldException exception = assertThrows(RepositoryFieldException.class,
                 () -> service.addRepository(" Official ", "https://repo.example.com/maven"));
+        assertEquals(RepositoryFieldException.Field.NAME, exception.getField());
 
         verify(repository, never()).save(ArgumentMatchers.any());
         verifyNoInteractions(registryProxy);

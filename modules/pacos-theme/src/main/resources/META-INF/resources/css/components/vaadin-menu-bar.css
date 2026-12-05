@@ -1,0 +1,81 @@
+/* Neutral desktop toolbar actions; semantic variants retain their colors. */
+vaadin-menu-bar-button:not([disabled], [theme~="primary"], [theme~="error"], [theme~="danger"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"]) {
+    --vaadin-button-text-color: var(--pacos-color-text);
+    color: var(--pacos-color-text);
+}
+
+/* Keep ordinary menu buttons and adjacent single-line toolbar fields aligned. */
+vaadin-menu-bar-button:where(:not([theme~="xsmall"], [theme~="medium"], [theme~="large"], [theme~="xlarge"])) {
+    --vaadin-button-height: var(--pacos-input-height-small);
+    box-sizing: border-box;
+    padding-block: 0;
+}
+
+:where(vaadin-menu-bar, :has(> vaadin-menu-bar)) > :is(vaadin-text-field, vaadin-number-field, vaadin-integer-field):where(:not([theme~="xsmall"], [theme~="medium"], [theme~="large"], [theme~="xlarge"])),
+vaadin-menu-bar :is(vaadin-text-field, vaadin-number-field, vaadin-integer-field):where(:not([theme~="xsmall"], [theme~="medium"], [theme~="large"], [theme~="xlarge"])) {
+    --vaadin-input-field-height: var(--pacos-input-height-small);
+    --vaadin-field-baseline-input-height: var(--pacos-input-height-small);
+    --vaadin-padding-block-container: 2px;
+    --vaadin-input-field-padding: 2px var(--vaadin-padding-inline-container);
+}
+
+:where(vaadin-menu-bar, :has(> vaadin-menu-bar)) > :is(vaadin-text-field, vaadin-number-field, vaadin-integer-field):where(:not([theme~="xsmall"], [theme~="medium"], [theme~="large"], [theme~="xlarge"]))::part(input-field),
+vaadin-menu-bar :is(vaadin-text-field, vaadin-number-field, vaadin-integer-field):where(:not([theme~="xsmall"], [theme~="medium"], [theme~="large"], [theme~="xlarge"]))::part(input-field) {
+    min-height: var(--pacos-input-height-small);
+}
+
+/* Compact desktop action menus */
+vaadin-menu-bar-submenu[theme~="menu-compact"]::part(overlay) {
+    border: 1px solid var(--pacos-border-color);
+    border-radius: var(--vaadin-radius-l);
+}
+
+vaadin-menu-bar-submenu[theme~="menu-compact"]::part(content) {
+    padding: 4px;
+}
+
+vaadin-menu-bar-item:has([theme~="menu-action"]) {
+    padding: 4px 8px;
+    min-height: 26px;
+    border-radius: var(--vaadin-radius-s);
+    color: var(--pacos-color-text);
+    font-weight: 400;
+}
+
+vaadin-menu-bar-item:has([theme~="menu-action"]):not([disabled]):is(:hover, [focused], [focus-ring]) {
+    background: light-dark(#e9ebee, #3c3f44);
+}
+
+[theme~="menu-action"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    --vaadin-icon-size: 14px;
+    --vaadin-icon-visual-size: 14px;
+}
+
+[theme~="menu-action"] > :first-child {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+
+vaadin-menu-bar-item[theme~="menu-destructive"] {
+    position: relative;
+    margin-top: 5px;
+    color: var(--pacos-color-error);
+}
+
+vaadin-menu-bar-item[theme~="menu-destructive"]::before {
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: 6px;
+    right: 6px;
+    border-top: 1px solid var(--pacos-border-color);
+    pointer-events: none;
+}
+
+vaadin-menu-bar-item:has([theme~="menu-action"])[disabled] {
+    color: var(--pacos-color-disabled);
+}

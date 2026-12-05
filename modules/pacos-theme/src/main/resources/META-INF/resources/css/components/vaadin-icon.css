@@ -1,21 +1,17 @@
-vaadin-icon[red] {
-    color: rgb(255, 59, 48);
+/* Vaadin applies this property to the SVG inside its shadow root. */
+html {
+    --pacos-icon-stroke-width: 1.75;
+    --vaadin-icon-stroke-width: var(--pacos-icon-stroke-width);
 }
 
-vaadin-icon[red][disabled] {
-    color: currentColor;
-    opacity: 0.5;
-}
-
-vaadin-icon[green] {
-    color: rgb(60, 150, 70);
-}
-
-vaadin-icon[green][disabled] {
-    color: currentColor;
-    opacity: 0.5;
-}
-
-vaadin-icon[orange] {
-    color: rgb(235, 152, 0);
+vaadin-icon[theme~="red-circle"]::after,
+vaadin-icon.red-circle::after {
+    content: ' ';
+    background: red;
+    width: 6px;
+    height: 6px;
+    position: absolute;
+    border-radius: 24px;
+    left: 10px;
+    top: 11px;
 }

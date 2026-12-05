@@ -1,5 +1,21 @@
 package org.pacos.core.system.window;
 
+import com.vaadin.flow.component.ComponentUtil;
+import com.vaadin.flow.component.Key;
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.Unit;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.dialog.Dialog;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.SvgIcon;
+import com.vaadin.flow.component.notification.Notification;
+import com.vaadin.flow.component.orderedlayout.FlexComponent;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+
 import org.pacos.base.component.Style;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
@@ -9,32 +25,17 @@ import org.pacos.core.component.menu.ApplicationsModal;
 import org.pacos.core.component.plugin.manager.PluginState;
 import org.pacos.core.component.plugin.view.config.AppStoreWindowConfig;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
+import org.pacos.core.component.security.domain.Role;
 import org.pacos.core.component.settings.view.config.OnboardingWindowConfig;
-import org.pacos.core.component.user.proxy.UserProxyService;
 import org.pacos.core.component.settings.view.config.SettingsConfig;
+import org.pacos.core.component.user.proxy.UserProxyService;
 import org.pacos.core.component.variable.view.plugin.VariablePlugin;
 import org.pacos.core.system.event.OpenVariablePluginEvent;
-import org.pacos.core.system.theme.ThemeManager;
-import org.pacos.core.system.theme.UITheme;
-import org.pacos.core.component.security.domain.Role;
+import org.pacos.theme.AppearanceSelector;
+import org.pacos.theme.PacosButtonVariant;
+import org.pacos.theme.PacosSvgIcon;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
-
-import com.vaadin.flow.component.ComponentUtil;
-import com.vaadin.flow.component.Key;
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.Unit;
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.dialog.Dialog;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Paragraph;
-import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.icon.Icon;
-import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.component.notification.Notification;
-import com.vaadin.flow.component.orderedlayout.FlexComponent;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 
 /**
  * Presents the first-run guide to administrators and users with the root role.
@@ -52,10 +53,9 @@ public class OnboardingWindow extends DesktopWindow {
         super(config);
         this.registryProxy = registryProxy;
         this.userProxyService = userProxyService;
-        UI.getCurrent().getPage().addStyleSheet("/css/onboarding.css");
         addClassName("onboarding-window");
         setWidth(850, Unit.PIXELS);
-        setHeight(750, Unit.PIXELS);
+        setHeight(810, Unit.PIXELS);
         setCloseOnEsc(false);
         setCloseOnOutsideClick(false);
         getWindowHeader().getMinimizeBtn().setVisible(false);
@@ -106,24 +106,24 @@ public class OnboardingWindow extends DesktopWindow {
         Div tiles = new Div();
         tiles.addClassName("onboarding-tiles");
         tiles.setWidthFull();
-        tiles.add(createTile(VaadinIcon.FILE_SEARCH, "Explore applications", "01",
+        tiles.add(createTile(PacosSvgIcon.FILE_SEARCH, "Explore applications", "01",
                 "Discover the tools available in your PacOS workspace.",
                 "Open the application launcher and see what's available.",
                 () -> new ApplicationsModal(pluginState).open()));
-        tiles.add(createTile(VaadinIcon.COGS, "System settings", "02",
+        tiles.add(createTile(PacosSvgIcon.SETTINGS, "System settings", "02",
                 "Configure your PacOS environment and application preferences.",
                 "Manage your system settings and preferences.", () -> showWindow(SettingsConfig.class)));
-        tiles.add(createTile(VaadinIcon.PUZZLE_PIECE, "Extend PacOS", "03",
+        tiles.add(createTile(PacosSvgIcon.PUZZLE, "Extend PacOS", "03",
                 "Add the tools that fit your workflow and your team.",
                 "Browse and install extensions in App Center.", () -> showWindow(AppStoreWindowConfig.class)));
-        tiles.add(createTile(VaadinIcon.PALETTE, "Make it yours", "04",
+        tiles.add(createTile(PacosSvgIcon.APPEARANCE, "Make it yours", "04",
                 "Choose the appearance that works best for you.",
-                "Switch between light and dark mode.", this::toggleAppearance));
-        tiles.add(createTile(VaadinIcon.CODE, "User variables", "05",
+                "Choose System, Light or Dark.", () -> AppearanceSelector.cycle(UI.getCurrent())));
+        tiles.add(createTile(PacosSvgIcon.CODE, "User variables", "05",
                 "Reuse values across your work and keep them in one place.",
                 "Open the {v} shortcut in the desktop toolbar.",
                 this::openVariablePlugin));
-        tiles.add(createTile(VaadinIcon.BOOK, "Documentation", "06",
+        tiles.add(createTile(PacosSvgIcon.DOCUMENTATION, "Documentation", "06",
                 "Find practical guides and detailed information about PacOS.",
                 "Open the online documentation.",
                 () -> UI.getCurrent().getPage().open("https://pacos.dev/docs/user", "_blank")));
@@ -132,6 +132,7 @@ public class OnboardingWindow extends DesktopWindow {
 
         Button closeButton = new Button("Close guide", event -> confirmDismissal());
         closeButton.addClassName("onboarding-close-button");
+        closeButton.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
         getFooter().add(closeButton);
     }
 
@@ -146,7 +147,7 @@ public class OnboardingWindow extends DesktopWindow {
         };
     }
 
-    private Div createTile(VaadinIcon iconType, String title, String number,
+    private Div createTile(PacosSvgIcon iconType, String title, String number,
                            String description, String actionHint, Runnable action) {
         String accent = tileAccent(title);
 
@@ -158,7 +159,7 @@ public class OnboardingWindow extends DesktopWindow {
         tile.getElement().setAttribute("tabindex", "0");
         tile.getElement().setAttribute("aria-label", title + ". " + actionHint);
 
-        Icon watermarkIcon = iconType.create();
+        SvgIcon watermarkIcon = iconType.create();
         watermarkIcon.addClassName("onboarding-tile-watermark");
         tile.add(watermarkIcon);
 
@@ -167,7 +168,7 @@ public class OnboardingWindow extends DesktopWindow {
         heading.setWidthFull();
         heading.setAlignItems(FlexComponent.Alignment.CENTER);
 
-        Icon icon = iconType.create();
+        SvgIcon icon = iconType.create();
         icon.addClassName("onboarding-tile-icon");
         Div iconBadge = new Div(icon);
         iconBadge.addClassName("onboarding-tile-icon-badge");
@@ -206,13 +207,6 @@ public class OnboardingWindow extends DesktopWindow {
         OpenVariablePluginEvent.fireEvent(uiSystem, variablePlugin, registryProxy);
     }
 
-    private void toggleAppearance() {
-        String currentTheme = UI.getCurrent().getElement().getAttribute("theme");
-        UITheme nextTheme = UITheme.DARK.getThemeName().equals(currentTheme) ? UITheme.LIGHT : UITheme.DARK;
-        ThemeManager.setTheme(nextTheme);
-        Notification.show("Appearance changed to " + nextTheme.getThemeName() + " mode.");
-    }
-
     /** Opens a configured PacOS window through the active UI system. */
     private void showWindow(Class<? extends WindowConfig> config) {
         uiSystem.getWindowManager().showWindow(config);
@@ -223,11 +217,13 @@ public class OnboardingWindow extends DesktopWindow {
         confirmation.setHeaderTitle("Skip the getting started guide?");
         confirmation.add(new Paragraph("You can return to this guide later from the user panel."));
         Button cancel = new Button("Keep guide", event -> confirmation.close());
+        cancel.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
         Button confirm = new Button("Skip guide", event -> {
             userProxyService.dismissOnboarding(UserSession.getCurrent().getUserId());
             confirmation.close();
             shutDown();
         });
+        confirm.addThemeVariants(ButtonVariant.PRIMARY);
         confirmation.getFooter().add(cancel, confirm);
         confirmation.open();
     }
