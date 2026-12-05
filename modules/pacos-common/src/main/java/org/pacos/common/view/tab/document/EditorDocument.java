@@ -11,7 +11,11 @@ public interface EditorDocument<K> {
 
     K key();
 
-    String title();
+    /** Returns the document-owned title component. It must not be shared with another tab. */
+    Component title();
+
+    /** Plain text for confirmation dialogs, tooltips and accessibility. */
+    String displayName();
 
     DocumentState state();
 

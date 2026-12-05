@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Span;
 import org.junit.jupiter.api.Test;
 import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.common.view.tab.document.CloseDecision;
@@ -182,7 +183,8 @@ class PacosEditorTabSheetTest {
     private EditorDocument<String> document(String key, boolean dirty) {
         EditorDocument<String> document = mock(EditorDocument.class);
         when(document.key()).thenReturn(key);
-        when(document.title()).thenReturn(key);
+        when(document.title()).thenReturn(new Span(key));
+        when(document.displayName()).thenReturn(key);
         when(document.content()).thenReturn(new Div());
         when(document.state()).thenReturn(new DocumentState(0, dirty, false, false, false));
         when(document.supportsSave()).thenReturn(true);

@@ -36,7 +36,7 @@ public final class EditorCloseConfirmation<K>
         config.setWarning(true);
         config.getWindowState().withWidth(480).withHeight(220).setCancellable(true);
         config.getContent().add(new Paragraph(documents.size() == 1
-                ? "Save changes to " + documents.getFirst().title() + " before closing?"
+                ? "Save changes to " + documents.getFirst().displayName() + " before closing?"
                 : "Save changes to " + documents.size() + " documents before closing?"));
         Button discard = new ButtonUtils("Discard").asNeutral();
         Button save = new ButtonUtils("Save and close").asPrimary();

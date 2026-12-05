@@ -1,5 +1,7 @@
 package org.pacos.common.view.tab;
 
+import java.util.Objects;
+
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Span;
@@ -11,6 +13,7 @@ import org.pacos.theme.PacosSvgIcon;
 final class EditorTabHeader extends Tab {
 
     private final Span title = new Span();
+    private Component titleContent;
     private final Span marker = new Span();
     private final Button close = new Button(PacosSvgIcon.CLOSE.create());
 
@@ -31,12 +34,22 @@ final class EditorTabHeader extends Tab {
 
     void refresh(EditorDocument<?> document, boolean busy) {
         var state = document.state();
-        title.setText(document.title());
-        setTooltipText(document.title());
+        refreshTitle(document);
+        setTooltipText(document.displayName());
+        getElement().setAttribute("aria-label", document.displayName());
         marker.setText(state.conflict() || state.recoverable() ? "!" : state.dirty() ? "*" : "");
         marker.setVisible(state.conflict() || state.recoverable() || state.dirty());
         marker.getElement().setAttribute("aria-label", state.conflict() ? "Conflict"
                 : state.recoverable() ? "Recovery required" : "Unsaved changes");
         close.setEnabled(!busy);
+    }
+
+    private void refreshTitle(EditorDocument<?> document) {
+        Component next = Objects.requireNonNull(document.title(), "document title");
+        if (next != titleContent) {
+            title.removeAll();
+            title.add(next);
+            titleContent = next;
+        }
     }
 }
