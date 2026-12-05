@@ -40,14 +40,11 @@ final class EditorTabMenu {
 
     private static Span createLabel(ComponentAction action) {
         Span label = new Span();
-        label.addClassName("pacos-editor-menu-label");
-        Span iconSlot = new Span();
-        iconSlot.addClassName("pacos-editor-menu-icon");
-        iconSlot.getElement().setAttribute("aria-hidden", "true");
+        label.addClassName("menuitem");
         if (action.icon() != null) {
-            iconSlot.add(action.icon().get());
+            label.add(action.icon().get());
         }
-        label.add(iconSlot, new Span(action.label()));
+        label.add(new Span(action.label()));
         return label;
     }
 }

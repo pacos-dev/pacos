@@ -138,25 +138,3 @@ vaadin-tab.pacos-editor-tab vaadin-button.pacos-editor-tab-close[theme~="tab-clo
     color: var(--pacos-color-text);
     background: var(--pacos-background-input);
 }
-
-.pacos-editor-menu-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.pacos-editor-menu-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 16px;
-    width: 16px;
-    color: currentColor;
-    --vaadin-icon-size: 15px;
-    --vaadin-icon-visual-size: 15px;
-}
-
-.pacos-editor-menu-icon > vaadin-icon {
-    width: 15px;
-    height: 15px;
-}
