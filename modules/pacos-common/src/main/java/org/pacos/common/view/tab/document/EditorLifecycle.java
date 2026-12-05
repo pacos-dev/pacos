@@ -129,6 +129,9 @@ public final class EditorLifecycle<K> {
             Function<CloseContext<K>, CompletionStage<CloseCommitResult>> commitClose,
             BiFunction<EditorDocument<K>, SaveResult<K>, SaveResult<K>> reconcile,
             Function<EditorDocument<K>, K> keyResolver) {
+        if (!targets.stream().allMatch(valid)) {
+            return completed(BatchResult.Status.STALE, List.of());
+        }
         if (!targets.stream().allMatch(EditorDocument::canClose)) {
             return completed(BatchResult.Status.CANCELLED, List.of());
         }

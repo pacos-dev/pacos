@@ -70,9 +70,25 @@ class DocumentSavePipelineTest {
         assertEquals("replacement", result.replacementKey());
     }
 
+    @Test
+    void whenRevisionChangesDuringPreSaveThenDoNotPersist() {
+        EditorDocument<String> document = document();
+        CompletableFuture<Boolean> pending = new CompletableFuture<>();
+        when(document.preSave()).thenReturn(pending);
+
+        var operation = DocumentSavePipeline.execute(document, value -> true, value -> true,
+                EditorDocument::save, result -> result, Runnable::run);
+        when(document.state()).thenReturn(new DocumentState(1, true, false, false, false));
+        pending.complete(true);
+
+        assertEquals(SaveResult.Status.CONFLICT, operation.toCompletableFuture().join().status());
+        verify(document, never()).save();
+    }
+
     @SuppressWarnings("unchecked")
     private EditorDocument<String> document() {
         EditorDocument<String> document = mock(EditorDocument.class);
+        when(document.state()).thenReturn(new DocumentState(0, true, false, false, false));
         when(document.preSave()).thenReturn(CompletableFuture.completedFuture(true));
         when(document.postSave(any())).thenReturn(CompletableFuture.completedFuture(null));
         return document;

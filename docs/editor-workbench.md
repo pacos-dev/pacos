@@ -45,3 +45,7 @@ The stable identity must not change while a row is registered. Configure mutatio
 ## Verification and remaining work
 
 This is an unreleased implementation. Required gates: Maven compilation and test execution; real browser DnD, focus, clipboard and modal checks; asynchronous close and shared-editor verification; minimum platform version and old plugin binary/runtime verification. No existing consumer has been migrated. See the issue-114 audit for regression gates.
+
+## Lifecycle extension contract
+
+The coordinator invokes preOpen/postOpen for new registrations and restored documents, workspace preparation before selection and document commands, preSave/save/postSave for persistence, and preClose/close commit/postClose/dispose for interactive closure. Forced disposal does not invoke interactive close hooks. Configure setSelectionCommit for domain selection persistence; configure setCloseContextCommit for atomic close with captured keys, states, decision and fallback selection. A domain close adapter must compare expected state at its own commit boundary; isCurrent() is a UI-side guard, not a database transaction. A committed close with failed reconciliation or cleanup returns COMMITTED_WITH_WARNING and warning messages. Do not retry persistence blindly. A changed revision during preSave rejects the command; capture editor content during prepare, not by mutating the document in preSave. Post-open callbacks currently log failures; open/select returns boolean, not a detailed outcome.

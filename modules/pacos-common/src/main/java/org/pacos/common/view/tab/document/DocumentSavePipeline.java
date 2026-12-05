@@ -17,12 +17,16 @@ public final class DocumentSavePipeline {
             Predicate<EditorDocument<K>> valid, Predicate<EditorDocument<K>> allowed,
             Function<EditorDocument<K>, CompletionStage<SaveResult<K>>> persist,
             Function<SaveResult<K>, SaveResult<K>> reconcile, Executor executor) {
+        long revision = document.state().revision();
         return CompletableFuture.completedFuture(true)
                 .thenComposeAsync(ignored -> valid.test(document) && allowed.test(document)
                         ? document.preSave() : CompletableFuture.completedFuture(false), executor)
                 .thenComposeAsync(prepared -> {
                     if (!valid.test(document)) {
                         return result(SaveResult.Status.CANCELLED);
+                    }
+                    if (document.state().revision() != revision) {
+                        return result(SaveResult.Status.CONFLICT);
                     }
                     if (!allowed.test(document)) {
                         return result(SaveResult.Status.PERMISSION_DENIED);

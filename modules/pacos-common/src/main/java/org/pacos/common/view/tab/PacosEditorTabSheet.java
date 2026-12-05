@@ -549,11 +549,21 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     private CompletionStage<BatchResult<K>> reopenDefaultDocument(BatchResult<K> result, boolean reopenDefault) {
         if (!reopenDefault || disposed || !entries.isEmpty()
-                || result.status() != BatchResult.Status.COMPLETED || emptyDocumentFactory == null) {
+                || (result.status() != BatchResult.Status.COMPLETED
+                        && result.status() != BatchResult.Status.COMMITTED_WITH_WARNING) || emptyDocumentFactory == null) {
             return CompletableFuture.completedFuture(result);
         }
-        EditorDocument<K> document = Objects.requireNonNull(emptyDocumentFactory.get(), "default document");
-        return openOrSelect(document).thenApply(opened -> result);
+        return CompletableFuture.completedFuture(true)
+                .thenComposeAsync(ignored -> openOrSelect(
+                        Objects.requireNonNull(emptyDocumentFactory.get(), "default document")), executor)
+                .handleAsync((opened, error) -> {
+                    if (error == null && Boolean.TRUE.equals(opened)) {
+                        return result;
+                    }
+                    List<String> warnings = new ArrayList<>(result.warnings());
+                    warnings.add("Default document could not be opened");
+                    return new BatchResult<>(BatchResult.Status.COMMITTED_WITH_WARNING, result.entries(), warnings);
+                }, executor);
     }
 
     private boolean isLive(EditorDocument<K> document) {
