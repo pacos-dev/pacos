@@ -85,6 +85,47 @@ class DocumentSavePipelineTest {
         verify(document, never()).save();
     }
 
+    @Test
+    void whenPermissionDeniedThenSkipPersistence() {
+        var document = document();
+
+        var result = DocumentSavePipeline.execute(document, value -> true, value -> false,
+                EditorDocument::save, saved -> saved, Runnable::run).toCompletableFuture().join();
+
+        assertEquals(SaveResult.Status.PERMISSION_DENIED, result.status());
+        verify(document, never()).preSave();
+        verify(document, never()).save();
+    }
+
+    @Test
+    void whenSaveReturnsNullThenReportFailure() {
+        var document = document();
+        when(document.save()).thenReturn(CompletableFuture.completedFuture(null));
+
+        var result = DocumentSavePipeline.execute(document, value -> true, value -> true,
+                EditorDocument::save, saved -> saved, Runnable::run).toCompletableFuture().join();
+
+        assertEquals(SaveResult.Status.FAILED, result.status());
+        assertEquals("Missing save result", result.message());
+        verify(document, never()).postSave(any());
+    }
+
+    @Test
+    void whenReconciliationFailsThenPreserveCommittedResult() {
+        var document = document();
+        when(document.save()).thenReturn(CompletableFuture.completedFuture(
+                new SaveResult<>(SaveResult.Status.SAVED, "Persisted", "replacement")));
+
+        var result = DocumentSavePipeline.execute(document, value -> true, value -> true,
+                EditorDocument::save, saved -> {
+                    throw new IllegalStateException("Refresh failed");
+                }, Runnable::run).toCompletableFuture().join();
+
+        assertEquals(SaveResult.Status.COMMITTED_WITH_WARNING, result.status());
+        assertEquals("Persisted; Refresh failed", result.message());
+        assertEquals("replacement", result.replacementKey());
+    }
+
     @SuppressWarnings("unchecked")
     private EditorDocument<String> document() {
         EditorDocument<String> document = mock(EditorDocument.class);

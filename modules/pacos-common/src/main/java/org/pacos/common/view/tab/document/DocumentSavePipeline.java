@@ -6,6 +6,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 /** Shared save pipeline for ordinary saves and Save as. All callbacks run on the owning UI. */
 public final class DocumentSavePipeline {
@@ -36,14 +37,20 @@ public final class DocumentSavePipeline {
                     }
                     return persist.apply(document);
                 }, executor)
-                .handleAsync((saved, error) -> error == null && saved != null ? saved
-                        : SaveResult.<K>failed(error == null ? "Missing save result" : error.getMessage()), executor)
-                .thenComposeAsync(saved -> afterCommit(document, saved, valid, reconcile, executor), executor);
+                .handleAsync(DocumentSavePipeline::resolveOutcome, executor)
+                .thenComposeAsync(saved -> afterCommit(document, saved, valid, reconcile::apply, executor), executor);
+    }
+
+    private static <K> SaveResult<K> resolveOutcome(SaveResult<K> saved, Throwable error) {
+        if (error == null && saved != null) {
+            return saved;
+        }
+        return SaveResult.failed(error == null ? "Missing save result" : error.getMessage());
     }
 
     private static <K> CompletionStage<SaveResult<K>> afterCommit(EditorDocument<K> document,
             SaveResult<K> saved, Predicate<EditorDocument<K>> valid,
-            Function<SaveResult<K>, SaveResult<K>> reconcile, Executor executor) {
+            UnaryOperator<SaveResult<K>> reconcile, Executor executor) {
         if (!saved.committed() || !valid.test(document)) {
             return CompletableFuture.completedFuture(saved);
         }

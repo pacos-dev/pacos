@@ -59,6 +59,41 @@ class DocumentCommandPipelineTest {
         verify(document, never()).saveAs();
     }
 
+    @Test
+    void whenCommandReturnsNullThenReportFailure() {
+        var document = document();
+        when(document.prepare()).thenReturn(CompletableFuture.completedFuture(true));
+
+        var result = DocumentCommandPipeline.execute(document, () -> CompletableFuture.completedFuture(true),
+                value -> true, value -> true, value -> CompletableFuture.completedFuture(null),
+                Runnable::run).toCompletableFuture().join();
+
+        assertEquals(SaveResult.Status.FAILED, result.status());
+        assertEquals("Missing operation result", result.message());
+    }
+
+    @Test
+    void whenDocumentIsStaleThenSkipWorkspacePreparation() {
+        var document = document();
+        var result = DocumentCommandPipeline.execute(document, () -> {
+            throw new AssertionError("Unexpected preparation");
+        }, value -> false, value -> true, EditorDocument::saveAs, Runnable::run).toCompletableFuture().join();
+
+        assertEquals(SaveResult.Status.CANCELLED, result.status());
+        verify(document, never()).prepare();
+    }
+
+    @Test
+    void whenPreparationThrowsThenReportFailure() {
+        var document = document();
+        var result = DocumentCommandPipeline.execute(document,
+                () -> CompletableFuture.failedFuture(new IllegalStateException("Capture failed")),
+                value -> true, value -> true, EditorDocument::saveAs, Runnable::run).toCompletableFuture().join();
+
+        assertEquals(SaveResult.Status.FAILED, result.status());
+        verify(document, never()).saveAs();
+    }
+
     @SuppressWarnings("unchecked")
     private EditorDocument<String> document() {
         return mock(EditorDocument.class);

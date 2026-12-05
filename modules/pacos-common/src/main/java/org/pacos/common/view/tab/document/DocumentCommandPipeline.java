@@ -31,8 +31,14 @@ public final class DocumentCommandPipeline {
                     }
                     return operation.apply(document);
                 }, executor)
-                .handleAsync((outcome, error) -> error == null && outcome != null ? outcome
-                        : SaveResult.<K>failed(error == null ? "Missing operation result" : error.getMessage()), executor);
+                .handleAsync(DocumentCommandPipeline::resolveOutcome, executor);
+    }
+
+    private static <K> SaveResult<K> resolveOutcome(SaveResult<K> outcome, Throwable error) {
+        if (error == null && outcome != null) {
+            return outcome;
+        }
+        return SaveResult.failed(error == null ? "Missing operation result" : error.getMessage());
     }
 
     private static <K> CompletionStage<SaveResult<K>> result(SaveResult.Status status) {
