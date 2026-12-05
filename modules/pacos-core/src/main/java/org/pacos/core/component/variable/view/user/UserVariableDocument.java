@@ -51,6 +51,11 @@ final class UserVariableDocument implements EditorDocument<UserVariableDocumentK
     }
 
     @Override
+    public void focusContent() {
+        form.getVariableGrid().focus();
+    }
+
+    @Override
     public DocumentState state() {
         return new DocumentState(form.revision(), form.isDirty(), false, false, false);
     }

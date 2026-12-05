@@ -22,6 +22,10 @@ public interface EditorDocument<K> {
     /** Returns the content, or null when the editor is hosted externally. */
     Component content();
 
+    /** Requests focus for the active editor after a committed selection change. */
+    default void focusContent() {
+    }
+
     /** Registers a state/title change listener. The caller owns its registration. */
     Registration addChangeListener(Runnable listener);
 

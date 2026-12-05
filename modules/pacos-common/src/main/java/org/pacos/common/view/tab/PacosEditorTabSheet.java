@@ -671,6 +671,9 @@ public final class PacosEditorTabSheet<K> extends Div {
         selectHeader(key);
         if (!Objects.equals(previous, key)) {
             emit(EditorTabEvent.Kind.SELECTION_CHANGED, key, previous, -1, -1, null, origin);
+            if (!disposed && key != null && Objects.equals(selected, key)) {
+                find(key).ifPresent(document -> runCleanup(document::focusContent));
+            }
         }
     }
 

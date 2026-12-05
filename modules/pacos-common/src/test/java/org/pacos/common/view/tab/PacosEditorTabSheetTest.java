@@ -22,6 +22,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -232,6 +234,62 @@ class PacosEditorTabSheetTest {
 
         assertEquals(BatchResult.Status.COMMITTED_WITH_WARNING, operation.toCompletableFuture().join().status());
         assertEquals(List.of("one"), sheet.keys());
+    }
+
+    @Test
+    void whenSelectionChangesThenFocusOnlySelectedDocument() {
+        var sheet = sheet();
+        var first = document("one", false);
+        var second = document("two", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(second).toCompletableFuture().join();
+
+        sheet.select("one").toCompletableFuture().join();
+
+        verify(first, times(2)).focusContent();
+        verify(second).focusContent();
+    }
+
+    @Test
+    void whenSelectionUnchangedOrSavedThenDoNotRefocusDocument() {
+        var sheet = sheet();
+        var first = document("one", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+
+        sheet.select("one").toCompletableFuture().join();
+        sheet.save("one").toCompletableFuture().join();
+
+        verify(first).focusContent();
+    }
+
+    @Test
+    void whenSelectionRejectedThenDoNotFocusRequestedDocument() {
+        var sheet = sheet();
+        var first = document("one", false);
+        var second = document("two", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.setSelectionCommit((previous, next) -> CompletableFuture.completedFuture(false));
+
+        assertFalse(sheet.openOrSelect(second).toCompletableFuture().join());
+
+        verify(first).focusContent();
+        verify(second, never()).focusContent();
+        assertEquals("one", sheet.selectedKey());
+    }
+
+    @Test
+    void whenActiveTabClosesThenFocusFallbackDocument() {
+        var sheet = sheet();
+        var first = document("one", false);
+        var second = document("two", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(second).toCompletableFuture().join();
+
+        sheet.close("two").toCompletableFuture().join();
+
+        assertEquals("one", sheet.selectedKey());
+        verify(first, times(2)).focusContent();
+        verify(second).focusContent();
     }
 
     private PacosEditorTabSheet<String> sheet() {
