@@ -1,5 +1,7 @@
 package org.pacos.common.view.tab;
 
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.html.Paragraph;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -7,8 +9,6 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.html.Paragraph;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.impl.ModalWindowConfig;
@@ -38,6 +38,7 @@ public final class EditorCloseConfirmation<K>
         config.getContent().add(new Paragraph(documents.size() == 1
                 ? "Save changes to " + documents.getFirst().displayName() + " before closing?"
                 : "Save changes to " + documents.size() + " documents before closing?"));
+        config.getContent().setPadding(false);
         Button discard = new ButtonUtils("Discard").asNeutral();
         Button save = new ButtonUtils("Save and close").asPrimary();
         save.setEnabled(documents.stream().allMatch(EditorDocument::canSave));

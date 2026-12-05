@@ -1,12 +1,12 @@
 package org.pacos.base.window;
 
+import com.vaadin.flow.component.icon.SvgIcon;
+
 import org.pacos.base.component.Theme;
 import org.pacos.base.utils.component.HorizontalLayoutUtils;
 import org.pacos.base.window.config.impl.ModalWindowConfig;
 import org.pacos.theme.PacosColor;
 import org.pacos.theme.PacosSvgIcon;
-
-import com.vaadin.flow.component.icon.SvgIcon;
 
 /**
  * Basic window implementation not managed by spring. Configuration is provided directly through the constructor.
@@ -19,7 +19,6 @@ public class ModalWindow extends DesktopWindow {
             this.addThemeName(Theme.BLACK_WINDOW.getName());
             this.removeThemeName("app-dialog");
         }
-        moduleConfig.getContent().setPadding(true);
         allowCloseOnEsc();
         moduleConfig.getWindowState().apply(this);
         add(moduleConfig.getContent());
