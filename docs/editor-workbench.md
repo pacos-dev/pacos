@@ -56,4 +56,4 @@ UserVariableGridConfiguration supplies columns and buffered validation, UserVari
 
 ### Focus on document activation
 
-Override `EditorDocument.focusContent()` to request focus on the active grid, code editor or other document-owned control. The default is a no-op. The hook runs after the visual selection and selection event, including fallback selection after closing an active tab. It is not invoked for rejected or unchanged selection, state refresh or save. The consumer must choose a focusable control; shared/external editors may focus their own active content. A failed focus callback is logged and does not roll back selection.
+Override `EditorDocument.focusContent()` to request focus on the active grid, code editor or other document-owned control. The default is a no-op. The hook runs after a successful client header selection or a click on the already selected header. Programmatic open/select, restore, close fallback, save and state refresh do not request focus, preserving keyboard shortcuts in external navigation controls. A failed focus callback is logged and does not roll back selection.

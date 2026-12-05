@@ -22,7 +22,7 @@ public interface EditorDocument<K> {
     /** Returns the content, or null when the editor is hosted externally. */
     Component content();
 
-    /** Requests focus for the active editor after a committed selection change. */
+    /** Requests focus when the user activates a tab header; programmatic selection retains the existing focus. */
     default void focusContent() {
     }
 

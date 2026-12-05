@@ -257,6 +257,8 @@ public final class PacosEditorTabSheet<K> extends Div {
     private void addDocument(EditorDocument<K> document, Component decoration, Origin origin) {
         K key = document.key();
         EditorTabHeader header = new EditorTabHeader(decoration, () -> closeKeys(documentsKey(document), false, Origin.TAB_HEADER));
+        header.getElement().addEventListener("click", event -> focusSelectedHeader(keyOfDocument(document)))
+                .setFilter("event.button === 0 && this.hasAttribute('selected')");
         Component content = document.content();
         Registration stateListener = document.addChangeListener(() -> {
             if (!disposed && keyOfDocument(document) != null) {
@@ -284,7 +286,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         return select(key, Origin.PROGRAMMATIC);
     }
 
-    private CompletionStage<Boolean> select(K key, Origin origin) {
+    CompletionStage<Boolean> select(K key, Origin origin) {
         if (disposed || isBusy() || (key == null && !entries.isEmpty()) || (key != null && !entries.containsKey(key))) {
             return CompletableFuture.completedFuture(false);
         }
@@ -307,6 +309,9 @@ public final class PacosEditorTabSheet<K> extends Div {
             changeSelection(key, origin);
         }
         refresh();
+        if (accepted && origin == Origin.TAB_HEADER) {
+            focusSelectedHeader(key);
+        }
         return accepted;
     }
 
@@ -671,9 +676,12 @@ public final class PacosEditorTabSheet<K> extends Div {
         selectHeader(key);
         if (!Objects.equals(previous, key)) {
             emit(EditorTabEvent.Kind.SELECTION_CHANGED, key, previous, -1, -1, null, origin);
-            if (!disposed && key != null && Objects.equals(selected, key)) {
-                find(key).ifPresent(document -> runCleanup(document::focusContent));
-            }
+        }
+    }
+
+    void focusSelectedHeader(K key) {
+        if (!disposed && !isBusy() && key != null && Objects.equals(selected, key)) {
+            find(key).ifPresent(document -> runCleanup(document::focusContent));
         }
     }
 
