@@ -77,9 +77,21 @@ public final class EditorLifecycle<K> {
             Predicate<EditorDocument<K>> stillOpen,
             Function<List<EditorDocument<K>>, CompletionStage<Boolean>> commitClose,
             BiFunction<EditorDocument<K>, SaveResult<K>, SaveResult<K>> reconcile) {
+        return closeWithContext(documents, confirm, stillOpen,
+                context -> commitClose.apply(context.documents()), reconcile, EditorDocument::key);
+    }
+
+    /** Commits a batch with the captured decision and expected document states. */
+    public CompletionStage<BatchResult<K>> closeWithContext(List<EditorDocument<K>> documents,
+            Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirm,
+            Predicate<EditorDocument<K>> stillOpen,
+            Function<CloseContext<K>, CompletionStage<Boolean>> commitClose,
+            BiFunction<EditorDocument<K>, SaveResult<K>, SaveResult<K>> reconcile,
+            Function<EditorDocument<K>, K> keyResolver) {
         Objects.requireNonNull(confirm, "confirm");
         Objects.requireNonNull(stillOpen, "stillOpen");
         Objects.requireNonNull(commitClose, "commitClose");
+        Objects.requireNonNull(keyResolver, "keyResolver");
         long token = generation + 1;
         Predicate<EditorDocument<K>> valid = document -> generation == token && stillOpen.test(document);
         return run(documents, valid, targets -> {
@@ -112,7 +124,10 @@ public final class EditorLifecycle<K> {
                     List<DocumentState> commitBaseline = targets.stream().map(EditorDocument::state).toList();
                     return CompletableFuture.completedFuture(true)
                             .thenComposeAsync(ignored -> unchanged(targets, commitBaseline, valid)
-                                    ? commitClose.apply(targets) : CompletableFuture.completedFuture(false), executor)
+                                    ? commitClose.apply(new CloseContext<>(targets.stream()
+                                            .map(document -> new CloseContext.Target<>(keyResolver.apply(document),
+                                                    document, document.state())).toList(), choice, !protectedTargets.isEmpty()))
+                                    : CompletableFuture.completedFuture(false), executor)
                             .handleAsync((committed, error) -> new BatchResult<>(
                                     error == null && Boolean.TRUE.equals(committed)
                                             ? BatchResult.Status.COMPLETED : BatchResult.Status.FAILED,

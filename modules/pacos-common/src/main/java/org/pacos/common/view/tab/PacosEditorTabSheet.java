@@ -27,6 +27,7 @@ import org.pacos.common.view.tab.EditorTabEvent.Origin;
 import org.pacos.common.view.tab.EditorTabRegistry.Entry;
 import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.common.view.tab.document.CloseDecision;
+import org.pacos.common.view.tab.document.CloseContext;
 import org.pacos.common.view.tab.document.DocumentCommandPipeline;
 import org.pacos.common.view.tab.document.EditorDocument;
 import org.pacos.common.view.tab.document.EditorLifecycle;
@@ -47,8 +48,8 @@ public final class PacosEditorTabSheet<K> extends Div {
     private final EditorLifecycle<K> lifecycle;
     private final Executor executor;
     private final Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirmation;
-    private Function<List<EditorDocument<K>>, CompletionStage<Boolean>> closeCommit =
-            documents -> CompletableFuture.completedFuture(true);
+    private Function<CloseContext<K>, CompletionStage<Boolean>> closeCommit =
+            context -> CompletableFuture.completedFuture(true);
     private Function<List<K>, CompletionStage<Boolean>> orderCommit =
             order -> CompletableFuture.completedFuture(true);
     private Supplier<CompletionStage<Boolean>> workspacePrepare = () -> CompletableFuture.completedFuture(true);
@@ -143,6 +144,15 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     /** Sets the domain batch commit, executed before any headers are removed. */
     public void setCloseCommit(Function<List<EditorDocument<K>>, CompletionStage<Boolean>> commit) {
+        Objects.requireNonNull(commit, "commit");
+        setCloseContextCommit(context -> commit.apply(context.documents()));
+    }
+
+    /** Sets the decision-aware atomic domain close hook. */
+    public void setCloseContextCommit(Function<CloseContext<K>, CompletionStage<Boolean>> commit) {
+        if (isBusy()) {
+            throw new IllegalStateException("Cannot configure a running workspace");
+        }
         closeCommit = Objects.requireNonNull(commit, "commit");
     }
 
@@ -453,11 +463,11 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (targets.isEmpty()) {
             return CompletableFuture.completedFuture(new BatchResult<>(BatchResult.Status.COMPLETED, List.of()));
         }
-        CompletionStage<BatchResult<K>> operation = lifecycle.close(targets,
+        CompletionStage<BatchResult<K>> operation = lifecycle.closeWithContext(targets,
                 protectedDocuments -> confirmClose(protectedDocuments, cleanOnly),
                 this::isLive,
-                documents -> commitClose(documents, origin),
-                (document, result) -> reconcileIdentity(document, result, origin));
+                context -> commitClose(context, origin),
+                (document, result) -> reconcileIdentity(document, result, origin), this::keyOfDocument);
         return finish(operation, origin).thenComposeAsync(
                 result -> reopenDefaultDocument(result, reopenDefault), executor);
     }
@@ -467,12 +477,12 @@ public final class PacosEditorTabSheet<K> extends Div {
                 : confirmation.apply(documents);
     }
 
-    private CompletionStage<Boolean> commitClose(List<EditorDocument<K>> documents, Origin origin) {
-        return closeCommit.apply(documents).thenApplyAsync(committed -> {
+    private CompletionStage<Boolean> commitClose(CloseContext<K> context, Origin origin) {
+        return closeCommit.apply(context).thenApplyAsync(committed -> {
             if (disposed || !Boolean.TRUE.equals(committed)) {
                 return false;
             }
-            List<K> closed = documents.stream().map(this::keyOfDocument).filter(Objects::nonNull).toList();
+            List<K> closed = context.targets().stream().map(CloseContext.Target::key).toList();
             removeEntries(closed, origin);
             return true;
         }, executor);
