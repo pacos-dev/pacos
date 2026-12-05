@@ -128,7 +128,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
 
     /** Restores preferences without emitting a layout change or mutating rows. */
     public void applyColumnLayout(EditableGridColumnLayout layout) {
-        columnPreferences.apply(layout);
+        columnPreferences.apply(layout, addRowColumn == null ? null : addRowColumn.getKey());
     }
 
     /** Subscribes to user presentation changes, separately from row mutation events. */
@@ -228,13 +228,18 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
     }
 
     public void setMutationPolicies(BooleanSupplier add, Predicate<T> edit, Predicate<T> remove) {
-        canAdd = Objects.requireNonNull(add, "add");
-        canEdit = Objects.requireNonNull(edit, "edit");
-        canRemove = Objects.requireNonNull(remove, "remove");
+        Objects.requireNonNull(add, "add");
+        Objects.requireNonNull(edit, "edit");
+        Objects.requireNonNull(remove, "remove");
+        canAdd = add;
+        canEdit = edit;
+        canRemove = remove;
         refreshPolicies();
     }
 
     public void refreshPolicies() {
+        pasteGeneration++;
+        pastePending = false;
         addButton.setEnabled(canAdd.getAsBoolean());
         getDataProvider().refreshAll();
     }
@@ -283,10 +288,11 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         if (bufferedConfigured) {
             throw new IllegalStateException("Buffered editor already configured");
         }
-        bufferedConfigured = true;
+        Objects.requireNonNull(binder, "binder");
         Editor<T> editor = getEditor();
-        editor.setBinder(Objects.requireNonNull(binder, "binder"));
+        editor.setBinder(binder);
         editor.setBuffered(true);
+        bufferedConfigured = true;
         editor.addSaveListener(event -> rowEdited(event.getItem()));
         addItemDoubleClickListener(event -> {
             T item = event.getItem();

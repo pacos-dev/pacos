@@ -9,6 +9,7 @@ import org.pacos.common.view.grid.EditableGridColumnLayout.ColumnState;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.vaadin.flow.data.renderer.ComponentRenderer;
+import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.component.html.Span;
 import org.junit.jupiter.api.Test;
 
@@ -16,6 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
 class PacosEditableGridTest {
 
@@ -158,6 +161,41 @@ class PacosEditableGridTest {
         assertTrue(name.isVisible());
         assertTrue(action.isVisible());
         assertEquals(action, grid.getColumns().getLast());
+    }
+
+    @Test
+    void whenApplyLayoutWithoutVisibilityMenuThenKeepFooterColumnVisible() {
+        var grid = grid();
+        var name = grid.addColumn(Row::value).setKey("name");
+        grid.addColumn(Row::id).setKey("id");
+        grid.installAddRowFooter(name);
+
+        grid.applyColumnLayout(new EditableGridColumnLayout(List.of(
+                new ColumnState("name", false, "180px"), new ColumnState("id", true, "100px"))));
+
+        assertTrue(name.isVisible());
+    }
+
+    @Test
+    void whenInvalidBinderRejectedThenAllowValidConfiguration() {
+        var grid = grid();
+        assertThrows(NullPointerException.class, () -> grid.configureBufferedEditor(null));
+
+        var binder = new Binder<Row>();
+        assertDoesNotThrow(() -> grid.configureBufferedEditor(binder));
+        assertSame(binder, grid.getEditor().getBinder());
+    }
+
+    @Test
+    void whenInvalidMutationPoliciesRejectedThenRetainPreviousPolicies() {
+        var grid = grid();
+        grid.setMutationPolicies(() -> true, row -> true, row -> true);
+
+        assertThrows(NullPointerException.class,
+                () -> grid.setMutationPolicies(() -> false, null, row -> false));
+
+        assertTrue(grid.addRow());
+        assertTrue(grid.removeRow(1));
     }
 
     private PacosEditableGrid<Row, Integer> grid() {

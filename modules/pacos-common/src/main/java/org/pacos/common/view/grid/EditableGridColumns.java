@@ -1,6 +1,7 @@
 package org.pacos.common.view.grid;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -60,9 +61,17 @@ final class EditableGridColumns<T> {
     }
 
     void apply(EditableGridColumnLayout layout) {
+        apply(layout, null);
+    }
+
+    void apply(EditableGridColumnLayout layout, String footerKey) {
         Objects.requireNonNull(layout, "layout");
+        Set<String> protectedKeys = new HashSet<>(required);
+        if (footerKey != null) {
+            protectedKeys.add(footerKey);
+        }
         EditableGridColumnLayout resolved = EditableGridColumnPolicy.resolve(snapshot(), layout,
-                required, action == null ? null : action.getKey());
+                protectedKeys, action == null ? null : action.getKey());
         applying = true;
         try {
             grid.setColumnOrder(resolved.columns().stream().map(state -> grid.getColumnByKey(state.key())).toList());
