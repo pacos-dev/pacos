@@ -41,7 +41,8 @@ final class EditorTabHeader extends Tab {
         marker.setVisible(state.conflict() || state.recoverable() || state.dirty());
         marker.getElement().setAttribute("aria-label", state.conflict() ? "Conflict"
                 : state.recoverable() ? "Recovery required" : "Unsaved changes");
-        close.setEnabled(!busy);
+        close.setVisible(document.canClose());
+        close.setEnabled(!busy && document.canClose());
     }
 
     private void refreshTitle(EditorDocument<?> document) {

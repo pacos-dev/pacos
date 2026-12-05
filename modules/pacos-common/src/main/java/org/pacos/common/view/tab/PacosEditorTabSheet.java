@@ -460,6 +460,9 @@ public final class PacosEditorTabSheet<K> extends Div {
             return unavailable();
         }
         List<EditorDocument<K>> targets = documents(keys);
+        if (!targets.stream().allMatch(EditorDocument::canClose)) {
+            return CompletableFuture.completedFuture(new BatchResult<>(BatchResult.Status.CANCELLED, List.of()));
+        }
         if (targets.isEmpty()) {
             return CompletableFuture.completedFuture(new BatchResult<>(BatchResult.Status.COMPLETED, List.of()));
         }
@@ -478,12 +481,15 @@ public final class PacosEditorTabSheet<K> extends Div {
     }
 
     private CompletionStage<Boolean> commitClose(CloseContext<K> context, Origin origin) {
-        return closeCommit.apply(context).thenApplyAsync(committed -> {
+        List<K> closing = context.targets().stream().map(CloseContext.Target::key).toList();
+        List<K> remaining = keys().stream().filter(key -> !closing.contains(key)).toList();
+        K next = EditorTabOrder.selectionAfterClose(keys(), remaining, selected);
+        CloseContext<K> request = context.withSelection(selected, next, origin);
+        return closeCommit.apply(request).thenApplyAsync(committed -> {
             if (disposed || !Boolean.TRUE.equals(committed)) {
                 return false;
             }
-            List<K> closed = context.targets().stream().map(CloseContext.Target::key).toList();
-            removeEntries(closed, origin);
+            removeEntries(closing, origin);
             return true;
         }, executor);
     }
@@ -526,6 +532,10 @@ public final class PacosEditorTabSheet<K> extends Div {
                     "Document committed but replacement identity is already open", null);
         }
         return result;
+    }
+
+    private boolean canCloseKeys(List<K> keys) {
+        return !keys.isEmpty() && documents(keys).stream().allMatch(EditorDocument::canClose);
     }
 
     private List<EditorDocument<K>> documents(List<K> keys) {
@@ -624,20 +634,20 @@ public final class PacosEditorTabSheet<K> extends Div {
                 () -> executeDocumentAction(keyOfDocument(document), EditorDocument::canRename,
                         EditorDocument::rename, Origin.CONTEXT_MENU, false), document::canRename, document::canRename));
         commands.add(action("close", "Close",
-                () -> closeKeys(documentsKey(document), false, Origin.CONTEXT_MENU), () -> true));
+                () -> closeKeys(documentsKey(document), false, Origin.CONTEXT_MENU), document::canClose));
         commands.add(action("close-others", "Close others",
                 () -> closeKeys(keys().stream().filter(key -> !Objects.equals(key, keyOfDocument(document)))
-                        .toList(), false, Origin.CONTEXT_MENU), () -> keys().size() > 1));
+                        .toList(), false, Origin.CONTEXT_MENU), () -> canCloseKeys(keys().stream().filter(key -> !Objects.equals(key, keyOfDocument(document))).toList())));
         commands.add(action("close-left", "Close tabs to the left",
                 () -> closeKeys(EditorTabOrder.left(keys(), keyOfDocument(document)), false, Origin.CONTEXT_MENU),
-                () -> !EditorTabOrder.left(keys(), keyOfDocument(document)).isEmpty()));
+                () -> canCloseKeys(EditorTabOrder.left(keys(), keyOfDocument(document)))));
         commands.add(action("close-right", "Close tabs to the right",
                 () -> closeKeys(EditorTabOrder.right(keys(), keyOfDocument(document)), false, Origin.CONTEXT_MENU),
-                () -> !EditorTabOrder.right(keys(), keyOfDocument(document)).isEmpty()));
+                () -> canCloseKeys(EditorTabOrder.right(keys(), keyOfDocument(document)))));
         commands.add(action("close-clean", "Close unmodified tabs",
-                () -> closeKeys(unmodifiedKeys(), true, Origin.CONTEXT_MENU), () -> !unmodifiedKeys().isEmpty()));
+                () -> closeKeys(unmodifiedKeys(), true, Origin.CONTEXT_MENU), () -> canCloseKeys(unmodifiedKeys())));
         commands.add(action("close-all", "Close all tabs", () -> closeAll(Origin.CONTEXT_MENU),
-                () -> !entries.isEmpty()));
+                () -> canCloseKeys(keys())));
         commands.addAll(contextActions.apply(document));
         return EditorTabMenu.create(header, () -> isLive(document) && !isBusy(), commands);
     }

@@ -34,6 +34,11 @@ public interface EditorDocument<K> {
         return supportsSave() && !state().readOnly();
     }
 
+    /** Whether the document may currently be closed by a user operation. */
+    default boolean canClose() {
+        return true;
+    }
+
     /** Captures pending browser/editor changes before an operation. */
     default CompletionStage<Boolean> prepare() {
         return CompletableFuture.completedFuture(true);

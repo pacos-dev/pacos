@@ -3,15 +3,27 @@ package org.pacos.common.view.tab.document;
 import java.util.List;
 import java.util.Objects;
 
+import org.pacos.common.view.tab.EditorTabEvent.Origin;
+
 /** Immutable snapshot of an authorized close operation at the domain commit boundary. */
-public record CloseContext<K>(List<Target<K>> targets, CloseDecision decision, boolean confirmationRequired) {
+public record CloseContext<K>(List<Target<K>> targets, CloseDecision decision, boolean confirmationRequired,
+                              K previousSelection, K nextSelection, Origin origin) {
 
     public CloseContext {
         targets = List.copyOf(targets);
         Objects.requireNonNull(decision, "decision");
+        Objects.requireNonNull(origin, "origin");
         if (decision == CloseDecision.CANCEL) {
             throw new IllegalArgumentException("A cancelled operation cannot be committed");
         }
+    }
+
+    public CloseContext(List<Target<K>> targets, CloseDecision decision, boolean confirmationRequired) {
+        this(targets, decision, confirmationRequired, null, null, Origin.PROGRAMMATIC);
+    }
+
+    public CloseContext<K> withSelection(K previous, K next, Origin origin) {
+        return new CloseContext<>(targets, decision, confirmationRequired, previous, next, origin);
     }
 
     /** The document reference is an adapter; key and expected state are captured values. */

@@ -107,6 +107,7 @@ class EditorLifecycleTest {
     @SuppressWarnings("unchecked")
     private EditorDocument<String> document(String key, boolean dirty) {
         EditorDocument<String> document = mock(EditorDocument.class);
+        when(document.canClose()).thenReturn(true);
         when(document.key()).thenReturn(key);
         when(document.state()).thenReturn(new DocumentState(0, dirty, false, false, false));
         when(document.canSave()).thenReturn(true);

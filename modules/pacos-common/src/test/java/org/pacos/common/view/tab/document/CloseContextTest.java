@@ -65,6 +65,7 @@ class CloseContextTest {
     @SuppressWarnings("unchecked")
     private EditorDocument<String> document(boolean dirty) {
         EditorDocument<String> document = mock(EditorDocument.class);
+        when(document.canClose()).thenReturn(true);
         when(document.prepare()).thenReturn(CompletableFuture.completedFuture(true));
         when(document.state()).thenReturn(new DocumentState(1, dirty, false, false, false));
         return document;
