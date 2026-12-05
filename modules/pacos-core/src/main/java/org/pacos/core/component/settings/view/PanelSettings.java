@@ -52,6 +52,9 @@ public class PanelSettings extends DesktopWindow {
     private final MenuGrid menuGrid;
     private boolean closePending;
     private boolean disposed;
+    private SettingPageLayout highlightedPage;
+    private String highlightQuery = "";
+    private boolean highlightUpdateScheduled;
 
     public PanelSettings(SettingsConfig moduleConfig) {
         super(moduleConfig);
@@ -150,6 +153,10 @@ public class PanelSettings extends DesktopWindow {
     public void close() {
         disposed = true;
         menuGrid.disposeSearch();
+        if (highlightedPage != null) {
+            TextHighlighter.clear(highlightedPage);
+            highlightedPage = null;
+        }
         List.copyOf(contentMap.keySet()).forEach(this::releasePage);
         super.close();
     }
@@ -162,8 +169,31 @@ public class PanelSettings extends DesktopWindow {
     }
 
     private void highlightSearchContent(String query) {
-        if (content.getContent() instanceof SettingPageLayout page) {
-            TextHighlighter.highlight(page, query);
+        highlightQuery = query;
+        if (disposed || highlightUpdateScheduled) {
+            return;
+        }
+        if (getUI().isEmpty()) {
+            applySearchHighlight();
+            return;
+        }
+        highlightUpdateScheduled = true;
+        getUI().orElseThrow().beforeClientResponse(this, context -> {
+            highlightUpdateScheduled = false;
+            if (!disposed) {
+                applySearchHighlight();
+            }
+        });
+    }
+
+    private void applySearchHighlight() {
+        SettingPageLayout current = content.getContent() instanceof SettingPageLayout page ? page : null;
+        if (highlightedPage != null && highlightedPage != current) {
+            TextHighlighter.clear(highlightedPage);
+        }
+        highlightedPage = current;
+        if (current != null) {
+            TextHighlighter.highlight(current, highlightQuery);
         }
     }
 

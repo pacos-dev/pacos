@@ -44,10 +44,25 @@
     color: var(--pacos-color-disabled);
 }
 
-.pacos-search-match {
-    background: light-dark(#ffe59a, #705b22);
-    color: inherit;
+html {
+    --pacos-search-highlight-background: #ffff00;
+    --pacos-search-highlight-color: #000;
+    --pacos-search-highlight-active-background: #ff9800;
+    --pacos-search-highlight-active-color: #000;
+    --pacos-search-highlight-active-outline: #e65100;
+}
+
+.pacos-search-match,
+mark.search-highlight {
+    background: var(--pacos-search-highlight-background);
+    color: var(--pacos-search-highlight-color);
     border-radius: 2px;
+}
+
+mark.search-highlight-active {
+    background: var(--pacos-search-highlight-active-background);
+    color: var(--pacos-search-highlight-active-color);
+    outline: 1px solid var(--pacos-search-highlight-active-outline);
 }
 
 .pacos-search-content-count {

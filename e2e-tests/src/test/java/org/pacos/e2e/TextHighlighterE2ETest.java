@@ -133,6 +133,33 @@ class TextHighlighterE2ETest {
         }
     }
 
+    @Test
+    void whenQueryIsExtendedThenReplaceExistingMarksOnSamePage() throws IOException {
+        try (Playwright playwright = Playwright.create()) {
+            Browser browser = playwright.chromium().launch();
+            try {
+                Page page = browser.newPage();
+                page.setContent("<div id='target'><span>System variables</span><button>Variable help</button></div>");
+                page.addScriptTag(new Page.AddScriptTagOptions().setContent(loadSystemScript()));
+
+                page.evaluate("() => window.pacos.textHighlighter.highlight(document.querySelector('#target'), 'var')");
+                page.locator("#target mark.search-highlight").nth(1).waitFor();
+                assertEquals(2, page.locator("#target mark.search-highlight").count());
+
+                page.evaluate("() => window.pacos.textHighlighter.highlight(document.querySelector('#target'), 'vari')");
+                assertEquals(2, page.locator("#target mark.search-highlight").count());
+                assertEquals("vari", page.locator("#target span mark").textContent());
+                assertEquals("Vari", page.locator("#target button mark").textContent());
+
+                page.evaluate("() => window.pacos.textHighlighter.clear(document.querySelector('#target'))");
+                assertEquals(0, page.locator("#target mark.search-highlight").count());
+                assertEquals("System variables", page.locator("#target span").textContent());
+            } finally {
+                browser.close();
+            }
+        }
+    }
+
     private static String loadSystemScript() throws IOException {
         try (InputStream input = TextHighlighterE2ETest.class.getResourceAsStream(
                 "/META-INF/resources/js/system.js")) {

@@ -120,6 +120,20 @@ class MenuGridTest {
         assertEquals("test", MenuGrid.generateLabel(new MenuNode("test", null)).getText());
     }
 
+    @Test
+    void whenQueryIsExtendedThenRevealSameSelectedPageWithNewQuery() {
+        SettingTab variables = tab("variables", "Variables", "variables");
+        List<String> highlights = new ArrayList<>();
+        MenuGrid grid = new MenuGrid(List.of(variables), Runnable::run, highlights::add);
+
+        grid.onFilterSet("var");
+        grid.onFilterSet("vari");
+
+        assertEquals(variables, grid.asSingleSelect().getValue().entity());
+        assertEquals(1, grid.searchResultCount());
+        assertEquals("vari", highlights.getLast());
+    }
+
     private static SettingTab tab(String id, String title, String index, String... group) {
         SettingTab tab = mock(SettingTab.class);
         when(tab.getId()).thenReturn(id);
