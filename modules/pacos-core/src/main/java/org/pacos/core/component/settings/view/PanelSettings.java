@@ -93,29 +93,39 @@ public class PanelSettings extends DesktopWindow {
                 .sorted(Comparator.comparing(entry -> entry.getKey().entity().getId()))
                 .map(Map.Entry::getValue).toList();
         List<SettingPageLayout> dirty = pages.stream().filter(SettingPageLayout::hasUnsavedChanges).toList();
-        CompletionStage<Boolean> decision = CompletableFuture.completedFuture(true).thenComposeAsync(ignored -> dirty.size() > 1
-                && dirty.stream().allMatch(SettingPageLayout::supportsSharedCloseDecision)
-                ? confirmSettingsClose(dirty).thenComposeAsync(choice ->
-                        choice == null || choice == SettingsCloseDecision.CANCEL
-                                ? CompletableFuture.completedFuture(false)
-                                : closePages(pages, dirty, choice, executor), executor)
-                : closePages(pages, List.of(), null, executor), executor);
-        decision.whenCompleteAsync((accepted, error) -> {
-            closePending = false;
-            if (disposed) {
-                return;
-            }
-            if (error != null) {
-                LOG.error("Settings close failed", error);
-                NotificationUtils.error("Could not close settings");
-                return;
-            }
-            if (Boolean.TRUE.equals(accepted)
-                    && pages.containsAll(contentMap.values())
-                    && contentMap.values().stream().noneMatch(SettingPageLayout::hasUnsavedChanges)) {
-                shutDown();
-            }
-        }, executor);
+        CompletableFuture.completedFuture(true)
+                .thenComposeAsync(ignored -> resolveCloseDecision(pages, dirty, executor), executor)
+                .whenCompleteAsync((accepted, error) -> finishClose(pages, accepted, error), executor);
+    }
+
+    private CompletionStage<Boolean> resolveCloseDecision(List<SettingPageLayout> pages,
+            List<SettingPageLayout> dirty, Executor executor) {
+        if (dirty.size() > 1 && dirty.stream().allMatch(SettingPageLayout::supportsSharedCloseDecision)) {
+            return confirmSettingsClose(dirty).thenComposeAsync(choice -> {
+                if (choice == null || choice == SettingsCloseDecision.CANCEL) {
+                    return CompletableFuture.completedFuture(false);
+                }
+                return closePages(pages, dirty, choice, executor);
+            }, executor);
+        }
+        return closePages(pages, List.of(), null, executor);
+    }
+
+    private void finishClose(List<SettingPageLayout> pages, Boolean accepted, Throwable error) {
+        closePending = false;
+        if (disposed) {
+            return;
+        }
+        if (error != null) {
+            LOG.error("Settings close failed", error);
+            NotificationUtils.error("Could not close settings");
+            return;
+        }
+        if (Boolean.TRUE.equals(accepted)
+                && pages.containsAll(contentMap.values())
+                && contentMap.values().stream().noneMatch(SettingPageLayout::hasUnsavedChanges)) {
+            shutDown();
+        }
     }
 
     CompletionStage<SettingsCloseDecision> confirmSettingsClose(List<SettingPageLayout> dirty) {
@@ -126,24 +136,28 @@ public class PanelSettings extends DesktopWindow {
             List<SettingPageLayout> confirmed, SettingsCloseDecision choice, Executor executor) {
         CompletionStage<Boolean> decision = CompletableFuture.completedFuture(true);
         for (SettingPageLayout page : pages) {
-            decision = decision.thenComposeAsync(accepted -> {
-                if (!Boolean.TRUE.equals(accepted) || disposed) {
-                    return CompletableFuture.completedFuture(false);
-                }
-                if (!contentMap.containsValue(page)) {
-                    return CompletableFuture.completedFuture(true);
-                }
-                if (choice != null && page.hasUnsavedChanges() && !confirmed.contains(page)) {
-                    return CompletableFuture.completedFuture(false);
-                }
-                if (choice == SettingsCloseDecision.SAVE && confirmed.contains(page)
-                        && !page.canSaveChanges()) {
-                    return CompletableFuture.completedFuture(false);
-                }
-                return confirmed.contains(page) ? page.requestPageClose(choice) : page.requestPageClose();
-            }, executor);
+            decision = decision.thenComposeAsync(
+                    accepted -> closePage(page, confirmed, choice, accepted), executor);
         }
         return decision;
+    }
+
+    private CompletionStage<Boolean> closePage(SettingPageLayout page, List<SettingPageLayout> confirmed,
+            SettingsCloseDecision choice, Boolean accepted) {
+        if (!Boolean.TRUE.equals(accepted) || disposed) {
+            return CompletableFuture.completedFuture(false);
+        }
+        if (!contentMap.containsValue(page)) {
+            return CompletableFuture.completedFuture(true);
+        }
+        boolean sharedDecision = confirmed.contains(page);
+        if (choice != null && page.hasUnsavedChanges() && !sharedDecision) {
+            return CompletableFuture.completedFuture(false);
+        }
+        if (choice == SettingsCloseDecision.SAVE && sharedDecision && !page.canSaveChanges()) {
+            return CompletableFuture.completedFuture(false);
+        }
+        return sharedDecision ? page.requestPageClose(choice) : page.requestPageClose();
     }
 
     @Override
@@ -170,7 +184,7 @@ public class PanelSettings extends DesktopWindow {
 
     private void menuItemSelectListener(Optional<MenuNode> menuNodeOpt) {
         if (menuNodeOpt.isEmpty()) {
-            showNoResults();
+            showEmptyContent();
             highlightSearchContent("");
         } else {
             showContentForSelectedItem(menuNodeOpt.get());
@@ -178,24 +192,34 @@ public class PanelSettings extends DesktopWindow {
         }
     }
 
-    private void showNoResults() {
-        Image illustration = PacosSvgIcon.SETTINGS_EMPTY_STATE.createImage("");
+    private void showEmptyContent() {
+        String query = menuGrid.getSearchQuery();
+        boolean searching = query != null && !query.isBlank();
+        if (searching) {
+            showPlaceholder(PacosSvgIcon.SEARCH_EMPTY_STATE, "No matching settings",
+                    "Try a different search term or clear the search.");
+        } else {
+            showCategoryPlaceholder();
+        }
+    }
+
+    private void showCategoryPlaceholder() {
+        showPlaceholder(PacosSvgIcon.SETTINGS_EMPTY_STATE, "Select a settings category",
+                "Choose an item from the navigation panel to view and manage its settings.");
+    }
+
+    private void showPlaceholder(PacosSvgIcon icon, String title, String description) {
+        Image illustration = icon.createImage("");
         illustration.setWidth("120px");
         illustration.setHeight("120px");
-        content.setContent(new NoContent(illustration, "No result was found",
-                "Try a different search term or clear the search field."));
+        content.setContent(new NoContent(illustration, title, description));
     }
 
     private void showContentForSelectedItem(MenuNode menuNode) {
         try {
             SettingTab settingTab = menuNode.entity();
             if (settingTab == null) {
-                Image illustration = PacosSvgIcon.SETTINGS_EMPTY_STATE.createImage("");
-                illustration.setWidth("120px");
-                illustration.setHeight("120px");
-                NoContent noContent = new NoContent(illustration, "Select a settings category",
-                        "Choose an item from the navigation panel to view and manage its settings.");
-                content.setContent(noContent);
+                showCategoryPlaceholder();
             } else {
                 SettingPageLayout tabLayout = contentMap.computeIfAbsent(menuNode, this::createPage);
                 tabLayout.addThemeName(PacosLayoutVariant.SURFACE.getVariantName());
@@ -242,7 +266,7 @@ public class PanelSettings extends DesktopWindow {
                 .anyMatch(node -> node.entity() != null && !allowedIds.contains(node.entity().getId()));
         removedPages.forEach(this::releasePage);
         if (selectedRemoved) {
-            showNoResults();
+            showEmptyContent();
         }
         reloadSettingMenu();
         if (selectedRemoved) {

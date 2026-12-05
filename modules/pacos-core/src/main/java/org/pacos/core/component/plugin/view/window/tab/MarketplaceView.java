@@ -28,11 +28,15 @@ import org.pacos.theme.PacosSvgIcon;
 
 public class MarketplaceView extends VerticalLayout {
 
+    private static final String REMOVE_REPOSITORY = "Remove repository";
+
+    private static final String ADD_REPOSITORY = "Add repository";
+
     private final transient PluginProxy pluginProxy;
     private final transient PluginRepositoryService repositoryService;
     private final ComboBox<PluginRepository> repositorySelector = new ComboBox<>();
-    private final Button addRepositoryButton = new Button("Add repository");
-    private final Button removeRepositoryButton = new Button("Remove repository");
+    private final Button addRepositoryButton = new Button(ADD_REPOSITORY);
+    private final Button removeRepositoryButton = new Button(REMOVE_REPOSITORY);
     private PluginListView pluginListView;
     private Long activeRepositoryId;
 
@@ -50,12 +54,12 @@ public class MarketplaceView extends VerticalLayout {
         repositorySelector.setAriaLabel("Plugin repository");
         addRepositoryButton.setIcon(PacosSvgIcon.PLUS.create());
         addRepositoryButton.setText("");
-        addRepositoryButton.setTooltipText("Add repository");
-        addRepositoryButton.getElement().setAttribute("aria-label", "Add repository");
+        addRepositoryButton.setTooltipText(ADD_REPOSITORY);
+        addRepositoryButton.getElement().setAttribute("aria-label", ADD_REPOSITORY);
         removeRepositoryButton.setIcon(PacosSvgIcon.TRASH.create());
         removeRepositoryButton.setText("");
-        removeRepositoryButton.setTooltipText("Remove repository");
-        removeRepositoryButton.getElement().setAttribute("aria-label", "Remove repository");
+        removeRepositoryButton.setTooltipText(REMOVE_REPOSITORY);
+        removeRepositoryButton.getElement().setAttribute("aria-label", REMOVE_REPOSITORY);
         repositorySelector.setWidthFull();
         addRepositoryButton.addClickListener(event -> openAddRepositoryDialog());
         removeRepositoryButton.addClickListener(event -> removeSelectedRepository());

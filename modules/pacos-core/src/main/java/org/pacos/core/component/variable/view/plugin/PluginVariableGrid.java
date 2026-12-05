@@ -7,6 +7,8 @@ import org.pacos.core.component.variable.view.grid.RemoveEvent;
 import org.pacos.core.component.variable.view.grid.SaveEvent;
 import org.pacos.core.component.variable.view.grid.VariableGrid;
 
+/** Legacy variable grid support. Migrate to PacosEditableGrid before removal in 3.9.0. */
+@SuppressWarnings({"java:S1874", "java:S5738", "deprecation", "removal"})
 public class PluginVariableGrid extends VariableGrid {
 
     private final transient UserVariableProxy userVariableProxy;

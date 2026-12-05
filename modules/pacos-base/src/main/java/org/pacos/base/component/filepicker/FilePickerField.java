@@ -4,7 +4,7 @@ import java.io.File;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 
-import org.pacos.base.component.Color;
+import org.pacos.theme.PacosColor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,7 +43,7 @@ public class FilePickerField extends TextField {
         }
         if (!value.isEmpty() && !new File(value).exists()) {
             Icon icon = VaadinIcon.EXCLAMATION_CIRCLE.create();
-            icon.setColor(Color.RED.getColor());
+            icon.setColor(PacosColor.ERROR.getColor());
             icon.getTooltip().setText("This file does not exists");
             setSuffixComponent(icon);
         } else {

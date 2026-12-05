@@ -137,7 +137,8 @@ class UserVariableCollectionProxyTest {
     @Test
     void whenCreateCollectionWithInvalidNameThenRejectBeforePersistence() {
         assertThrows(IllegalArgumentException.class, () -> collectionProxy.createNewCollection(1, "ab"));
-        assertThrows(IllegalArgumentException.class, () -> collectionProxy.createNewCollection(1, "a".repeat(256)));
+        String tooLong = "a".repeat(256);
+        assertThrows(IllegalArgumentException.class, () -> collectionProxy.createNewCollection(1, tooLong));
 
         verifyNoInteractions(collectionServiceMock);
     }

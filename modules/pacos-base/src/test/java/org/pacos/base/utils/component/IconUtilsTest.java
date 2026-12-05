@@ -8,6 +8,7 @@ import org.pacos.base.component.Color;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@SuppressWarnings({"java:S1874", "java:S5738", "deprecation", "removal"})
 class IconUtilsTest {
 
     @Test

@@ -84,7 +84,8 @@ public final class SearchController<T, K> implements AutoCloseable {
     public void refresh() {
         if (!closed && !state.query().isEmpty()) {
             SearchMatch<T, K> active = state.activeMatch();
-            request(state.query(), state.pending() ? refreshKey : active == null ? null : active.key(),
+            K activeKey = active == null ? null : active.key();
+            request(state.query(), state.pending() ? refreshKey : activeKey,
                     state.pending() ? refreshOccurrence : state.activeOccurrence());
         }
     }

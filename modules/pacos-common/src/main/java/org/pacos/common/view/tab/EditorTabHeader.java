@@ -7,6 +7,7 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.tabs.Tab;
 import org.pacos.common.view.tab.document.EditorDocument;
+import org.pacos.common.view.tab.document.DocumentState;
 import org.pacos.theme.PacosSvgIcon;
 
 /** Presentation of a document; never acts as the source of document state. */
@@ -37,14 +38,21 @@ final class EditorTabHeader extends Tab {
         setClassName("pacos-editor-tab-dirty", state.dirty());
         setClassName("pacos-editor-tab-conflict", state.conflict());
         setClassName("pacos-editor-tab-recoverable", state.recoverable());
-        String status = state.conflict() ? " — Conflict"
-                : state.recoverable() ? " — Recovery required"
-                : state.dirty() ? " — Unsaved changes" : "";
-        String accessibleTitle = document.displayName() + status;
+        String accessibleTitle = document.displayName() + statusSuffix(state);
         setTooltipText(accessibleTitle);
         getElement().setAttribute("aria-label", accessibleTitle);
         close.setVisible(document.canClose());
         close.setEnabled(!busy && document.canClose());
+    }
+
+    private static String statusSuffix(DocumentState state) {
+        if (state.conflict()) {
+            return " — Conflict";
+        }
+        if (state.recoverable()) {
+            return " — Recovery required";
+        }
+        return state.dirty() ? " — Unsaved changes" : "";
     }
 
     private void refreshTitle(EditorDocument<?> document) {

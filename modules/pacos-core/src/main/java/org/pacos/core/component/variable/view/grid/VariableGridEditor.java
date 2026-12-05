@@ -13,6 +13,8 @@ import org.pacos.base.utils.notification.NotificationUtils;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
 import org.springframework.util.ObjectUtils;
 
+/** Legacy variable grid support. Migrate to PacosEditableGrid before removal in 3.9.0. */
+@SuppressWarnings({"java:S1874", "java:S5738", "deprecation", "removal"})
 public class VariableGridEditor {
 
     private VariableGridEditor() {

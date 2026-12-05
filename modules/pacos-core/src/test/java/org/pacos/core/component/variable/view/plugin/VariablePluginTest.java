@@ -1,5 +1,6 @@
 package org.pacos.core.component.variable.view.plugin;
 
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import java.util.ArrayList;
@@ -78,7 +79,7 @@ class VariablePluginTest {
         when(factory.getBean(VariableHelpConfig.class)).thenReturn(config);
         when(factory.createBean(PanelVariableHelp.class)).thenReturn(window);
         Button help = variablePlugin.getChildren().filter(HorizontalLayout.class::isInstance)
-                .flatMap(layout -> layout.getChildren())
+                .flatMap(Component::getChildren)
                 .filter(Button.class::isInstance).map(Button.class::cast)
                 .filter(button -> "Variables help".equals(button.getElement().getAttribute("aria-label")))
                 .findFirst().orElseThrow();

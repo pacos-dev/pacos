@@ -15,13 +15,13 @@ public final class NewCollectionDialog extends Dialog {
 
     private final TextField name = new TextField("Collection name");
     private final Button create = new Button("Create");
+    private final Button cancel = new Button("Cancel", event -> close());
 
     public NewCollectionDialog(Predicate<String> onCreate) {
         Objects.requireNonNull(onCreate, "onCreate");
         setHeaderTitle("New collection");
         setWidth("340px");
         setMaxWidth("calc(100vw - 32px)");
-        setModal(true);
         setCloseOnOutsideClick(false);
 
         name.setWidthFull();
@@ -29,7 +29,7 @@ public final class NewCollectionDialog extends Dialog {
         name.setMaxLength(255);
         name.setValueChangeMode(ValueChangeMode.EAGER);
         name.setErrorMessage("Enter 3 to 255 characters");
-        create.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        create.addThemeVariants(ButtonVariant.PRIMARY);
         create.setEnabled(false);
         name.addValueChangeListener(event -> {
             boolean valid = isValidName(event.getValue());
@@ -47,12 +47,20 @@ public final class NewCollectionDialog extends Dialog {
             }
         });
         add(name);
-        getFooter().add(new Button("Cancel", event -> close()), create);
+        getFooter().add(cancel, create);
         addOpenedChangeListener(event -> {
             if (event.isOpened()) {
                 name.focus();
             }
         });
+    }
+
+    Button getCreateButton() {
+        return create;
+    }
+
+    Button getCancelButton() {
+        return cancel;
     }
 
     static boolean isValidName(String value) {

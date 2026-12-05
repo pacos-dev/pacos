@@ -120,4 +120,41 @@ class EditorSearchAdapterTest {
         assertFalse(adapter.reveal(match, occurrence, "user", current::get).toCompletableFuture().join());
         verify(sheet, never()).openOrSelect(document);
     }
+    @Test
+    void whenRequestAlreadyStaleThenRejectWithoutOpeningDocument() {
+        current.set(false);
+
+        assertFalse(adapter.reveal(match, occurrence, "user", current::get).toCompletableFuture().join());
+        verify(sheet, never()).openOrSelect(document);
+    }
+
+    @Test
+    void whenRowOnlyOccurrenceThenDoNotActivateEditor() {
+        var rowOccurrence = new FieldMatch("name", "Name", SearchField.Kind.ROW, null, 0, 4);
+
+        assertTrue(adapter.reveal(match, rowOccurrence, "user", current::get).toCompletableFuture().join());
+        assertFalse(revealed.get());
+        verify(sheet, never()).openOrSelect(document);
+    }
+
+    @Test
+    void whenCreatedDocumentHasWrongIdentityThenDisposeIt() {
+        when(sheet.find(1)).thenReturn(Optional.empty());
+        when(document.key()).thenReturn(2);
+
+        assertFalse(adapter.reveal(match, occurrence, "user", current::get).toCompletableFuture().join());
+        verify(document).dispose();
+        verify(sheet, never()).openOrSelect(document);
+    }
+
+    @Test
+    void whenSelectedDocumentDiffersThenRejectContentReveal() {
+        when(sheet.find(1)).thenReturn(Optional.of(document));
+        when(sheet.select(1)).thenReturn(CompletableFuture.completedFuture(true));
+        when(sheet.selectedKey()).thenReturn(2);
+
+        assertFalse(adapter.reveal(match, occurrence, "user", current::get).toCompletableFuture().join());
+        assertFalse(revealed.get());
+    }
+
 }

@@ -73,11 +73,9 @@ public class PluginListView extends Div implements PluginRefreshListener {
 
     private void reloadViewInBackground(List<Plugin> pluginList, PluginHandler handler) {
         removeAll();
-        if (pluginList == null) {
-            if (installerContext) {
-                NotificationUtils.error("Can't load plugin list from remote server. "
-                        + "Check your internet connection or firewall configuration");
-            }
+        if (pluginList == null && installerContext) {
+            NotificationUtils.error("Can't load plugin list from remote server. "
+                    + "Check your internet connection or firewall configuration");
         }
 
         if (handler.getPluginToDisplay().isEmpty()) {

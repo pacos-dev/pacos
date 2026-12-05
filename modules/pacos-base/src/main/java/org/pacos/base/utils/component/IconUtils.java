@@ -8,12 +8,18 @@ import org.pacos.base.component.Color;
 
 public class IconUtils extends Icon {
 
+    /** @deprecated Use theme-aware icons with PacosColor. Scheduled for removal in 3.9.0. */
+    @Deprecated(forRemoval = true)
+    @SuppressWarnings({"java:S1133", "java:S5738", "removal"})
     public static Icon colorIcon(IconFactory icon, Color color) {
         final Icon ic = icon.create();
         ic.getElement().setAttribute(color.name(), color.getColor());
         return ic;
     }
 
+    /** @deprecated Use theme-aware icons with PacosColor. Scheduled for removal in 3.9.0. */
+    @Deprecated(forRemoval = true)
+    @SuppressWarnings({"java:S1133", "java:S5738", "removal"})
     public static Icon colorIcon(IconFactory icon, Color color, String tooltip) {
         final Icon ic = colorIcon(icon, color);
         ic.setTooltipText(tooltip);

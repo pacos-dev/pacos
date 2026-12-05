@@ -34,8 +34,8 @@ public final class PacosSearchBar extends HorizontalLayout implements AutoClosea
     private final HorizontalLayout suffix = new HorizontalLayout();
     private final Button previous;
     private final Button next;
-    private final Consumer<String> search;
-    private final BiConsumer<String, Integer> navigate;
+    private final transient Consumer<String> search;
+    private final transient BiConsumer<String, Integer> navigate;
     private final Registration valueRegistration;
     private final Registration keyRegistration;
     private final Registration attachRegistration;
@@ -92,9 +92,9 @@ public final class PacosSearchBar extends HorizontalLayout implements AutoClosea
             if (closed) {
                 return;
             }
-            String key = event.getEventData().path("event.key").asText();
+            String key = event.getEventData().path("event.key").asString();
             boolean shift = event.getEventData().path(SHIFT_KEY).asBoolean(false);
-            String value = event.getEventData().path(FIELD_VALUE).asText("");
+            String value = event.getEventData().path(FIELD_VALUE).asString("");
             navigate(value, "ArrowUp".equals(key) || ("Enter".equals(key) && shift) ? -1 : 1);
         }).addEventData("event.key").addEventData(SHIFT_KEY).addEventData(FIELD_VALUE)
                 .setFilter("(event.key === 'Enter' || event.key === 'ArrowUp' || event.key === 'ArrowDown')"
@@ -107,7 +107,7 @@ public final class PacosSearchBar extends HorizontalLayout implements AutoClosea
     private Button navigationButton(PacosSvgIcon icon, String label, int direction) {
         Button button = new Button(icon.create());
         navigationRegistrations.add(button.getElement().addEventListener("click", event ->
-                navigate(event.getEventData().path(BUTTON_FIELD_VALUE).asText(field.getValue()), direction))
+                navigate(event.getEventData().path(BUTTON_FIELD_VALUE).asString(field.getValue()), direction))
                 .addEventData(BUTTON_FIELD_VALUE));
         button.addClassName("pacos-search-navigation");
         button.setAriaLabel(label);

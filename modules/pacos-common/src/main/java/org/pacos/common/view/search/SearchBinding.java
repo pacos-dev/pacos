@@ -35,14 +35,17 @@ public final class SearchBinding<T, K> implements AutoCloseable {
     private boolean synchronizingSelection;
     private Consumer<SearchController.State<T, K>> stateListener = state -> { };
 
+    private record Targets<T, K>(
+            Function<Consumer<K>, GridSearchAdapter<T, K>> adapterFactory,
+            Function<GridSearchAdapter<T, K>, SearchTarget<T, K>> targetFactory) {
+    }
+
     private SearchBinding(Component owner, SearchProvider<T, K> provider, SearchScope<T> scope,
             Executor executor, String placeholder,
-            Function<Consumer<K>, GridSearchAdapter<T, K>> adapterFactory,
-            Function<GridSearchAdapter<T, K>, SearchTarget<T, K>> targetFactory,
-            Consumer<SearchActivation.Outcome> outcomeListener) {
+            Targets<T, K> targets, Consumer<SearchActivation.Outcome> outcomeListener) {
         Objects.requireNonNull(owner);
-        adapter = Objects.requireNonNull(adapterFactory.apply(this::selectionChanged));
-        activation = new SearchActivation<>(targetFactory.apply(adapter), executor, outcomeListener);
+        adapter = Objects.requireNonNull(targets.adapterFactory().apply(this::selectionChanged));
+        activation = new SearchActivation<>(targets.targetFactory().apply(adapter), executor, outcomeListener);
         controller = new SearchController<>(provider, scope, executor, this::render);
         bar = new PacosSearchBar(placeholder, controller::search, controller::navigate);
         bar.setShortcutScope(owner);
@@ -58,6 +61,7 @@ public final class SearchBinding<T, K> implements AutoCloseable {
                 adapter -> adapter, outcome -> { });
     }
 
+    @SuppressWarnings("java:S107") // Public plugin factory; preserve its explicit inputs.
     public static <T, K> SearchBinding<T, K> tree(TreeGrid<T> tree,
             Function<T, K> identity, SearchProvider<T, K> provider, SearchScope<T> scope,
             SearchGridOptions options, Consumer<SearchVisibility<K>> filter, Executor executor,
@@ -68,13 +72,14 @@ public final class SearchBinding<T, K> implements AutoCloseable {
     }
 
     /** Extension point for lazy tree navigation and optional editor targets. */
+    @SuppressWarnings("java:S107") // Public extension point; preserve the plugin contract.
     public static <T, K> SearchBinding<T, K> create(Component owner,
             SearchProvider<T, K> provider, SearchScope<T> scope, Executor executor, String placeholder,
             Function<Consumer<K>, GridSearchAdapter<T, K>> adapterFactory,
             Function<GridSearchAdapter<T, K>, SearchTarget<T, K>> targetFactory,
             Consumer<SearchActivation.Outcome> outcomeListener) {
         return new SearchBinding<>(owner, provider, scope, executor, placeholder,
-                adapterFactory, targetFactory, outcomeListener);
+                new Targets<>(adapterFactory, targetFactory), outcomeListener);
     }
 
     /** Observes state independently of selection or target activation. */
@@ -121,6 +126,7 @@ public final class SearchBinding<T, K> implements AutoCloseable {
         }
     }
 
+    @SuppressWarnings("java:S2589") // Adapter and activation callbacks may close this binding reentrantly.
     private void render(SearchController.State<T, K> state) {
         if (closed) {
             return;

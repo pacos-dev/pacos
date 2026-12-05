@@ -10,6 +10,7 @@ import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment;
 import com.vaadin.flow.component.menubar.MenuBar;
 import com.vaadin.flow.component.contextmenu.MenuItem;
 import com.vaadin.flow.component.popover.Popover;
@@ -40,6 +41,8 @@ import org.pacos.theme.PacosSvgIcon;
 
 /** Lists installed plugins and offers their lifecycle and recovery actions. */
 public class PluginManagementGrid extends Grid<PluginDTO> {
+
+    private static final String WAITING = "Waiting";
 
     @SuppressWarnings("java:S1948")
     private final PluginProxy pluginProxy;
@@ -76,7 +79,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         image.getStyle().set("flex-shrink", "0");
         HorizontalLayout cell = new HorizontalLayout(image, description);
         cell.setPadding(false);
-        cell.setAlignItems(HorizontalLayout.Alignment.CENTER);
+        cell.setAlignItems(Alignment.CENTER);
         return cell;
     }
 
@@ -204,15 +207,15 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
     void startOrStopBtnEvent(PluginDTO plugin, ButtonUtils button) {
         if (pluginProxy.getPluginState().getState(plugin).canRun()) {
             button.setEnabled(false);
-            button.setText("Waiting");
-            button.setTooltipText("Waiting");
-            button.setAriaLabel("Waiting");
+            button.setText(WAITING);
+            button.setTooltipText(WAITING);
+            button.setAriaLabel(WAITING);
             pluginManager.startPlugin(plugin);
         } else {
             button.setEnabled(false);
-            button.setText("Waiting");
-            button.setTooltipText("Waiting");
-            button.setAriaLabel("Waiting");
+            button.setText(WAITING);
+            button.setTooltipText(WAITING);
+            button.setAriaLabel(WAITING);
             pluginManager.stopPlugin(plugin);
         }
     }

@@ -100,7 +100,7 @@ public class WindowHeader extends Div {
         Button btn = new Button(PacosSvgIcon.WINDOW_MAXIMIZE.create());
         btn.addClickListener(e -> expandEvent(btn));
         btn.setClassName("header-btn btn-expand");
-        btn.getElement().setAttribute("aria-label", "Maximize window");
+        btn.setAriaLabel("Maximize window");
         return btn;
     }
 
@@ -108,10 +108,10 @@ public class WindowHeader extends Div {
         expandOrRestore();
         if (desktopWindow.getExpandInfo().isExpanded()) {
             btn.setIcon(PacosSvgIcon.WINDOW_RESTORE.create());
-            btn.getElement().setAttribute("aria-label", "Restore window");
+            btn.setAriaLabel("Restore window");
         } else {
             btn.setIcon(PacosSvgIcon.WINDOW_MAXIMIZE.create());
-            btn.getElement().setAttribute("aria-label", "Maximize window");
+            btn.setAriaLabel("Maximize window");
         }
     }
 
@@ -130,14 +130,14 @@ public class WindowHeader extends Div {
         var btn = new Button(PacosSvgIcon.MINUS.create(),
                 e -> uiSystem.getWindowManager().showOrHideAlreadyCreatedWindow(desktopWindow, false));
         btn.setClassName("header-btn btn-minimize");
-        btn.getElement().setAttribute("aria-label", "Minimize window");
+        btn.setAriaLabel("Minimize window");
         return btn;
     }
 
     private Button buildCloseButton() {
         var btn = new Button(PacosSvgIcon.CLOSE.create(), e -> uiSystem.notify(ModuleEvent.MODULE_SHUTDOWN, desktopWindow));
         btn.setClassName("header-btn btn-close");
-        btn.getElement().setAttribute("aria-label", "Close window");
+        btn.setAriaLabel("Close window");
         return btn;
     }
 

@@ -2,21 +2,48 @@ package org.pacos.core.component.variable.view;
 
 import org.config.VaadinMock;
 import org.junit.jupiter.api.Test;
+import org.pacos.base.event.ModuleEvent;
 import org.pacos.core.component.variable.proxy.UserVariableCollectionProxy;
 import org.pacos.core.component.variable.proxy.UserVariableProxy;
 import org.pacos.core.component.variable.view.config.VariableConfig;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 class PanelVariableTest {
 
     @Test
     void whenInitializeThenNoException() {
         VaadinMock.mockSystem();
-        UserVariableCollectionProxy userVariableCollectionProxy = mock(UserVariableCollectionProxy.class);
-        UserVariableProxy userVariableProxy = mock(UserVariableProxy.class);
+        assertDoesNotThrow(this::createPanel);
+    }
 
-        assertDoesNotThrow(() -> new PanelVariable(new VariableConfig(), userVariableCollectionProxy, userVariableProxy));
+    @Test
+    void whenCloseRequestedWithEmptyWorkspaceThenShutdownWindow() {
+        var system = VaadinMock.mockSystem();
+        var panel = createPanel();
+
+        panel.getWindowHeader().getCloseBtn().click();
+
+        verify(system).notify(ModuleEvent.MODULE_SHUTDOWN, panel);
+    }
+
+    @Test
+    void whenWindowDisposedThenIgnoreSubsequentCloseRequest() {
+        var system = VaadinMock.mockSystem();
+        var panel = createPanel();
+
+        panel.close();
+        panel.getWindowHeader().getCloseBtn().click();
+
+        verify(system, never()).notify(ModuleEvent.MODULE_SHUTDOWN, panel);
+        verify(system.getShortcutManager()).unregisterAll(panel);
+    }
+
+    private PanelVariable createPanel() {
+        return new PanelVariable(new VariableConfig(), mock(UserVariableCollectionProxy.class),
+                mock(UserVariableProxy.class));
     }
 }

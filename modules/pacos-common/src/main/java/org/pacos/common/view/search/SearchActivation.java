@@ -55,8 +55,10 @@ public final class SearchActivation<T, K> implements AutoCloseable {
         if (closed || request != generation) {
             return;
         }
-        Status status = error != null ? Status.FAILED
-                : Boolean.TRUE.equals(accepted) ? Status.ACCEPTED : Status.REJECTED;
+        Status status = Boolean.TRUE.equals(accepted) ? Status.ACCEPTED : Status.REJECTED;
+        if (error != null) {
+            status = Status.FAILED;
+        }
         listener.accept(new Outcome(status, error));
     }
 

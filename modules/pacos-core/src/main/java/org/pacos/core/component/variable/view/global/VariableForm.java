@@ -34,8 +34,8 @@ public class VariableForm extends VerticalLayout {
     private final TextFieldUtils nameField;
     private final TextFieldUtils descriptionField;
     private final NativeCodeMirror transformClass;
-    private Values baseline;
-    private Values current;
+    private transient Values baseline;
+    private transient Values current;
     private long revision;
     private boolean loading;
 

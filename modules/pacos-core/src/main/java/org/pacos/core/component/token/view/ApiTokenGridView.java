@@ -3,6 +3,7 @@ package org.pacos.core.component.token.view;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 
 import org.pacos.base.event.UISystem;
@@ -59,7 +60,7 @@ public class ApiTokenGridView extends Grid<ApiTokenDTO> {
 
         actions.setPadding(false);
         actions.setSpacing(false);
-        actions.setAlignItems(HorizontalLayout.Alignment.CENTER);
+        actions.setAlignItems(Alignment.CENTER);
 
         return actions;
     }

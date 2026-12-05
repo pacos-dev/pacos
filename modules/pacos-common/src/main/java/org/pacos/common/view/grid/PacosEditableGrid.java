@@ -36,25 +36,27 @@ import org.pacos.base.utils.notification.NotificationUtils;
  */
 public final class PacosEditableGrid<T, K> extends Grid<T> {
 
-    private final EditableGridRows<T, K> rows;
-    private final Supplier<T> factory;
-    private final EditableGridColumns<T> columnPreferences;
+    private static final String GRID_FOCUS_ATTRIBUTE = "data-pacos-grid-focus";
+
+    private final transient EditableGridRows<T, K> rows;
+    private final transient Supplier<T> factory;
+    private final transient EditableGridColumns<T> columnPreferences;
     private Column<T> addRowColumn;
     private final List<T> providerItems = new ArrayList<>();
     private ListDataProvider<T> rowProvider;
     private final List<Consumer<EditableGridEvent<T, K>>> listeners = new ArrayList<>();
     private final Button addButton = new Button("Add new row", VaadinIcon.PLUS.create());
-    private BooleanSupplier canAdd = () -> true;
-    private Predicate<T> canEdit = row -> true;
-    private Predicate<T> canRemove = row -> true;
+    private transient BooleanSupplier canAdd = () -> true;
+    private transient Predicate<T> canEdit = row -> true;
+    private transient Predicate<T> canRemove = row -> true;
     private boolean bufferedConfigured;
     private boolean footerInstalled;
     private int compactRowLimit = 12;
     private boolean pastePending;
     private long revision;
     private long pasteGeneration;
-    private GridClipboardCodec<T> clipboardCodec;
-    private Function<List<T>, Boolean> pasteHandler = this::appendRows;
+    private transient GridClipboardCodec<T> clipboardCodec;
+    private transient Predicate<List<T>> pasteHandler = this::appendRows;
     private static final int MAX_CLIPBOARD_LENGTH = 2000;
     private static final String TEXT_INPUT_EXPRESSION = "event.composedPath().some(node => node instanceof HTMLElement && "
             + "(node.matches('input,textarea,[contenteditable=true],vaadin-text-field,"
@@ -76,7 +78,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
             revision++;
             pasteGeneration++;
             pastePending = false;
-            getElement().removeAttribute("data-pacos-grid-focus");
+            getElement().removeAttribute(GRID_FOCUS_ATTRIBUTE);
         });
         refreshRows();
     }
@@ -85,13 +87,13 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         getElement().addEventListener("focusin", event -> {
             boolean textInput = event.getEventData().path(TEXT_INPUT_EXPRESSION).asBoolean(false);
             if (textInput) {
-                getElement().removeAttribute("data-pacos-grid-focus");
+                getElement().removeAttribute(GRID_FOCUS_ATTRIBUTE);
             } else {
-                getElement().setAttribute("data-pacos-grid-focus", "");
+                getElement().setAttribute(GRID_FOCUS_ATTRIBUTE, "");
             }
         }).addEventData(TEXT_INPUT_EXPRESSION);
         getElement().addEventListener("focusout", event ->
-                getElement().removeAttribute("data-pacos-grid-focus"));
+                getElement().removeAttribute(GRID_FOCUS_ATTRIBUTE));
     }
 
     /** Requests keyboard focus after the active tab content has been rendered. */
@@ -324,7 +326,8 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
      * It must use grid mutation methods and enforce its domain rules.
      */
     public void setPasteHandler(Function<List<T>, Boolean> handler) {
-        pasteHandler = Objects.requireNonNull(handler, "handler");
+        Objects.requireNonNull(handler, "handler");
+        pasteHandler = handler::apply;
         pasteGeneration++;
         pastePending = false;
     }
@@ -353,17 +356,21 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
             NotificationUtils.error("Could not copy rows to clipboard");
             return false;
         }
-        written.orTimeout(5, TimeUnit.SECONDS).whenComplete((success, error) -> ui.access(() -> {
-            if (isAttached() && getUI().orElse(null) == ui) {
-                if (error == null && Boolean.TRUE.equals(success)) {
-                    NotificationUtils.success(values.size() == 1 ? "Row copied to clipboard"
-                            : values.size() + " rows copied to clipboard");
-                } else {
-                    NotificationUtils.error("Could not copy rows to clipboard");
-                }
-            }
-        }));
+        written.orTimeout(5, TimeUnit.SECONDS).whenComplete((success, error) ->
+                ui.access(() -> notifyCopyResult(ui, values.size(), success, error)));
         return true;
+    }
+
+    private void notifyCopyResult(UI ui, int count, Boolean success, Throwable error) {
+        if (!isAttached() || getUI().orElse(null) != ui) {
+            return;
+        }
+        if (error == null && Boolean.TRUE.equals(success)) {
+            NotificationUtils.success(count == 1 ? "Row copied to clipboard"
+                    : count + " rows copied to clipboard");
+        } else {
+            NotificationUtils.error("Could not copy rows to clipboard");
+        }
     }
 
     /** Reads clipboard asynchronously. Stale results are rejected after a reload or detach. */
@@ -376,7 +383,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         long token = revision;
         long request = ++pasteGeneration;
         GridClipboardCodec<T> codec = clipboardCodec;
-        Function<List<T>, Boolean> handler = pasteHandler;
+        Predicate<List<T>> handler = pasteHandler;
         pastePending = true;
         CompletableFuture<Boolean> outcome = new CompletableFuture<>();
         CompletableFuture<String> read;
@@ -386,38 +393,46 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
             pastePending = false;
             return CompletableFuture.failedFuture(exception);
         }
+        PasteRequest<T> context = new PasteRequest<>(ui, token, request, codec, handler, explicitCommand, outcome);
         read.orTimeout(5, TimeUnit.SECONDS).whenComplete((value, error) -> {
             try {
-                ui.access(() -> {
-                    if (request != pasteGeneration) {
-                        outcome.complete(false);
-                        return;
-                    }
-                    pastePending = false;
-                    if (revision != token || !isAttached() || getUI().orElse(null) != ui) {
-                        outcome.complete(false);
-                        return;
-                    }
-                    if (error != null) {
-                        outcome.completeExceptionally(error);
-                        return;
-                    }
-                    try {
-                        boolean pasted = canHandleClipboard(explicitCommand)
-                                && canAdd.getAsBoolean() && handler.apply(codec.decode(value));
-                        if (pasted) {
-                            NotificationUtils.success("Rows pasted from clipboard");
-                        }
-                        outcome.complete(pasted);
-                    } catch (RuntimeException exception) {
-                        outcome.completeExceptionally(exception);
-                    }
-                });
+                ui.access(() -> completePaste(context, value, error));
             } catch (RuntimeException exception) {
                 outcome.completeExceptionally(exception);
             }
         });
         return outcome;
+    }
+
+    private record PasteRequest<T>(UI ui, long revision, long generation, GridClipboardCodec<T> codec,
+                                   Predicate<List<T>> handler, boolean explicitCommand,
+                                   CompletableFuture<Boolean> outcome) {
+    }
+
+    private void completePaste(PasteRequest<T> request, String value, Throwable error) {
+        if (request.generation() != pasteGeneration) {
+            request.outcome().complete(false);
+            return;
+        }
+        pastePending = false;
+        if (revision != request.revision() || !isAttached() || getUI().orElse(null) != request.ui()) {
+            request.outcome().complete(false);
+            return;
+        }
+        if (error != null) {
+            request.outcome().completeExceptionally(error);
+            return;
+        }
+        try {
+            boolean pasted = canHandleClipboard(request.explicitCommand())
+                    && canAdd.getAsBoolean() && request.handler().test(request.codec().decode(value));
+            if (pasted) {
+                NotificationUtils.success("Rows pasted from clipboard");
+            }
+            request.outcome().complete(pasted);
+        } catch (RuntimeException exception) {
+            request.outcome().completeExceptionally(exception);
+        }
     }
 
     private CompletableFuture<String> readClipboard() {
@@ -459,7 +474,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
     }
 
     private boolean canHandleClipboard(boolean explicitCommand) {
-        return !getEditor().isOpen() && (explicitCommand || getElement().hasAttribute("data-pacos-grid-focus"));
+        return !getEditor().isOpen() && (explicitCommand || getElement().hasAttribute(GRID_FOCUS_ATTRIBUTE));
     }
 
     private Set<K> selectedKeys() {

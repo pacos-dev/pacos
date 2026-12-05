@@ -1,11 +1,25 @@
 package org.pacos.core.component.variable.view.user;
 
+import java.util.function.Predicate;
+
+import com.vaadin.flow.component.textfield.TextField;
+import org.config.VaadinMock;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 class NewCollectionDialogTest {
+
+    @BeforeEach
+    void setUp() {
+        VaadinMock.mockSystem();
+    }
 
     @Test
     void whenNameHasMinimumLengthThenAccept() {
@@ -27,5 +41,73 @@ class NewCollectionDialogTest {
     @Test
     void whenNameExceedsMaximumLengthThenReject() {
         assertFalse(NewCollectionDialog.isValidName("a".repeat(256)));
+    }
+
+    @Test
+    void whenNameChangesThenUpdateCreateButtonAndValidation() {
+        var dialog = new NewCollectionDialog(value -> true);
+        var name = name(dialog);
+        var create = dialog.getCreateButton();
+
+        assertFalse(create.isEnabled());
+        name.setValue("ab");
+        assertTrue(name.isInvalid());
+        assertFalse(create.isEnabled());
+        name.setValue("Valid name");
+        assertFalse(name.isInvalid());
+        assertTrue(create.isEnabled());
+        name.clear();
+        assertFalse(name.isInvalid());
+        assertFalse(create.isEnabled());
+    }
+
+    @Test
+    void whenCreateAcceptsNormalizedNameThenCloseDialog() {
+        Predicate<String> callback = callback();
+        when(callback.test("Collection")).thenReturn(true);
+        var dialog = new NewCollectionDialog(callback);
+        dialog.setOpened(true);
+        name(dialog).setValue("  Collection  ");
+
+        dialog.getCreateButton().click();
+
+        verify(callback).test("Collection");
+        assertFalse(dialog.isOpened());
+    }
+
+    @Test
+    void whenCreateRejectsNameThenKeepDialogOpen() {
+        Predicate<String> callback = callback();
+        var dialog = new NewCollectionDialog(callback);
+        dialog.setOpened(true);
+        name(dialog).setValue("Collection");
+
+        dialog.getCreateButton().click();
+
+        verify(callback).test("Collection");
+        assertTrue(dialog.isOpened());
+    }
+
+    @Test
+    void whenCancelClickedThenCloseWithoutCreatingCollection() {
+        Predicate<String> callback = callback();
+        var dialog = new NewCollectionDialog(callback);
+        dialog.setOpened(true);
+        name(dialog).setValue("Collection");
+
+        dialog.getCancelButton().click();
+
+        assertFalse(dialog.isOpened());
+        verifyNoInteractions(callback);
+    }
+
+    private TextField name(NewCollectionDialog dialog) {
+        return dialog.getChildren().filter(TextField.class::isInstance)
+                .map(TextField.class::cast).findFirst().orElseThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Predicate<String> callback() {
+        return mock(Predicate.class);
     }
 }

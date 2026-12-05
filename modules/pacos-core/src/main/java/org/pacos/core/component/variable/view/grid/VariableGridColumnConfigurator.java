@@ -10,6 +10,8 @@ import com.vaadin.flow.data.renderer.ComponentRenderer;
 import lombok.Getter;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
 
+/** Legacy variable grid support. Migrate to PacosEditableGrid before removal in 3.9.0. */
+@SuppressWarnings({"java:S1874", "java:S5738", "deprecation", "removal"})
 public class VariableGridColumnConfigurator {
 
     private final VariableGrid variableGrid;

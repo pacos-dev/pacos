@@ -53,10 +53,13 @@ public final class EditorSearchAdapter<T, K, D> implements SearchTarget<T, K> {
         if (!isCurrent.getAsBoolean()) {
             return rejected();
         }
-        FieldMatch content = occurrence == null
-                ? match.fields().stream().filter(field -> field.kind() == SearchField.Kind.CONTENT)
-                        .findFirst().orElse(null)
-                : occurrence.kind() == SearchField.Kind.CONTENT ? occurrence : null;
+        FieldMatch content;
+        if (occurrence == null) {
+            content = match.fields().stream().filter(field -> field.kind() == SearchField.Kind.CONTENT)
+                    .findFirst().orElse(null);
+        } else {
+            content = occurrence.kind() == SearchField.Kind.CONTENT ? occurrence : null;
+        }
         return rowTarget.reveal(match, occurrence, query, isCurrent)
                 .thenComposeAsync(accepted -> {
                     if (!Boolean.TRUE.equals(accepted) || !isCurrent.getAsBoolean()) {
