@@ -8,14 +8,19 @@ import com.vaadin.flow.data.binder.ValidationResult;
 import com.vaadin.flow.data.binder.ValueContext;
 import com.vaadin.flow.data.validator.AbstractValidator;
 import com.vaadin.flow.data.validator.RegexpValidator;
+import com.vaadin.flow.data.value.ValueChangeMode;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
+
+import com.vaadin.flow.shared.Registration;
 
 import org.pacos.base.component.editor.ContentMode;
 import org.pacos.base.component.editor.NativeCodeMirror;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.TextFieldUtils;
 import org.pacos.base.utils.notification.NotificationUtils;
-import org.pacos.common.view.tab.TabMonitoring;
 import org.pacos.core.component.variable.dto.SystemVariableDTO;
 import org.pacos.core.component.variable.generator.DynamicJavaScriptException;
 import org.pacos.core.component.variable.generator.DynamicJavaScriptRunner;
@@ -25,16 +30,25 @@ public class VariableForm extends VerticalLayout {
 
     private final Binder<SystemVariableDTO> binder;
     private final SystemVariableDTO dto;
+    private final List<Runnable> listeners = new ArrayList<>();
+    private final TextFieldUtils nameField;
+    private final TextFieldUtils descriptionField;
+    private final NativeCodeMirror transformClass;
+    private Values baseline;
+    private Values current;
+    private long revision;
+    private boolean loading;
 
-    public VariableForm(GlobalVariableSystem system, SystemVariableDTO dto, TabMonitoring tab) {
+    public VariableForm(GlobalVariableSystem system, SystemVariableDTO dto, BooleanSupplier editable) {
         this.binder = new Binder<>(SystemVariableDTO.class);
         this.dto = dto;
-        TextFieldUtils nameField = new TextFieldUtils("Variable name");
+        nameField = new TextFieldUtils("Variable name");
+        nameField.setValueChangeMode(ValueChangeMode.EAGER);
         binder.forField(nameField)
                 .withValidator(new AbstractValidator<>("Variable with this name already exists") {
                     @Override
                     public ValidationResult apply(String s, ValueContext valueContext) {
-                        if (system.getSystemVariableProxy().isUnique(dto.getId(), nameField.getValue())) {
+                        if (system.getSystemVariableProxy().isUnique(dto.getId(), s)) {
                             return ValidationResult.ok();
                         }
                         return ValidationResult.error("This name is already in use");
@@ -45,11 +59,12 @@ public class VariableForm extends VerticalLayout {
                         "characters", "^(\\$)\\S*"))
                 .bind(SystemVariableDTO::getName, SystemVariableDTO::setName);
 
-        TextFieldUtils descriptionField = new TextFieldUtils("Description");
+        descriptionField = new TextFieldUtils("Description");
+        descriptionField.setValueChangeMode(ValueChangeMode.EAGER);
         binder.forField(descriptionField).bind(SystemVariableDTO::getDescription, SystemVariableDTO::setDescription);
 
 
-        NativeCodeMirror transformClass = new NativeCodeMirror().withLanguage(ContentMode.JAVASCRIPT);
+        transformClass = new NativeCodeMirror().withLanguage(ContentMode.JAVASCRIPT);
         transformClass.getElement().getStyle()
                 .set("display", "block")
                 .set("min-height", "180px")
@@ -81,25 +96,104 @@ public class VariableForm extends VerticalLayout {
         add(testLayout);
 
         binder.readBean(dto);
-        binder.addValueChangeListener(changed -> {
-            SystemVariableDTO draft = new SystemVariableDTO();
-            binder.writeBeanAsDraft(draft);
-            boolean noChanges = Objects.equals(draft.getName(), dto.getName())
-                    && Objects.equals(draft.getDescription(), dto.getDescription())
-                    && Objects.equals(draft.getJs(), dto.getJs());
+        baseline = values();
+        current = baseline;
+        binder.addValueChangeListener(event -> updateDraftState());
+        nameField.setReadOnly(!editable.getAsBoolean());
+        descriptionField.setReadOnly(!editable.getAsBoolean());
+        transformClass.setEnabled(editable.getAsBoolean());
+    }
 
-            tab.markChanges(!noChanges);
-        });
-
+    void prepareDraft() {
+        updateDraftState();
     }
 
     public boolean isValid() {
         return binder.isValid();
     }
 
-    public SystemVariableDTO getBean() {
-        binder.writeBeanIfValid(dto);
-        return dto;
+    SystemVariableDTO draft() {
+        SystemVariableDTO draft = new SystemVariableDTO();
+        draft.setId(dto.getId());
+        return binder.writeBeanIfValid(draft) ? draft : null;
     }
 
+    void markSaved(SystemVariableDTO saved) {
+        dto.setName(saved.getName());
+        dto.setDescription(saved.getDescription());
+        dto.setJs(saved.getJs());
+        baseline = Values.of(saved);
+        current = values();
+        notifyChanged();
+    }
+
+    void refreshPersisted(SystemVariableDTO persisted) {
+        Values incoming = Values.of(persisted);
+        if (incoming.equals(baseline)) {
+            return;
+        }
+        boolean dirty = isDirty();
+        dto.setName(persisted.getName());
+        dto.setDescription(persisted.getDescription());
+        dto.setJs(persisted.getJs());
+        if (!dirty) {
+            loading = true;
+            try {
+                binder.readBean(persisted);
+                current = values();
+            } finally {
+                loading = false;
+            }
+        }
+        baseline = incoming;
+        revision++;
+        notifyChanged();
+    }
+
+    boolean isDirty() {
+        return !baseline.equals(current);
+    }
+
+    long revision() {
+        return revision;
+    }
+
+    Registration addChangeListener(Runnable listener) {
+        listeners.add(listener);
+        return () -> listeners.remove(listener);
+    }
+
+    void focusEditor() {
+        if (transformClass.isEnabled()) {
+            transformClass.getElement().executeJs("requestAnimationFrame(() => { if (this.isConnected && this.getClientRects().length) this.editor?.focus(); })");
+        }
+    }
+
+    private void updateDraftState() {
+        if (loading) {
+            return;
+        }
+        Values next = values();
+        if (!next.equals(current)) {
+            current = next;
+            revision++;
+            notifyChanged();
+        }
+    }
+
+    private void notifyChanged() {
+        List.copyOf(listeners).forEach(Runnable::run);
+    }
+
+    private Values values() {
+        return new Values(nameField.getValue(), descriptionField.getValue(), transformClass.getValue());
+    }
+
+    private record Values(String name, String description, String js) {
+        private static Values of(SystemVariableDTO dto) {
+            return new Values(Objects.requireNonNullElse(dto.getName(), ""),
+                    Objects.requireNonNullElse(dto.getDescription(), ""),
+                    Objects.requireNonNullElse(dto.getJs(), ""));
+        }
+    }
 }

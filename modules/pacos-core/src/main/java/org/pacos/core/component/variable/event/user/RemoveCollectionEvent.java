@@ -1,9 +1,9 @@
 package org.pacos.core.component.variable.event.user;
 
+import com.vaadin.flow.component.html.Span;
 import java.util.Objects;
 import java.util.Optional;
 
-import com.vaadin.flow.component.html.Span;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.component.VerticalLayoutUtils;
@@ -32,6 +32,8 @@ public final class RemoveCollectionEvent {
                 return false;
             }
             final ConfirmationWindowConfig config = new ConfirmationWindowConfig(onConfirmEvent(selected.get(), system));
+            config.setWarning(true);
+            config.getWindowState().withWarningMode(true);
             config.setContent(VerticalLayoutUtils.defaults(
                     new Span("Are you sure you want to remove collection '" + selected.get().getName())
             ));

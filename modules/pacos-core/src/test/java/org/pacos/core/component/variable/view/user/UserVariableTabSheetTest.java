@@ -1,7 +1,7 @@
 package org.pacos.core.component.variable.view.user;
 
 import java.util.List;
-import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 import org.config.VaadinMock;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,8 +13,6 @@ import org.mockito.MockitoAnnotations;
 import org.pacos.base.event.UISystem;
 import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
-import org.pacos.core.component.variable.event.user.PasteToClipboardSelectedVariables;
-import org.pacos.core.component.variable.event.user.PasteVariableEvent;
 import org.pacos.core.component.variable.event.user.SaveUserVariableEvent;
 import org.pacos.core.component.variable.proxy.UserVariableCollectionProxy;
 import org.pacos.core.component.variable.proxy.UserVariableProxy;
@@ -28,6 +26,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.clearInvocations;
 import static org.pacos.core.component.variable.system.user.UserVariableEvent.OPEN_COLLECTION_VARIABLE_TAB;
 import static org.pacos.core.component.variable.system.user.UserVariableEvent.REFRESH_COLLECTION_NAME;
 
@@ -54,129 +55,100 @@ class UserVariableTabSheetTest {
     @Test
     void whenOpenCollectionTabThenTabIsAdded() {
         UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
-        //when
+
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
-        //then
+
         assertFalse(tabSheet.getSelectedTab().isEmpty());
     }
 
     @Test
     void whenRefreshVariablesForEmptyContentThenNoException() {
         UserVariableDTO userVariableDTO = new UserVariableDTO();
-        //then
+
         assertDoesNotThrow(() -> uiSystem.notify(UserVariableEvent.REFRESH_VARIABLE, userVariableDTO));
     }
 
     @Test
-    void whenCopyShortcutAndVariableSelectedThenTriggerCopyEvent() {
-        //given
+    void whenClipboardShortcutOutsideGridThenDoNotChangeRows() {
+        UserVariableCollectionDTO collection = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
+        UserVariableDTO row = new UserVariableDTO();
+        row.setName("name");
+        when(userVariableProxy.loadVariables(1)).thenReturn(List.of(row));
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collection);
+        var grid = tabSheet.getSelectedTab().orElseThrow().getVariableGrid();
+        grid.select(row);
+
+        variableSystem.notify(UserVariableEvent.COPY_SHORTCUT_EVENT);
+        variableSystem.notify(UserVariableEvent.PASTE_SHORTCUT_EVENT);
+        variableSystem.notify(UserVariableEvent.DELETE_SHORTCUT_EVENT);
+
+        assertEquals(List.of(row), grid.rows());
+    }
+
+    @Test
+    void whenSaveShortcutOnCleanDocumentThenSkipSave() {
+
         UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
         UserVariableDTO item = new UserVariableDTO();
         when(userVariableProxy.loadVariables(collectionDTO.getId())).thenReturn(List.of(item));
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
 
         tabSheet.getSelectedTab().orElseThrow().getVariableGrid().select(item);
-        //when
-        try (MockedStatic<PasteToClipboardSelectedVariables> mock = Mockito.mockStatic(PasteToClipboardSelectedVariables.class)) {
-            variableSystem.notify(UserVariableEvent.COPY_SHORTCUT_EVENT);
-            //then
-            mock.verify(() -> PasteToClipboardSelectedVariables.fireEvent(Set.of(item)));
-        }
-    }
 
-    @Test
-    void whenCopyShortcutAndVariableNotSelectedThenDoNotTriggerCopyEvent() {
-        //given
-        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
-        UserVariableDTO item = new UserVariableDTO();
-        when(userVariableProxy.loadVariables(collectionDTO.getId())).thenReturn(List.of(item));
-        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
-        //when
-        try (MockedStatic<PasteToClipboardSelectedVariables> mock = Mockito.mockStatic(PasteToClipboardSelectedVariables.class)) {
-            variableSystem.notify(UserVariableEvent.COPY_SHORTCUT_EVENT);
-            //then
+        try (MockedStatic<SaveUserVariableEvent> mock = Mockito.mockStatic(SaveUserVariableEvent.class)) {
+            variableSystem.notify(UserVariableEvent.SAVE_SHORTCUT_EVENT);
+
             mock.verifyNoInteractions();
         }
     }
 
     @Test
-    void whenPasteShortcutThenTriggerPasteEvent() {
-        //given
-        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
-
-        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
-        //when
-        try (MockedStatic<PasteVariableEvent> mock = Mockito.mockStatic(PasteVariableEvent.class)) {
-            variableSystem.notify(UserVariableEvent.PASTE_SHORTCUT_EVENT);
-            //then
-            mock.verify(() -> PasteVariableEvent.fireEvent(any(), any()));
-        }
-    }
-
-    @Test
-    void whenSaveShortcutThenTriggerSaveEvent() {
-        //given
-        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
-        UserVariableDTO item = new UserVariableDTO();
-        when(userVariableProxy.loadVariables(collectionDTO.getId())).thenReturn(List.of(item));
-        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
-
-        tabSheet.getSelectedTab().orElseThrow().getVariableGrid().select(item);
-        //when
-        try (MockedStatic<SaveUserVariableEvent> mock = Mockito.mockStatic(SaveUserVariableEvent.class)) {
-            variableSystem.notify(UserVariableEvent.SAVE_SHORTCUT_EVENT);
-            //then
-            mock.verify(() -> SaveUserVariableEvent.fireEvent(any(), any(), any()));
-        }
-    }
-
-    @Test
     void whenCloseTabThenTabIsRemoved() {
-        //given
+
         UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
         UserVariableDTO item = new UserVariableDTO();
         when(userVariableProxy.loadVariables(collectionDTO.getId())).thenReturn(List.of(item));
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
 
         tabSheet.getSelectedTab().orElseThrow().getVariableGrid().select(item);
-        //when
+
         assertFalse(tabSheet.getSelectedTab().isEmpty());
         variableSystem.notify(UserVariableEvent.CLOSE_TAB, collectionDTO);
-        //then
+
         assertTrue(tabSheet.getSelectedTab().isEmpty());
     }
 
     @Test
     void whenCloseAllThenTabIsRemoved() {
-        //given
+
         UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
         UserVariableDTO item = new UserVariableDTO();
         when(userVariableProxy.loadVariables(collectionDTO.getId())).thenReturn(List.of(item));
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
 
         tabSheet.getSelectedTab().orElseThrow().getVariableGrid().select(item);
-        //when
+
         assertFalse(tabSheet.getSelectedTab().isEmpty());
         tabSheet.closeAll();
-        //then
+
         assertTrue(tabSheet.getSelectedTab().isEmpty());
     }
 
     @Test
     void whenDeleteShortcutThenRemoveVariable() {
-        //given
+
         UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
         UserVariableDTO item = new UserVariableDTO();
         when(userVariableProxy.loadVariables(collectionDTO.getId())).thenReturn(List.of(item));
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
 
         tabSheet.getSelectedTab().orElseThrow().getVariableGrid().select(item);
-        //when
 
+        tabSheet.getSelectedTab().orElseThrow().getVariableGrid().getElement().setAttribute("data-pacos-grid-focus", "");
         variableSystem.notify(UserVariableEvent.DELETE_SHORTCUT_EVENT);
-        //then
+
         assertTrue(tabSheet.getSelectedTab().isPresent());
-        assertTrue(tabSheet.getSelectedTab().get().getVariableGrid().getVariables().isEmpty());
+        assertTrue(tabSheet.getSelectedTab().get().getVariableGrid().rows().isEmpty());
     }
 
     @Test
@@ -188,11 +160,11 @@ class UserVariableTabSheetTest {
 
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, first);
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, second);
-        tabSheet.getTabSheet().setSelectedTab(tabSheet.getTabSheet().getTabAt(0));
+        tabSheet.getTabSheet().select(UserVariableDocumentKey.of(first)).toCompletableFuture().join();
 
         Mockito.verify(grid, Mockito.atLeastOnce()).select(first);
         Mockito.verify(grid, Mockito.atLeastOnce()).select(second);
-        assertEquals(tabSheet.getTabSheet().getTabAt(0), tabSheet.getTabSheet().getSelectedTab());
+        assertEquals(UserVariableDocumentKey.of(first), tabSheet.getTabSheet().selectedKey());
     }
 
     @Test
@@ -210,17 +182,73 @@ class UserVariableTabSheetTest {
 
     @Test
     void whenRefreshTabNameThenUpdateLabel() {
-        //given
+
         UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
         UserVariableDTO item = new UserVariableDTO();
         item.setName("test");
         when(userVariableProxy.loadVariables(collectionDTO.getId())).thenReturn(List.of(item));
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collectionDTO);
-        //when
+
         collectionDTO.setName("test2");
         variableSystem.notify(REFRESH_COLLECTION_NAME, collectionDTO);
-        //when
-        //then
-        assertEquals("test2",tabSheet.getTabSheet().getTabAt(0).getLabel());
+
+
+        assertEquals("test2", tabSheet.getTabSheet().find(UserVariableDocumentKey.of(collectionDTO)).orElseThrow().displayName());
+    }
+
+    @Test
+    void whenCollectionSelectionRejectedThenRestoreActiveCollection() {
+        var first = UserVariableCollectionDTO.builder().id(1).name("First").build();
+        var second = UserVariableCollectionDTO.builder().id(2).name("Second").build();
+        tabSheet.dispose();
+        when(userVariableCollectionProxy.loadUserCollections(2)).thenReturn(List.of(first, second));
+        variableSystem = new UserVariableSystem(panel, uiSystem, userVariableCollectionProxy, userVariableProxy);
+        var grid = new UserVariableCollectionGrid(variableSystem);
+        tabSheet = new UserVariableTabSheet(variableSystem);
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, first);
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, second);
+        tabSheet.getTabSheet().setWorkspacePrepare(() -> CompletableFuture.completedFuture(false));
+
+        grid.select(first);
+
+        assertEquals(UserVariableDocumentKey.of(second), tabSheet.getTabSheet().selectedKey());
+        assertEquals(second, grid.getSelectedCollection().orElseThrow());
+    }
+
+    @Test
+    void whenCollectionDeletedDuringPendingSelectionThenRemoveTabAfterCompletion() {
+        var first = UserVariableCollectionDTO.builder().id(1).name("First").build();
+        var second = UserVariableCollectionDTO.builder().id(2).name("Second").build();
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, first);
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, second);
+        var pending = new CompletableFuture<Boolean>();
+        tabSheet.getTabSheet().setSelectionCommit((previous, next) -> pending);
+
+        var selection = tabSheet.getTabSheet().select(UserVariableDocumentKey.of(first));
+        variableSystem.notify(UserVariableEvent.CLOSE_TAB, first);
+        pending.complete(true);
+
+        assertFalse(selection.toCompletableFuture().join());
+        assertEquals(List.of(UserVariableDocumentKey.of(second)), tabSheet.getTabSheet().keys());
+        assertEquals(UserVariableDocumentKey.of(second), tabSheet.getTabSheet().selectedKey());
+    }
+
+    @Test
+    void whenCollectionDraftChangesThenPublishModifiedKeysToNavigationGrid() {
+        tabSheet.dispose();
+        variableSystem = new UserVariableSystem(panel, uiSystem, userVariableCollectionProxy, userVariableProxy);
+        var grid = mock(UserVariableCollectionGrid.class);
+        when(grid.addSelectionListener(any())).thenReturn(() -> {});
+        variableSystem.setCollectionGrid(grid);
+        tabSheet = new UserVariableTabSheet(variableSystem);
+        var collection = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collection);
+        clearInvocations(grid);
+
+        tabSheet.getSelectedTab().orElseThrow().getVariableGrid().addRow();
+
+        verify(grid).setModifiedCollections(List.of(UserVariableDocumentKey.of(collection)));
+        variableSystem.notify(UserVariableEvent.CLOSE_TAB, collection);
+        verify(grid).setModifiedCollections(List.of());
     }
 }

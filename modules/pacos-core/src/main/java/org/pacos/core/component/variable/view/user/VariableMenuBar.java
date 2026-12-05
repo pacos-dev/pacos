@@ -10,15 +10,20 @@ import org.pacos.core.component.variable.system.user.UserVariableSystem;
 public class VariableMenuBar extends ModuleMenuBar {
 
     public VariableMenuBar(UserVariableSystem system) {
+        this(() -> system.notify(UserVariableEvent.COPY_SHORTCUT_EVENT),
+                () -> system.notify(UserVariableEvent.PASTE_SHORTCUT_EVENT));
+    }
+
+    public VariableMenuBar(Runnable copy, Runnable paste) {
         super();
 
         String modifier = ShortcutPlatformResolver.getModifierLabel();
         addMenuItem(() -> "Copy selected variables to clipboard [" + modifier + " + C]",
                 PacosSvgIcon.COPY.create(),
-                e -> system.notify(UserVariableEvent.COPY_SHORTCUT_EVENT));
+                e -> copy.run());
 
         addMenuItem(() -> "Paste variables from clipboard [" + modifier + " + V]",
                 PacosSvgIcon.PASTE.create(),
-                e -> system.notify(UserVariableEvent.PASTE_SHORTCUT_EVENT));
+                e -> paste.run());
     }
 }

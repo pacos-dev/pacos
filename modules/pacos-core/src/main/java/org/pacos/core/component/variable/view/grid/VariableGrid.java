@@ -2,6 +2,7 @@ package org.pacos.core.component.variable.view.grid;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridVariant;
@@ -9,8 +10,13 @@ import com.vaadin.flow.component.grid.editor.Editor;
 import com.vaadin.flow.data.provider.ListDataProvider;
 import org.pacos.base.component.Theme;
 import org.pacos.common.view.grid.GridMultiSelectExtension;
+import org.pacos.common.view.grid.PacosEditableGrid;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
 
+/**
+ * @deprecated Use {@link PacosEditableGrid} for new editable views.
+ */
+@Deprecated(forRemoval = false)
 public abstract class VariableGrid extends Grid<UserVariableDTO> {
 
     private final transient VariableGridColumnConfigurator configurator;
@@ -127,7 +133,7 @@ public abstract class VariableGrid extends Grid<UserVariableDTO> {
     }
 
     public void updateVariable(UserVariableDTO variable) {
-        variables.stream().filter(v -> v.getId().equals(variable.getId())).forEach(v -> v.setEnabled(variable.isEnabled()));
+        variables.stream().filter(v -> v.getId() != null && Objects.equals(v.getId(), variable.getId())).forEach(v -> v.setEnabled(variable.isEnabled()));
         getDataCommunicator().refresh(variable);
     }
 }

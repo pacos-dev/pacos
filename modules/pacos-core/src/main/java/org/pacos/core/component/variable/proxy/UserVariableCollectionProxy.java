@@ -26,8 +26,16 @@ public class UserVariableCollectionProxy {
 
 
     public UserVariableCollectionDTO createNewCollection(int userId) {
+        return createNewCollection(userId, "New collection");
+    }
+
+    public UserVariableCollectionDTO createNewCollection(int userId, String name) {
+        String normalized = name == null ? "" : name.strip();
+        if (normalized.length() < 3 || normalized.length() > 255) {
+            throw new IllegalArgumentException("Collection name must contain 3 to 255 characters");
+        }
         UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder()
-                .name("New collection")
+                .name(normalized)
                 .userId(userId)
                 .build();
 
