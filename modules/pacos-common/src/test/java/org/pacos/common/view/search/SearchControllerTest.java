@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.pacos.base.component.search.FieldMatch;
 import org.pacos.base.component.search.SearchField;
 import org.pacos.base.component.search.SearchMatch;
+import org.pacos.base.component.search.SearchNavigationMode;
 import org.pacos.base.component.search.SearchScope;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -127,6 +128,69 @@ class SearchControllerTest {
         controller.search("query");
         controller.search(" query ");
         assertEquals(1, requests.size());
+    }
+
+    @Test
+    void whenNavigateOccurrencesThenVisitEveryFieldAndWrap() {
+        controller.setNavigationMode(SearchNavigationMode.OCCURRENCE);
+        controller.search("query");
+        requests.getLast().complete(List.of(multiMatch(1), match(2, "second")));
+
+        assertEquals(3, controller.state().resultCount());
+        assertEquals(1, controller.state().resultNumber());
+        controller.navigate("query", 1);
+        assertEquals("body", controller.state().activeOccurrence().fieldKey());
+        assertEquals(2, controller.state().resultNumber());
+        controller.navigate("query", 1);
+        assertEquals(2, controller.state().activeMatch().key());
+        controller.navigate("query", 1);
+        assertEquals(1, controller.state().resultNumber());
+        controller.navigate("query", -1);
+        assertEquals(3, controller.state().resultNumber());
+    }
+
+    @Test
+    void whenRefreshOccurrenceThenPreserveFieldAcrossRowReorder() {
+        controller.setNavigationMode(SearchNavigationMode.OCCURRENCE);
+        controller.search("query");
+        requests.getLast().complete(List.of(multiMatch(1), match(2, "second")));
+        controller.navigate("query", 1);
+        controller.refresh();
+        controller.refresh();
+        requests.getLast().complete(List.of(match(2, "second"), multiMatch(1)));
+
+        assertEquals(1, controller.state().activeMatch().key());
+        assertEquals("body", controller.state().activeOccurrence().fieldKey());
+        assertEquals(3, controller.state().resultNumber());
+    }
+
+    @Test
+    void whenSwitchNavigationModeThenKeepActiveRow() {
+        searchWithTwoRows();
+        controller.select(2);
+        controller.setNavigationMode(SearchNavigationMode.OCCURRENCE);
+        assertEquals(2, controller.state().activeMatch().key());
+        assertEquals("title", controller.state().activeOccurrence().fieldKey());
+        controller.setNavigationMode(SearchNavigationMode.ITEM);
+        assertNull(controller.state().activeOccurrence());
+        assertEquals(2, controller.state().resultNumber());
+    }
+
+    @Test
+    void whenSelectActiveRowThenPreserveOccurrence() {
+        controller.setNavigationMode(SearchNavigationMode.OCCURRENCE);
+        controller.search("query");
+        requests.getLast().complete(List.of(multiMatch(1)));
+        controller.navigate("query", 1);
+        controller.select(1);
+
+        assertEquals("body", controller.state().activeOccurrence().fieldKey());
+    }
+
+    private static SearchMatch<String, Integer> multiMatch(int key) {
+        return new SearchMatch<>(key, "row", List.of(
+                new FieldMatch("title", "Title", SearchField.Kind.ROW, null, 0, 1),
+                new FieldMatch("body", "Body", SearchField.Kind.CONTENT, "editor", 2, 3)));
     }
 
     private void searchWithTwoRows() {

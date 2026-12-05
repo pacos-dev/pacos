@@ -8,7 +8,9 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
+import org.pacos.base.component.search.FieldMatch;
 import org.pacos.base.component.search.SearchMatch;
+import org.pacos.base.component.search.SearchNavigationMode;
 import org.pacos.base.component.search.SearchProvider;
 import org.pacos.base.component.search.SearchScope;
 
@@ -18,7 +20,8 @@ import org.pacos.base.component.search.SearchScope;
 public final class SearchController<T, K> implements AutoCloseable {
 
     public record State<T, K>(String query, List<SearchMatch<T, K>> matches,
-                              int activeIndex, boolean pending, Throwable error) {
+                              int activeIndex, int activeFieldIndex, SearchNavigationMode mode,
+                              boolean pending, Throwable error) {
 
         public State {
             matches = List.copyOf(matches);
@@ -27,22 +30,44 @@ public final class SearchController<T, K> implements AutoCloseable {
         public SearchMatch<T, K> activeMatch() {
             return activeIndex < 0 ? null : matches.get(activeIndex);
         }
+
+        public FieldMatch activeOccurrence() {
+            return activeFieldIndex < 0 ? null : activeMatch().fields().get(activeFieldIndex);
+        }
+
+        public int resultCount() {
+            return SearchPosition.count(matches, mode);
+        }
+
+        public int resultNumber() {
+            return new SearchPosition(activeIndex, activeFieldIndex).ordinal(matches, mode) + 1;
+        }
     }
 
     private final SearchProvider<T, K> provider;
     private final SearchScope<T> scope;
     private final Executor executor;
     private final Consumer<State<T, K>> listener;
-    private State<T, K> state = new State<>("", List.of(), -1, false, null);
+    private SearchNavigationMode mode;
+    private State<T, K> state;
+    private K refreshKey;
+    private FieldMatch refreshOccurrence;
     private long generation;
     private boolean closed;
 
     public SearchController(SearchProvider<T, K> provider, SearchScope<T> scope,
             Executor executor, Consumer<State<T, K>> listener) {
+        this(provider, scope, executor, listener, SearchNavigationMode.ITEM);
+    }
+
+    public SearchController(SearchProvider<T, K> provider, SearchScope<T> scope,
+            Executor executor, Consumer<State<T, K>> listener, SearchNavigationMode mode) {
         this.provider = Objects.requireNonNull(provider);
         this.scope = Objects.requireNonNull(scope);
         this.executor = Objects.requireNonNull(executor);
         this.listener = Objects.requireNonNull(listener);
+        this.mode = Objects.requireNonNull(mode);
+        state = empty("", false, null);
     }
 
     public State<T, K> state() {
@@ -50,17 +75,27 @@ public final class SearchController<T, K> implements AutoCloseable {
     }
 
     public void search(String query) {
-        String normalized = query == null ? "" : query.strip();
+        String normalized = normalize(query);
         if (!closed && !normalized.equals(state.query())) {
-            request(normalized, null);
+            request(normalized, null, null);
         }
     }
 
     public void refresh() {
         if (!closed && !state.query().isEmpty()) {
             SearchMatch<T, K> active = state.activeMatch();
-            request(state.query(), active == null ? null : active.key());
+            request(state.query(), state.pending() ? refreshKey : active == null ? null : active.key(),
+                    state.pending() ? refreshOccurrence : state.activeOccurrence());
         }
+    }
+
+    public void setNavigationMode(SearchNavigationMode mode) {
+        Objects.requireNonNull(mode);
+        if (closed || this.mode == mode) {
+            return;
+        }
+        this.mode = mode;
+        updatePosition(SearchPosition.atRow(state.activeIndex(), mode));
     }
 
     /** Flush a pending field value before navigation; a changed query selects its first result. */
@@ -68,34 +103,45 @@ public final class SearchController<T, K> implements AutoCloseable {
         if (closed) {
             return;
         }
-        String normalized = currentQuery == null ? "" : currentQuery.strip();
+        String normalized = normalize(currentQuery);
         if (!normalized.equals(state.query())) {
             search(normalized);
-        } else if (!state.pending() && !state.matches().isEmpty()) {
-            int index = (int) Math.floorMod((long) state.activeIndex() + direction,
-                    (long) state.matches().size());
-            publish(new State<>(state.query(), state.matches(), index, false, null));
+        } else if (!state.pending() && state.resultCount() > 0) {
+            int ordinal = (int) Math.floorMod((long) state.resultNumber() - 1 + direction,
+                    (long) state.resultCount());
+            updatePosition(SearchPosition.fromOrdinal(state.matches(), mode, ordinal));
         }
     }
 
-    /** Synchronizes selection without requiring a new provider request. */
+    /** Synchronizes selection without requiring a new provider request or resetting an active field. */
     public void select(K key) {
         if (closed || state.pending()) {
             return;
         }
-        int index = indexOf(state.matches(), key);
-        if (index >= 0 && index != state.activeIndex()) {
-            publish(new State<>(state.query(), state.matches(), index, false, null));
+        for (int index = 0; index < state.matches().size(); index++) {
+            if (Objects.equals(state.matches().get(index).key(), key)) {
+                if (index != state.activeIndex()) {
+                    updatePosition(SearchPosition.atRow(index, mode));
+                }
+                return;
+            }
         }
     }
 
-    private void request(String query, K previousKey) {
+    private void updatePosition(SearchPosition position) {
+        publish(new State<>(state.query(), state.matches(), position.row(), position.field(),
+                mode, state.pending(), state.error()));
+    }
+
+    private void request(String query, K previousKey, FieldMatch previousOccurrence) {
         long request = ++generation;
+        refreshKey = previousKey;
+        refreshOccurrence = previousOccurrence;
         if (query.isEmpty()) {
-            publish(new State<>(query, List.of(), -1, false, null));
+            publish(empty(query, false, null));
             return;
         }
-        publish(new State<>(query, List.of(), -1, true, null));
+        publish(empty(query, true, null));
         if (closed || request != generation) {
             return;
         }
@@ -103,20 +149,22 @@ public final class SearchController<T, K> implements AutoCloseable {
         try {
             result = Objects.requireNonNull(provider.search(query, scope));
         } catch (RuntimeException error) {
-            complete(request, query, previousKey, null, error);
+            complete(request, query, previousKey, previousOccurrence, null, error);
             return;
         }
         result.whenCompleteAsync((matches, error) ->
-                complete(request, query, previousKey, matches, error), executor);
+                complete(request, query, previousKey, previousOccurrence, matches, error), executor);
     }
 
-    private void complete(long request, String query, K previousKey,
+    private void complete(long request, String query, K previousKey, FieldMatch previousOccurrence,
             List<SearchMatch<T, K>> matches, Throwable error) {
         if (closed || request != generation) {
             return;
         }
+        refreshKey = null;
+        refreshOccurrence = null;
         if (error != null) {
-            publish(new State<>(query, List.of(), -1, false, error));
+            publish(empty(query, false, error));
             return;
         }
         List<SearchMatch<T, K>> snapshot;
@@ -129,21 +177,19 @@ public final class SearchController<T, K> implements AutoCloseable {
                 }
             }
         } catch (RuntimeException invalid) {
-            publish(new State<>(query, List.of(), -1, false, invalid));
+            publish(empty(query, false, invalid));
             return;
         }
-        int index = indexOf(snapshot, previousKey);
-        publish(new State<>(query, snapshot,
-                index >= 0 ? index : snapshot.isEmpty() ? -1 : 0, false, null));
+        SearchPosition position = SearchPosition.restore(snapshot, mode, previousKey, previousOccurrence);
+        publish(new State<>(query, snapshot, position.row(), position.field(), mode, false, null));
     }
 
-    private static <T, K> int indexOf(List<SearchMatch<T, K>> matches, K key) {
-        for (int index = 0; index < matches.size(); index++) {
-            if (Objects.equals(matches.get(index).key(), key)) {
-                return index;
-            }
-        }
-        return -1;
+    private State<T, K> empty(String query, boolean pending, Throwable error) {
+        return new State<>(query, List.of(), -1, -1, mode, pending, error);
+    }
+
+    private static String normalize(String query) {
+        return query == null ? "" : query.strip();
     }
 
     private void publish(State<T, K> next) {
@@ -155,6 +201,8 @@ public final class SearchController<T, K> implements AutoCloseable {
     public void close() {
         closed = true;
         generation++;
-        state = new State<>("", List.of(), -1, false, null);
+        refreshKey = null;
+        refreshOccurrence = null;
+        state = empty("", false, null);
     }
 }
