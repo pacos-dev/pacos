@@ -114,8 +114,32 @@ Rechecked SaveChangesEvent, ApiNity EditorTabLifecycle, Database SqlDocumentEdit
 
 ## Internal reference migration order — 2026-12-05
 
-Owner approved component-valued title() with separate displayName() for nonvisual use. First migrate Global Variables in Settings, then the standalone User Variables panel (including EditableGrid), then Explorer, ApiNity and Database. Preserve existing behavior and use the internal consumers to validate the common contract before publishing it. Refactor by cohesive responsibility and independent testability, not arbitrary line counts. PR #117 targets feature/aura_style for CI validation only; do not merge there. Local build of a943871 was reported green by the owner; subsequent commits require verification.
+Owner approved component-valued title() with separate displayName() for nonvisual use. The final approved order is standalone PanelVariable (including EditableGrid), Settings Global Variables, Explorer, ApiNity and Database. Preserve existing behavior and use the internal consumers to validate the common contract before publishing it. Refactor by cohesive responsibility and independent testability, not arbitrary line counts. PR #117 targets feature/aura_style for CI validation only; do not merge there. Local build of a943871 was reported green by the owner; subsequent commits require verification.
 
 ## First consumer migration — PanelVariable (2026-12-05)
 
-Owner changed migration order: standalone PanelVariable first, followed by Settings Global Variables. UserVariableTabSheet now composes PacosEditorTabSheet; UserVariableDocument adapts save and preparation; global key is independent of database ID assignment. UserVariableForm uses PacosEditableGrid with buffered validation and real UUID rows. Legacy VariableGrid is deprecated (not scheduled for removal). Clipboard uses the shared grid and a domain name-merge handler. Interactive window close is guarded; definitive teardown disposes resources. Regression tests added. Remaining gates: full Maven verify, browser focus/clipboard/footer checks, external collection deletion during pending operations, confirmation handling and cleanup audit. Do not mark the consumer migration complete until those gates are met.
+Owner changed migration order: standalone PanelVariable first, followed by Settings Global Variables. UserVariableTabSheet now composes PacosEditorTabSheet; UserVariableDocument adapts save and preparation; global key is independent of database ID assignment. UserVariableForm uses PacosEditableGrid with buffered validation and real UUID rows. Legacy VariableGrid is deprecated (not scheduled for removal). Clipboard uses the shared grid and a domain name-merge handler. Interactive window close is guarded; definitive teardown disposes resources. Regression tests added. The reference implementation has since been refined and owner-reported functional verification completed (see final reference baseline below). Full Maven verify, external collection deletion during pending operations, confirmation handling, cleanup audit and cross-consumer regression remain outstanding release gates.
+
+## Final internal reference baseline — 2026-12-05
+
+Baseline: [4f23c06](https://github.com/pacos-dev/pacos/commit/4f23c0659f724e273939ffa8756c2c43d0345b52). PR #117 is still the integration PR; PR02–07 are logical implementation stages, not independently merged PRs.
+
+- [x] Shared action registry/bar, editor registry, stable document identities, lifecycle hooks and guarded batch operations implemented.
+- [x] PanelVariable migrated to both common components, including buffered row validation, domain clipboard merge, immutable snapshots, guarded window close and explicit teardown.
+- [x] Compact/virtual grid sizing and sticky footer refined; owner reported working behavior.
+- [x] Default sorting/resizing, optional multisort/reorder/visibility and consumer-owned column layout persistence.
+- [x] Clipboard write confirmation and one batch save notification; synchronization remains per document.
+- [x] Header-only focus transfer, including already active header; programmatic navigation preserves focus. Owner reported working shortcuts.
+- [x] IDE-like default tab palette, editor-specific dirty/conflict/recovery title colors, light close controls, ellipsis overflow and aligned minimal menu icons.
+- [x] Named collection creation dialog and proxy validation (3–255 characters).
+- [x] Technical guides and focused regression tests added; owner reported overall functional behavior working.
+- [ ] Final branch audit and full Maven/CI/Sonar verification on the final revision; no independent execution claimed.
+- [ ] Settings Global Variables migration (permissions, draft/state, external events).
+- [ ] Explorer migration (unique tab instances, navigation, root fallback).
+- [ ] ApiNity migration (recovery, request/response synchronization, grid preferences).
+- [ ] Database migration (shared SQL editor, draft recovery, atomic close/checkpoint, previews).
+- [ ] Cross-plugin browser, compatibility and dynamic plugin installation/runtime regression; external deletion/pending operations and shortcut isolation.
+
+The owner-reported functional check is not a substitute for the final automated suite or full browser matrix. Keep legacy APIs available; VariableGrid is deprecated, not removed. Preserve module boundaries and merge Aura into dev before retargeting the workbench PR.
+
+See [implementation guide](editor-workbench.md) and [PacosEditableGrid technical reference](../modules/pacos-common/docs/pacos-editable-grid.md).

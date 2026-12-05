@@ -99,7 +99,7 @@ grid.setCompactRowLimit(20);    // Small lists fit their content
 // grid.setCompactRowLimit(0); // Always use full-height virtual scrolling
 ```
 
-The footer button adds a real row, not a sentinel. With an installed footer, small lists use all-rows-visible mode; larger lists use full height and virtual scrolling, with the footer at the grid edge. Provide a height-constrained parent for the latter mode (e.g. a full-height tab content layout). Use a height-constrained parent with the shared CSS class `pacos-editable-grid-container`. Compact grids retain their natural height until the available space is exhausted, then shrink to fit the parent. The intended scrolling surface is Vaadin's internal table, whose native header and footer are sticky; the parent itself must not scroll. The row-count threshold controls rendering/virtualization, not the available viewport height. Verify scrolling and footer visibility on the supported Vaadin version in a browser.
+The footer button adds a real row, not a sentinel. With an installed footer, small lists use all-rows-visible mode; larger lists use full height and virtual scrolling, with the footer at the grid edge. Use a height-constrained parent with the shared CSS class `pacos-editable-grid-container`. Compact grids retain their natural height until the available space is exhausted, then shrink to fit the parent. The intended scrolling surface is Vaadin's internal table, whose native header and footer are sticky; the parent itself must not scroll. The row-count threshold controls rendering/virtualization, not the available viewport height. Verify scrolling and footer visibility on the supported Vaadin version in a browser.
 
 ```java
 var container = new VerticalLayout(grid);
@@ -378,7 +378,7 @@ public void focusContent() {
 }
 ```
 
-The workbench invokes this after user activation of a tab header, including clicking the already active tab. Programmatic selection from an external navigation grid preserves its focus. Both modes reject clipboard operations while a buffered editor is open. The non-explicit mode additionally requires the grid's dedicated keyboard-focus marker (tracked through focusin/focusout; text inputs are excluded). Inline text editors may need additional shortcut routing to avoid intercepting native text selection. Copy returns whether the browser request was initiated, not whether the clipboard write succeeded. Paste is asynchronous, requires an attached UI, uses the browser Clipboard API and rejects a stale result after grid mutation, reload, detach or codec/handler replacement. Input is limited to 2,000 JavaScript string units and read timeout is five seconds. Do not block on the returned stage under the Vaadin UI lock.
+The workbench invokes this after user activation of a tab header, including clicking the already active tab. Programmatic selection from an external navigation grid preserves its focus. Both modes reject clipboard operations while a buffered editor is open. The non-explicit mode additionally requires the grid's dedicated keyboard-focus marker (tracked through focusin/focusout; text inputs are excluded). Inline text editors may need additional shortcut routing to avoid intercepting native text selection. Copy returns whether the browser request was initiated, not whether the clipboard write succeeded. The shared grid shows a single success notification with the number of copied rows after confirmed browser success, or an error on rejection/timeout (five seconds). Successful paste shows a success notification after the domain handler accepts the mutation; the caller owns reporting exceptional paste completion. Paste is asynchronous, requires an attached UI, uses the browser Clipboard API and rejects a stale result after grid mutation, reload, detach or codec/handler replacement. Input is limited to 2,000 JavaScript string units and read timeout is five seconds. Do not block on the returned stage under the Vaadin UI lock.
 
 ### Merge instead of append
 
@@ -500,4 +500,4 @@ Legacy `VariableGrid` is deprecated, not scheduled for removal. New consumers sh
 - Copy/paste, clipboard permission failures and stale asynchronous results.
 - Read-only policies, dirty-state transitions and selection preservation.
 
-The guide describes the current implementation on the workbench feature branch; browser behavior and compilation must be verified before release.
+The owner reported successful functional use of PanelVariable on 2026-12-05, including compact footer and tab-header focus/clipboard behavior. Full Maven/CI and cross-consumer browser verification remain release gates. See the [final reference implementation](../../../docs/editor-workbench.md#final-panelvariable-reference-implementation-2026-12-05).

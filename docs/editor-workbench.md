@@ -28,7 +28,7 @@ For navigation-only workspaces such as Explorer, setEmptyDocumentFactory can reo
 
 ## Window integration
 
-Create a single EditorWindowBinding per owner and supply the active sheet. Route the owner's interactive close command to requestClose; do not override DesktopWindow.close to asynchronously veto manager shutdown. On definitive teardown call binding.close and sheet.dispose. Temporary detach/minimize is not disposal. Do not register another handler for the same save shortcut in that window. Existing plugin windows have not been rewired.
+Create a single EditorWindowBinding per owner and supply the active sheet. Route the owner's interactive close command to requestClose; do not override DesktopWindow.close to asynchronously veto manager shutdown. On definitive teardown call binding.close and sheet.dispose. Temporary detach/minimize is not disposal. Do not register another handler for the same save shortcut in that window. PanelVariable routes interactive close to requestWorkspaceClose and definitive teardown to dispose; its existing owner shortcuts dispatch to the active editor. External plugin windows have not been rewired.
 
 ## Editable grid
 
@@ -40,11 +40,11 @@ grid.addMutationListener(event -> documentChanged());
 grid.loadRows(initialRows);
 ```
 
-The stable identity must not change while a row is registered. Configure mutation policies before editing. For buffered editing configure columns and a Binder, then configureBufferedEditor; commitPendingEdit returns false if validation fails. For cell renderers check isRowEditable before changing the model, then call rowEdited exactly once. Programmatic load emits no edit event. Consumers own domain serialization, validation and permission enforcement. Configure GridClipboardCodec<T> to encode selected rows and decode new rows with fresh identities. Paste is asynchronous, rejects stale results after reload/detach, and is limited to 2000 characters. Copy returns whether a request was initiated, not confirmation of browser clipboard success. Global shortcut handlers must not intercept text editing.
+The stable identity must not change while a row is registered. Configure mutation policies before editing. For buffered editing configure columns and a Binder, then configureBufferedEditor; commitPendingEdit returns false if validation fails. For cell renderers check isRowEditable before changing the model, then call rowEdited exactly once. Programmatic load emits no edit event. Consumers own domain serialization, validation and permission enforcement. Configure GridClipboardCodec<T> to encode selected rows and decode new rows with fresh identities. Paste is asynchronous, rejects stale results after reload/detach, and is limited to 2000 characters. Copy returns whether a request was initiated, not confirmation of browser clipboard success; the grid shows a success/error notification after the browser response or timeout. Successful paste also shows a notification. Global shortcut handlers must not intercept text editing.
 
 ## Verification and remaining work
 
-This is an unreleased implementation. Required gates: Maven compilation and test execution; real browser DnD, focus, clipboard and modal checks; asynchronous close and shared-editor verification; minimum platform version and old plugin binary/runtime verification. PanelVariable now uses both shared components; browser and regression verification remain pending. See the issue-114 audit for regression gates.
+This is an unreleased implementation. Required gates: Maven compilation and test execution; real browser DnD, focus, clipboard and modal checks; asynchronous close and shared-editor verification; minimum platform version and old plugin binary/runtime verification. PanelVariable now uses both shared components. The owner reported successful local functional use on 2026-12-05, including footer, clipboard/focus and menu refinements. Full Maven, cross-consumer/browser regression and runtime/binary verification remain release gates. See the issue-114 audit for regression gates.
 
 ## Lifecycle extension contract
 
@@ -57,3 +57,64 @@ UserVariableGridConfiguration supplies columns and buffered validation, UserVari
 ### Focus on document activation
 
 Override `EditorDocument.focusContent()` to request focus on the active grid, code editor or other document-owned control. The default is a no-op. The hook runs after a successful client header selection or a click on the already selected header. Programmatic open/select, restore, close fallback, save and state refresh do not request focus, preserving keyboard shortcuts in external navigation controls. A failed focus callback is logged and does not roll back selection.
+
+## Final PanelVariable reference implementation (2026-12-05)
+
+Source baseline: [4f23c06](https://github.com/pacos-dev/pacos/commit/4f23c0659f724e273939ffa8756c2c43d0345b52).
+
+```text
+PanelVariable
+  UserVariableCollectionGrid (navigation; legacy Grid)
+  UserVariableTabSheet (composition and domain events)
+    PacosEditorTabSheet<UserVariableDocumentKey>
+      UserVariableDocument (document adapter)
+        UserVariableForm
+          PacosEditableGrid<UserVariableDTO, UUID>
+```
+
+| Responsibility | Implementation |
+| --- | --- |
+| Stable document key | UserVariableDocumentKey; global collection identity survives first persistence |
+| Dirty/revision state | UserVariableForm baseline/current row snapshots; UUID identity independent of mutable name |
+| Domain grid configuration | UserVariableGridConfiguration, buffered Binder validation |
+| Clipboard format and merge | UserVariableClipboardCodec; case-insensitive name merge in UserVariableForm |
+| Domain persistence and synchronization | SaveUserVariableEvent.persist / synchronize via UserVariableDocument |
+| Selection and shortcut routing | UserVariableTabSheet; owner window shortcuts, explicit menu commands, focused-grid guards |
+| Collection creation | NewCollectionDialog; 3–255 characters after strip, named creation validated in proxy |
+| Window lifecycle | PanelVariable interactive close and definitive dispose |
+
+### Batch notifications
+
+Keep persistence and post-save synchronization in the adapter. Do not display a success toast for each postSave call. Subscribe once to the terminal event:
+
+```java
+tabs.addEditorListener(event -> {
+    if (event.kind() == EditorTabEvent.Kind.BATCH_COMPLETED
+            && event.outcome() != null) {
+        EditorBatchNotification.show(event.outcome());
+    }
+});
+```
+
+The optional shared presenter counts committed saves, excludes skipped documents, aggregates distinct problems and emits one notification. A partial batch reports committed count and problems, rather than claiming that all targets saved. No-op save and cancellation without committed changes are silent. Warnings use the neutral info notification. Legacy SaveUserVariableEvent.fireEvent retains its individual success notification; the migrated adapter does not use it.
+
+### Focus and shortcut integration
+
+```java
+@Override
+public void focusContent() {
+    form.getVariableGrid().focusRows();
+}
+```
+
+Clicking a tab header transfers focus to its grid, even when it is already selected. Opening/selecting from the collection grid preserves navigation focus. The shared grid tracks focusin/focusout using a dedicated marker, excludes text input targets and rejects shortcuts while a buffered editor is open. Explicit toolbar copy/paste commands bypass the grid focus requirement, not editing/permission guards. Copy confirmation is asynchronous. Do not register duplicate owner shortcuts.
+
+### Presentation
+
+The global Vaadin tabs stylesheet now uses the IDE-like palette in both color schemes: transparent inactive tabs, secondary inactive text, subtle selected background/border and standard selected text; neutral variant remains available. Editor-specific CSS displays dirty titles in blue, recovery in orange and conflicts in red. Close icon appears on active/hover/focus-within tabs without shifting the header layout. Overflow is a vertical ellipsis. Tab context menu icons are limited to Save, Close and left/right close; overflow has an icon for Save only. Both use the existing desktop menuitem alignment (no second icon gutter).
+
+Grid data columns default to sorting/resizing; multisort, reorder and visibility configuration are opt-in. The native footer follows short grids and remains accessible in bounded scrolling layouts. Use the [grid technical guide](../modules/pacos-common/docs/pacos-editable-grid.md) for examples and configuration.
+
+### Remaining migration order
+
+Settings Global Variables → Explorer → ApiNity → Database. Keep issue #114 open until consumer-specific preservation and cross-plugin regression gates are met. Do not merge the workbench into Aura; synchronize onto dev after Aura merges.
