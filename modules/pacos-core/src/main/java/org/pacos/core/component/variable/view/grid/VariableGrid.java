@@ -10,8 +10,13 @@ import com.vaadin.flow.component.grid.editor.Editor;
 import com.vaadin.flow.data.provider.ListDataProvider;
 import org.pacos.base.component.Theme;
 import org.pacos.common.view.grid.GridMultiSelectExtension;
+import org.pacos.common.view.grid.PacosEditableGrid;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
 
+/**
+ * @deprecated Use {@link PacosEditableGrid} for new editable views.
+ */
+@Deprecated(forRemoval = false)
 public abstract class VariableGrid extends Grid<UserVariableDTO> {
 
     private final transient VariableGridColumnConfigurator configurator;

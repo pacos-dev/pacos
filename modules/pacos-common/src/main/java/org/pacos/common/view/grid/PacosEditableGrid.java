@@ -46,6 +46,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
     private long revision;
     private long pasteGeneration;
     private GridClipboardCodec<T> clipboardCodec;
+    private Function<List<T>, Boolean> pasteHandler = this::appendRows;
     private static final int MAX_CLIPBOARD_LENGTH = 2000;
 
     public PacosEditableGrid(Function<T, K> identity, Supplier<T> factory) {
@@ -69,12 +70,19 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         if (getColumns().isEmpty()) {
             throw new IllegalStateException("Configure columns before installing the footer");
         }
+        installAddRowFooter(getColumns().getFirst());
+    }
+
+    /** Installs the add-row action in a consumer-selected column. */
+    public void installAddRowFooter(Column<T> column) {
+        if (!getColumns().contains(column)) {
+            throw new IllegalArgumentException("Footer column must belong to this grid");
+        }
         if (footerInstalled) {
             return;
         }
         var footer = appendFooterRow();
-        var columns = getColumns();
-        footer.getCell(columns.getFirst()).setComponent(addButton);
+        footer.getCell(column).setComponent(addButton);
         footerInstalled = true;
     }
 
@@ -174,10 +182,22 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
     /** Enables domain-specific serialization of selected rows and parsing of new rows. */
     public void setClipboardCodec(GridClipboardCodec<T> codec) {
         clipboardCodec = Objects.requireNonNull(codec, "codec");
+        pasteGeneration++;
+        pastePending = false;
+    }
+
+    /** Configures a domain-owned paste merge instead of the default append operation.
+     * The handler runs under the UI lock after stale-result and focus checks.
+     * It must use grid mutation methods and enforce its domain rules.
+     */
+    public void setPasteHandler(Function<List<T>, Boolean> handler) {
+        pasteHandler = Objects.requireNonNull(handler, "handler");
+        pasteGeneration++;
+        pastePending = false;
     }
 
     /**
-     * Copies the selected rows in display order. Call only for a grid-owned command;
+     * Copies the selected rows in registered order. Call only for a grid-owned command;
      * a caller handling a global shortcut must not steal a text field's selection.
      */
     public boolean copySelectedRows(boolean explicitCommand) {
@@ -203,6 +223,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         long token = revision;
         long request = ++pasteGeneration;
         GridClipboardCodec<T> codec = clipboardCodec;
+        Function<List<T>, Boolean> handler = pasteHandler;
         pastePending = true;
         CompletableFuture<Boolean> outcome = new CompletableFuture<>();
         CompletableFuture<String> read;
@@ -230,7 +251,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
                     }
                     try {
                         outcome.complete(canHandleClipboard(explicitCommand)
-                                && appendRows(codec.decode(value)));
+                                && canAdd.getAsBoolean() && handler.apply(codec.decode(value)));
                     } catch (RuntimeException exception) {
                         outcome.completeExceptionally(exception);
                     }
