@@ -3,14 +3,19 @@ package org.pacos.common.view.tab.document;
 import java.util.List;
 
 /** Ordered save outcomes and the terminal result of a batch operation. */
-public record BatchResult<K>(Status status, List<Entry<K>> entries) {
+public record BatchResult<K>(Status status, List<Entry<K>> entries, List<String> warnings) {
 
     public enum Status {
-        COMPLETED, CANCELLED, FAILED, BUSY, STALE
+        COMPLETED, COMMITTED_WITH_WARNING, CANCELLED, FAILED, BUSY, STALE
     }
 
     public BatchResult {
         entries = List.copyOf(entries);
+        warnings = List.copyOf(warnings);
+    }
+
+    public BatchResult(Status status, List<Entry<K>> entries) {
+        this(status, entries, List.of());
     }
 
     public record Entry<K>(K key, SaveResult<K> result) {

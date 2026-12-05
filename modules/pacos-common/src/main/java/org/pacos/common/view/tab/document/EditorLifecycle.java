@@ -88,6 +88,18 @@ public final class EditorLifecycle<K> {
             Function<CloseContext<K>, CompletionStage<Boolean>> commitClose,
             BiFunction<EditorDocument<K>, SaveResult<K>, SaveResult<K>> reconcile,
             Function<EditorDocument<K>, K> keyResolver) {
+        return closeWithOutcome(documents, confirm, stillOpen,
+                context -> commitClose.apply(context).thenApply(committed -> Boolean.TRUE.equals(committed)
+                        ? CloseCommitResult.accepted(List.of()) : CloseCommitResult.rejected()), reconcile, keyResolver);
+    }
+
+    /** Preserves warnings when a committed close cannot be fully reconciled. */
+    public CompletionStage<BatchResult<K>> closeWithOutcome(List<EditorDocument<K>> documents,
+            Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirm,
+            Predicate<EditorDocument<K>> stillOpen,
+            Function<CloseContext<K>, CompletionStage<CloseCommitResult>> commitClose,
+            BiFunction<EditorDocument<K>, SaveResult<K>, SaveResult<K>> reconcile,
+            Function<EditorDocument<K>, K> keyResolver) {
         Objects.requireNonNull(confirm, "confirm");
         Objects.requireNonNull(stillOpen, "stillOpen");
         Objects.requireNonNull(commitClose, "commitClose");
@@ -114,7 +126,7 @@ public final class EditorLifecycle<K> {
     private CompletionStage<BatchResult<K>> confirmAndClose(List<EditorDocument<K>> targets,
             Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirm,
             Predicate<EditorDocument<K>> valid,
-            Function<CloseContext<K>, CompletionStage<Boolean>> commitClose,
+            Function<CloseContext<K>, CompletionStage<CloseCommitResult>> commitClose,
             BiFunction<EditorDocument<K>, SaveResult<K>, SaveResult<K>> reconcile,
             Function<EditorDocument<K>, K> keyResolver) {
         if (!targets.stream().allMatch(EditorDocument::canClose)) {
@@ -156,13 +168,18 @@ public final class EditorLifecycle<K> {
                                 ? commitClose.apply(new CloseContext<>(targets.stream()
                                         .map(document -> new CloseContext.Target<>(keyResolver.apply(document),
                                                 document, document.state())).toList(), choice, !protectedTargets.isEmpty()))
-                                : CompletableFuture.completedFuture(false), executor)
-                        .handleAsync((committed, error) -> new BatchResult<>(
-                                error == null && Boolean.TRUE.equals(committed)
-                                        ? BatchResult.Status.COMPLETED : BatchResult.Status.FAILED,
-                                result.entries()), executor);
+                                : CompletableFuture.completedFuture(CloseCommitResult.rejected()), executor)
+                        .handleAsync((committed, error) -> closeOutcome(committed, error, result), executor);
             }, executor);
         }, executor);
+    }
+
+    private BatchResult<K> closeOutcome(CloseCommitResult committed, Throwable error, BatchResult<K> saved) {
+        if (error != null || committed == null || !committed.committed()) {
+            return new BatchResult<>(BatchResult.Status.FAILED, saved.entries());
+        }
+        return new BatchResult<>(committed.warnings().isEmpty() ? BatchResult.Status.COMPLETED
+                : BatchResult.Status.COMMITTED_WITH_WARNING, saved.entries(), committed.warnings());
     }
 
     private boolean revisionUnchanged(EditorDocument<K> document, List<EditorDocument<K>> targets,

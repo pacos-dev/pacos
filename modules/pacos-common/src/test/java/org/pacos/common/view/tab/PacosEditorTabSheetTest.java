@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -200,6 +201,37 @@ class PacosEditorTabSheetTest {
         order.verify(document).preClose();
         order.verify(document).postClose();
         order.verify(document).dispose();
+    }
+
+    @Test
+    void whenPostCloseFailsThenReportCommittedWarningAndDispose() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        EditorDocument<String> document = document("one", false);
+        doThrow(new IllegalStateException("Cleanup failed")).when(document).postClose();
+        sheet.openOrSelect(document).toCompletableFuture().join();
+
+        var result = sheet.close("one").toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.COMMITTED_WITH_WARNING, result.status());
+        assertEquals(List.of("Cleanup failed"), result.warnings());
+        assertTrue(sheet.keys().isEmpty());
+        verify(document).dispose();
+    }
+
+    @Test
+    void whenRevisionChangesDuringCloseCommitThenKeepDocumentAndReportWarning() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        EditorDocument<String> document = document("one", false);
+        CompletableFuture<Boolean> pending = new CompletableFuture<>();
+        sheet.openOrSelect(document).toCompletableFuture().join();
+        sheet.setCloseContextCommit(context -> pending);
+
+        var operation = sheet.close("one");
+        when(document.state()).thenReturn(new DocumentState(1, true, false, false, false));
+        pending.complete(true);
+
+        assertEquals(BatchResult.Status.COMMITTED_WITH_WARNING, operation.toCompletableFuture().join().status());
+        assertEquals(List.of("one"), sheet.keys());
     }
 
     private PacosEditorTabSheet<String> sheet() {

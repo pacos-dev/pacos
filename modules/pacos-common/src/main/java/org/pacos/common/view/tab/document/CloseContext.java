@@ -39,6 +39,12 @@ public record CloseContext<K>(List<Target<K>> targets, CloseDecision decision, b
         return targets.stream().map(Target::document).toList();
     }
 
+    /** Checks whether the captured state still matches every target at the commit boundary. */
+    public boolean isCurrent() {
+        return targets.stream().allMatch(target -> target.expectedState().equals(target.document().state())
+                && target.document().canClose());
+    }
+
     public boolean discardsChanges() {
         return confirmationRequired && decision == CloseDecision.DISCARD;
     }

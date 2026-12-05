@@ -30,6 +30,7 @@ import org.pacos.common.view.tab.EditorTabRegistry.Entry;
 import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.common.view.tab.document.CloseDecision;
 import org.pacos.common.view.tab.document.CloseContext;
+import org.pacos.common.view.tab.document.CloseCommitResult;
 import org.pacos.common.view.tab.document.DocumentCommandPipeline;
 import org.pacos.common.view.tab.document.EditorDocument;
 import org.pacos.common.view.tab.document.EditorLifecycle;
@@ -509,7 +510,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (targets.isEmpty()) {
             return CompletableFuture.completedFuture(new BatchResult<>(BatchResult.Status.COMPLETED, List.of()));
         }
-        CompletionStage<BatchResult<K>> operation = lifecycle.closeWithContext(targets,
+        CompletionStage<BatchResult<K>> operation = lifecycle.closeWithOutcome(targets,
                 protectedDocuments -> confirmClose(protectedDocuments, cleanOnly),
                 this::isLive,
                 context -> commitClose(context, origin),
@@ -523,17 +524,26 @@ public final class PacosEditorTabSheet<K> extends Div {
                 : confirmation.apply(documents);
     }
 
-    private CompletionStage<Boolean> commitClose(CloseContext<K> context, Origin origin) {
+    private CompletionStage<CloseCommitResult> commitClose(CloseContext<K> context, Origin origin) {
         List<K> closing = context.targets().stream().map(CloseContext.Target::key).toList();
         List<K> remaining = keys().stream().filter(key -> !closing.contains(key)).toList();
         K next = EditorTabOrder.selectionAfterClose(keys(), remaining, selected);
         CloseContext<K> request = context.withSelection(selected, next, origin);
+        if (!request.isCurrent()) {
+            return CompletableFuture.completedFuture(CloseCommitResult.rejected());
+        }
         return closeCommit.apply(request).thenApplyAsync(committed -> {
-            if (disposed || !Boolean.TRUE.equals(committed)) {
-                return false;
+            if (!Boolean.TRUE.equals(committed)) {
+                return CloseCommitResult.rejected();
             }
-            removeEntries(closing, origin);
-            return true;
+            if (disposed) {
+                return CloseCommitResult.accepted(List.of("Workspace disposed after domain close"));
+            }
+            if (!request.isCurrent()) {
+                return CloseCommitResult.accepted(List.of("Document state changed during close; reconciliation required"));
+            }
+            List<String> warnings = removeEntries(closing, origin);
+            return CloseCommitResult.accepted(warnings);
         }, executor);
     }
 
@@ -585,14 +595,15 @@ public final class PacosEditorTabSheet<K> extends Div {
         return keys.stream().map(entries::get).filter(Objects::nonNull).map(Entry::document).toList();
     }
 
-    private void removeEntries(List<K> keys, Origin origin) {
+    private List<String> removeEntries(List<K> keys, Origin origin) {
+        List<String> warnings = new ArrayList<>();
         List<K> previous = keys();
         updating = true;
         try {
             for (K key : keys) {
                 Entry<K> entry = entries.remove(key);
                 if (entry != null) {
-                    releaseEntry(entry);
+                    releaseEntry(entry, warnings);
                 }
             }
         } finally {
@@ -602,23 +613,29 @@ public final class PacosEditorTabSheet<K> extends Div {
         keys.stream().filter(previous::contains).forEach(key ->
                 emit(EditorTabEvent.Kind.CLOSED, key, null, previous.indexOf(key), -1, null, origin));
         refresh();
+        return List.copyOf(warnings);
     }
 
-    private void releaseEntry(Entry<K> entry) {
-        runCleanup(entry.registration()::remove);
-        runCleanup(() -> entry.menu().setTarget(null));
-        runCleanup(entry.menu()::removeAll);
-        sheet.remove(entry.header());
+    private void releaseEntry(Entry<K> entry, List<String> warnings) {
+        runCleanup(entry.registration()::remove, warnings);
+        runCleanup(() -> entry.menu().setTarget(null), warnings);
+        runCleanup(entry.menu()::removeAll, warnings);
+        runCleanup(() -> sheet.remove(entry.header()), warnings);
         if (!disposed) {
-            runCleanup(entry.document()::postClose);
+            runCleanup(entry.document()::postClose, warnings);
         }
-        runCleanup(entry.document()::dispose);
+        runCleanup(entry.document()::dispose, warnings);
     }
 
     private void runCleanup(Runnable action) {
+        runCleanup(action, new ArrayList<>());
+    }
+
+    private void runCleanup(Runnable action, List<String> warnings) {
         try {
             action.run();
         } catch (RuntimeException exception) {
+            warnings.add(Objects.toString(exception.getMessage(), "Editor lifecycle callback failed"));
             LOG.warn("Editor lifecycle callback failed", exception);
         }
     }
@@ -750,7 +767,7 @@ public final class PacosEditorTabSheet<K> extends Div {
     private void emit(EditorTabEvent.Kind kind, K key, K previous, int oldIndex, int index,
             BatchResult<K> result, Origin origin) {
         EditorTabEvent<K> event = new EditorTabEvent<>(kind, key, previous, oldIndex, index, result, origin);
-        List.copyOf(listeners).forEach(listener -> listener.accept(event));
+        List.copyOf(listeners).forEach(listener -> runCleanup(() -> listener.accept(event)));
     }
 
 }
