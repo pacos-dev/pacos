@@ -35,7 +35,7 @@ class EditorSearchAdapterTest {
     private final SearchTarget<String, Integer> row = (result, field, query, guard) ->
             CompletableFuture.completedFuture(true);
     private final EditorSearchAdapter<String, Integer, Integer> adapter = new EditorSearchAdapter<>(
-            row, sheet, SearchMatch::key, key -> document,
+            row, sheet, (result, field) -> result.key(), key -> document,
             (doc, field, query, guard) -> {
                 revealed.set(guard.getAsBoolean());
                 return CompletableFuture.completedFuture(revealed.get());
@@ -94,6 +94,23 @@ class EditorSearchAdapterTest {
 
         assertTrue(result.toCompletableFuture().join());
         verify(sheet).openOrSelect(document);
+    }
+
+    @Test
+    void whenOccurrencesBelongToDifferentDocumentsThenResolveSelectedDocument() {
+        var second = new FieldMatch("other", "Other", SearchField.Kind.CONTENT, "2", 0, 4);
+        var multi = new SearchMatch<>(1, "row", List.of(occurrence, second));
+        when(sheet.find(2)).thenReturn(Optional.of(document));
+        when(sheet.select(2)).thenReturn(CompletableFuture.completedFuture(true));
+        when(sheet.selectedKey()).thenReturn(2);
+        var multiAdapter = new EditorSearchAdapter<>(row, sheet,
+                (result, field) -> field == second ? 2 : 1, key -> document,
+                (doc, field, query, guard) -> CompletableFuture.completedFuture(guard.getAsBoolean()),
+                () -> { }, Runnable::run);
+
+        assertTrue(multiAdapter.reveal(multi, second, "user", current::get).toCompletableFuture().join());
+        verify(sheet).select(2);
+        verify(sheet, never()).select(1);
     }
 
     @Test

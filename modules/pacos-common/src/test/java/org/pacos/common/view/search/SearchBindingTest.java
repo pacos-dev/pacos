@@ -1,5 +1,6 @@
 package org.pacos.common.view.search;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import com.vaadin.flow.component.grid.Grid;
@@ -41,6 +42,23 @@ class SearchBindingTest {
 
         assertEquals(0, binding.state().resultCount());
         assertEquals(0, binding.decorateLabel(new Span("user"), "user", "name", true).getChildren().count());
+        binding.close();
+    }
+
+    @Test
+    void whenQueryChangesOnSameRowThenPublishCompletedStatesIndependentlyOfSelection() {
+        List<String> queries = new ArrayList<>();
+        binding.setStateListener(state -> {
+            if (!state.pending()) {
+                queries.add(state.query());
+            }
+        });
+        binding.bar().setQuery("us");
+        binding.bar().setQuery("use");
+        binding.bar().setQuery("us");
+        binding.bar().setQuery("");
+
+        assertEquals(List.of("us", "use", "us", ""), queries);
         binding.close();
     }
 

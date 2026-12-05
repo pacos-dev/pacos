@@ -30,7 +30,7 @@ public class GridSearchAdapter<T, K> implements SearchTarget<T, K>, AutoCloseabl
     private final Consumer<SearchVisibility<K>> filter;
     private final Registration selectionRegistration;
     private Map<K, SearchMatch<T, K>> matches = Map.of();
-    private List<SearchMatch<T, K>> lastResults;
+    private List<SearchMatch<T, K>> lastResults = List.of();
     private SearchVisibility<K> visibility = SearchVisibility.unrestricted();
     private String query = "";
     private boolean closed;
@@ -57,7 +57,7 @@ public class GridSearchAdapter<T, K> implements SearchTarget<T, K>, AutoCloseabl
         boolean active = !state.query().isBlank() && !state.pending() && state.error() == null;
         SearchVisibility<K> nextVisibility = active && options.mode().filters()
                 ? SearchVisibility.matching(state.matches()) : SearchVisibility.unrestricted();
-        if (lastResults == state.matches() && query.equals(state.query()) && visibility.equals(nextVisibility)) {
+        if (lastResults.equals(state.matches()) && query.equals(state.query()) && visibility.equals(nextVisibility)) {
             return;
         }
         query = state.query();
@@ -67,7 +67,7 @@ public class GridSearchAdapter<T, K> implements SearchTarget<T, K>, AutoCloseabl
             state.matches().forEach(match -> indexed.put(match.key(), match));
         }
         matches = Map.copyOf(indexed);
-        boolean updateFilter = visibility.filtered() || nextVisibility.filtered();
+        boolean updateFilter = !visibility.equals(nextVisibility);
         visibility = nextVisibility;
         if (updateFilter) {
             filter.accept(visibility);
@@ -103,7 +103,8 @@ public class GridSearchAdapter<T, K> implements SearchTarget<T, K>, AutoCloseabl
         if (!isCurrent.getAsBoolean()) {
             return false;
         }
-        if (options.selectResult()) {
+        if (options.selectResult() && grid.getSelectedItems().stream().noneMatch(selected ->
+                Objects.equals(key(selected), key(item)))) {
             grid.select(item);
         }
         if (isCurrent.getAsBoolean() && options.scrollToResult() && grid.isAttached()) {
@@ -126,7 +127,7 @@ public class GridSearchAdapter<T, K> implements SearchTarget<T, K>, AutoCloseabl
             closed = true;
             selectionRegistration.remove();
             matches = Map.of();
-            lastResults = null;
+            lastResults = List.of();
             query = "";
             boolean wasFiltered = visibility.filtered();
             visibility = SearchVisibility.unrestricted();

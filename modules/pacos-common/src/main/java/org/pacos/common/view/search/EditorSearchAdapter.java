@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
@@ -28,14 +29,14 @@ public final class EditorSearchAdapter<T, K, D> implements SearchTarget<T, K> {
 
     private final SearchTarget<T, K> rowTarget;
     private final PacosEditorTabSheet<D> sheet;
-    private final Function<SearchMatch<T, K>, D> documentKey;
+    private final BiFunction<SearchMatch<T, K>, FieldMatch, D> documentKey;
     private final Function<D, EditorDocument<D>> documentFactory;
     private final ContentReveal<D> contentReveal;
     private final Runnable clearContent;
     private final Executor executor;
 
     public EditorSearchAdapter(SearchTarget<T, K> rowTarget, PacosEditorTabSheet<D> sheet,
-            Function<SearchMatch<T, K>, D> documentKey, Function<D, EditorDocument<D>> documentFactory,
+            BiFunction<SearchMatch<T, K>, FieldMatch, D> documentKey, Function<D, EditorDocument<D>> documentFactory,
             ContentReveal<D> contentReveal, Runnable clearContent, Executor executor) {
         this.rowTarget = Objects.requireNonNull(rowTarget);
         this.sheet = Objects.requireNonNull(sheet);
@@ -68,7 +69,7 @@ public final class EditorSearchAdapter<T, K, D> implements SearchTarget<T, K> {
 
     private CompletionStage<Boolean> activateDocument(SearchMatch<T, K> match, FieldMatch content,
             String query, BooleanSupplier isCurrent) {
-        D key = documentKey.apply(match);
+        D key = documentKey.apply(match, content);
         if (key == null || sheet.isBusy() || !isCurrent.getAsBoolean()) {
             return rejected();
         }

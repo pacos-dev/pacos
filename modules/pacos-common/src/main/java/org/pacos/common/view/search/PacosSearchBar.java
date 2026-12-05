@@ -1,5 +1,7 @@
 package org.pacos.common.view.search;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -26,6 +28,7 @@ public final class PacosSearchBar extends HorizontalLayout implements AutoClosea
     private static final String FIELD_VALUE = "element.value";
     private static final String SHIFT_KEY = "event.shiftKey";
     private static final String BUTTON_FIELD_VALUE = "element.closest(\'vaadin-text-field\').value";
+    private final List<Registration> navigationRegistrations = new ArrayList<>();
     private final TextField field = new TextField();
     private final Span counter = new Span("0 / 0");
     private final HorizontalLayout suffix = new HorizontalLayout();
@@ -59,6 +62,7 @@ public final class PacosSearchBar extends HorizontalLayout implements AutoClosea
         field.setAriaLabel(placeholder);
         field.setWidthFull();
         field.setAutocomplete(Autocomplete.OFF);
+        field.getElement().setAttribute("spellcheck", "false");
         field.setAutoselect(true);
         field.setClearButtonVisible(true);
         field.setPrefixComponent(PacosSvgIcon.SEARCH.create());
@@ -102,9 +106,9 @@ public final class PacosSearchBar extends HorizontalLayout implements AutoClosea
 
     private Button navigationButton(PacosSvgIcon icon, String label, int direction) {
         Button button = new Button(icon.create());
-        button.getElement().addEventListener("click", event ->
+        navigationRegistrations.add(button.getElement().addEventListener("click", event ->
                 navigate(event.getEventData().path(BUTTON_FIELD_VALUE).asText(field.getValue()), direction))
-                .addEventData(BUTTON_FIELD_VALUE);
+                .addEventData(BUTTON_FIELD_VALUE));
         button.addClassName("pacos-search-navigation");
         button.setAriaLabel(label);
         button.setTooltipText(label);
@@ -196,6 +200,8 @@ public final class PacosSearchBar extends HorizontalLayout implements AutoClosea
         if (!closed) {
             closed = true;
             removeShortcuts();
+            navigationRegistrations.forEach(Registration::remove);
+            navigationRegistrations.clear();
             valueRegistration.remove();
             keyRegistration.remove();
             attachRegistration.remove();
