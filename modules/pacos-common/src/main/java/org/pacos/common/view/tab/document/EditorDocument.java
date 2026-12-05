@@ -39,6 +39,15 @@ public interface EditorDocument<K> {
         return true;
     }
 
+    /** Checks whether an interactive close may proceed after editor preparation. */
+    default CompletionStage<Boolean> preClose() {
+        return CompletableFuture.completedFuture(true);
+    }
+
+    /** Notifies the adapter after an interactive close has committed. */
+    default void postClose() {
+    }
+
     /** Captures pending browser/editor changes before an operation. */
     default CompletionStage<Boolean> prepare() {
         return CompletableFuture.completedFuture(true);

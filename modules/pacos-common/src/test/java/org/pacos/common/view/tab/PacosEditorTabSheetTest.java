@@ -183,6 +183,7 @@ class PacosEditorTabSheetTest {
     private EditorDocument<String> document(String key, boolean dirty) {
         EditorDocument<String> document = mock(EditorDocument.class);
         when(document.canClose()).thenReturn(true);
+        when(document.preClose()).thenReturn(CompletableFuture.completedFuture(true));
         when(document.key()).thenReturn(key);
         when(document.title()).thenReturn(new Span(key));
         when(document.displayName()).thenReturn(key);

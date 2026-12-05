@@ -20,6 +20,8 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.tabs.Tab;
 import com.vaadin.flow.component.tabs.TabSheet;
 import com.vaadin.flow.shared.Registration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.pacos.common.view.action.ActionBar;
 import org.pacos.common.view.action.ActionRegistry;
 import org.pacos.common.view.action.ComponentAction;
@@ -38,6 +40,8 @@ import org.pacos.common.view.tab.document.SaveResult;
  * All public operations must be called on the owning UI thread.
  */
 public final class PacosEditorTabSheet<K> extends Div {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PacosEditorTabSheet.class);
 
     private final TabSheet sheet = new TabSheet();
     private final Div empty = new Div();
@@ -549,11 +553,7 @@ public final class PacosEditorTabSheet<K> extends Div {
             for (K key : keys) {
                 Entry<K> entry = entries.remove(key);
                 if (entry != null) {
-                    entry.registration().remove();
-                    entry.menu().setTarget(null);
-                    entry.menu().removeAll();
-                    sheet.remove(entry.header());
-                    entry.document().dispose();
+                    releaseEntry(entry);
                 }
             }
         } finally {
@@ -563,6 +563,25 @@ public final class PacosEditorTabSheet<K> extends Div {
         keys.stream().filter(previous::contains).forEach(key ->
                 emit(EditorTabEvent.Kind.CLOSED, key, null, previous.indexOf(key), -1, null, origin));
         refresh();
+    }
+
+    private void releaseEntry(Entry<K> entry) {
+        runCleanup(entry.registration()::remove);
+        runCleanup(() -> entry.menu().setTarget(null));
+        runCleanup(entry.menu()::removeAll);
+        sheet.remove(entry.header());
+        if (!disposed) {
+            runCleanup(entry.document()::postClose);
+        }
+        runCleanup(entry.document()::dispose);
+    }
+
+    private void runCleanup(Runnable action) {
+        try {
+            action.run();
+        } catch (RuntimeException exception) {
+            LOG.warn("Editor cleanup failed after removal", exception);
+        }
     }
 
     private void changeSelection(K key, Origin origin) {
@@ -659,9 +678,9 @@ public final class PacosEditorTabSheet<K> extends Div {
         suffix.register(action("save-all", "Save all", () -> saveKeys(keys(), Origin.ACTION_BAR),
                 () -> entries.values().stream().anyMatch(entry -> entry.document().supportsSave()),
                 () -> entries.values().stream().anyMatch(entry -> entry.document().canSave())));
-        suffix.register(action("close-all", "Close all tabs", () -> closeAll(Origin.ACTION_BAR), () -> !entries.isEmpty()));
+        suffix.register(action("close-all", "Close all tabs", () -> closeAll(Origin.ACTION_BAR), () -> canCloseKeys(keys())));
         suffix.register(action("close-clean", "Close unmodified tabs", () -> closeKeys(unmodifiedKeys(), true, Origin.ACTION_BAR),
-                () -> !entries.isEmpty()));
+                () -> canCloseKeys(unmodifiedKeys())));
     }
 
     private ComponentAction action(String id, String label, Runnable command,

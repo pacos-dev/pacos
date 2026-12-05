@@ -104,10 +104,49 @@ class EditorLifecycleTest {
         assertEquals(0, commits.get());
     }
 
+    @Test
+    void whenPreCloseRejectsThenDoNotConfirmOrCommit() {
+        EditorLifecycle<String> lifecycle = new EditorLifecycle<>(Runnable::run);
+        EditorDocument<String> document = document("one", true);
+        when(document.preClose()).thenReturn(CompletableFuture.completedFuture(false));
+        AtomicInteger calls = new AtomicInteger();
+
+        var result = lifecycle.close(List.of(document), targets -> {
+            calls.incrementAndGet();
+            return CompletableFuture.completedFuture(CloseDecision.DISCARD);
+        }, target -> true, targets -> {
+            calls.incrementAndGet();
+            return CompletableFuture.completedFuture(true);
+        }).toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.CANCELLED, result.status());
+        assertEquals(0, calls.get());
+    }
+
+    @Test
+    void whenCloseCapabilityDeniedThenDoNotCommitBatch() {
+        EditorLifecycle<String> lifecycle = new EditorLifecycle<>(Runnable::run);
+        EditorDocument<String> first = document("one", false);
+        EditorDocument<String> second = document("two", false);
+        when(second.canClose()).thenReturn(false);
+        AtomicInteger commits = new AtomicInteger();
+
+        var result = lifecycle.close(List.of(first, second),
+                targets -> CompletableFuture.completedFuture(CloseDecision.DISCARD),
+                target -> true, targets -> {
+                    commits.incrementAndGet();
+                    return CompletableFuture.completedFuture(true);
+                }).toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.CANCELLED, result.status());
+        assertEquals(0, commits.get());
+    }
+
     @SuppressWarnings("unchecked")
     private EditorDocument<String> document(String key, boolean dirty) {
         EditorDocument<String> document = mock(EditorDocument.class);
         when(document.canClose()).thenReturn(true);
+        when(document.preClose()).thenReturn(CompletableFuture.completedFuture(true));
         when(document.key()).thenReturn(key);
         when(document.state()).thenReturn(new DocumentState(0, dirty, false, false, false));
         when(document.canSave()).thenReturn(true);

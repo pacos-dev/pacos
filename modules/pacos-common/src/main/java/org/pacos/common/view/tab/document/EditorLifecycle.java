@@ -94,54 +94,75 @@ public final class EditorLifecycle<K> {
         Objects.requireNonNull(keyResolver, "keyResolver");
         long token = generation + 1;
         Predicate<EditorDocument<K>> valid = document -> generation == token && stillOpen.test(document);
-        return run(documents, valid, targets -> {
-            if (!targets.stream().allMatch(EditorDocument::canClose)) {
+        return run(documents, valid, targets -> prepareClose(targets, valid)
+                .thenComposeAsync(prepared -> prepared
+                        ? confirmAndClose(targets, confirm, valid, commitClose, reconcile, keyResolver)
+                        : completed(BatchResult.Status.CANCELLED, List.of()), executor));
+    }
+
+    private CompletionStage<Boolean> prepareClose(List<EditorDocument<K>> targets,
+            Predicate<EditorDocument<K>> valid) {
+        CompletionStage<Boolean> preparation = CompletableFuture.completedFuture(true);
+        for (EditorDocument<K> document : targets) {
+            preparation = preparation.thenComposeAsync(prepared ->
+                    Boolean.TRUE.equals(prepared) && valid.test(document) && document.canClose()
+                            ? document.preClose() : CompletableFuture.completedFuture(false), executor);
+        }
+        return preparation.thenApply(Boolean.TRUE::equals);
+    }
+
+    private CompletionStage<BatchResult<K>> confirmAndClose(List<EditorDocument<K>> targets,
+            Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirm,
+            Predicate<EditorDocument<K>> valid,
+            Function<CloseContext<K>, CompletionStage<Boolean>> commitClose,
+            BiFunction<EditorDocument<K>, SaveResult<K>, SaveResult<K>> reconcile,
+            Function<EditorDocument<K>, K> keyResolver) {
+        if (!targets.stream().allMatch(EditorDocument::canClose)) {
+            return completed(BatchResult.Status.CANCELLED, List.of());
+        }
+        List<DocumentState> baseline = targets.stream().map(EditorDocument::state).toList();
+        List<EditorDocument<K>> protectedTargets = targets.stream()
+                .filter(document -> document.state().requiresConfirmation()).toList();
+        CompletionStage<CloseDecision> decision = protectedTargets.isEmpty()
+                ? CompletableFuture.completedFuture(CloseDecision.DISCARD)
+                : confirm.apply(protectedTargets);
+        return decision.thenComposeAsync(choice -> {
+            if (choice == null || choice == CloseDecision.CANCEL) {
                 return completed(BatchResult.Status.CANCELLED, List.of());
             }
-            List<DocumentState> baseline = targets.stream().map(EditorDocument::state).toList();
-            List<EditorDocument<K>> protectedTargets = targets.stream()
-                    .filter(document -> document.state().requiresConfirmation()).toList();
-            CompletionStage<CloseDecision> decision = protectedTargets.isEmpty()
-                    ? CompletableFuture.completedFuture(CloseDecision.DISCARD)
-                    : confirm.apply(protectedTargets);
-            return decision.thenComposeAsync(choice -> {
-                if (choice == null || choice == CloseDecision.CANCEL) {
-                    return completed(BatchResult.Status.CANCELLED, List.of());
+            if (!unchanged(targets, baseline, valid) || !targets.stream().allMatch(EditorDocument::canClose)) {
+                return completed(BatchResult.Status.STALE, List.of());
+            }
+            CompletionStage<BatchResult<K>> saved = choice == CloseDecision.SAVE
+                    ? savePrepared(targets, new ArrayList<>(), 0,
+                            document -> valid.test(document) && document.canClose()
+                                    && revisionUnchanged(document, targets, baseline), reconcile)
+                    : completed(BatchResult.Status.COMPLETED, List.of());
+            return saved.thenComposeAsync(result -> {
+                if (result.status() != BatchResult.Status.COMPLETED) {
+                    return CompletableFuture.completedFuture(result);
                 }
-                if (!unchanged(targets, baseline, valid) || !targets.stream().allMatch(EditorDocument::canClose)) {
-                    return completed(BatchResult.Status.STALE, List.of());
+                if (!targets.stream().allMatch(valid) || !targets.stream().allMatch(EditorDocument::canClose)
+                        || (choice == CloseDecision.SAVE && targets.stream()
+                                .anyMatch(document -> document.state().requiresConfirmation()
+                                        || !revisionUnchanged(document, targets, baseline)))
+                        || (choice == CloseDecision.DISCARD && !unchanged(targets, baseline, valid))) {
+                    return completed(BatchResult.Status.STALE, result.entries());
                 }
-                CompletionStage<BatchResult<K>> saved = choice == CloseDecision.SAVE
-                        ? savePrepared(targets, new ArrayList<>(), 0,
-                                document -> valid.test(document) && document.canClose()
-                                        && revisionUnchanged(document, targets, baseline), reconcile)
-                        : completed(BatchResult.Status.COMPLETED, List.of());
-                return saved.thenComposeAsync(result -> {
-                    if (result.status() != BatchResult.Status.COMPLETED) {
-                        return CompletableFuture.completedFuture(result);
-                    }
-                    if (!targets.stream().allMatch(valid) || !targets.stream().allMatch(EditorDocument::canClose)
-                            || (choice == CloseDecision.SAVE && targets.stream()
-                                    .anyMatch(document -> document.state().requiresConfirmation()
-                                            || !revisionUnchanged(document, targets, baseline)))
-                            || (choice == CloseDecision.DISCARD && !unchanged(targets, baseline, valid))) {
-                        return completed(BatchResult.Status.STALE, result.entries());
-                    }
-                    List<DocumentState> commitBaseline = targets.stream().map(EditorDocument::state).toList();
-                    return CompletableFuture.completedFuture(true)
-                            .thenComposeAsync(ignored -> unchanged(targets, commitBaseline, valid)
-                                    && targets.stream().allMatch(EditorDocument::canClose)
-                                    ? commitClose.apply(new CloseContext<>(targets.stream()
-                                            .map(document -> new CloseContext.Target<>(keyResolver.apply(document),
-                                                    document, document.state())).toList(), choice, !protectedTargets.isEmpty()))
-                                    : CompletableFuture.completedFuture(false), executor)
-                            .handleAsync((committed, error) -> new BatchResult<>(
-                                    error == null && Boolean.TRUE.equals(committed)
-                                            ? BatchResult.Status.COMPLETED : BatchResult.Status.FAILED,
-                                    result.entries()), executor);
-                }, executor);
+                List<DocumentState> commitBaseline = targets.stream().map(EditorDocument::state).toList();
+                return CompletableFuture.completedFuture(true)
+                        .thenComposeAsync(ignored -> unchanged(targets, commitBaseline, valid)
+                                && targets.stream().allMatch(EditorDocument::canClose)
+                                ? commitClose.apply(new CloseContext<>(targets.stream()
+                                        .map(document -> new CloseContext.Target<>(keyResolver.apply(document),
+                                                document, document.state())).toList(), choice, !protectedTargets.isEmpty()))
+                                : CompletableFuture.completedFuture(false), executor)
+                        .handleAsync((committed, error) -> new BatchResult<>(
+                                error == null && Boolean.TRUE.equals(committed)
+                                        ? BatchResult.Status.COMPLETED : BatchResult.Status.FAILED,
+                                result.entries()), executor);
             }, executor);
-        });
+        }, executor);
     }
 
     private boolean revisionUnchanged(EditorDocument<K> document, List<EditorDocument<K>> targets,
