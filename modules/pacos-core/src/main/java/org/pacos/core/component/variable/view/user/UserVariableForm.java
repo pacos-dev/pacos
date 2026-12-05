@@ -1,15 +1,16 @@
 package org.pacos.core.component.variable.view.user;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.Objects;
 import java.util.Set;
 
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.shared.Registration;
 import org.pacos.common.view.grid.decorator.BlurAndFocusDecorator;
-import org.pacos.common.view.tab.TabMonitoring;
 import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
-import org.pacos.core.component.variable.event.user.FormChangedEvent;
 import org.pacos.core.component.variable.system.user.UserVariableSystem;
 import org.pacos.core.component.variable.view.grid.RemoveEvent;
 import org.pacos.core.component.variable.view.grid.SaveEvent;
@@ -17,28 +18,27 @@ import org.pacos.core.component.variable.view.grid.VariableGrid;
 
 public class UserVariableForm extends VerticalLayout {
     private final VariableGrid variableGrid;
-    private final TabMonitoring tab;
     private final UserVariableCollectionDTO variableCollection;
-    private int collectionHash;
+    private List<RowState> baseline = List.of();
+    private List<RowState> current = List.of();
+    private long revision;
+    private final List<Runnable> listeners = new ArrayList<>();
 
-    public UserVariableForm(UserVariableSystem system, UserVariableCollectionDTO variableCollection, TabMonitoring tab) {
-        this.tab = tab;
+    public UserVariableForm(UserVariableSystem system, UserVariableCollectionDTO variableCollection) {
         this.variableGrid = new VariableGrid() {
             @Override
             public RemoveEvent onRemoveEvent() {
-                markAsChanged();
-                return e -> {
-                };
+                return e -> markAsChanged();
             }
 
             @Override
             public SaveEvent onSaveEvent() {
-                markAsChanged();
                 return e -> {
-                    if (e.getId() == null && e.getCurrentValue().isEmpty()) {
+                    if (e.getId() == null && (e.getCurrentValue() == null || e.getCurrentValue().isEmpty())) {
                         e.setCurrentValue(e.getInitialValue());
                     }
                     getDataCommunicator().refresh(e);
+                    markAsChanged();
                 };
             }
 
@@ -70,12 +70,38 @@ public class UserVariableForm extends VerticalLayout {
      * so no changes will be detected
      */
     public void setVariables(List<UserVariableDTO> collections) {
-        this.collectionHash = calculateCollectionHashCode(collections);
-        this.variableGrid.setVariables(collections);
+        this.variableGrid.setVariables(collections == null ? List.of() : collections);
+        baseline = snapshot();
+        current = baseline;
+        notifyChange();
     }
 
-    public TabMonitoring getTab() {
-        return tab;
+    public boolean isDirty() {
+        return !baseline.equals(current);
+    }
+
+    public long revision() {
+        return revision;
+    }
+
+    public Registration addChangeListener(Runnable listener) {
+        listeners.add(listener);
+        return () -> listeners.remove(listener);
+    }
+
+    public boolean prepareSave() {
+        var editor = variableGrid.getEditor();
+        if (editor.isOpen()) {
+            if (!editor.getBinder().isValid()) {
+                return false;
+            }
+            editor.save();
+            if (editor.isOpen()) {
+                editor.closeEditor();
+            }
+        }
+        markAsChanged();
+        return true;
     }
 
     /**
@@ -87,24 +113,33 @@ public class UserVariableForm extends VerticalLayout {
         markAsChanged();
     }
 
-    /**
-     * Calculate new hash on variable list and check if list was changed
-     */
-    private void markAsChanged() {
-        int newHash = calculateCollectionHashCode(variableGrid.getVariables());
-        boolean changed = newHash != collectionHash;
-        FormChangedEvent.fireEvent(changed, this);
+    public void markAsChanged() {
+        List<RowState> next = snapshot();
+        if (!current.equals(next)) {
+            current = next;
+            revision++;
+            notifyChange();
+        }
     }
 
-    private int calculateCollectionHashCode(List<UserVariableDTO> variables) {
-        return variables.stream().mapToInt(this::hashCodeUserVariableDTO).sum();
+    private List<RowState> snapshot() {
+        return getVariables().stream().map(RowState::of).toList();
     }
 
-    /**
-     * Calculate unique hash for given variable. UUID is used to ensure that result will be unique for each row
-     */
-    private int hashCodeUserVariableDTO(UserVariableDTO line) {
-        return Objects.hash(line.getId() + "" + line.isEnabled() + line.getName() + line.getCurrentValue() + line.getInitialValue() + line.getUuid());
+    void notifyMetadataChanged() {
+        notifyChange();
+    }
+
+    private void notifyChange() {
+        List.copyOf(listeners).forEach(Runnable::run);
+    }
+
+    private record RowState(UUID uuid, Integer id, boolean enabled, String name,
+                            String initialValue, String currentValue) {
+        static RowState of(UserVariableDTO row) {
+            return new RowState(row.getUuid(), row.getId(), row.isEnabled(), row.getName(),
+                    row.getInitialValue(), row.getCurrentValue());
+        }
     }
 
     /**
@@ -112,9 +147,8 @@ public class UserVariableForm extends VerticalLayout {
      */
     public void refreshVariableChangesFromPlugin(UserVariableDTO variable) {
         if (Objects.equals(variable.getCollectionId(), variableCollection.getId())) {
-            markAsChanged();
-            this.variableGrid.getDataCommunicator().refresh(variable);
             this.variableGrid.updateVariable(variable);
+            markAsChanged();
         }
     }
 

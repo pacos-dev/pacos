@@ -1,203 +1,165 @@
 package org.pacos.core.component.variable.view.user;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Executor;
 
-import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Image;
-import com.vaadin.flow.component.tabs.Tab;
+import com.vaadin.flow.shared.Registration;
 import org.pacos.base.component.NoContent;
-import org.pacos.theme.PacosSvgIcon;
-import org.pacos.base.event.UISystem;
-import org.pacos.base.utils.component.ButtonUtils;
-import org.pacos.base.utils.component.TabSheetUtils;
-import org.pacos.base.window.shortcut.ShortcutPlatformResolver;
-import org.pacos.common.view.tab.TabMonitoring;
+import org.pacos.base.event.Notifier;
+import org.pacos.base.utils.notification.NotificationUtils;
+import org.pacos.common.view.tab.EditorCloseConfirmation;
+import org.pacos.common.view.tab.EditorTabEvent;
+import org.pacos.common.view.tab.PacosEditorTabSheet;
+import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
 import org.pacos.core.component.variable.event.user.PasteToClipboardSelectedVariables;
 import org.pacos.core.component.variable.event.user.PasteVariableEvent;
-import org.pacos.core.component.variable.event.user.SaveUserVariableEvent;
 import org.pacos.core.component.variable.system.user.UserVariableEvent;
 import org.pacos.core.component.variable.system.user.UserVariableSystem;
+import org.pacos.theme.PacosSvgIcon;
 
 public class UserVariableTabSheet extends Div {
 
-    private final Map<UserVariableCollectionDTO, TabMonitoring> userVariableCollectionDTOTabMap = new HashMap<>();
     private final transient UserVariableSystem system;
-    private final TabSheetUtils tabSheet;
-    private final NoContent noContent;
-    private final Map<Tab, UserVariableForm> contentMap = new HashMap<>();
-    private final transient VariableMenuBar menu;
+    private final PacosEditorTabSheet<UserVariableDocumentKey> tabs;
+    private final VariableMenuBar menu;
+    private final Notifier refreshListener = value -> refreshVariables((UserVariableDTO) value);
+    private final Registration selectionRegistration;
 
     public UserVariableTabSheet(UserVariableSystem system) {
         this.system = system;
-        this.tabSheet = new TabSheetUtils();
-        this.menu = new VariableMenuBar(system);
+        UI ui = UI.getCurrent();
+        Executor executor = command -> {
+            if (UI.getCurrent() == ui) {
+                command.run();
+            } else {
+                ui.access(command::run);
+            }
+        };
+        tabs = new PacosEditorTabSheet<>(executor, new EditorCloseConfirmation<>(system.getPanel()));
+        tabs.setEmptyContent(createEmptyState());
+        menu = new VariableMenuBar(system);
         system.setVariableGrid(this);
+        setSizeFull();
+        add(menu, tabs);
+        menu.setVisible(false);
+        tabs.addEditorListener(this::onEditorEvent);
 
-        Button closeBtn = new ButtonUtils("Close all", e -> closeAll()).tabsheetBtn();
-        closeBtn.getElement().setAttribute("aria-label", "Close all");
-        tabSheet.setSuffixComponent(closeBtn);
+        UserVariableCollectionGrid grid = system.getCollectionGrid();
+        selectionRegistration = grid == null ? () -> {} : grid.addSelectionListener(event ->
+                event.getFirstSelectedItem().map(UserVariableDocumentKey::of)
+                        .filter(key -> tabs.find(key).isPresent()).ifPresent(tabs::select));
 
-        Button saveButton = new ButtonUtils("Save", e -> saveVariables()).tabsheetBtn();
-
-        saveButton.getElement().setAttribute("aria-label", "Save");
-        saveButton.setTooltipText(ShortcutPlatformResolver.getModifierLabel() + " + S");
-        tabSheet.setPrefixComponent(saveButton);
-
-        system.subscribe(UserVariableEvent.OPEN_COLLECTION_VARIABLE_TAB, o -> openTab((UserVariableCollectionDTO) o));
-        system.subscribe(UserVariableEvent.CLOSE_ALL_TABS, o -> closeAll());
-        system.subscribe(UserVariableEvent.CLOSE_TAB, o -> closeTab((UserVariableCollectionDTO) o));
-        system.subscribe(UserVariableEvent.REFRESH_COLLECTION_NAME, o -> refreshTabName((UserVariableCollectionDTO) o));
-        noContent = createEmptyState();
-        tabSheet.addSelectedChangeListener(e -> synchronizeCollectionSelection());
-        if (system.getCollectionGrid() != null) {
-            system.getCollectionGrid().addSelectionListener(e -> e.getFirstSelectedItem()
-                    .map(userVariableCollectionDTOTabMap::get)
-                    .filter(tab -> tab != tabSheet.getSelectedTab())
-                    .ifPresent(tabSheet::setSelectedTab));
-        }
-        refreshContent();
-
-        add(noContent);
-        add(menu);
-        add(tabSheet);
-
-        system.subscribe(UserVariableEvent.SAVE_SHORTCUT_EVENT, e -> saveVariables());
-        UISystem.getCurrent().subscribe(UserVariableEvent.REFRESH_VARIABLE, e -> refreshVariables((UserVariableDTO) e));
-
-        system.subscribe(UserVariableEvent.COPY_SHORTCUT_EVENT, e -> onCopyVariablesEvent());
-        system.subscribe(UserVariableEvent.DELETE_SHORTCUT_EVENT, e -> onElementDeletedEvent());
-        system.subscribe(UserVariableEvent.PASTE_SHORTCUT_EVENT, e -> onPasteVariablesEvent());
+        system.subscribe(UserVariableEvent.OPEN_COLLECTION_VARIABLE_TAB, value -> openTab((UserVariableCollectionDTO) value));
+        system.subscribe(UserVariableEvent.CLOSE_ALL_TABS, value -> closeAll());
+        system.subscribe(UserVariableEvent.CLOSE_TAB, value -> closeDeletedCollection((UserVariableCollectionDTO) value));
+        system.subscribe(UserVariableEvent.REFRESH_COLLECTION_NAME, value -> refreshTabName((UserVariableCollectionDTO) value));
+        system.subscribe(UserVariableEvent.SAVE_SHORTCUT_EVENT, value -> tabs.save(tabs.selectedKey(), EditorTabEvent.Origin.SHORTCUT));
+        system.subscribe(UserVariableEvent.COPY_SHORTCUT_EVENT, value -> copyVariables());
+        system.subscribe(UserVariableEvent.DELETE_SHORTCUT_EVENT, value -> deleteVariables());
+        system.subscribe(UserVariableEvent.PASTE_SHORTCUT_EVENT, value -> pasteVariables());
+        system.getUiSystem().subscribe(UserVariableEvent.REFRESH_VARIABLE, refreshListener);
     }
 
     private NoContent createEmptyState() {
         Image illustration = PacosSvgIcon.VARIABLE_EMPTY_STATE.createImage("");
         illustration.setWidth("120px");
         illustration.setHeight("120px");
-
         return new NoContent(illustration, "No collection selected",
                 "Select a collection from the list to open its variables, or create a new collection.");
     }
 
+    private void onEditorEvent(EditorTabEvent<UserVariableDocumentKey> event) {
+        if (event.kind() == EditorTabEvent.Kind.SELECTION_CHANGED) {
+            synchronizeCollectionSelection();
+        }
+        if (event.kind() == EditorTabEvent.Kind.BATCH_COMPLETED && event.outcome() != null) {
+            event.outcome().entries().stream().map(BatchResult.Entry::result)
+                    .filter(result -> result.message() != null && !result.permitsClose())
+                    .forEach(result -> NotificationUtils.error(result.message()));
+            event.outcome().warnings().forEach(NotificationUtils::error);
+        }
+    }
+
     private void synchronizeCollectionSelection() {
+        menu.setVisible(tabs.selectedKey() != null);
         UserVariableCollectionGrid grid = system.getCollectionGrid();
-        if (grid == null) {
-            return;
-        }
-        Tab selected = tabSheet.getSelectedTab();
-        userVariableCollectionDTOTabMap.entrySet().stream()
-                .filter(entry -> entry.getValue() == selected)
-                .map(Map.Entry::getKey)
-                .findFirst()
-                .ifPresentOrElse(grid::select, grid::deselectAll);
-    }
-
-    private void refreshVariables(UserVariableDTO e) {
-        contentMap.values().forEach(form -> form.refreshVariableChangesFromPlugin(e));
-    }
-
-    private void onPasteVariablesEvent() {
-        getSelectedTab().ifPresent(selectedTab -> {
-            if (selectedTab.isEditorClosed()) {
-                PasteVariableEvent.fireEvent(system, getSelectedTab().get());
-            }
-        });
-    }
-
-    private void onCopyVariablesEvent() {
-        getSelectedTab().ifPresent(selectedTab -> {
-            if (selectedTab.isEditorClosed() && !getSelectedTab().get()
-                    .getSelectedItems()
-                    .isEmpty()) {
-                PasteToClipboardSelectedVariables.fireEvent(getSelectedTab().get().getSelectedItems());
-            }
-        });
-    }
-
-    private void onElementDeletedEvent() {
-        getSelectedTab().ifPresent(selectedTab -> {
-            if (selectedTab.isEditorClosed() && !getSelectedTab().get()
-                    .getSelectedItems()
-                    .isEmpty()) {
-                for (UserVariableDTO userVariableDTO : getSelectedTab().get().getSelectedItems()) {
-                    getSelectedTab().get().removeParam(userVariableDTO);
-                }
-            }
-        });
-    }
-
-    private void saveVariables() {
-        this.userVariableCollectionDTOTabMap.entrySet().stream()
-                .filter(entry -> entry.getValue().equals(tabSheet.getSelectedTab()))
-                .findFirst().ifPresent(entry -> {
-                    UserVariableForm form = (UserVariableForm) this.tabSheet.getComponent(entry.getValue());
-                    SaveUserVariableEvent.fireEvent(system, entry.getKey(), form);
-                });
-    }
-
-    private void refreshTabName(UserVariableCollectionDTO o) {
-        if (userVariableCollectionDTOTabMap.containsKey(o)) {
-            userVariableCollectionDTOTabMap.get(o).setLabel(o.getName());
+        if (grid != null) {
+            selectedDocument().map(UserVariableDocument::collection)
+                    .ifPresentOrElse(grid::select, grid::deselectAll);
         }
     }
 
-    private void openTab(UserVariableCollectionDTO e) {
-        if (userVariableCollectionDTOTabMap.get(e) == null) {
-            final TabMonitoring tab = new TabMonitoring(e.getName());
-            tab.add(generateCloseBtn(e));
-            UserVariableForm content = new UserVariableForm(system, e, tab);
-            contentMap.put(tab, content);
-            userVariableCollectionDTOTabMap.put(e, tab);
-            tabSheet.add(tab, content);
-        }
-        tabSheet.setSelectedTab(userVariableCollectionDTOTabMap.get(e));
-        synchronizeCollectionSelection();
-        refreshContent();
+    private Optional<UserVariableDocument> document(UserVariableDocumentKey key) {
+        return tabs.find(key).map(UserVariableDocument.class::cast);
     }
 
-    private Button generateCloseBtn(UserVariableCollectionDTO dto) {
-        return new ButtonUtils().tabCloseBtn().withClickListener(e -> closeTab(dto));
+    private Optional<UserVariableDocument> selectedDocument() {
+        return document(tabs.selectedKey());
     }
 
-    private void closeTab(UserVariableCollectionDTO dto) {
-        if (userVariableCollectionDTOTabMap.containsKey(dto)) {
-            Tab tab = userVariableCollectionDTOTabMap.get(dto);
-            contentMap.remove(tab);
-            userVariableCollectionDTOTabMap.remove(dto);
-            tabSheet.remove(tab);
+    private void refreshVariables(UserVariableDTO variable) {
+        tabs.keys().forEach(key -> document(key).ifPresent(value -> value.form().refreshVariableChangesFromPlugin(variable)));
+    }
 
+    private void copyVariables() {
+        getSelectedTab().filter(UserVariableForm::isEditorClosed)
+                .filter(form -> !form.getSelectedItems().isEmpty())
+                .ifPresent(form -> PasteToClipboardSelectedVariables.fireEvent(form.getSelectedItems()));
+    }
+
+    private void pasteVariables() {
+        getSelectedTab().filter(UserVariableForm::isEditorClosed)
+                .ifPresent(form -> PasteVariableEvent.fireEvent(system, form));
+    }
+
+    private void deleteVariables() {
+        getSelectedTab().filter(UserVariableForm::isEditorClosed)
+                .ifPresent(form -> List.copyOf(form.getSelectedItems()).forEach(form::removeParam));
+    }
+
+    private void refreshTabName(UserVariableCollectionDTO collection) {
+        document(UserVariableDocumentKey.of(collection)).ifPresent(value -> value.updateTitle(collection.getName()));
+    }
+
+    private void openTab(UserVariableCollectionDTO collection) {
+        UserVariableDocumentKey key = UserVariableDocumentKey.of(collection);
+        if (tabs.find(key).isPresent()) {
+            tabs.select(key);
+        } else if (!tabs.isBusy()) {
+            tabs.openOrSelect(new UserVariableDocument(system, collection));
         }
-        refreshContent();
+    }
+
+    private void closeDeletedCollection(UserVariableCollectionDTO collection) {
+        tabs.removeCommittedDocument(UserVariableDocumentKey.of(collection));
     }
 
     public void closeAll() {
-        var tabs = List.copyOf(userVariableCollectionDTOTabMap.values());
-        userVariableCollectionDTOTabMap.clear();
-        contentMap.clear();
-        tabs.forEach(tabSheet::remove);
-        synchronizeCollectionSelection();
-        refreshContent();
+        tabs.closeAll();
     }
 
-    private void refreshContent() {
-        tabSheet.setVisible(tabSheet.getSelectedTab() != null);
-        menu.setVisible(tabSheet.getSelectedTab() != null);
-        noContent.setVisible(tabSheet.getSelectedTab() == null);
+    public CompletionStage<BatchResult<UserVariableDocumentKey>> requestClose() {
+        return tabs.requestWorkspaceClose();
+    }
+
+    public void dispose() {
+        system.getUiSystem().unsubscribe(UserVariableEvent.REFRESH_VARIABLE, refreshListener);
+        selectionRegistration.remove();
+        tabs.dispose();
     }
 
     Optional<UserVariableForm> getSelectedTab() {
-        if (tabSheet.getSelectedTab() != null) {
-            return Optional.ofNullable(contentMap.get(tabSheet.getSelectedTab()));
-        }
-        return Optional.empty();
+        return selectedDocument().map(UserVariableDocument::form);
     }
 
-    TabSheetUtils getTabSheet() {
-        return tabSheet;
+    PacosEditorTabSheet<UserVariableDocumentKey> getTabSheet() {
+        return tabs;
     }
 }

@@ -465,6 +465,21 @@ public final class PacosEditorTabSheet<K> extends Div {
                 }, executor);
     }
 
+    /** Removes a document whose deletion has already been confirmed and committed by its domain owner. */
+    public boolean removeCommittedDocument(K key) {
+        if (disposed || isBusy() || !entries.containsKey(key)) {
+            return false;
+        }
+        transitioning = true;
+        try {
+            removeEntries(List.of(key), Origin.DOCUMENT);
+            return true;
+        } finally {
+            transitioning = false;
+            refresh();
+        }
+    }
+
     /** Definitive workspace disposal; not invoked on temporary detach. */
     public void dispose() {
         if (disposed) {

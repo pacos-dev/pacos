@@ -3,6 +3,7 @@ package org.pacos.core.component.variable.event.user;
 import java.util.List;
 
 import org.pacos.base.event.UISystem;
+import org.pacos.common.view.tab.document.SaveResult;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.notification.NotificationUtils;
 import org.pacos.base.variable.ScopeDefinition;
@@ -19,26 +20,43 @@ public final class SaveUserVariableEvent {
     }
 
     public static void fireEvent(UserVariableSystem system, UserVariableCollectionDTO activeCollection, UserVariableForm form) {
+        SaveResult<?> result = persist(system, activeCollection, form);
+        if (result.committed()) {
+            try {
+                synchronize(system, activeCollection);
+            } catch (RuntimeException exception) {
+                NotificationUtils.error(exception.getMessage());
+            }
+        } else {
+            NotificationUtils.error(result.message());
+        }
+    }
+
+    public static <K> SaveResult<K> persist(UserVariableSystem system,
+            UserVariableCollectionDTO activeCollection, UserVariableForm form) {
+        List<UserVariableDTO> saved;
         try {
             createGlobalCollectionIfNotExists(system, activeCollection);
-
-            List<UserVariableDTO> saved = system.getUserVariableProxy()
-                    .saveForCollection(activeCollection.getId(), form.getVariables());
-            form.setVariables(saved);
-            activeCollection.setVariables(saved);
-            Scope scope = activeCollection.isGlobal() ?
-                    ScopeDefinition.globalCollectionId(UserSession.getCurrent().getUserId()) :
-                    ScopeDefinition.userCollection(UserSession.getCurrent().getUserId());
-
-            system.getUiSystem().getVariableManager().updateVariablesForScope(scope, true);
-            UISystem.getCurrent().notify(UserVariableEvent.REFRESH_VARIABLE_LIST, activeCollection);
-
-            NotificationUtils.success("Saved");
-
-            FormChangedEvent.fireEvent(false, form);
-        } catch (Exception e) {
-            NotificationUtils.error(e.getMessage());
+            saved = system.getUserVariableProxy().saveForCollection(activeCollection.getId(), form.getVariables());
+        } catch (RuntimeException exception) {
+            return SaveResult.failed(exception.getMessage());
         }
+        try {
+            activeCollection.setVariables(saved);
+            form.setVariables(saved);
+            return SaveResult.saved();
+        } catch (RuntimeException exception) {
+            return new SaveResult<>(SaveResult.Status.COMMITTED_WITH_WARNING, exception.getMessage(), null);
+        }
+    }
+
+    public static void synchronize(UserVariableSystem system, UserVariableCollectionDTO activeCollection) {
+        Scope scope = activeCollection.isGlobal()
+                ? ScopeDefinition.globalCollectionId(UserSession.getCurrent().getUserId())
+                : ScopeDefinition.userCollection(UserSession.getCurrent().getUserId());
+        system.getUiSystem().getVariableManager().updateVariablesForScope(scope, true);
+        UISystem.getCurrent().notify(UserVariableEvent.REFRESH_VARIABLE_LIST, activeCollection);
+        NotificationUtils.success("Saved");
     }
 
     private static void createGlobalCollectionIfNotExists(UserVariableSystem system,

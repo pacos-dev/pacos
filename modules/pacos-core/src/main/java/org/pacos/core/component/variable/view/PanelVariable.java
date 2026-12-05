@@ -13,6 +13,9 @@ import org.pacos.core.component.variable.view.config.VariableConfig;
 import org.pacos.core.component.variable.view.user.CollectionMenuBar;
 import org.pacos.core.component.variable.view.user.UserVariableCollectionGrid;
 import org.pacos.core.component.variable.view.user.UserVariableTabSheet;
+import org.pacos.common.view.tab.document.BatchResult;
+import com.vaadin.flow.component.button.Button;
+import org.pacos.theme.PacosSvgIcon;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
@@ -22,6 +25,7 @@ import org.springframework.stereotype.Component;
 public class PanelVariable extends DesktopWindow {
 
     private final transient UserVariableSystem system;
+    private final UserVariableTabSheet variableTabs;
 
     @Autowired
     public PanelVariable(VariableConfig moduleConfig,
@@ -31,10 +35,19 @@ public class PanelVariable extends DesktopWindow {
         setSize(800,450);
         this.system = new UserVariableSystem(this, uiSystem, userVariableCollectionProxy, userVariableProxy);
 
+        var collections = VerticalLayoutUtils.defaults(new CollectionMenuBar(system), new UserVariableCollectionGrid(system));
+        variableTabs = new UserVariableTabSheet(system);
         add(new SplitterUtils(
-                VerticalLayoutUtils.defaults(new CollectionMenuBar(system), new UserVariableCollectionGrid(system)),
-                new UserVariableTabSheet(system),
+                collections,
+                variableTabs,
                 30).orientation(SplitLayout.Orientation.HORIZONTAL));
+
+        Button originalClose = getWindowHeader().getCloseBtn();
+        getWindowHeader().getLeft().remove(originalClose);
+        Button close = new Button(PacosSvgIcon.CLOSE.create(), event -> requestClose());
+        close.setClassName("header-btn btn-close");
+        close.setAriaLabel("Close window");
+        getWindowHeader().addCloseButton(close);
 
         super.registerShortcut(ShortcutType.SAVE, e -> system.notify(UserVariableEvent.SAVE_SHORTCUT_EVENT));
         super.registerShortcut(ShortcutType.DELETE, e -> system.notify(UserVariableEvent.DELETE_SHORTCUT_EVENT)).setBrowserDefaultAllowed(true);
@@ -42,9 +55,17 @@ public class PanelVariable extends DesktopWindow {
         super.registerShortcut(ShortcutType.PASTE, e -> system.notify(UserVariableEvent.PASTE_SHORTCUT_EVENT)).setBrowserDefaultAllowed(true);
     }
 
+    private void requestClose() {
+        variableTabs.requestClose().thenAccept(result -> {
+            if (result.status() == BatchResult.Status.COMPLETED) {
+                shutDown();
+            }
+        });
+    }
+
     @Override
     public void close() {
+        variableTabs.dispose();
         super.close();
-        system.notify(UserVariableEvent.CLOSE_ALL_TABS);
     }
 }

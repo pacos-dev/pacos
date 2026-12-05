@@ -114,7 +114,7 @@ class UserVariableTabSheetTest {
     }
 
     @Test
-    void whenSaveShortcutThenTriggerSaveEvent() {
+    void whenSaveShortcutOnCleanDocumentThenSkipSave() {
         //given
         UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
         UserVariableDTO item = new UserVariableDTO();
@@ -126,7 +126,7 @@ class UserVariableTabSheetTest {
         try (MockedStatic<SaveUserVariableEvent> mock = Mockito.mockStatic(SaveUserVariableEvent.class)) {
             variableSystem.notify(UserVariableEvent.SAVE_SHORTCUT_EVENT);
             //then
-            mock.verify(() -> SaveUserVariableEvent.fireEvent(any(), any(), any()));
+            mock.verifyNoInteractions();
         }
     }
 
@@ -188,11 +188,11 @@ class UserVariableTabSheetTest {
 
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, first);
         variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, second);
-        tabSheet.getTabSheet().setSelectedTab(tabSheet.getTabSheet().getTabAt(0));
+        tabSheet.getTabSheet().select(UserVariableDocumentKey.of(first)).toCompletableFuture().join();
 
         Mockito.verify(grid, Mockito.atLeastOnce()).select(first);
         Mockito.verify(grid, Mockito.atLeastOnce()).select(second);
-        assertEquals(tabSheet.getTabSheet().getTabAt(0), tabSheet.getTabSheet().getSelectedTab());
+        assertEquals(UserVariableDocumentKey.of(first), tabSheet.getTabSheet().selectedKey());
     }
 
     @Test
@@ -221,6 +221,6 @@ class UserVariableTabSheetTest {
         variableSystem.notify(REFRESH_COLLECTION_NAME, collectionDTO);
         //when
         //then
-        assertEquals("test2",tabSheet.getTabSheet().getTabAt(0).getLabel());
+        assertEquals("test2", tabSheet.getTabSheet().find(UserVariableDocumentKey.of(collectionDTO)).orElseThrow().displayName());
     }
 }
