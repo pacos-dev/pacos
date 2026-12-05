@@ -29,6 +29,7 @@ import com.vaadin.flow.data.provider.ListDataProvider;
 import com.vaadin.flow.shared.Registration;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import org.pacos.common.view.grid.decorator.BlurAndFocusDecorator;
+import org.pacos.base.utils.notification.NotificationUtils;
 
 /**
  * Editable rows with explicit identities, footer actions and configurable columns.
@@ -298,7 +299,27 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         if (values.isEmpty()) {
             return false;
         }
-        getElement().executeJs("navigator.clipboard.writeText($0)", clipboardCodec.encode(values));
+        UI ui = getUI().orElseThrow();
+        CompletableFuture<Boolean> written = new CompletableFuture<>();
+        try {
+            getElement().executeJs(
+                    "return Promise.resolve().then(() => navigator.clipboard.writeText($0))"
+                            + ".then(() => true, () => false)", clipboardCodec.encode(values))
+                    .then(Boolean.class, written::complete);
+        } catch (RuntimeException exception) {
+            NotificationUtils.error("Could not copy rows to clipboard");
+            return false;
+        }
+        written.orTimeout(5, TimeUnit.SECONDS).whenComplete((success, error) -> ui.access(() -> {
+            if (isAttached() && getUI().orElse(null) == ui) {
+                if (error == null && Boolean.TRUE.equals(success)) {
+                    NotificationUtils.success(values.size() == 1 ? "Row copied to clipboard"
+                            : values.size() + " rows copied to clipboard");
+                } else {
+                    NotificationUtils.error("Could not copy rows to clipboard");
+                }
+            }
+        }));
         return true;
     }
 
@@ -339,8 +360,12 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
                         return;
                     }
                     try {
-                        outcome.complete(canHandleClipboard(explicitCommand)
-                                && canAdd.getAsBoolean() && handler.apply(codec.decode(value)));
+                        boolean pasted = canHandleClipboard(explicitCommand)
+                                && canAdd.getAsBoolean() && handler.apply(codec.decode(value));
+                        if (pasted) {
+                            NotificationUtils.success("Rows pasted from clipboard");
+                        }
+                        outcome.complete(pasted);
                     } catch (RuntimeException exception) {
                         outcome.completeExceptionally(exception);
                     }

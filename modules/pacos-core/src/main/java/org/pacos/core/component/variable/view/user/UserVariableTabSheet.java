@@ -15,6 +15,7 @@ import org.pacos.common.view.tab.EditorCloseConfirmation;
 import org.pacos.common.view.tab.EditorTabEvent;
 import org.pacos.common.view.tab.PacosEditorTabSheet;
 import org.pacos.common.view.tab.document.BatchResult;
+import org.pacos.common.view.tab.document.EditorBatchNotification;
 import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
 import org.pacos.core.component.variable.system.user.UserVariableEvent;
@@ -79,10 +80,7 @@ public class UserVariableTabSheet extends Div {
             synchronizeCollectionSelection();
         }
         if (event.kind() == EditorTabEvent.Kind.BATCH_COMPLETED && event.outcome() != null) {
-            event.outcome().entries().stream().map(BatchResult.Entry::result)
-                    .filter(result -> result.message() != null && !result.permitsClose())
-                    .forEach(result -> NotificationUtils.error(result.message()));
-            event.outcome().warnings().forEach(NotificationUtils::error);
+            EditorBatchNotification.show(event.outcome());
         }
     }
 

@@ -24,6 +24,7 @@ public final class SaveUserVariableEvent {
         if (result.committed()) {
             try {
                 synchronize(system, activeCollection);
+                NotificationUtils.success("Saved");
             } catch (RuntimeException exception) {
                 NotificationUtils.error(exception.getMessage());
             }
@@ -56,7 +57,6 @@ public final class SaveUserVariableEvent {
                 : ScopeDefinition.userCollection(UserSession.getCurrent().getUserId());
         system.getUiSystem().getVariableManager().updateVariablesForScope(scope, true);
         UISystem.getCurrent().notify(UserVariableEvent.REFRESH_VARIABLE_LIST, activeCollection);
-        NotificationUtils.success("Saved");
     }
 
     private static void createGlobalCollectionIfNotExists(UserVariableSystem system,
