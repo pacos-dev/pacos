@@ -75,7 +75,7 @@ public class PanelSettings extends DesktopWindow {
         UISystem.getCurrent().subscribeOnAttached(this, ModuleEvent.PLUGIN_INSTALLED, plugin -> addTabWhenPluginInstalled());
     }
 
-    private void requestClose() {
+    void requestClose() {
         if (closePending || disposed) {
             return;
         }
@@ -92,13 +92,13 @@ public class PanelSettings extends DesktopWindow {
                 .sorted(Comparator.comparing(entry -> entry.getKey().entity().getId()))
                 .map(Map.Entry::getValue).toList();
         List<SettingPageLayout> dirty = pages.stream().filter(SettingPageLayout::hasUnsavedChanges).toList();
-        CompletionStage<Boolean> decision = dirty.size() > 1
+        CompletionStage<Boolean> decision = CompletableFuture.completedFuture(true).thenComposeAsync(ignored -> dirty.size() > 1
                 && dirty.stream().allMatch(SettingPageLayout::supportsSharedCloseDecision)
                 ? confirmSettingsClose(dirty).thenComposeAsync(choice ->
                         choice == null || choice == SettingsCloseDecision.CANCEL
                                 ? CompletableFuture.completedFuture(false)
                                 : closePages(pages, dirty, choice, executor), executor)
-                : closePages(pages, List.of(), null, executor);
+                : closePages(pages, List.of(), null, executor), executor);
         decision.whenCompleteAsync((accepted, error) -> {
             closePending = false;
             if (disposed) {
@@ -135,6 +135,10 @@ public class PanelSettings extends DesktopWindow {
                 if (choice != null && page.hasUnsavedChanges() && !confirmed.contains(page)) {
                     return CompletableFuture.completedFuture(false);
                 }
+                if (choice == SettingsCloseDecision.SAVE && confirmed.contains(page)
+                        && !page.canSaveChanges()) {
+                    return CompletableFuture.completedFuture(false);
+                }
                 return confirmed.contains(page) ? page.requestPageClose(choice) : page.requestPageClose();
             }, executor);
         }
@@ -149,8 +153,10 @@ public class PanelSettings extends DesktopWindow {
     }
 
     private void triggerShortcutOnSelectedTab(ShortcutType shortcut) {
-        menuGrid.getSelectionModel().getFirstSelectedItem().ifPresent(node ->
-                contentMap.get(node).onShortCutDetected(shortcut));
+        if (!closePending && !disposed) {
+            menuGrid.getSelectionModel().getFirstSelectedItem().map(contentMap::get)
+                    .ifPresent(page -> page.onShortCutDetected(shortcut));
+        }
     }
 
     private void menuItemSelectListener(Optional<MenuNode> menuNodeOpt) {

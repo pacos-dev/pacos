@@ -4,6 +4,9 @@ import com.vaadin.flow.data.provider.hierarchy.HierarchicalQuery;
 import com.vaadin.flow.shared.Registration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.pacos.base.component.setting.SettingsCloseDecision;
 import java.util.concurrent.CompletableFuture;
 
 import org.config.PluginManagerMock;
@@ -29,6 +32,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
 class PanelSettingsTest {
@@ -219,20 +223,103 @@ class PanelSettingsTest {
     }
 
     private void requestClose(PanelSettings panel) {
-        try {
-            var requestClose = PanelSettings.class.getDeclaredMethod("requestClose");
-            requestClose.setAccessible(true);
-            requestClose.invoke(panel);
-        } catch (ReflectiveOperationException exception) {
-            throw new AssertionError("Could not invoke settings close workflow", exception);
-        }
+        panel.requestClose();
+    }
+
+    @Test
+    void whenMultipleDirtyPagesThenApplyOneSharedSaveDecision() {
+        var first = page();
+        var second = page();
+        var panel = panelWithPages(Map.of("First", first, "Second", second));
+        panel.selectTab("Second");
+        configureDirtyPage(first);
+        configureDirtyPage(second);
+        doReturn(CompletableFuture.completedFuture(SettingsCloseDecision.SAVE))
+                .when(panel).confirmSettingsClose(any());
+
+        requestClose(panel);
+
+        verify(panel).confirmSettingsClose(List.of(first, second));
+        verify(first).requestPageClose(SettingsCloseDecision.SAVE);
+        verify(second).requestPageClose(SettingsCloseDecision.SAVE);
+        verify(first, never()).requestPageClose();
+        verify(second, never()).requestPageClose();
+        verify(panel).shutDown();
+    }
+
+    @Test
+    void whenSharedCloseCancelledThenDoNotResolveAnyPage() {
+        var first = page();
+        var second = page();
+        var panel = panelWithPages(Map.of("First", first, "Second", second));
+        panel.selectTab("Second");
+        configureDirtyPage(first);
+        configureDirtyPage(second);
+        doReturn(CompletableFuture.completedFuture(SettingsCloseDecision.CANCEL))
+                .when(panel).confirmSettingsClose(any());
+
+        requestClose(panel);
+
+        verify(first, never()).requestPageClose(any(SettingsCloseDecision.class));
+        verify(second, never()).requestPageClose(any(SettingsCloseDecision.class));
+        verify(panel, never()).shutDown();
+    }
+
+    @Test
+    void whenSharedSaveRejectedThenDoNotResolveRemainingPage() {
+        var first = page();
+        var second = page();
+        var panel = panelWithPages(Map.of("First", first, "Second", second));
+        panel.selectTab("Second");
+        configureDirtyPage(first);
+        configureDirtyPage(second);
+        doReturn(CompletableFuture.completedFuture(false))
+                .when(first).requestPageClose(SettingsCloseDecision.SAVE);
+        doReturn(CompletableFuture.completedFuture(SettingsCloseDecision.SAVE))
+                .when(panel).confirmSettingsClose(any());
+
+        requestClose(panel);
+
+        verify(second, never()).requestPageClose(any(SettingsCloseDecision.class));
+        verify(panel, never()).shutDown();
+    }
+
+    @Test
+    void whenSharedConfirmationFailsThenAllowAnotherCloseRequest() {
+        var first = page();
+        var second = page();
+        var panel = panelWithPages(Map.of("First", first, "Second", second));
+        panel.selectTab("Second");
+        configureDirtyPage(first);
+        configureDirtyPage(second);
+        doReturn(CompletableFuture.failedFuture(new IllegalStateException("Dialog failed")),
+                CompletableFuture.completedFuture(SettingsCloseDecision.DISCARD))
+                .when(panel).confirmSettingsClose(any());
+
+        requestClose(panel);
+        requestClose(panel);
+
+        verify(panel, times(2)).confirmSettingsClose(any());
+        verify(first).requestPageClose(SettingsCloseDecision.DISCARD);
+        verify(second).requestPageClose(SettingsCloseDecision.DISCARD);
+        verify(panel).shutDown();
+    }
+
+    private void configureDirtyPage(SettingPageLayout page) {
+        var dirty = new AtomicBoolean(true);
+        Mockito.doAnswer(ignored -> dirty.get()).when(page).hasUnsavedChanges();
+        doReturn(true).when(page).supportsSharedCloseDecision();
+        doReturn(true).when(page).canSaveChanges();
+        Mockito.doAnswer(ignored -> {
+            dirty.set(false);
+            return CompletableFuture.completedFuture(true);
+        }).when(page).requestPageClose(any(SettingsCloseDecision.class));
     }
 
     private static final class TestPage extends SettingPageLayout {
 
         @Override
         public void onShortCutDetected(ShortcutType shortcutType) {
-            // No-op test page.
         }
     }
 }

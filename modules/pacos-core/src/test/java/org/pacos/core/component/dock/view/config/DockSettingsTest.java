@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -15,6 +16,7 @@ import java.util.Set;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Optional;
+import org.pacos.base.component.setting.SettingsCloseDecision;
 import org.pacos.base.utils.component.CheckboxUtils;
 import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.core.component.registry.service.RegistryName;
@@ -95,6 +97,38 @@ class DockSettingsTest {
         checkbox(page).setValue(true);
 
         assertFalse(page.requestPageClose().toCompletableFuture().join());
+    }
+
+    @Test
+    void whenSharedDiscardThenRestoreCheckboxWithoutSaving() {
+        var proxy = mock(RegistryProxy.class);
+        var page = createPage(proxy);
+        checkbox(page).setValue(true);
+
+        assertTrue(page.requestPageClose(SettingsCloseDecision.DISCARD).toCompletableFuture().join());
+        assertFalse(checkbox(page).getValue());
+        assertFalse(page.hasUnsavedChanges());
+        verify(proxy, never()).saveRegistry(eq(RegistryName.DEFAULT_DOCK_CONFIG), any(ActivatorConfig.class));
+    }
+
+    @Test
+    void whenSharedSaveThenPersistAndClearDirtyState() {
+        var proxy = mock(RegistryProxy.class);
+        var page = createPage(proxy);
+        checkbox(page).setValue(true);
+
+        assertTrue(page.requestPageClose(SettingsCloseDecision.SAVE).toCompletableFuture().join());
+        assertFalse(page.hasUnsavedChanges());
+        verify(proxy).saveRegistry(eq(RegistryName.DEFAULT_DOCK_CONFIG), any(ActivatorConfig.class));
+    }
+
+    @Test
+    void whenSharedCancelThenPreserveDraft() {
+        var page = createPage(mock(RegistryProxy.class));
+        checkbox(page).setValue(true);
+
+        assertFalse(page.requestPageClose(SettingsCloseDecision.CANCEL).toCompletableFuture().join());
+        assertTrue(page.hasUnsavedChanges());
     }
 
     private DockSettings createPage(RegistryProxy proxy) {

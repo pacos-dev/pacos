@@ -560,6 +560,51 @@ class PacosEditorTabSheetTest {
         assertTrue(sheet.workspaceState().hasUnsavedChanges());
     }
 
+    @Test
+    void whenOwnerDiscardsWorkspaceThenSkipLocalConfirmationAndDefaultReopen() {
+        var sheet = sheet();
+        var document = document("one", true);
+        sheet.openOrSelect(document).toCompletableFuture().join();
+        sheet.setEmptyDocumentFactory(() -> document("default", false));
+
+        var result = sheet.requestWorkspaceClose(CloseDecision.DISCARD).toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.COMPLETED, result.status());
+        assertTrue(sheet.keys().isEmpty());
+        verify(document, never()).save();
+        verify(document).dispose();
+    }
+
+    @Test
+    void whenOwnerCancelsWorkspaceCloseThenPreserveDocuments() {
+        var sheet = sheet();
+        var document = document("one", true);
+        sheet.openOrSelect(document).toCompletableFuture().join();
+
+        var result = sheet.requestWorkspaceClose(CloseDecision.CANCEL).toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.CANCELLED, result.status());
+        assertEquals(List.of("one"), sheet.keys());
+        verify(document, never()).save();
+        verify(document, never()).dispose();
+    }
+
+    @Test
+    void whenOwnerSaveFailsThenKeepWorkspaceOpen() {
+        var sheet = sheet();
+        var document = document("one", true);
+        when(document.save()).thenReturn(CompletableFuture.completedFuture(
+                new SaveResult<>(SaveResult.Status.FAILED, null, null)));
+        sheet.openOrSelect(document).toCompletableFuture().join();
+
+        var result = sheet.requestWorkspaceClose(CloseDecision.SAVE).toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.FAILED, result.status());
+        assertEquals(List.of("one"), sheet.keys());
+        verify(document).save();
+        verify(document, never()).dispose();
+    }
+
     private TabSheet nativeSheet(PacosEditorTabSheet<String> sheet) {
         return sheet.getChildren().filter(TabSheet.class::isInstance)
                 .map(TabSheet.class::cast).findFirst().orElseThrow();
