@@ -537,6 +537,29 @@ class PacosEditorTabSheetTest {
         assertEquals(List.of("two"), sheet.keys());
     }
 
+    @Test
+    void whenWorkspaceDocumentsChangeThenPublishDistinctAggregateSnapshots() {
+        var sheet = sheet();
+        var snapshots = new ArrayList<EditorWorkspaceState<String>>();
+        var registration = sheet.addWorkspaceStateListener(snapshots::add);
+        sheet.openOrSelect(document("one", true)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", true)).toCompletableFuture().join();
+        sheet.select("one").toCompletableFuture().join();
+        sheet.removeCommittedDocument("one");
+        sheet.removeCommittedDocument("two");
+
+        assertEquals(List.of(
+                new EditorWorkspaceState<String>(List.of()),
+                new EditorWorkspaceState<>(List.of("one")),
+                new EditorWorkspaceState<>(List.of("one", "two")),
+                new EditorWorkspaceState<>(List.of("two")),
+                new EditorWorkspaceState<String>(List.of())), snapshots);
+        registration.remove();
+        sheet.openOrSelect(document("three", true)).toCompletableFuture().join();
+        assertEquals(5, snapshots.size());
+        assertTrue(sheet.workspaceState().hasUnsavedChanges());
+    }
+
     private TabSheet nativeSheet(PacosEditorTabSheet<String> sheet) {
         return sheet.getChildren().filter(TabSheet.class::isInstance)
                 .map(TabSheet.class::cast).findFirst().orElseThrow();

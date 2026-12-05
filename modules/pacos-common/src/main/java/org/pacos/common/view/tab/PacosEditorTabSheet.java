@@ -52,6 +52,8 @@ public final class PacosEditorTabSheet<K> extends Div {
     private final EditorTabRegistry<K> entries = new EditorTabRegistry<>();
     private final Set<K> committedRemovals = new LinkedHashSet<>();
     private final List<Consumer<EditorTabEvent<K>>> listeners = new ArrayList<>();
+    private final List<Consumer<EditorWorkspaceState<K>>> workspaceListeners = new ArrayList<>();
+    private EditorWorkspaceState<K> workspaceState = new EditorWorkspaceState<>(List.of());
     private final ActionRegistry prefix = new ActionRegistry();
     private final ActionRegistry suffix = new ActionRegistry();
     private final EditorLifecycle<K> lifecycle;
@@ -199,6 +201,23 @@ public final class PacosEditorTabSheet<K> extends Div {
         Consumer<EditorTabEvent<K>> subscription = listener::accept;
         listeners.add(subscription);
         return () -> listeners.remove(subscription);
+    }
+
+    /** Returns the current immutable aggregate of documents requiring a close decision. */
+    public EditorWorkspaceState<K> workspaceState() {
+        return workspaceState;
+    }
+
+    /** Observes aggregate changes, with an immediate initial snapshot. */
+    public Registration addWorkspaceStateListener(Consumer<EditorWorkspaceState<K>> listener) {
+        Objects.requireNonNull(listener, "listener");
+        if (disposed) {
+            return () -> {};
+        }
+        Consumer<EditorWorkspaceState<K>> subscription = listener::accept;
+        workspaceListeners.add(subscription);
+        runCleanup(() -> subscription.accept(workspaceState));
+        return () -> workspaceListeners.remove(subscription);
     }
 
     public List<K> keys() {
@@ -520,6 +539,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         listeners.clear();
         removeEntries(keys(), Origin.PROGRAMMATIC);
         refresh();
+        workspaceListeners.clear();
     }
 
     private CompletionStage<BatchResult<K>> saveKeys(List<K> keys, Origin origin) {
@@ -838,6 +858,18 @@ public final class PacosEditorTabSheet<K> extends Div {
         entries.values().forEach(entry -> entry.header().refresh(entry.document(), isBusy()));
         prefix.refresh();
         suffix.refresh();
+        refreshWorkspaceState();
+    }
+
+    private void refreshWorkspaceState() {
+        EditorWorkspaceState<K> next = new EditorWorkspaceState<>(keys().stream()
+                .filter(key -> !committedRemovals.contains(key))
+                .filter(key -> entries.get(key).document().state().requiresConfirmation())
+                .toList());
+        if (!next.equals(workspaceState)) {
+            workspaceState = next;
+            List.copyOf(workspaceListeners).forEach(listener -> runCleanup(() -> listener.accept(next)));
+        }
     }
 
     private void emit(EditorTabEvent.Kind kind, K key, K previous, int oldIndex, int index,
