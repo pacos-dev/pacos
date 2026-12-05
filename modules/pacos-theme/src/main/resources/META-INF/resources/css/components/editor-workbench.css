@@ -59,11 +59,39 @@
 .pacos-editable-grid {
     min-height: 0;
     min-width: 0;
-}
-
-.pacos-editable-grid {
     max-height: 100%;
     flex-shrink: 1;
+}
+
+/* Compact grids must retain their natural height. The bounded parent scrolls,
+   rather than clipping Vaadin's all-rows-visible footer. */
+.pacos-editable-grid.pacos-editable-grid-compact {
+    max-height: none;
+    flex-shrink: 0;
+}
+
+.pacos-editable-grid-container {
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+}
+
+.pacos-variable-tabs {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.pacos-variable-tabs > :first-child {
+    flex: 0 0 auto;
+}
+
+.pacos-variable-tabs > .pacos-editor-tabsheet {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
 }
 
 .pacos-grid-add-row {

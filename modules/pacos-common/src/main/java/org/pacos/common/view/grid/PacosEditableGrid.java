@@ -150,6 +150,11 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         boolean compact = rows.snapshot().size() <= compactRowLimit && compactRowLimit > 0;
         setAllRowsVisible(compact);
         if (compact) {
+            addClassName("pacos-editable-grid-compact");
+        } else {
+            removeClassName("pacos-editable-grid-compact");
+        }
+        if (compact) {
             setHeight(null);
         } else {
             setHeightFull();

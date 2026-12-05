@@ -32,6 +32,7 @@ public class UserVariableForm extends VerticalLayout {
         variableGrid.addMutationListener(this::onMutation);
         setVariables(system.getUserVariableProxy().loadVariables(variableCollection.getId()));
         setSizeFull();
+        addClassName("pacos-editable-grid-container");
         setPadding(false);
         add(variableGrid);
     }

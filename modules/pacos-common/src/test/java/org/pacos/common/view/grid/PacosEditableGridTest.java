@@ -86,9 +86,11 @@ class PacosEditableGridTest {
 
         grid.addRow();
         assertTrue(grid.isAllRowsVisible());
+        assertTrue(grid.hasClassName("pacos-editable-grid-compact"));
 
         grid.addRow();
         assertFalse(grid.isAllRowsVisible());
+        assertFalse(grid.hasClassName("pacos-editable-grid-compact"));
 
         grid.removeRow(2);
         assertTrue(grid.isAllRowsVisible());

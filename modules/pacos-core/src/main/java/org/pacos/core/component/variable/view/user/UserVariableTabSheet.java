@@ -44,6 +44,8 @@ public class UserVariableTabSheet extends Div {
         menu = new VariableMenuBar(() -> copyVariables(true), () -> pasteVariables(true));
         system.setVariableGrid(this);
         setSizeFull();
+        addClassName("pacos-variable-tabs");
+        tabs.setHeight(null);
         add(menu, tabs);
         menu.setVisible(false);
         tabs.addEditorListener(this::onEditorEvent);
