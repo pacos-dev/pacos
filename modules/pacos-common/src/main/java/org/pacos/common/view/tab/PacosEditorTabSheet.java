@@ -571,8 +571,7 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     private CompletionStage<CloseCommitResult> commitClose(CloseContext<K> context, Origin origin) {
         List<K> closing = context.targets().stream().map(CloseContext.Target::key).toList();
-        List<K> remaining = keys().stream().filter(key -> !closing.contains(key)).toList();
-        K next = EditorTabOrder.selectionAfterClose(keys(), remaining, selected);
+        K next = selectionAfterRemoval(keys(), closing);
         CloseContext<K> request = context.withSelection(selected, next, origin);
         if (!request.isCurrent()) {
             return CompletableFuture.completedFuture(CloseCommitResult.rejected());
@@ -651,6 +650,13 @@ public final class PacosEditorTabSheet<K> extends Div {
         return keys.stream().map(entries::get).filter(Objects::nonNull).map(Entry::document).toList();
     }
 
+    private K selectionAfterRemoval(List<K> previous, List<K> closing) {
+        List<K> remaining = keys().stream()
+                .filter(key -> !closing.contains(key) && !committedRemovals.contains(key))
+                .toList();
+        return EditorTabOrder.selectionAfterClose(previous, remaining, selected);
+    }
+
     private List<String> removeEntries(List<K> keys, Origin origin) {
         List<String> warnings = new ArrayList<>();
         List<K> previous = keys();
@@ -665,7 +671,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         } finally {
             updating = false;
         }
-        changeSelection(EditorTabOrder.selectionAfterClose(previous, keys(), selected), origin);
+        changeSelection(selectionAfterRemoval(previous, List.of()), origin);
         keys.stream().filter(previous::contains).forEach(key ->
                 emit(EditorTabEvent.Kind.CLOSED, key, null, previous.indexOf(key), -1, null, origin));
         refresh();

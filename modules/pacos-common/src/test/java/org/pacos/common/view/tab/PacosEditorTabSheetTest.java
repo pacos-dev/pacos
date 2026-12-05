@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
@@ -11,6 +12,7 @@ import com.vaadin.flow.component.tabs.TabSheet;
 import org.junit.jupiter.api.Test;
 import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.common.view.tab.document.CloseDecision;
+import org.pacos.common.view.tab.document.CloseContext;
 import org.pacos.common.view.tab.document.DocumentState;
 import org.pacos.common.view.tab.document.EditorDocument;
 import org.pacos.common.view.tab.document.SaveResult;
@@ -398,6 +400,63 @@ class PacosEditorTabSheetTest {
         assertEquals("two", sheet.selectedKey());
         verify(first).dispose();
         verify(second, never()).dispose();
+    }
+
+    @Test
+    void whenNeighborDeletedDuringCloseThenDomainAndViewSelectSurvivingDocument() {
+        var confirmation = new CompletableFuture<CloseDecision>();
+        var sheet = new PacosEditorTabSheet<String>(Runnable::run, documents -> confirmation);
+        var first = document("one", true);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("three", false)).toCompletableFuture().join();
+        sheet.select("one").toCompletableFuture().join();
+        var context = new AtomicReference<CloseContext<String>>();
+        var selections = new ArrayList<String>();
+        sheet.addEditorListener(event -> {
+            if (event.kind() == EditorTabEvent.Kind.SELECTION_CHANGED) {
+                selections.add(event.key());
+            }
+        });
+        sheet.setCloseContextCommit(request -> {
+            context.set(request);
+            return CompletableFuture.completedFuture(true);
+        });
+
+        var operation = sheet.close("one");
+        assertTrue(sheet.removeCommittedDocument("two"));
+        confirmation.complete(CloseDecision.DISCARD);
+
+        assertEquals(BatchResult.Status.COMPLETED, operation.toCompletableFuture().join().status());
+        assertEquals("one", context.get().previousSelection());
+        assertEquals("three", context.get().nextSelection());
+        assertEquals("three", sheet.selectedKey());
+        assertEquals(List.of("three"), selections);
+        assertEquals(List.of("three"), sheet.keys());
+    }
+
+    @Test
+    void whenAllFallbackDocumentsDeletedDuringCloseThenDomainAndViewHaveNoSelection() {
+        var confirmation = new CompletableFuture<CloseDecision>();
+        var sheet = new PacosEditorTabSheet<String>(Runnable::run, documents -> confirmation);
+        sheet.openOrSelect(document("one", true)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+        sheet.select("one").toCompletableFuture().join();
+        var context = new AtomicReference<CloseContext<String>>();
+        sheet.setCloseContextCommit(request -> {
+            context.set(request);
+            return CompletableFuture.completedFuture(true);
+        });
+
+        var operation = sheet.close("one");
+        assertTrue(sheet.removeCommittedDocument("two"));
+        confirmation.complete(CloseDecision.DISCARD);
+
+        assertEquals(BatchResult.Status.COMPLETED, operation.toCompletableFuture().join().status());
+        assertNull(context.get().nextSelection());
+        assertNull(sheet.selectedKey());
+        assertNull(nativeSheet(sheet).getSelectedTab());
+        assertTrue(sheet.keys().isEmpty());
     }
 
     private TabSheet nativeSheet(PacosEditorTabSheet<String> sheet) {
