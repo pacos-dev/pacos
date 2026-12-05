@@ -14,14 +14,13 @@ final class EditorTabHeader extends Tab {
 
     private final Span title = new Span();
     private Component titleContent;
-    private final Span marker = new Span();
     private final Button close = new Button(PacosSvgIcon.CLOSE.create());
 
     EditorTabHeader(Component decoration, Runnable onClose) {
         addClassName("pacos-editor-tab");
         title.addClassName("pacos-tab-label");
-        marker.addClassName("pacos-editor-tab-marker");
         close.addClassName("pacos-editor-tab-close");
+        close.addThemeNames("icon", "tertiary", "tab-close");
         close.setAriaLabel("Close tab");
         close.setTooltipText("Close tab");
         close.getElement().addEventListener("click", event -> {}).stopPropagation();
@@ -29,18 +28,21 @@ final class EditorTabHeader extends Tab {
         if (decoration != null) {
             add(decoration);
         }
-        add(title, marker, close);
+        add(title, close);
     }
 
     void refresh(EditorDocument<?> document, boolean busy) {
         var state = document.state();
         refreshTitle(document);
-        setTooltipText(document.displayName());
-        getElement().setAttribute("aria-label", document.displayName());
-        marker.setText(state.conflict() || state.recoverable() ? "!" : state.dirty() ? "*" : "");
-        marker.setVisible(state.conflict() || state.recoverable() || state.dirty());
-        marker.getElement().setAttribute("aria-label", state.conflict() ? "Conflict"
-                : state.recoverable() ? "Recovery required" : "Unsaved changes");
+        setClassName("pacos-editor-tab-dirty", state.dirty());
+        setClassName("pacos-editor-tab-conflict", state.conflict());
+        setClassName("pacos-editor-tab-recoverable", state.recoverable());
+        String status = state.conflict() ? " — Conflict"
+                : state.recoverable() ? " — Recovery required"
+                : state.dirty() ? " — Unsaved changes" : "";
+        String accessibleTitle = document.displayName() + status;
+        setTooltipText(accessibleTitle);
+        getElement().setAttribute("aria-label", accessibleTitle);
         close.setVisible(document.canClose());
         close.setEnabled(!busy && document.canClose());
     }

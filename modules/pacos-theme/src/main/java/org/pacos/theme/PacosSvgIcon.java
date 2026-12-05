@@ -43,6 +43,7 @@ public enum PacosSvgIcon {
     MINIMIZE("minimize.svg"),
     MINUS("minus.svg"),
     CLOSE("x.svg"),
+    ELLIPSIS_VERTICAL("ellipsis-vertical.svg"),
     WINDOW_MAXIMIZE("window-maximize.svg"),
     WINDOW_RESTORE("window-restore.svg"),
     SETTINGS_EMPTY_STATE("img/icon/", "settings-empty-state.svg"),

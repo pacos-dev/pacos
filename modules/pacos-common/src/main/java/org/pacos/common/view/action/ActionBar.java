@@ -11,6 +11,7 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.shared.Registration;
 import org.pacos.base.utils.component.ButtonUtils;
+import org.pacos.theme.PacosSvgIcon;
 
 /** Presents registry actions as neutral buttons or a compact overflow menu. */
 public final class ActionBar extends Div {
@@ -78,7 +79,9 @@ public final class ActionBar extends Div {
     }
 
     private Button createOverflow(List<ComponentAction> actions) {
-        Button button = new ButtonUtils("More actions").asNeutral();
+        Button button = new Button(PacosSvgIcon.ELLIPSIS_VERTICAL.create());
+        button.addThemeNames("icon", "tertiary");
+        button.addClassName("pacos-action-overflow");
         button.setAriaLabel("More actions");
         button.setTooltipText("More actions");
         menu = new ContextMenu(button);

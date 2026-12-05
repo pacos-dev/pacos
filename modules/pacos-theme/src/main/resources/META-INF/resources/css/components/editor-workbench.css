@@ -22,9 +22,29 @@
     min-width: 0;
 }
 
-.pacos-editor-tab {
+.pacos-editor-tabsheet vaadin-tabs > vaadin-tab.pacos-editor-tab {
+    --vaadin-tab-padding: 0 8px;
+    --vaadin-tab-gap: 6px;
     min-width: 0;
     max-width: 240px;
+    height: 28px;
+    border: 1px solid transparent;
+    border-radius: var(--vaadin-radius-s);
+    background: transparent;
+    box-shadow: none;
+    color: var(--pacos-color-secondary);
+}
+
+.pacos-editor-tabsheet vaadin-tabs > vaadin-tab.pacos-editor-tab:not([selected], [disabled]):hover {
+    background: var(--pacos-background-input);
+    color: var(--pacos-color-text);
+}
+
+.pacos-editor-tabsheet vaadin-tabs > vaadin-tab.pacos-editor-tab[selected] {
+    background: var(--pacos-tab-selected-background);
+    border-color: var(--pacos-tab-selected-border);
+    color: var(--pacos-color-text);
+    box-shadow: none;
 }
 
 .pacos-editor-tab .pacos-tab-label {
@@ -34,26 +54,48 @@
     min-width: 0;
 }
 
-.pacos-editor-tab-marker {
-    color: var(--pacos-color-warning);
-    flex-shrink: 0;
-    font-weight: 600;
+.pacos-editor-tab.pacos-editor-tab-dirty .pacos-tab-label {
+    color: var(--pacos-tab-selected-text);
 }
 
-.pacos-editor-tab-close {
-    color: var(--pacos-color-secondary);
-    flex-shrink: 0;
-    background: transparent;
+.pacos-editor-tab.pacos-editor-tab-recoverable .pacos-tab-label {
+    color: var(--pacos-color-orange);
+}
+
+.pacos-editor-tab.pacos-editor-tab-conflict .pacos-tab-label {
+    color: var(--pacos-color-error);
+}
+
+vaadin-tab.pacos-editor-tab vaadin-button.pacos-editor-tab-close[theme~="tab-close"] {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 100ms ease;
+}
+
+vaadin-tab.pacos-editor-tab:is([selected], :hover, :focus-within) vaadin-button.pacos-editor-tab-close[theme~="tab-close"],
+vaadin-tab.pacos-editor-tab vaadin-button.pacos-editor-tab-close[theme~="tab-close"]:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.pacos-action-bar vaadin-button.pacos-action-overflow {
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0;
+    margin: 0;
     border: 0;
-    padding: 2px;
-    min-width: 22px;
-    min-height: 22px;
-    --vaadin-icon-size: 14px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--pacos-color-secondary);
+    --vaadin-icon-size: 16px;
+    --vaadin-icon-visual-size: 16px;
 }
 
-.pacos-editor-tab-close:hover {
-    color: var(--pacos-color-text);
+.pacos-action-bar vaadin-button.pacos-action-overflow:not([disabled]):hover {
     background: var(--pacos-background-input);
+    color: var(--pacos-color-text);
 }
 
 .pacos-editable-grid {
