@@ -183,6 +183,10 @@ public class UserVariableTabSheet extends Div {
         return tabs.requestWorkspaceClose();
     }
 
+    public boolean isWorkspaceEmpty() {
+        return tabs.keys().isEmpty();
+    }
+
     public void dispose() {
         if (disposed) {
             return;

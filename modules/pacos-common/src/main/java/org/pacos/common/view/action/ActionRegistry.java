@@ -21,10 +21,19 @@ public final class ActionRegistry {
             throw new IllegalArgumentException("Duplicate action: " + action.id());
         }
         refresh();
-        return () -> {
-            if (actions.get(action.id()) == action) {
-                actions.remove(action.id());
-                refresh();
+        return new Registration() {
+            private boolean removed;
+
+            @Override
+            public void remove() {
+                if (removed) {
+                    return;
+                }
+                removed = true;
+                if (actions.get(action.id()) == action) {
+                    actions.remove(action.id());
+                    refresh();
+                }
             }
         };
     }

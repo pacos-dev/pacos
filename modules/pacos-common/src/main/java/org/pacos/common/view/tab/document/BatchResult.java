@@ -18,6 +18,11 @@ public record BatchResult<K>(Status status, List<Entry<K>> entries, List<String>
         this(status, entries, List.of());
     }
 
+    /** Indicates that the requested close has committed, including reconciliation warnings. */
+    public boolean isCommittedClose() {
+        return status == Status.COMPLETED || status == Status.COMMITTED_WITH_WARNING;
+    }
+
     public record Entry<K>(K key, SaveResult<K> result) {
     }
 }

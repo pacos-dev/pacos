@@ -36,8 +36,11 @@ public final class EditorWindowBinding implements AutoCloseable {
     }
 
     private void saveActive() {
+        if (closed || closePending) {
+            return;
+        }
         PacosEditorTabSheet<?> sheet = activeSheet.get();
-        if (!closed && sheet != null && sheet.isAttached() && sheet.isVisible() && !sheet.isBusy()) {
+        if (sheet != null && sheet.isAttached() && sheet.isVisible() && !sheet.isBusy()) {
             saveSelected(sheet);
         }
     }
@@ -59,7 +62,7 @@ public final class EditorWindowBinding implements AutoCloseable {
         closePending = true;
         return sheet.requestWorkspaceClose().whenComplete((result, error) -> {
             closePending = false;
-            if (!closed && error == null && result.status() == BatchResult.Status.COMPLETED
+            if (!closed && error == null && result != null && result.isCommittedClose()
                     && sheet.keys().isEmpty()) {
                 sheet.dispose();
                 owner.shutDown();

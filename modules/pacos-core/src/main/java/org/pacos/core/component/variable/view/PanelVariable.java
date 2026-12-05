@@ -13,7 +13,6 @@ import org.pacos.core.component.variable.view.config.VariableConfig;
 import org.pacos.core.component.variable.view.user.CollectionMenuBar;
 import org.pacos.core.component.variable.view.user.UserVariableCollectionGrid;
 import org.pacos.core.component.variable.view.user.UserVariableTabSheet;
-import org.pacos.common.view.tab.document.BatchResult;
 import com.vaadin.flow.component.button.Button;
 import org.pacos.theme.PacosSvgIcon;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +25,8 @@ public class PanelVariable extends DesktopWindow {
 
     private final transient UserVariableSystem system;
     private final UserVariableTabSheet variableTabs;
+    private boolean disposed;
+    private boolean closePending;
 
     @Autowired
     public PanelVariable(VariableConfig moduleConfig,
@@ -54,8 +55,14 @@ public class PanelVariable extends DesktopWindow {
     }
 
     private void requestClose() {
-        variableTabs.requestClose().thenAccept(result -> {
-            if (result.status() == BatchResult.Status.COMPLETED) {
+        if (disposed || closePending) {
+            return;
+        }
+        closePending = true;
+        variableTabs.requestClose().whenComplete((result, error) -> {
+            closePending = false;
+            if (!disposed && error == null && result != null && result.isCommittedClose()
+                    && variableTabs.isWorkspaceEmpty()) {
                 shutDown();
             }
         });
@@ -63,6 +70,7 @@ public class PanelVariable extends DesktopWindow {
 
     @Override
     public void close() {
+        disposed = true;
         variableTabs.dispose();
         super.close();
     }

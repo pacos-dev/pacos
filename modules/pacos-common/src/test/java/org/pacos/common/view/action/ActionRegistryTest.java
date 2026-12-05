@@ -70,4 +70,19 @@ class ActionRegistryTest {
 
         assertEquals(1, calls.get());
     }
+
+    @Test
+    void whenOldRegistrationRemovedAgainAfterRegisteringSameInstanceThenKeepAction() {
+        var registry = new ActionRegistry();
+        var action = new ComponentAction("save", "Save", () -> {});
+        var old = registry.register(action);
+        old.remove();
+        var current = registry.register(action);
+
+        old.remove();
+
+        assertEquals(1, registry.actions().size());
+        current.remove();
+        assertTrue(registry.actions().isEmpty());
+    }
 }

@@ -83,8 +83,7 @@ public class SystemVariableSettings extends SettingPageLayout {
     @Override
     public CompletionStage<Boolean> requestPageClose() {
         return requestWorkspaceClose().thenApply(result ->
-                (result.status() == BatchResult.Status.COMPLETED
-                    || result.status() == BatchResult.Status.COMMITTED_WITH_WARNING)
+                result.isCommittedClose()
                     && isWorkspaceEmpty());
     }
 
@@ -107,8 +106,7 @@ public class SystemVariableSettings extends SettingPageLayout {
         }
         CloseDecision choice = decision == SettingsCloseDecision.SAVE ? CloseDecision.SAVE : CloseDecision.DISCARD;
         return tabSheet.getTabSheet().requestWorkspaceClose(choice).thenApply(result ->
-                (result.status() == BatchResult.Status.COMPLETED
-                    || result.status() == BatchResult.Status.COMMITTED_WITH_WARNING)
+                result.isCommittedClose()
                     && isWorkspaceEmpty());
     }
 
