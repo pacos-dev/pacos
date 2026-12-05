@@ -1,6 +1,6 @@
 # Shared editor workbench (issue #114)
 
-The new API is additive and lives in pacos-common. Legacy TabSheetUtils, TabMonitoring and GridParam remain unchanged. No existing plugin has been migrated.
+The new API is additive and lives in pacos-common. Legacy TabSheetUtils, TabMonitoring and GridParam remain unchanged. PanelVariable is the first internal consumer. External plugin migrations have not started.
 
 ## Tab sheet
 
@@ -44,8 +44,12 @@ The stable identity must not change while a row is registered. Configure mutatio
 
 ## Verification and remaining work
 
-This is an unreleased implementation. Required gates: Maven compilation and test execution; real browser DnD, focus, clipboard and modal checks; asynchronous close and shared-editor verification; minimum platform version and old plugin binary/runtime verification. No existing consumer has been migrated. See the issue-114 audit for regression gates.
+This is an unreleased implementation. Required gates: Maven compilation and test execution; real browser DnD, focus, clipboard and modal checks; asynchronous close and shared-editor verification; minimum platform version and old plugin binary/runtime verification. PanelVariable now uses both shared components; browser and regression verification remain pending. See the issue-114 audit for regression gates.
 
 ## Lifecycle extension contract
 
 The coordinator invokes preOpen/postOpen for new registrations and restored documents, workspace preparation before selection and document commands, preSave/save/postSave for persistence, and preClose/close commit/postClose/dispose for interactive closure. Forced disposal does not invoke interactive close hooks. Configure setSelectionCommit for domain selection persistence; configure setCloseContextCommit for atomic close with captured keys, states, decision and fallback selection. A domain close adapter must compare expected state at its own commit boundary; isCurrent() is a UI-side guard, not a database transaction. A committed close with failed reconciliation or cleanup returns COMMITTED_WITH_WARNING and warning messages. Do not retry persistence blindly. A changed revision during preSave rejects the command; capture editor content during prepare, not by mutating the document in preSave. Post-open callbacks currently log failures; open/select returns boolean, not a detailed outcome.
+
+### Variable panel reference
+
+UserVariableGridConfiguration supplies columns and buffered validation, UserVariableClipboardCodec preserves the existing text format, and the domain paste handler merges case-insensitive names. setPasteHandler replaces default append semantics; use registered grid mutation operations within that handler. installAddRowFooter(column) permits a wider column for the add action. VariableGrid remains available but deprecated.
