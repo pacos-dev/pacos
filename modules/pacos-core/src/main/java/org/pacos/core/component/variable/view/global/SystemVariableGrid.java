@@ -4,6 +4,7 @@ import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridSingleSelectionModel;
 import org.pacos.base.component.Style;
 import org.pacos.base.event.UISystem;
+import org.pacos.base.event.Notifier;
 import org.pacos.base.variable.ScopeDefinition;
 import org.pacos.core.component.variable.dto.SystemVariableDTO;
 import org.pacos.core.component.variable.dto.mapper.SystemVariableToVariableMapper;
@@ -17,10 +18,15 @@ import java.util.List;
 public class SystemVariableGrid extends Grid<SystemVariableDTO> {
 
     private final transient List<SystemVariableDTO> items;
+    private final GlobalVariableSystem system;
+    private final Notifier refreshListener = value -> refreshEntry((SystemVariableDTO) value);
+    private final Notifier addListener = value -> addItem((SystemVariableDTO) value);
+    private final Notifier removeListener = value -> removeEntry((SystemVariableDTO) value);
     private static final Scope SYSTEM_SCOPE = ScopeDefinition.SYSTEM;
 
     public SystemVariableGrid(GlobalVariableSystem system) {
         super(SystemVariableDTO.class, false);
+        this.system = system;
         system.setVariableGrid(this);
         addColumn(SystemVariableDTO::getName).setHeader(new VariableMenuBar(system));
         this.items = system.getSystemVariableProxy().loadVariables();
@@ -32,9 +38,15 @@ public class SystemVariableGrid extends Grid<SystemVariableDTO> {
                 (GridSingleSelectionModel<SystemVariableDTO>) getSelectionModel();
         selectionModel.setDeselectAllowed(false);
         getStyle().set(Style.USER_SELECT.value(), "none");
-        system.subscribe(GlobalVariableEvent.REFRESH_ENTRY, e -> refreshEntry((SystemVariableDTO) e));
-        system.subscribe(GlobalVariableEvent.ADD_NEW_VARIABLE_TO_GRID, e -> addItem((SystemVariableDTO) e));
-        system.subscribe(GlobalVariableEvent.REMOVED_ENTRY, e -> removeEntry((SystemVariableDTO) e));
+        system.subscribe(GlobalVariableEvent.REFRESH_ENTRY, refreshListener);
+        system.subscribe(GlobalVariableEvent.ADD_NEW_VARIABLE_TO_GRID, addListener);
+        system.subscribe(GlobalVariableEvent.REMOVED_ENTRY, removeListener);
+    }
+
+    void dispose() {
+        system.unsubscribe(GlobalVariableEvent.REFRESH_ENTRY, refreshListener);
+        system.unsubscribe(GlobalVariableEvent.ADD_NEW_VARIABLE_TO_GRID, addListener);
+        system.unsubscribe(GlobalVariableEvent.REMOVED_ENTRY, removeListener);
     }
 
     private void removeEntry(SystemVariableDTO e) {

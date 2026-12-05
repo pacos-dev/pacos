@@ -73,6 +73,12 @@ final class SystemVariableDocument implements EditorDocument<Integer> {
     }
 
     @Override
+    public CompletionStage<Boolean> prepare() {
+        form.prepareDraft();
+        return CompletableFuture.completedFuture(true);
+    }
+
+    @Override
     public CompletionStage<Boolean> preSave() {
         return CompletableFuture.completedFuture(form.isValid());
     }

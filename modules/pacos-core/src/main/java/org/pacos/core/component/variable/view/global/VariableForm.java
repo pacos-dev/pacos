@@ -8,6 +8,7 @@ import com.vaadin.flow.data.binder.ValidationResult;
 import com.vaadin.flow.data.binder.ValueContext;
 import com.vaadin.flow.data.validator.AbstractValidator;
 import com.vaadin.flow.data.validator.RegexpValidator;
+import com.vaadin.flow.data.value.ValueChangeMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -42,6 +43,7 @@ public class VariableForm extends VerticalLayout {
         this.binder = new Binder<>(SystemVariableDTO.class);
         this.dto = dto;
         nameField = new TextFieldUtils("Variable name");
+        nameField.setValueChangeMode(ValueChangeMode.EAGER);
         binder.forField(nameField)
                 .withValidator(new AbstractValidator<>("Variable with this name already exists") {
                     @Override
@@ -58,6 +60,7 @@ public class VariableForm extends VerticalLayout {
                 .bind(SystemVariableDTO::getName, SystemVariableDTO::setName);
 
         descriptionField = new TextFieldUtils("Description");
+        descriptionField.setValueChangeMode(ValueChangeMode.EAGER);
         binder.forField(descriptionField).bind(SystemVariableDTO::getDescription, SystemVariableDTO::setDescription);
 
 
@@ -99,6 +102,10 @@ public class VariableForm extends VerticalLayout {
         nameField.setReadOnly(!editable.getAsBoolean());
         descriptionField.setReadOnly(!editable.getAsBoolean());
         transformClass.setEnabled(editable.getAsBoolean());
+    }
+
+    void prepareDraft() {
+        updateDraftState();
     }
 
     public boolean isValid() {
@@ -157,7 +164,9 @@ public class VariableForm extends VerticalLayout {
     }
 
     void focusEditor() {
-        transformClass.getElement().executeJs("this.editor?.focus()");
+        if (transformClass.isEnabled()) {
+            transformClass.getElement().executeJs("requestAnimationFrame(() => { if (this.isConnected && this.getClientRects().length) this.editor?.focus(); })");
+        }
     }
 
     private void updateDraftState() {

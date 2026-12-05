@@ -24,13 +24,14 @@ public class SystemVariableSettings extends SettingPageLayout {
             "dynamically generated values.";
 
     private final SystemVariableTabSheet tabSheet;
+    private final SystemVariableGrid variableGrid;
 
     public SystemVariableSettings(SystemVariableProxy globalVariableProxy) {
         setSizeFull();
 
         GlobalVariableSystem system = new GlobalVariableSystem(globalVariableProxy);
 
-        SystemVariableGrid variableGrid = new SystemVariableGrid(system);
+        variableGrid = new SystemVariableGrid(system);
         this.tabSheet = new SystemVariableTabSheet(system);
 
         ButtonUtils helpButton = new ButtonUtils("Variable help", PacosSvgIcon.HELP.create(),
@@ -69,6 +70,7 @@ public class SystemVariableSettings extends SettingPageLayout {
 
     public void dispose() {
         tabSheet.dispose();
+        variableGrid.dispose();
     }
 
     public static String getSearchIndex() {
