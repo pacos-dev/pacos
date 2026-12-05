@@ -24,27 +24,7 @@
 
 .pacos-editor-tabsheet vaadin-tabs > vaadin-tab.pacos-editor-tab {
     --vaadin-tab-padding: 0 8px;
-    --vaadin-tab-gap: 6px;
-    min-width: 0;
     max-width: 240px;
-    height: 28px;
-    border: 1px solid transparent;
-    border-radius: var(--vaadin-radius-s);
-    background: transparent;
-    box-shadow: none;
-    color: var(--pacos-color-secondary);
-}
-
-.pacos-editor-tabsheet vaadin-tabs > vaadin-tab.pacos-editor-tab:not([selected], [disabled]):hover {
-    background: var(--pacos-background-input);
-    color: var(--pacos-color-text);
-}
-
-.pacos-editor-tabsheet vaadin-tabs > vaadin-tab.pacos-editor-tab[selected] {
-    background: var(--pacos-tab-selected-background);
-    border-color: var(--pacos-tab-selected-border);
-    color: var(--pacos-color-text);
-    box-shadow: none;
 }
 
 .pacos-editor-tab .pacos-tab-label {
