@@ -162,6 +162,22 @@ class MenuGridTest {
         assertEquals(1, grid.searchResultCount());
     }
 
+    @Test
+    void whenQueryChangesWithoutSelectionChangeThenPublishEachCompletedQuery() {
+        SettingTab variables = tab("variables", "Variables", "variables");
+        List<String> highlights = new ArrayList<>();
+        MenuGrid grid = new MenuGrid(List.of(variables), Runnable::run, highlights::add);
+        grid.selectFirstItem();
+
+        grid.onFilterSet("var");
+        grid.onFilterSet("vari");
+        grid.onFilterSet("var");
+        grid.onFilterSet("");
+
+        assertEquals(List.of("var", "vari", "var", ""), highlights);
+        assertEquals(variables, grid.asSingleSelect().getValue().entity());
+    }
+
     private static SettingTab tab(String id, String title, String index, String... group) {
         SettingTab tab = mock(SettingTab.class);
         when(tab.getId()).thenReturn(id);

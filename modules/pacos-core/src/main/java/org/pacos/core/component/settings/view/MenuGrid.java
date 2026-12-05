@@ -6,18 +6,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 import org.pacos.base.component.Style;
 import org.pacos.base.component.Theme;
-import org.pacos.base.component.search.FieldMatch;
 import org.pacos.base.component.search.SearchField;
-import org.pacos.base.component.search.SearchMatch;
 import org.pacos.base.component.search.SearchScope;
-import org.pacos.base.component.search.SearchTarget;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.common.event.ColumnFilterEvent;
 import org.pacos.common.view.search.InMemorySearchProvider;
@@ -68,25 +63,12 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
                 selection -> new TreeGridSearchAdapter<>(this, MenuSearchKey::of,
                         SearchGridOptions.defaults(), this::applySearchVisibility, selection,
                         match -> pathTo(match.item())),
-                adapter -> new SearchTarget<MenuNode, MenuSearchKey>() {
-                    @Override
-                    public CompletionStage<Boolean> reveal(
-                            SearchMatch<MenuNode, MenuSearchKey> match, FieldMatch occurrence,
-                            String query, BooleanSupplier isCurrent) {
-                        return adapter.reveal(match, occurrence, query, isCurrent).thenApply(accepted -> {
-                            if (Boolean.TRUE.equals(accepted) && isCurrent.getAsBoolean()) {
-                                highlightContent.accept(query);
-                                return true;
-                            }
-                            return false;
-                        });
-                    }
-
-                    @Override
-                    public void clear() {
-                        highlightContent.accept("");
-                    }
-                }, outcome -> { });
+                adapter -> adapter, outcome -> { });
+        search.setStateListener(state -> {
+            if (!state.pending()) {
+                highlightContent.accept(state.activeMatch() == null ? "" : state.query());
+            }
+        });
         prependHeaderRow().getCell(column).setComponent(search.bar());
     }
 

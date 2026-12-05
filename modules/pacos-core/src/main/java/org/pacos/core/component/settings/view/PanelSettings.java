@@ -164,19 +164,26 @@ public class PanelSettings extends DesktopWindow {
 
     private void highlightSearchContent(String query) {
         if (!disposed) {
-            TextHighlighter.highlightRanges(content, query);
+            TextHighlighter.highlight(content, query);
         }
     }
 
     private void menuItemSelectListener(Optional<MenuNode> menuNodeOpt) {
         if (menuNodeOpt.isEmpty()) {
-            NoContent noContent = new NoContent("No result was found", "");
-            content.setContent(noContent);
+            showNoResults();
             highlightSearchContent("");
         } else {
             showContentForSelectedItem(menuNodeOpt.get());
             highlightSearchContent(menuGrid.getSearchQuery().strip());
         }
+    }
+
+    private void showNoResults() {
+        Image illustration = PacosSvgIcon.SETTINGS_EMPTY_STATE.createImage("");
+        illustration.setWidth("120px");
+        illustration.setHeight("120px");
+        content.setContent(new NoContent(illustration, "No result was found",
+                "Try a different search term or clear the search field."));
     }
 
     private void showContentForSelectedItem(MenuNode menuNode) {
@@ -235,7 +242,7 @@ public class PanelSettings extends DesktopWindow {
                 .anyMatch(node -> node.entity() != null && !allowedIds.contains(node.entity().getId()));
         removedPages.forEach(this::releasePage);
         if (selectedRemoved) {
-            content.setContent(new NoContent("No result was found", ""));
+            showNoResults();
         }
         reloadSettingMenu();
         if (selectedRemoved) {

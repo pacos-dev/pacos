@@ -33,6 +33,7 @@ public final class SearchBinding<T, K> implements AutoCloseable {
     private boolean closed;
     private boolean suspended;
     private boolean synchronizingSelection;
+    private Consumer<SearchController.State<T, K>> stateListener = state -> { };
 
     private SearchBinding(Component owner, SearchProvider<T, K> provider, SearchScope<T> scope,
             Executor executor, String placeholder,
@@ -74,6 +75,11 @@ public final class SearchBinding<T, K> implements AutoCloseable {
             Consumer<SearchActivation.Outcome> outcomeListener) {
         return new SearchBinding<>(owner, provider, scope, executor, placeholder,
                 adapterFactory, targetFactory, outcomeListener);
+    }
+
+    /** Observes state independently of selection or target activation. */
+    public void setStateListener(Consumer<SearchController.State<T, K>> listener) {
+        stateListener = Objects.requireNonNull(listener);
     }
 
     public PacosSearchBar bar() {
@@ -121,6 +127,7 @@ public final class SearchBinding<T, K> implements AutoCloseable {
         if (!synchronizingSelection) {
             activation.activate(state);
         }
+        stateListener.accept(state);
     }
 
     private void suspend() {
@@ -144,6 +151,7 @@ public final class SearchBinding<T, K> implements AutoCloseable {
             detachRegistration.remove();
             attachRegistration.remove();
             controller.close();
+            stateListener = state -> { };
             try {
                 activation.close();
             } finally {
