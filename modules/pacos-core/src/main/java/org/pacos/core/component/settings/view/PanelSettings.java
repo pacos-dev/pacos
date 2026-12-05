@@ -93,29 +93,39 @@ public class PanelSettings extends DesktopWindow {
                 .sorted(Comparator.comparing(entry -> entry.getKey().entity().getId()))
                 .map(Map.Entry::getValue).toList();
         List<SettingPageLayout> dirty = pages.stream().filter(SettingPageLayout::hasUnsavedChanges).toList();
-        CompletionStage<Boolean> decision = CompletableFuture.completedFuture(true).thenComposeAsync(ignored -> dirty.size() > 1
-                && dirty.stream().allMatch(SettingPageLayout::supportsSharedCloseDecision)
-                ? confirmSettingsClose(dirty).thenComposeAsync(choice ->
-                        choice == null || choice == SettingsCloseDecision.CANCEL
-                                ? CompletableFuture.completedFuture(false)
-                                : closePages(pages, dirty, choice, executor), executor)
-                : closePages(pages, List.of(), null, executor), executor);
-        decision.whenCompleteAsync((accepted, error) -> {
-            closePending = false;
-            if (disposed) {
-                return;
-            }
-            if (error != null) {
-                LOG.error("Settings close failed", error);
-                NotificationUtils.error("Could not close settings");
-                return;
-            }
-            if (Boolean.TRUE.equals(accepted)
-                    && pages.containsAll(contentMap.values())
-                    && contentMap.values().stream().noneMatch(SettingPageLayout::hasUnsavedChanges)) {
-                shutDown();
-            }
-        }, executor);
+        CompletableFuture.completedFuture(true)
+                .thenComposeAsync(ignored -> resolveCloseDecision(pages, dirty, executor), executor)
+                .whenCompleteAsync((accepted, error) -> finishClose(pages, accepted, error), executor);
+    }
+
+    private CompletionStage<Boolean> resolveCloseDecision(List<SettingPageLayout> pages,
+            List<SettingPageLayout> dirty, Executor executor) {
+        if (dirty.size() > 1 && dirty.stream().allMatch(SettingPageLayout::supportsSharedCloseDecision)) {
+            return confirmSettingsClose(dirty).thenComposeAsync(choice -> {
+                if (choice == null || choice == SettingsCloseDecision.CANCEL) {
+                    return CompletableFuture.completedFuture(false);
+                }
+                return closePages(pages, dirty, choice, executor);
+            }, executor);
+        }
+        return closePages(pages, List.of(), null, executor);
+    }
+
+    private void finishClose(List<SettingPageLayout> pages, Boolean accepted, Throwable error) {
+        closePending = false;
+        if (disposed) {
+            return;
+        }
+        if (error != null) {
+            LOG.error("Settings close failed", error);
+            NotificationUtils.error("Could not close settings");
+            return;
+        }
+        if (Boolean.TRUE.equals(accepted)
+                && pages.containsAll(contentMap.values())
+                && contentMap.values().stream().noneMatch(SettingPageLayout::hasUnsavedChanges)) {
+            shutDown();
+        }
     }
 
     CompletionStage<SettingsCloseDecision> confirmSettingsClose(List<SettingPageLayout> dirty) {
@@ -126,24 +136,28 @@ public class PanelSettings extends DesktopWindow {
             List<SettingPageLayout> confirmed, SettingsCloseDecision choice, Executor executor) {
         CompletionStage<Boolean> decision = CompletableFuture.completedFuture(true);
         for (SettingPageLayout page : pages) {
-            decision = decision.thenComposeAsync(accepted -> {
-                if (!Boolean.TRUE.equals(accepted) || disposed) {
-                    return CompletableFuture.completedFuture(false);
-                }
-                if (!contentMap.containsValue(page)) {
-                    return CompletableFuture.completedFuture(true);
-                }
-                if (choice != null && page.hasUnsavedChanges() && !confirmed.contains(page)) {
-                    return CompletableFuture.completedFuture(false);
-                }
-                if (choice == SettingsCloseDecision.SAVE && confirmed.contains(page)
-                        && !page.canSaveChanges()) {
-                    return CompletableFuture.completedFuture(false);
-                }
-                return confirmed.contains(page) ? page.requestPageClose(choice) : page.requestPageClose();
-            }, executor);
+            decision = decision.thenComposeAsync(
+                    accepted -> closePage(page, confirmed, choice, accepted), executor);
         }
         return decision;
+    }
+
+    private CompletionStage<Boolean> closePage(SettingPageLayout page, List<SettingPageLayout> confirmed,
+            SettingsCloseDecision choice, Boolean accepted) {
+        if (!Boolean.TRUE.equals(accepted) || disposed) {
+            return CompletableFuture.completedFuture(false);
+        }
+        if (!contentMap.containsValue(page)) {
+            return CompletableFuture.completedFuture(true);
+        }
+        boolean sharedDecision = confirmed.contains(page);
+        if (choice != null && page.hasUnsavedChanges() && !sharedDecision) {
+            return CompletableFuture.completedFuture(false);
+        }
+        if (choice == SettingsCloseDecision.SAVE && sharedDecision && !page.canSaveChanges()) {
+            return CompletableFuture.completedFuture(false);
+        }
+        return sharedDecision ? page.requestPageClose(choice) : page.requestPageClose();
     }
 
     @Override
