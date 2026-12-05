@@ -12,7 +12,6 @@ import static org.mockito.Mockito.doNothing;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import com.vaadin.flow.shared.Registration;
@@ -23,8 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.pacos.core.component.settings.view.config.SettingsConfig;
 import org.pacos.base.component.setting.SettingTab;
-import org.pacos.common.view.tab.document.BatchResult;
-import org.pacos.core.component.variable.view.global.SystemVariableSettings;
+import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.core.component.settings.view.config.SystemAccessConfig;
 import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
 import org.springframework.context.ApplicationContext;
@@ -100,12 +98,10 @@ class PanelSettingsTest {
 
 
     @Test
-    void whenWorkspaceCloseCommitsWithWarningAndIsEmptyThenShutdownWindow() {
-        var page = mock(SystemVariableSettings.class);
-        var panel = panelWithVariables(page);
-        when(page.requestWorkspaceClose()).thenReturn(CompletableFuture.completedFuture(
-                new BatchResult<>(BatchResult.Status.COMMITTED_WITH_WARNING, List.of(), List.of("Warning"))));
-        when(page.isWorkspaceEmpty()).thenReturn(true);
+    void whenPageAcceptsCloseThenShutdownWindow() {
+        var page = mock(SettingPageLayout.class);
+        var panel = panelWithPages(Map.of("Variables", page));
+        when(page.requestPageClose()).thenReturn(CompletableFuture.completedFuture(true));
 
         panel.getWindowHeader().getCloseBtn().click();
 
@@ -113,12 +109,10 @@ class PanelSettingsTest {
     }
 
     @Test
-    void whenWorkspaceCloseCommitsWithWarningAndDocumentsRemainThenKeepWindowOpen() {
-        var page = mock(SystemVariableSettings.class);
-        var panel = panelWithVariables(page);
-        when(page.requestWorkspaceClose()).thenReturn(CompletableFuture.completedFuture(
-                new BatchResult<>(BatchResult.Status.COMMITTED_WITH_WARNING, List.of(), List.of("Warning"))));
-        when(page.isWorkspaceEmpty()).thenReturn(false);
+    void whenPageRejectsCloseThenKeepWindowOpen() {
+        var page = mock(SettingPageLayout.class);
+        var panel = panelWithPages(Map.of("Variables", page));
+        when(page.requestPageClose()).thenReturn(CompletableFuture.completedFuture(false));
 
         panel.getWindowHeader().getCloseBtn().click();
 
@@ -126,11 +120,61 @@ class PanelSettingsTest {
     }
 
     @Test
+    void whenPageAcceptsCloseButRemainsDirtyThenKeepWindowOpen() {
+        var page = mock(SettingPageLayout.class);
+        var panel = panelWithPages(Map.of("Variables", page));
+        when(page.requestPageClose()).thenReturn(CompletableFuture.completedFuture(true));
+        when(page.hasUnsavedChanges()).thenReturn(true);
+
+        panel.getWindowHeader().getCloseBtn().click();
+
+        verify(panel, never()).shutDown();
+    }
+
+    @Test
+    void whenHiddenPageRejectsCloseThenKeepWindowOpen() {
+        var first = mock(SettingPageLayout.class);
+        var second = mock(SettingPageLayout.class);
+        var panel = panelWithPages(Map.of("First", first, "Second", second));
+        panel.selectTab("Second");
+        when(first.requestPageClose()).thenReturn(CompletableFuture.completedFuture(false));
+
+        panel.getWindowHeader().getCloseBtn().click();
+
+        verify(first).requestPageClose();
+        verify(second, never()).requestPageClose();
+        verify(panel, never()).shutDown();
+    }
+
+    @Test
+    void whenMultiplePagesAcceptCloseThenShutdownAfterLastCompletion() {
+        var first = mock(SettingPageLayout.class);
+        var second = mock(SettingPageLayout.class);
+        var panel = panelWithPages(Map.of("First", first, "Second", second));
+        panel.selectTab("Second");
+        var pending = new CompletableFuture<Boolean>();
+        when(first.requestPageClose()).thenReturn(pending);
+        when(second.requestPageClose()).thenReturn(CompletableFuture.completedFuture(true));
+
+        panel.getWindowHeader().getCloseBtn().click();
+        panel.getWindowHeader().getCloseBtn().click();
+
+        verify(first).requestPageClose();
+        verify(second, never()).requestPageClose();
+        verify(panel, never()).shutDown();
+
+        pending.complete(true);
+
+        verify(second).requestPageClose();
+        verify(panel).shutDown();
+    }
+
+    @Test
     void whenSettingsPageRemovedThenDisposePageAndRemoveStateRegistration() {
-        var page = mock(SystemVariableSettings.class);
+        var page = mock(SettingPageLayout.class);
         var registration = mock(Registration.class);
         when(page.addUnsavedChangesListener(any())).thenReturn(registration);
-        var panel = panelWithVariables(page);
+        var panel = panelWithPages(Map.of("Variables", page));
         PluginManagerMock.mockTabResources(new HashMap<>(), mock(ApplicationContext.class));
 
         panel.removeTab();
@@ -140,17 +184,21 @@ class PanelSettingsTest {
         verify(page).dispose();
     }
 
-    private PanelSettings panelWithVariables(SystemVariableSettings page) {
+    private PanelSettings panelWithPages(Map<String, SettingPageLayout> pages) {
         VaadinMock.mockSystem();
         var context = mock(ApplicationContext.class);
         var beanFactory = mock(AutowireCapableBeanFactory.class);
         when(context.getAutowireCapableBeanFactory()).thenReturn(beanFactory);
-        var config = mock(SettingTab.class);
-        when(config.getTitle()).thenReturn("Variables");
-        when(config.getId()).thenReturn("variables");
-        when(config.generateContent()).thenReturn(page);
-        when(config.shouldBeDisplayed(any())).thenReturn(true);
-        PluginManagerMock.mockTabResources(Map.of("Variables", config), context);
+        Map<String, SettingTab> configs = new HashMap<>();
+        pages.forEach((name, page) -> {
+            var config = mock(SettingTab.class);
+            when(config.getTitle()).thenReturn(name);
+            when(config.getId()).thenReturn(name);
+            when(config.generateContent()).thenReturn(page);
+            when(config.shouldBeDisplayed(any())).thenReturn(true);
+            configs.put(name, config);
+        });
+        PluginManagerMock.mockTabResources(configs, context);
         var panel = spy(new PanelSettings(new SettingsConfig()));
         doNothing().when(panel).shutDown();
         return panel;

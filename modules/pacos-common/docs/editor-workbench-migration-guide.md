@@ -145,7 +145,32 @@ Registration stateRegistration = tabs.addWorkspaceStateListener(
 
 The navigation method is consumer-owned: retain an immutable set of document keys, render labels with `pacos-unsaved-label` when their stable key is present, and refresh only items whose membership changed. For trees use the same pattern with their existing renderer. Keep filtering, selection, editing and existing label styles intact. Use the globally defined `--pacos-color-unsaved` palette token; do not use tab-scoped variables outside tabs.
 
-For Settings pages, override `SettingPageLayout.addUnsavedChangesListener(Consumer<Boolean>)` and delegate to the sheet's aggregate listener using `state.hasUnsavedChanges()`. The parent Settings navigation then marks the page even when it is hidden. Remove registrations on definitive disposal, not on temporary detach.
+For Settings pages, implement the optional `SettingPageLayout` lifecycle contract. The default page is clean, publishes its initial state and permits close. A dirty page without a close policy rejects close by default.
+
+```java
+@Override
+public boolean hasUnsavedChanges() {
+    return tabs.workspaceState().hasUnsavedChanges();
+}
+
+@Override
+public Registration addUnsavedChangesListener(Consumer<Boolean> listener) {
+    return tabs.addWorkspaceStateListener(
+            state -> listener.accept(state.hasUnsavedChanges()));
+}
+
+@Override
+public CompletionStage<Boolean> requestPageClose() {
+    return tabs.requestWorkspaceClose().thenApply(result ->
+            (result.status() == BatchResult.Status.COMPLETED
+                || result.status() == BatchResult.Status.COMMITTED_WITH_WARNING)
+                && tabs.keys().isEmpty());
+}
+```
+
+Override `setWindowOwner(DesktopWindow)` if managed child dialogs need an owner and `dispose()` to release resources on definitive removal. A page without a TabSheet may implement these methods with its own Binder/draft state and asynchronous save/discard confirmation. Publish state changes to listeners and return false on cancellation or failure. Return true only after successful resolution of pending operations and drafts; do not mark dirty data as clean merely to permit closing.
+
+PanelSettings invokes each instantiated page's close policy sequentially, including hidden cached pages, stops at rejection, and rechecks that no current page is dirty before shutdown. Previously committed saves/closes are not rolled back if another page rejects close. No new pages may be silently included after the close snapshot. Forced removal calls dispose, not an interactive confirmation. The parent navigation marks dirty pages independently of visibility. Remove registrations on definitive disposal, not on temporary detach.
 
 Reference implementations: `UserVariableTabSheet` / `UserVariableCollectionGrid` / `UserCollectionValueProvider` (including Global collection's stable key before and after persistence), and `SystemVariableSettings` / `SystemVariableGrid` / `PanelSettings`. Do not change the persisted display name or derive dirty state from rendered CSS.
 
