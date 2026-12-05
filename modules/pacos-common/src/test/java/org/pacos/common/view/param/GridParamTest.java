@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.server.VaadinSession;
 import org.junit.jupiter.api.Test;
 import org.pacos.base.event.UISystem;
@@ -73,6 +74,40 @@ class GridParamTest {
 
         assertEquals(List.of(draft), grid.getListDataView().getItems().toList());
         assertEquals(List.of(draft), grid.getItems());
+    }
+
+    @Test
+    void whenCreateParameterEditorThenUseCompactFields() {
+        GridParam grid = new GridParam(List.of());
+        var fields = grid.getColumns().stream()
+                .map(column -> column.getEditorComponent())
+                .filter(TextField.class::isInstance)
+                .map(TextField.class::cast)
+                .toList();
+
+        assertEquals(2, fields.size());
+        assertTrue(fields.stream().allMatch(field -> field.getThemeNames().contains("small")));
+        assertTrue(fields.stream().allMatch(field -> field.getClassNames().contains("pacos-param-cell-editor")));
+    }
+
+    @Test
+    void whenNameAlreadyExistsThenExposeErrorAndClearItAfterCorrection() {
+        GridParam grid = new GridParam(List.of(new Param("existing", "value")));
+        grid.enableFixedAddRowFooter();
+        var binder = grid.getEditor().getBinder();
+        TextField name = (TextField) grid.getColumns().getFirst().getEditorComponent();
+        binder.setBean(new Param("new", "value"));
+
+        name.setValue("existing");
+        assertFalse(binder.validate().isOk());
+        assertTrue(name.isInvalid());
+        assertEquals("This name is already in use", name.getTitle());
+        assertEquals("This name is already in use", name.getErrorMessage());
+
+        name.setValue("unique");
+        assertTrue(binder.validate().isOk());
+        assertFalse(name.isInvalid());
+        assertEquals("", name.getTitle());
     }
 
     @Test

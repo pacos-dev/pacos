@@ -7,6 +7,8 @@ import com.vaadin.flow.component.grid.ItemDoubleClickEvent;
 import com.vaadin.flow.component.grid.editor.Editor;
 import com.vaadin.flow.component.grid.editor.EditorCloseListener;
 import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.component.textfield.TextFieldVariant;
+import com.vaadin.flow.data.binder.BindingValidationStatus;
 import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.data.binder.ValidationResult;
 import com.vaadin.flow.data.binder.ValueContext;
@@ -32,8 +34,7 @@ public final class ParamEditor {
         Binder<Param> binder = new Binder<>(grid.getBeanType());
         grid.getEditor().setBinder(binder);
 
-        TextField nameField = new TextField();
-        nameField.setWidthFull();
+        TextField nameField = createField();
         addCloseHandler(nameField, grid.getEditor());
         grid.getEditor().addCloseListener(closeEvent);
 
@@ -51,21 +52,39 @@ public final class ParamEditor {
                         }
                         return ValidationResult.error("This name is already in use");
                     }
-                }).bind(Param::getName, Param::setName);
+                })
+                .withValidationStatusHandler(status -> showValidation(nameField, status))
+                .bind(Param::getName, Param::setName);
         nameColumn.setEditorComponent(nameField);
-        nameField.setClassName("last");
 
-        TextField valueField = new TextField();
-        valueField.setWidthFull();
+
+        TextField valueField = createField();
         addCloseHandler(valueField, grid.getEditor());
         binder.forField(valueField)
                 .withValidator(new StringLengthValidator("The maximum length is 255", 0, 255))
+                .withValidationStatusHandler(status -> showValidation(valueField, status))
                 .bind(Param::getValue, Param::setValue);
         valueColumn.setEditorComponent(valueField);
-        valueField.setClassName("last");
+
 
 
         grid.addItemDoubleClickListener(e -> onItemDoubleClickEvent(grid, e));
+    }
+
+    private static TextField createField() {
+        TextField field = new TextField();
+        field.setWidthFull();
+        field.addThemeVariants(TextFieldVariant.LUMO_SMALL);
+        field.addClassNames("last", "pacos-param-cell-editor");
+        return field;
+    }
+
+    /** Retains native validation semantics and exposes the message on hover. */
+    private static void showValidation(TextField field, BindingValidationStatus<?> status) {
+        String message = status.isError() ? status.getMessage().orElse("") : "";
+        field.setErrorMessage(message);
+        field.setInvalid(status.isError());
+        field.setTitle(message);
     }
 
     private static void onItemDoubleClickEvent(Grid<Param> grid, ItemDoubleClickEvent<Param> e) {
@@ -79,10 +98,18 @@ public final class ParamEditor {
     static void addCloseHandler(Component textField,
                                 Editor<Param> editor) {
         textField.getElement().addEventListener("keydown", e -> {
-                    if (editor.isOpen() && editor.getBinder().validate().isOk()) {
+                    if (!editor.isOpen()) {
+                        return;
+                    }
+                    var validation = editor.getBinder().validate();
+                    if (validation.isOk()) {
                         editor.cancel();
                     } else {
-                        NotificationUtils.error("Can't save changes because of error in header form");
+                        String message = validation.getFieldValidationErrors().stream()
+                                .map(status -> status.getMessage().orElse(""))
+                                .filter(value -> !value.isBlank())
+                                .findFirst().orElse("Can't save changes because of error in parameter form");
+                        NotificationUtils.error(message);
                     }
                 })
                 .setFilter("event.code === 'Escape' || event.code === 'Enter' || event.code === 'NumpadEnter'");

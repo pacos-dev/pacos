@@ -46,3 +46,48 @@ vaadin-grid.pacos-param-grid-bounded vaadin-button.pacos-grid-add-row {
     margin: 0;
     white-space: nowrap;
 }
+
+/* Parameter cell editors use the same compact height as the row controls.
+ * In bounded grids keep validation out of row measurement: the native error
+ * remains available to assistive technology and is also exposed as a tooltip. */
+vaadin-grid .pacos-param-cell-editor {
+    box-sizing: border-box;
+    --vaadin-input-field-height: var(--pacos-input-height-small);
+    --vaadin-field-baseline-input-height: var(--pacos-input-height-small);
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+}
+
+vaadin-grid .pacos-param-cell-editor:not([has-label]) {
+    display: flex;
+    align-items: flex-start;
+}
+
+vaadin-grid .pacos-param-cell-editor:not([has-label])::before {
+    display: none;
+}
+
+vaadin-grid .pacos-param-cell-editor::part(input-field) {
+    box-sizing: border-box;
+    height: var(--pacos-input-height-small);
+    min-height: var(--pacos-input-height-small);
+    padding-block: 0;
+    margin: 0;
+}
+
+vaadin-grid.pacos-param-grid-bounded .pacos-param-cell-editor {
+    height: var(--pacos-input-height-small);
+    max-height: var(--pacos-input-height-small);
+}
+
+vaadin-grid.pacos-param-grid-bounded .pacos-param-cell-editor::part(error-message) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
