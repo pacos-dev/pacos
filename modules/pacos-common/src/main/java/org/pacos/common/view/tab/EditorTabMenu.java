@@ -7,6 +7,7 @@ import java.util.function.BooleanSupplier;
 
 import com.vaadin.flow.component.contextmenu.ContextMenu;
 import com.vaadin.flow.component.contextmenu.MenuItem;
+import com.vaadin.flow.component.html.Span;
 import org.pacos.common.view.action.ComponentAction;
 
 /** Context menu presentation; all document commands are delegated to the owning sheet. */
@@ -21,7 +22,7 @@ final class EditorTabMenu {
         menu.setOpenOnClick(false);
         Map<ComponentAction, MenuItem> items = new LinkedHashMap<>();
         for (ComponentAction action : commands) {
-            MenuItem item = menu.addItem(action.label(), event -> {
+            MenuItem item = menu.addItem(createLabel(action), event -> {
                 if (available.getAsBoolean()) {
                     action.invoke();
                 }
@@ -35,5 +36,18 @@ final class EditorTabMenu {
         refresh.run();
         menu.addOpenedChangeListener(event -> refresh.run());
         return menu;
+    }
+
+    private static Span createLabel(ComponentAction action) {
+        Span label = new Span();
+        label.addClassName("pacos-editor-menu-label");
+        Span iconSlot = new Span();
+        iconSlot.addClassName("pacos-editor-menu-icon");
+        iconSlot.getElement().setAttribute("aria-hidden", "true");
+        if (action.icon() != null) {
+            iconSlot.add(action.icon().get());
+        }
+        label.add(iconSlot, new Span(action.label()));
+        return label;
     }
 }

@@ -36,6 +36,7 @@ import org.pacos.common.view.tab.document.EditorDocument;
 import org.pacos.common.view.tab.document.EditorLifecycle;
 import org.pacos.common.view.tab.document.DocumentSavePipeline;
 import org.pacos.common.view.tab.document.SaveResult;
+import org.pacos.theme.PacosSvgIcon;
 
 /** Reusable editor tabs with guarded operations and component-local notifications.
  * All public operations must be called on the owning UI thread.
@@ -736,7 +737,7 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     private ContextMenu configureMenu(EditorDocument<K> document, EditorTabHeader header) {
         List<ComponentAction> commands = new ArrayList<>();
-        commands.add(action("save", "Save", () -> save(keyOfDocument(document), Origin.CONTEXT_MENU),
+        commands.add(action("save", "Save", PacosSvgIcon.SAVE, () -> save(keyOfDocument(document), Origin.CONTEXT_MENU),
                 document::supportsSave, document::canSave));
         commands.add(action("save-as", "Save as",
                 () -> executeDocumentAction(keyOfDocument(document), EditorDocument::canSaveAs,
@@ -744,15 +745,15 @@ public final class PacosEditorTabSheet<K> extends Div {
         commands.add(action("rename", "Rename",
                 () -> executeDocumentAction(keyOfDocument(document), EditorDocument::canRename,
                         EditorDocument::rename, Origin.CONTEXT_MENU, false), document::canRename, document::canRename));
-        commands.add(action("close", "Close",
+        commands.add(action("close", "Close", PacosSvgIcon.CLOSE,
                 () -> closeKeys(documentsKey(document), false, Origin.CONTEXT_MENU), document::canClose));
         commands.add(action("close-others", "Close others",
                 () -> closeKeys(keys().stream().filter(key -> !Objects.equals(key, keyOfDocument(document)))
                         .toList(), false, Origin.CONTEXT_MENU), () -> canCloseKeys(keys().stream().filter(key -> !Objects.equals(key, keyOfDocument(document))).toList())));
-        commands.add(action("close-left", "Close tabs to the left",
+        commands.add(action("close-left", "Close tabs to the left", PacosSvgIcon.ARROW_LEFT,
                 () -> closeKeys(EditorTabOrder.left(keys(), keyOfDocument(document)), false, Origin.CONTEXT_MENU),
                 () -> canCloseKeys(EditorTabOrder.left(keys(), keyOfDocument(document)))));
-        commands.add(action("close-right", "Close tabs to the right",
+        commands.add(action("close-right", "Close tabs to the right", PacosSvgIcon.ARROW_RIGHT,
                 () -> closeKeys(EditorTabOrder.right(keys(), keyOfDocument(document)), false, Origin.CONTEXT_MENU),
                 () -> canCloseKeys(EditorTabOrder.right(keys(), keyOfDocument(document)))));
         commands.add(action("close-clean", "Close unmodified tabs",
@@ -764,7 +765,7 @@ public final class PacosEditorTabSheet<K> extends Div {
     }
 
     private void registerStandardActions() {
-        suffix.register(action("save", "Save", () -> save(selected, Origin.ACTION_BAR),
+        suffix.register(action("save", "Save", PacosSvgIcon.SAVE, () -> save(selected, Origin.ACTION_BAR),
                 () -> find(selected).map(EditorDocument::supportsSave).orElse(false),
                 () -> find(selected).map(EditorDocument::canSave).orElse(false)));
         suffix.register(action("save-all", "Save all", () -> saveKeys(keys(), Origin.ACTION_BAR),
@@ -782,7 +783,17 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     private ComponentAction action(String id, String label, Runnable command,
             BooleanSupplier visible, BooleanSupplier enabled) {
-        return new ComponentAction(id, label, label, null, visible,
+        return action(id, label, null, command, visible, enabled);
+    }
+
+    private ComponentAction action(String id, String label, PacosSvgIcon icon, Runnable command,
+            BooleanSupplier enabled) {
+        return action(id, label, icon, command, () -> true, enabled);
+    }
+
+    private ComponentAction action(String id, String label, PacosSvgIcon icon, Runnable command,
+            BooleanSupplier visible, BooleanSupplier enabled) {
+        return new ComponentAction(id, label, label, icon == null ? null : icon::create, visible,
                 () -> !disposed && !isBusy() && enabled.getAsBoolean(), command);
     }
 

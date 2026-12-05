@@ -88,11 +88,15 @@ public final class ActionBar extends Div {
         menu.setOpenOnClick(true);
         for (ComponentAction action : actions) {
             Span label = new Span();
+            label.addClassName("pacos-editor-menu-label");
+            Span iconSlot = new Span();
+            iconSlot.addClassName("pacos-editor-menu-icon");
+            iconSlot.getElement().setAttribute("aria-hidden", "true");
             if (action.icon() != null) {
                 Component icon = action.icon().get();
-                label.add(icon);
+                iconSlot.add(icon);
             }
-            label.add(new Span(action.label()));
+            label.add(iconSlot, new Span(action.label()));
             MenuItem item = menu.addItem(label, event -> registry.invoke(action.id()));
             item.setEnabled(action.enabled().getAsBoolean());
         }
