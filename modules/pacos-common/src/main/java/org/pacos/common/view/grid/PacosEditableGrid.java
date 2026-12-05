@@ -83,7 +83,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
 
     private void configureClipboardFocus() {
         getElement().addEventListener("focusin", event -> {
-            boolean textInput = event.getEventData().getBoolean(TEXT_INPUT_EXPRESSION);
+            boolean textInput = event.getEventData().path(TEXT_INPUT_EXPRESSION).asBoolean(false);
             if (textInput) {
                 getElement().removeAttribute("data-pacos-grid-focus");
             } else {
