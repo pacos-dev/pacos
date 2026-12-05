@@ -52,7 +52,7 @@ final class UserVariableDocument implements EditorDocument<UserVariableDocumentK
 
     @Override
     public void focusContent() {
-        form.getVariableGrid().focus();
+        form.getVariableGrid().focusRows();
     }
 
     @Override

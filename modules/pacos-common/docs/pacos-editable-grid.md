@@ -374,11 +374,11 @@ To make window shortcuts available immediately after activating a document, over
 ```java
 @Override
 public void focusContent() {
-    grid.focus();
+    grid.focusRows();
 }
 ```
 
-The workbench invokes this after a committed selection change, not during save or refresh. Both modes reject clipboard operations while a buffered editor is open. The non-explicit mode additionally requires the grid's focused attribute. Inline text editors may need additional shortcut routing to avoid intercepting native text selection. Copy returns whether the browser request was initiated, not whether the clipboard write succeeded. Paste is asynchronous, requires an attached UI, uses the browser Clipboard API and rejects a stale result after grid mutation, reload, detach or codec/handler replacement. Input is limited to 2,000 JavaScript string units and read timeout is five seconds. Do not block on the returned stage under the Vaadin UI lock.
+The workbench invokes this after a committed selection change, not during save or refresh. Both modes reject clipboard operations while a buffered editor is open. The non-explicit mode additionally requires the grid's dedicated keyboard-focus marker (tracked through focusin/focusout; text inputs are excluded). Inline text editors may need additional shortcut routing to avoid intercepting native text selection. Copy returns whether the browser request was initiated, not whether the clipboard write succeeded. Paste is asynchronous, requires an attached UI, uses the browser Clipboard API and rejects a stale result after grid mutation, reload, detach or codec/handler replacement. Input is limited to 2,000 JavaScript string units and read timeout is five seconds. Do not block on the returned stage under the Vaadin UI lock.
 
 ### Merge instead of append
 

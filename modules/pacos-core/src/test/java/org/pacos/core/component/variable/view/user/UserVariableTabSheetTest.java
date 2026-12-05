@@ -140,7 +140,7 @@ class UserVariableTabSheetTest {
 
         tabSheet.getSelectedTab().orElseThrow().getVariableGrid().select(item);
 
-        tabSheet.getSelectedTab().orElseThrow().getVariableGrid().getElement().setAttribute("focused", true);
+        tabSheet.getSelectedTab().orElseThrow().getVariableGrid().getElement().setAttribute("data-pacos-grid-focus", "");
         variableSystem.notify(UserVariableEvent.DELETE_SHORTCUT_EVENT);
 
         assertTrue(tabSheet.getSelectedTab().isPresent());

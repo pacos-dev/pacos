@@ -28,7 +28,6 @@ import com.vaadin.flow.function.ValueProvider;
 import com.vaadin.flow.data.provider.ListDataProvider;
 import com.vaadin.flow.shared.Registration;
 import com.vaadin.flow.component.icon.VaadinIcon;
-import org.pacos.common.view.grid.decorator.BlurAndFocusDecorator;
 import org.pacos.base.utils.notification.NotificationUtils;
 
 /**
@@ -57,6 +56,9 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
     private GridClipboardCodec<T> clipboardCodec;
     private Function<List<T>, Boolean> pasteHandler = this::appendRows;
     private static final int MAX_CLIPBOARD_LENGTH = 2000;
+    private static final String TEXT_INPUT_EXPRESSION = "event.composedPath().some(node => node instanceof HTMLElement && "
+            + "(node.matches('input,textarea,[contenteditable=true],vaadin-text-field,"
+            + "vaadin-text-area,vaadin-password-field,vaadin-number-field') || node.isContentEditable))";
 
     public PacosEditableGrid(Function<T, K> identity, Supplier<T> factory) {
         this.rows = new EditableGridRows<>(identity);
@@ -69,13 +71,48 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         addButton.addClassName("pacos-grid-add-row");
         addButton.setAriaLabel("Add new row");
         addButton.addClickListener(event -> addAndEditRow());
-        BlurAndFocusDecorator.configureFor(this);
+        configureClipboardFocus();
         addDetachListener(event -> {
             revision++;
             pasteGeneration++;
             pastePending = false;
+            getElement().removeAttribute("data-pacos-grid-focus");
         });
         refreshRows();
+    }
+
+    private void configureClipboardFocus() {
+        getElement().addEventListener("focusin", event -> {
+            boolean textInput = event.getEventData().getBoolean(TEXT_INPUT_EXPRESSION);
+            if (textInput) {
+                getElement().removeAttribute("data-pacos-grid-focus");
+            } else {
+                getElement().setAttribute("data-pacos-grid-focus", "");
+            }
+        }).addEventData(TEXT_INPUT_EXPRESSION);
+        getElement().addEventListener("focusout", event ->
+                getElement().removeAttribute("data-pacos-grid-focus"));
+    }
+
+    /** Requests keyboard focus after the active tab content has been rendered. */
+    public void focusRows() {
+        getElement().executeJs("""
+                const grid = this;
+                const previous = document.activeElement;
+                requestAnimationFrame(() => {
+                    if (!grid.isConnected || !grid.getClientRects().length
+                            || (document.activeElement !== previous && document.activeElement !== document.body
+                                && document.activeElement !== grid)) {
+                        return;
+                    }
+                    const table = grid.shadowRoot?.querySelector('[role="treegrid"]');
+                    if (table) {
+                        table.focus({preventScroll: true});
+                    } else {
+                        grid.focus({preventScroll: true});
+                    }
+                });
+                """);
     }
 
     /** Data columns are sortable and resizable by default. Renderer/action columns remain explicit. */
@@ -416,7 +453,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
     }
 
     private boolean canHandleClipboard(boolean explicitCommand) {
-        return !getEditor().isOpen() && (explicitCommand || getElement().hasAttribute("focused"));
+        return !getEditor().isOpen() && (explicitCommand || getElement().hasAttribute("data-pacos-grid-focus"));
     }
 
     private Set<K> selectedKeys() {
