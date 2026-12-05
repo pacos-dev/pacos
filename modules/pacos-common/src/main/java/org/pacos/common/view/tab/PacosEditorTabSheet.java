@@ -2,6 +2,8 @@ package org.pacos.common.view.tab;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -48,6 +50,7 @@ public final class PacosEditorTabSheet<K> extends Div {
     private final TabSheet sheet = new TabSheet();
     private final Div empty = new Div();
     private final EditorTabRegistry<K> entries = new EditorTabRegistry<>();
+    private final Set<K> committedRemovals = new LinkedHashSet<>();
     private final List<Consumer<EditorTabEvent<K>>> listeners = new ArrayList<>();
     private final ActionRegistry prefix = new ActionRegistry();
     private final ActionRegistry suffix = new ActionRegistry();
@@ -298,7 +301,8 @@ public final class PacosEditorTabSheet<K> extends Div {
         refresh();
         EditorDocument<K> previous = find(selected).orElse(null);
         return EditorTabSelection.execute(previous, selected, key, selectionCommit,
-                workspacePrepare, () -> !disposed && (key == null || entries.containsKey(key)), executor)
+                workspacePrepare, () -> !disposed && (key == null || entries.containsKey(key))
+                        && !committedRemovals.contains(key), executor)
                 .handleAsync((prepared, error) -> completeSelection(key, origin, prepared, error), executor);
     }
 
@@ -306,10 +310,14 @@ public final class PacosEditorTabSheet<K> extends Div {
         transitioning = false;
         boolean accepted = !disposed && error == null && Boolean.TRUE.equals(prepared)
                 && (key == null || entries.containsKey(key));
-        if (accepted) {
+        if (accepted && !committedRemovals.contains(key)) {
             changeSelection(key, origin);
+        } else {
+            accepted = false;
+            selectHeader(selected);
         }
         refresh();
+        accepted = accepted && Objects.equals(selected, key);
         if (accepted && origin == Origin.TAB_HEADER) {
             focusSelectedHeader(key);
         }
@@ -358,6 +366,7 @@ public final class PacosEditorTabSheet<K> extends Div {
             SaveResult<K> result, Origin origin, boolean saveAction) {
         transitioning = false;
         if (!isLive(document)) {
+            refresh();
             return result;
         }
         SaveResult<K> outcome = saveAction ? result : reconcileIdentity(document, result, origin);
@@ -471,18 +480,32 @@ public final class PacosEditorTabSheet<K> extends Div {
                 }, executor);
     }
 
-    /** Removes a document whose deletion has already been confirmed and committed by its domain owner. */
+    /**
+     * Accepts a domain deletion that has already committed. Busy workspaces reconcile it
+     * when the current operation finishes; the return value means accepted, not removed.
+     */
     public boolean removeCommittedDocument(K key) {
-        if (disposed || isBusy() || !entries.containsKey(key)) {
+        if (disposed || key == null || (!isBusy() && !entries.containsKey(key))) {
             return false;
+        }
+        committedRemovals.add(key);
+        refresh();
+        return true;
+    }
+
+    private void reconcileCommittedRemovals() {
+        if (disposed || isBusy() || committedRemovals.isEmpty()) {
+            return;
         }
         transitioning = true;
         try {
-            removeEntries(List.of(key), Origin.DOCUMENT);
-            return true;
+            while (!committedRemovals.isEmpty()) {
+                List<K> removed = List.copyOf(committedRemovals);
+                committedRemovals.clear();
+                removeEntries(removed, Origin.DOCUMENT);
+            }
         } finally {
             transitioning = false;
-            refresh();
         }
     }
 
@@ -492,6 +515,7 @@ public final class PacosEditorTabSheet<K> extends Div {
             return;
         }
         disposed = true;
+        committedRemovals.clear();
         lifecycle.cancelPending();
         listeners.clear();
         removeEntries(keys(), Origin.PROGRAMMATIC);
@@ -588,7 +612,8 @@ public final class PacosEditorTabSheet<K> extends Div {
     }
 
     private boolean isLive(EditorDocument<K> document) {
-        return !disposed && keyOfDocument(document) != null;
+        K key = keyOfDocument(document);
+        return !disposed && key != null && !committedRemovals.contains(key);
     }
 
     private CompletionStage<BatchResult<K>> unavailable() {
@@ -690,9 +715,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         boolean wasUpdating = updating;
         updating = true;
         try {
-            if (key != null) {
-                sheet.setSelectedTab(entries.get(key).header());
-            }
+            sheet.setSelectedTab(key == null ? null : entries.get(key).header());
         } finally {
             updating = wasUpdating;
         }
@@ -798,6 +821,7 @@ public final class PacosEditorTabSheet<K> extends Div {
     }
 
     private void refresh() {
+        reconcileCommittedRemovals();
         sheet.setVisible(!entries.isEmpty());
         empty.setVisible(entries.isEmpty());
         emptyActions.setVisible(entries.isEmpty());

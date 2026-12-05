@@ -7,6 +7,7 @@ import java.util.concurrent.CompletableFuture;
 
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.tabs.TabSheet;
 import org.junit.jupiter.api.Test;
 import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.common.view.tab.document.CloseDecision;
@@ -17,6 +18,7 @@ import org.pacos.common.view.tab.document.SaveResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -306,6 +308,101 @@ class PacosEditorTabSheetTest {
         assertEquals("one", sheet.selectedKey());
         verify(first, never()).focusContent();
         verify(second, never()).focusContent();
+    }
+
+    @Test
+    void whenFirstSelectionRejectedThenNativeSheetHasNoSelectedTab() {
+        var sheet = sheet();
+        sheet.setWorkspacePrepare(() -> CompletableFuture.completedFuture(false));
+
+        assertFalse(sheet.openOrSelect(document("one", false)).toCompletableFuture().join());
+
+        assertEquals(List.of("one"), sheet.keys());
+        assertNull(sheet.selectedKey());
+        assertNull(nativeSheet(sheet).getSelectedTab());
+        assertEquals(-1, nativeSheet(sheet).getSelectedIndex());
+
+        sheet.setWorkspacePrepare(() -> CompletableFuture.completedFuture(true));
+        assertTrue(sheet.select("one").toCompletableFuture().join());
+        assertSame(nativeSheet(sheet).getTabAt(0), nativeSheet(sheet).getSelectedTab());
+    }
+
+    @Test
+    void whenFirstSelectionCommitRejectedThenNativeSheetHasNoSelectedTab() {
+        var sheet = sheet();
+        sheet.setSelectionCommit((previous, next) -> CompletableFuture.completedFuture(false));
+
+        assertFalse(sheet.openOrSelect(document("one", false)).toCompletableFuture().join());
+
+        assertNull(sheet.selectedKey());
+        assertNull(nativeSheet(sheet).getSelectedTab());
+    }
+
+    @Test
+    void whenCommittedRemovalArrivesDuringSelectionThenReconcileAfterCompletion() {
+        var sheet = sheet();
+        var first = document("one", false);
+        var second = document("two", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(second).toCompletableFuture().join();
+        var pending = new CompletableFuture<Boolean>();
+        sheet.setSelectionCommit((previous, next) -> pending);
+
+        var selection = sheet.select("one");
+        assertTrue(sheet.removeCommittedDocument("one"));
+        assertTrue(sheet.find("one").isPresent());
+        pending.complete(true);
+
+        assertFalse(selection.toCompletableFuture().join());
+        assertEquals(List.of("two"), sheet.keys());
+        assertEquals("two", sheet.selectedKey());
+        verify(first).dispose();
+    }
+
+    @Test
+    void whenCommittedRemovalArrivesDuringSaveThenReconcileAfterCompletion() {
+        var sheet = sheet();
+        var first = document("one", true);
+        var pending = new CompletableFuture<SaveResult<String>>();
+        when(first.save()).thenReturn(pending);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        var operation = sheet.saveAll();
+
+        assertTrue(sheet.removeCommittedDocument("one"));
+        assertTrue(sheet.find("one").isPresent());
+        pending.complete(SaveResult.saved());
+        operation.toCompletableFuture().join();
+
+        assertTrue(sheet.keys().isEmpty());
+        assertNull(sheet.selectedKey());
+        assertNull(nativeSheet(sheet).getSelectedTab());
+        verify(first).dispose();
+    }
+
+    @Test
+    void whenCommittedRemovalArrivesDuringCancelledCloseThenRemoveOnlyDeletedDocument() {
+        var confirmation = new CompletableFuture<CloseDecision>();
+        var sheet = new PacosEditorTabSheet<String>(Runnable::run, documents -> confirmation);
+        var first = document("one", true);
+        var second = document("two", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(second).toCompletableFuture().join();
+        var operation = sheet.closeAll();
+
+        assertTrue(sheet.removeCommittedDocument("one"));
+        assertTrue(sheet.removeCommittedDocument("one"));
+        confirmation.complete(CloseDecision.CANCEL);
+        operation.toCompletableFuture().join();
+
+        assertEquals(List.of("two"), sheet.keys());
+        assertEquals("two", sheet.selectedKey());
+        verify(first).dispose();
+        verify(second, never()).dispose();
+    }
+
+    private TabSheet nativeSheet(PacosEditorTabSheet<String> sheet) {
+        return sheet.getChildren().filter(TabSheet.class::isInstance)
+                .map(TabSheet.class::cast).findFirst().orElseThrow();
     }
 
     private PacosEditorTabSheet<String> sheet() {
