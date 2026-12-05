@@ -36,7 +36,8 @@ public final class LiteralSearchMatcher {
         if (value == null) {
             return;
         }
-        for (int index = 0; index <= value.length() - query.length();) {
+        int index = 0;
+        while (index <= value.length() - query.length()) {
             if (value.regionMatches(true, index, query, 0, query.length())) {
                 int end = index + query.length();
                 matches.add(new FieldMatch(field.key(), field.label(), field.kind(),

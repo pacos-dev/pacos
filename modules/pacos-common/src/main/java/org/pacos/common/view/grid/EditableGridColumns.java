@@ -27,7 +27,6 @@ final class EditableGridColumns<T> {
     private Set<String> required = Set.of();
     private Grid.Column<T> action;
     private ContextMenu menu;
-    private Button trigger;
     private boolean applying;
 
     EditableGridColumns(Grid<T> grid) {
@@ -108,7 +107,7 @@ final class EditableGridColumns<T> {
         controls.clear();
         action = actionColumn;
         required = Set.copyOf(requiredKeys);
-        trigger = new Button(VaadinIcon.COGS.create());
+        Button trigger = new Button(VaadinIcon.COGS.create());
         trigger.setAriaLabel("Configure columns");
         trigger.setTooltipText("Configure visible columns");
         trigger.addClassName("pacos-grid-columns-trigger");

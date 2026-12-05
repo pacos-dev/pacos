@@ -73,8 +73,7 @@ public class ButtonUtils extends Button {
 
     @Deprecated
     public ButtonUtils primaryLayout() {
-        addThemeVariants(ButtonVariant.PRIMARY);
-        return this;
+        return asPrimary();
     }
 
     @Deprecated

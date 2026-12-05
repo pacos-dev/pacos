@@ -17,7 +17,10 @@ record SearchPosition(int row, int field) {
     }
 
     static SearchPosition atRow(int row, SearchNavigationMode mode) {
-        return row < 0 ? EMPTY : new SearchPosition(row, mode == SearchNavigationMode.ITEM ? -1 : 0);
+        if (row < 0) {
+            return EMPTY;
+        }
+        return new SearchPosition(row, mode == SearchNavigationMode.ITEM ? -1 : 0);
     }
 
     static <T, K> int count(List<SearchMatch<T, K>> matches, SearchNavigationMode mode) {

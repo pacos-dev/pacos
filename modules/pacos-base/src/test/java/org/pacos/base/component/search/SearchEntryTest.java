@@ -18,7 +18,8 @@ class SearchEntryTest {
         assertEquals("id", entry.key());
         assertEquals("item", entry.item());
         assertEquals(List.of(field), entry.fields());
-        assertThrows(UnsupportedOperationException.class, () -> entry.fields().clear());
+        var entryFields = entry.fields();
+        assertThrows(UnsupportedOperationException.class, entryFields::clear);
     }
 
     @Test
