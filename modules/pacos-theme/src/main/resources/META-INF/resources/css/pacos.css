@@ -80,18 +80,33 @@ html{
     scrollbar-width: thin;
     scrollbar-color:light-dark(#c1c3c6, #55575c) transparent;
 
-    --pacos-input-height: 28px;
+    --pacos-input-height: 24px;
     --pacos-input-height-small: 24px;
 
     --pacos-launcher-hover: light-dark(rgb(0 0 0 / 4%),rgb(255 255 255 / 7%));
     --pacos-launcher-search-background: light-dark( rgb(0 0 0 / 4%), rgb(255 255 255 / 5%));
 
 }
+/* Compact single-line controls share the platform minimum in both color schemes. */
 ::part(input-field) {
-  --aura-surface-color-solid: var(--pacos-background-input);
-
+    --aura-surface-color-solid: var(--pacos-background-input);
     box-sizing: border-box;
     min-height: var(--pacos-input-height);
+}
+
+/* Aura computes intrinsic input height from line height and vertical padding.
+ * A smaller minimum alone does not reduce that intrinsic size. */
+:is(vaadin-text-field, vaadin-password-field, vaadin-number-field, vaadin-integer-field,
+    vaadin-email-field, vaadin-combo-box, vaadin-select, vaadin-date-picker, vaadin-time-picker) {
+    --vaadin-input-field-height: var(--pacos-input-height);
+    --vaadin-padding-block-container: 2px;
+    --vaadin-input-field-padding: 2px var(--vaadin-padding-inline-container);
+}
+
+:is(vaadin-text-field, vaadin-password-field, vaadin-number-field, vaadin-integer-field,
+    vaadin-email-field, vaadin-combo-box, vaadin-select, vaadin-date-picker, vaadin-time-picker)[theme~="small"] {
+    --vaadin-input-field-height: var(--pacos-input-height-small);
+    --vaadin-field-baseline-input-height: var(--pacos-input-height-small);
 }
 * {
     scrollbar-width: thin;
