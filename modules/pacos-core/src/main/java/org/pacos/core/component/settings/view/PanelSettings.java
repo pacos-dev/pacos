@@ -161,23 +161,40 @@ public class PanelSettings extends DesktopWindow {
 
     private void menuItemSelectListener(Optional<MenuNode> menuNodeOpt) {
         if (menuNodeOpt.isEmpty()) {
-            NoContent noContent = new NoContent("No result was found", "");
-            content.setContent(noContent);
+            showEmptyContent();
         } else {
             showContentForSelectedItem(menuNodeOpt.get());
         }
+    }
+
+    private void showEmptyContent() {
+        String query = menuGrid.getSearchQuery();
+        boolean searching = query != null && !query.isBlank();
+        if (searching) {
+            showPlaceholder(PacosSvgIcon.SEARCH_EMPTY_STATE, "No matching settings",
+                    "Try a different search term or clear the search.");
+        } else {
+            showCategoryPlaceholder();
+        }
+    }
+
+    private void showCategoryPlaceholder() {
+        showPlaceholder(PacosSvgIcon.SETTINGS_EMPTY_STATE, "Select a settings category",
+                "Choose an item from the navigation panel to view and manage its settings.");
+    }
+
+    private void showPlaceholder(PacosSvgIcon icon, String title, String description) {
+        Image illustration = icon.createImage("");
+        illustration.setWidth("120px");
+        illustration.setHeight("120px");
+        content.setContent(new NoContent(illustration, title, description));
     }
 
     private void showContentForSelectedItem(MenuNode menuNode) {
         try {
             SettingTab settingTab = menuNode.entity();
             if (settingTab == null) {
-                Image illustration = PacosSvgIcon.SETTINGS_EMPTY_STATE.createImage("");
-                illustration.setWidth("120px");
-                illustration.setHeight("120px");
-                NoContent noContent = new NoContent(illustration, "Select a settings category",
-                        "Choose an item from the navigation panel to view and manage its settings.");
-                content.setContent(noContent);
+                showCategoryPlaceholder();
             } else {
                 SettingPageLayout tabLayout = contentMap.computeIfAbsent(menuNode, this::createPage);
                 tabLayout.addThemeName(PacosLayoutVariant.SURFACE.getVariantName());
@@ -222,7 +239,7 @@ public class PanelSettings extends DesktopWindow {
                 .anyMatch(node -> node.entity() != null && !allowedIds.contains(node.entity().getId()));
         removedPages.forEach(this::releasePage);
         if (selectedRemoved) {
-            content.setContent(new NoContent("No result was found", ""));
+            showEmptyContent();
         }
         reloadSettingMenu();
         if (selectedRemoved) {

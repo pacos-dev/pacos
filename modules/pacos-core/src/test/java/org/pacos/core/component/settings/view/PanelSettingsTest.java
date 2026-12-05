@@ -1,9 +1,13 @@
 package org.pacos.core.component.settings.view;
 
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.data.provider.hierarchy.HierarchicalQuery;
 import com.vaadin.flow.shared.Registration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.stream.Stream;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.pacos.base.component.setting.SettingsCloseDecision;
@@ -13,6 +17,7 @@ import org.config.PluginManagerMock;
 import org.config.VaadinMock;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.pacos.base.component.NoContent;
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.window.shortcut.ShortcutType;
@@ -25,6 +30,7 @@ import org.springframework.context.ApplicationContext;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
@@ -191,6 +197,27 @@ class PanelSettingsTest {
 
         verify(registration).remove();
         verify(page).dispose();
+    }
+
+    @Test
+    void whenSearchHasNoMatchesThenShowIllustratedEmptyState() {
+        var panel = panelWithPages(Map.of("Variables", page()));
+        var grid = (MenuGrid) panel.getMenuGrid();
+
+        grid.onFilterSet("no-matching-settings");
+
+        NoContent placeholder = descendants(panel).filter(NoContent.class::isInstance)
+                .map(NoContent.class::cast).findFirst().orElseThrow();
+        assertTrue(placeholder.hasClassName("no-content-illustrated"));
+        assertTrue(placeholder.getChildren().filter(Image.class::isInstance).map(Image.class::cast)
+                .anyMatch(image -> image.getSrc().endsWith("/search-empty-state.svg")));
+        assertTrue(placeholder.getChildren().filter(Span.class::isInstance).map(Span.class::cast)
+                .anyMatch(label -> "No matching settings".equals(label.getText())));
+    }
+
+    private Stream<Component> descendants(Component component) {
+        return Stream.concat(Stream.of(component),
+                component.getChildren().flatMap(this::descendants));
     }
 
     private PanelSettings panelWithPages(Map<String, SettingPageLayout> pages) {
