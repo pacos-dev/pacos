@@ -90,6 +90,27 @@ class SearchActivationTest {
         assertEquals(1, requests.size());
     }
 
+    @Test
+    void whenInvalidateThenIgnorePendingResultWithoutClearingPresentation() {
+        activation.activate(state(1));
+        activation.invalidate();
+        requests.getFirst().complete(true);
+
+        assertFalse(guards.getFirst().getAsBoolean());
+        assertTrue(outcomes.isEmpty());
+        assertEquals(1, clears);
+    }
+
+    @Test
+    void whenPendingStateActivatedThenDoNotRevealResult() {
+        var previous = state(1);
+        activation.activate(new SearchController.State<>("query", previous.matches(), 0, -1,
+                SearchNavigationMode.ITEM, true, null));
+
+        assertTrue(requests.isEmpty());
+        assertEquals(1, clears);
+    }
+
     private static SearchController.State<String, Integer> state(int key) {
         var match = new SearchMatch<>(key, "row", List.of(
                 new FieldMatch("title", "Title", SearchField.Kind.ROW, null, 0, 1)));

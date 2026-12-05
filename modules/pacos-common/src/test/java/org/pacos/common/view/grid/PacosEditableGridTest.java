@@ -420,6 +420,64 @@ class PacosEditableGridTest {
         assertSame(first, grid.getEditor().getBinder());
     }
 
+    @Test
+    void whenRemoveUnknownRowThenRejectWithoutMutation() {
+        var grid = grid();
+        grid.loadRows(List.of(new Row(10, "existing")));
+        var events = new ArrayList<EditableGridEvent<Row, Integer>>();
+        grid.addMutationListener(events::add);
+
+        assertFalse(grid.removeRow(99));
+        assertEquals(1, grid.rows().size());
+        assertTrue(events.isEmpty());
+    }
+
+    @Test
+    void whenFactoryReturnsNullThenRejectWithoutAddingRow() {
+        var grid = new PacosEditableGrid<Row, Integer>(Row::id, () -> null);
+        assertThrows(NullPointerException.class, grid::addRow);
+        assertTrue(grid.rows().isEmpty());
+    }
+
+    @Test
+    void whenAddPermissionRevokedDuringCommitCheckThenRejectAddition() {
+        var grid = grid();
+        var checks = new AtomicInteger();
+        grid.setMutationPolicies(() -> checks.incrementAndGet() <= 2, row -> true, row -> true);
+
+        assertFalse(grid.addRow());
+        assertTrue(grid.rows().isEmpty());
+    }
+
+    @Test
+    void whenRemovePermissionRevokedDuringCommitCheckThenKeepRow() {
+        var grid = grid();
+        var row = new Row(10, "existing");
+        grid.loadRows(List.of(row));
+        var checks = new AtomicInteger();
+        grid.setMutationPolicies(() -> true, value -> true, value -> checks.incrementAndGet() == 1);
+
+        assertFalse(grid.removeRow(10));
+        assertEquals(List.of(row), grid.rows());
+    }
+
+    @Test
+    void whenAppendPermissionRevokedDuringCommitCheckThenRejectBatch() {
+        var grid = grid();
+        var checks = new AtomicInteger();
+        grid.setMutationPolicies(() -> checks.incrementAndGet() <= 2, row -> true, row -> true);
+
+        assertFalse(grid.appendRows(List.of(new Row(10, "new"))));
+        assertTrue(grid.rows().isEmpty());
+    }
+
+    @Test
+    void whenClipboardConfigurationIsNullThenRejectConfiguration() {
+        var grid = grid();
+        assertThrows(NullPointerException.class, () -> grid.setClipboardCodec(null));
+        assertThrows(NullPointerException.class, () -> grid.setPasteHandler(null));
+    }
+
     private PacosEditableGrid<Row, Integer> grid() {
         AtomicInteger sequence = new AtomicInteger();
         return new PacosEditableGrid<>(Row::id, () -> new Row(sequence.incrementAndGet(), ""));

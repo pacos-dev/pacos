@@ -689,6 +689,125 @@ class PacosEditorTabSheetTest {
                 new EditorWorkspaceState<>(List.of("two"))), snapshots);
     }
 
+    @Test
+    void whenReorderAcceptedThenPreserveDocumentsAndSelection() {
+        var sheet = sheet();
+        var first = document("one", false);
+        var second = document("two", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(second).toCompletableFuture().join();
+        var order = new AtomicReference<List<String>>();
+        sheet.setOrderCommit(keys -> {
+            order.set(keys);
+            return CompletableFuture.completedFuture(true);
+        });
+
+        assertTrue(sheet.reorder("one", "two").toCompletableFuture().join());
+        assertEquals(List.of("two", "one"), order.get());
+        assertEquals(order.get(), sheet.keys());
+        assertEquals("two", sheet.selectedKey());
+        assertSame(first, sheet.find("one").orElseThrow());
+    }
+
+    @Test
+    void whenReorderRejectedThenPreserveOriginalOrder() {
+        var sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+        sheet.setOrderCommit(keys -> CompletableFuture.completedFuture(false));
+
+        assertFalse(sheet.reorder("one", "two").toCompletableFuture().join());
+        assertEquals(List.of("one", "two"), sheet.keys());
+        assertFalse(sheet.isBusy());
+    }
+
+    @Test
+    void whenReorderFailsThenReleaseBusyState() {
+        var sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+        sheet.setOrderCommit(keys -> CompletableFuture.failedFuture(new IllegalStateException()));
+
+        assertFalse(sheet.reorder("one", "two").toCompletableFuture().join());
+        assertEquals(List.of("one", "two"), sheet.keys());
+        assertFalse(sheet.isBusy());
+    }
+
+    @Test
+    void whenReorderHasMissingOrIdenticalKeysThenReject() {
+        var sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+
+        assertFalse(sheet.reorder("one", "one").toCompletableFuture().join());
+        assertFalse(sheet.reorder("missing", "one").toCompletableFuture().join());
+        assertFalse(sheet.reorder("one", "missing").toCompletableFuture().join());
+    }
+
+    @Test
+    void whenDocumentActionsTargetMissingDocumentThenCancel() {
+        var sheet = sheet();
+        assertEquals(SaveResult.Status.CANCELLED, sheet.rename("missing").toCompletableFuture().join().status());
+        assertEquals(SaveResult.Status.CANCELLED, sheet.saveAs("missing").toCompletableFuture().join().status());
+    }
+
+    @Test
+    void whenDocumentActionsDeniedThenDoNotInvokeCommands() {
+        var sheet = sheet();
+        var document = document("one", false);
+        sheet.openOrSelect(document).toCompletableFuture().join();
+
+        assertEquals(SaveResult.Status.PERMISSION_DENIED, sheet.rename("one").toCompletableFuture().join().status());
+        assertEquals(SaveResult.Status.PERMISSION_DENIED, sheet.saveAs("one").toCompletableFuture().join().status());
+        verify(document, never()).rename();
+        verify(document, never()).saveAs();
+    }
+
+    @Test
+    void whenRenameReturnsNewIdentityThenRetainDocumentUnderNewKey() {
+        var sheet = sheet();
+        var document = document("one", false);
+        when(document.canRename()).thenReturn(true);
+        when(document.rename()).thenReturn(CompletableFuture.completedFuture(
+                new SaveResult<>(SaveResult.Status.SAVED, null, "two")));
+        sheet.openOrSelect(document).toCompletableFuture().join();
+
+        assertTrue(sheet.rename("one").toCompletableFuture().join().committed());
+        assertEquals(List.of("two"), sheet.keys());
+        assertSame(document, sheet.find("two").orElseThrow());
+    }
+
+    @Test
+    void whenReplaceIdentityCollidesThenPreserveBothDocuments() {
+        var sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+
+        assertFalse(sheet.replaceKey("one", "two"));
+        assertTrue(sheet.replaceKey("one", "one"));
+        assertFalse(sheet.replaceKey("missing", "missing"));
+        assertEquals(List.of("one", "two"), sheet.keys());
+    }
+
+    @Test
+    void whenSelectUnknownOrNullKeyInNonemptyWorkspaceThenReject() {
+        var sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+
+        assertFalse(sheet.select("missing").toCompletableFuture().join());
+        assertFalse(sheet.select(null).toCompletableFuture().join());
+        assertEquals("one", sheet.selectedKey());
+    }
+
+    @Test
+    void whenRestoreIntoNonemptyWorkspaceThenRejectWithoutResolving() {
+        var sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+
+        assertFalse(sheet.restore(new EditorTabSnapshot<>(List.of("two"), "two"),
+                key -> { throw new AssertionError("Unexpected resolution"); }).toCompletableFuture().join());
+        assertEquals(List.of("one"), sheet.keys());
+    }
+
     private TabSheet nativeSheet(PacosEditorTabSheet<String> sheet) {
         return sheet.getChildren().filter(TabSheet.class::isInstance)
                 .map(TabSheet.class::cast).findFirst().orElseThrow();
