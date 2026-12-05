@@ -60,18 +60,22 @@ record SearchPosition(int row, int field) {
         for (int row = 0; row < matches.size(); row++) {
             SearchMatch<T, K> match = matches.get(row);
             if (Objects.equals(match.key(), key)) {
-                if (mode == SearchNavigationMode.OCCURRENCE && occurrence != null) {
-                    for (int field = 0; field < match.fields().size(); field++) {
-                        FieldMatch candidate = match.fields().get(field);
-                        if (sameOccurrence(candidate, occurrence)) {
-                            return new SearchPosition(row, field);
-                        }
-                    }
-                }
-                return atRow(row, mode);
+                return restoreRow(match, row, mode, occurrence);
             }
         }
         return first(matches, mode);
+    }
+
+    private static <T, K> SearchPosition restoreRow(SearchMatch<T, K> match, int row,
+            SearchNavigationMode mode, FieldMatch occurrence) {
+        if (mode == SearchNavigationMode.OCCURRENCE && occurrence != null) {
+            for (int field = 0; field < match.fields().size(); field++) {
+                if (sameOccurrence(match.fields().get(field), occurrence)) {
+                    return new SearchPosition(row, field);
+                }
+            }
+        }
+        return atRow(row, mode);
     }
 
     private static boolean sameOccurrence(FieldMatch first, FieldMatch second) {

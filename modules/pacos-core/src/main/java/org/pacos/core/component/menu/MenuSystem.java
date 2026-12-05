@@ -99,11 +99,19 @@ public class MenuSystem extends Div {
         boolean pluginUpdate = registry.readRegistry(RegistryName.AVAILABLE_PLUGINS_COUNT_TO_UPDATE, Integer.class, 0) > 0;
         boolean available = systemUpdate || pluginUpdate;
         button.setIcon(available ? PacosSvgIcon.ARROW_CIRCLE_UP.create(PacosColor.WARNING) : PacosSvgIcon.INFO.create());
-        String tooltip = systemUpdate && pluginUpdate ? "System and plugin updates available"
-                : systemUpdate ? "System update available"
-                : pluginUpdate ? "Plugin updates available" : "About PacOS";
+        String tooltip = updateTooltip(systemUpdate, pluginUpdate);
         button.setTooltipText(tooltip);
         button.getElement().setAttribute("aria-label", tooltip);
+    }
+
+    private static String updateTooltip(boolean systemUpdate, boolean pluginUpdate) {
+        if (systemUpdate && pluginUpdate) {
+            return "System and plugin updates available";
+        }
+        if (systemUpdate) {
+            return "System update available";
+        }
+        return pluginUpdate ? "Plugin updates available" : "About PacOS";
     }
 
     @Override

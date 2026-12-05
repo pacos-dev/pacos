@@ -46,37 +46,43 @@ public class ButtonUtils extends Button {
     public ButtonUtils() {
     }
 
-    @Deprecated
+    /** @deprecated Use theme variants instead of the legacy info layout. */
+    @Deprecated(since = "3.7.0", forRemoval = false)
     public ButtonUtils infoLayout() {
         addThemeName("info_l");
         return this;
     }
 
-    @Deprecated
+    /** @deprecated Use explicit tab action styling and button variants. */
+    @Deprecated(since = "3.7.0", forRemoval = false)
     public ButtonUtils tabsheetBtn() {
         addThemeName("tab");
         withVariants(ButtonVariant.LUMO_ICON);
         return this;
     }
 
-    @Deprecated
+    /** @deprecated Use the danger theme variant. */
+    @Deprecated(since = "3.7.0", forRemoval = false)
     public ButtonUtils errorLayout() {
         addThemeName("error_l");
         return this;
     }
 
-    @Deprecated
+    /** @deprecated Use theme-aware success styling. */
+    @Deprecated(since = "3.7.0", forRemoval = false)
     public ButtonUtils successLayout() {
         addThemeName("success_l");
         return this;
     }
 
-    @Deprecated
+    /** @deprecated Use {@link #asPrimary()} instead. */
+    @Deprecated(since = "3.7.0", forRemoval = false)
     public ButtonUtils primaryLayout() {
         return asPrimary();
     }
 
-    @Deprecated
+    /** @deprecated Use explicit tab close action styling. */
+    @Deprecated(since = "3.7.0", forRemoval = false)
     public ButtonUtils tabCloseBtn() {
         setIcon(PacosSvgIcon.CLOSE.create());
         getElement().setAttribute("aria-label", "Close tab");

@@ -46,6 +46,7 @@ import org.pacos.theme.PacosSvgIcon;
 public final class PacosEditorTabSheet<K> extends Div {
 
     private static final Logger LOG = LoggerFactory.getLogger(PacosEditorTabSheet.class);
+    private static final String COMMIT_PARAMETER = "commit";
 
     private final TabSheet sheet = new TabSheet();
     private final Div empty = new Div();
@@ -117,21 +118,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         refresh();
         CompletionStage<Boolean> preparation = CompletableFuture.completedFuture(true);
         for (K key : snapshot.keys().stream().distinct().toList()) {
-            preparation = preparation.thenComposeAsync(ignored -> {
-                if (disposed || committedRemovals.contains(key)) {
-                    return CompletableFuture.completedFuture(false);
-                }
-                Optional<EditorDocument<K>> resolved = resolver.apply(key);
-                if (resolved.isEmpty()) {
-                    return CompletableFuture.completedFuture(false);
-                }
-                EditorDocument<K> document = resolved.get();
-                if (!Objects.equals(key, document.key())) {
-                    runCleanup(document::dispose);
-                    return CompletableFuture.completedFuture(false);
-                }
-                return registerPreparedDocument(document, null, Origin.RESTORE);
-            }, executor);
+            preparation = preparation.thenComposeAsync(ignored -> restoreDocument(key, resolver), executor);
         }
         return preparation.handleAsync((ignored, error) -> {
             transitioning = false;
@@ -144,12 +131,30 @@ public final class PacosEditorTabSheet<K> extends Div {
             if (disposed) {
                 return CompletableFuture.completedFuture(false);
             }
-            K target = entries.containsKey(snapshot.selectedKey()) ? snapshot.selectedKey()
-                    : keys().isEmpty() ? null : keys().getLast();
-            return select(target, Origin.RESTORE).thenApply(selected -> accepted && selected);
+            List<K> restoredKeys = keys();
+            K fallback = restoredKeys.isEmpty() ? null : restoredKeys.getLast();
+            K target = entries.containsKey(snapshot.selectedKey()) ? snapshot.selectedKey() : fallback;
+            return select(target, Origin.RESTORE).thenApply(selectionAccepted -> accepted && selectionAccepted);
         }, executor);
     }
 
+
+    private CompletionStage<Boolean> restoreDocument(K key,
+            Function<K, Optional<EditorDocument<K>>> resolver) {
+        if (disposed || committedRemovals.contains(key)) {
+            return CompletableFuture.completedFuture(false);
+        }
+        Optional<EditorDocument<K>> resolved = resolver.apply(key);
+        if (resolved.isEmpty()) {
+            return CompletableFuture.completedFuture(false);
+        }
+        EditorDocument<K> document = resolved.get();
+        if (!Objects.equals(key, document.key())) {
+            runCleanup(document::dispose);
+            return CompletableFuture.completedFuture(false);
+        }
+        return registerPreparedDocument(document, null, Origin.RESTORE);
+    }
 
     public ActionRegistry prefixActions() {
         return prefix;
@@ -182,7 +187,7 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     /** Sets the domain batch commit, executed before any headers are removed. */
     public void setCloseCommit(Function<List<EditorDocument<K>>, CompletionStage<Boolean>> commit) {
-        Objects.requireNonNull(commit, "commit");
+        Objects.requireNonNull(commit, COMMIT_PARAMETER);
         setCloseContextCommit(context -> commit.apply(context.documents()));
     }
 
@@ -191,7 +196,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (isBusy()) {
             throw new IllegalStateException("Cannot configure a running workspace");
         }
-        closeCommit = Objects.requireNonNull(commit, "commit");
+        closeCommit = Objects.requireNonNull(commit, COMMIT_PARAMETER);
     }
 
     /** Commits the domain selection before changing the visible tab. Null keys denote no selection. */
@@ -199,12 +204,12 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (isBusy()) {
             throw new IllegalStateException("Cannot configure a running workspace");
         }
-        selectionCommit = Objects.requireNonNull(commit, "commit");
+        selectionCommit = Objects.requireNonNull(commit, COMMIT_PARAMETER);
     }
 
     /** Sets an optional domain order persistence hook. */
     public void setOrderCommit(Function<List<K>, CompletionStage<Boolean>> commit) {
-        orderCommit = Objects.requireNonNull(commit, "commit");
+        orderCommit = Objects.requireNonNull(commit, COMMIT_PARAMETER);
     }
 
     public Registration addEditorListener(Consumer<EditorTabEvent<K>> listener) {
@@ -271,7 +276,7 @@ public final class PacosEditorTabSheet<K> extends Div {
                     transitioning = false;
                     refresh();
                     return !disposed && error == null && Boolean.TRUE.equals(opened);
-                }, executor).thenComposeAsync(opened -> opened ? select(key)
+                }, executor).thenComposeAsync(opened -> Boolean.TRUE.equals(opened) ? select(key)
                         : CompletableFuture.completedFuture(false), executor);
     }
 
@@ -922,11 +927,6 @@ public final class PacosEditorTabSheet<K> extends Div {
             workspaceState = next;
             List.copyOf(workspaceListeners).forEach(listener -> runCleanup(() -> listener.accept(next)));
         }
-    }
-
-    private void emit(EditorTabEvent.Kind kind, K key, K previous, int oldIndex, int index,
-            BatchResult<K> result) {
-        emit(kind, key, previous, oldIndex, index, result, Origin.PROGRAMMATIC);
     }
 
     private void emit(EditorTabEvent.Kind kind, K key, K previous, int oldIndex, int index,
