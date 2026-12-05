@@ -43,3 +43,17 @@
 .pacos-search-suffix vaadin-button.pacos-search-navigation[disabled] {
     color: var(--pacos-color-disabled);
 }
+
+.pacos-search-match {
+    background: light-dark(#ffe59a, #705b22);
+    color: inherit;
+    border-radius: 2px;
+}
+
+.pacos-search-content-count {
+    color: var(--pacos-color-secondary);
+    font-size: 0.85em;
+    font-variant-numeric: tabular-nums;
+    margin-inline-start: 5px;
+    white-space: nowrap;
+}
