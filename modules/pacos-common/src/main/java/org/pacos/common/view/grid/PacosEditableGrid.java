@@ -2,6 +2,8 @@ package org.pacos.common.view.grid;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -36,6 +38,8 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
 
     private final EditableGridRows<T, K> rows;
     private final Supplier<T> factory;
+    private final EditableGridColumns<T> columnPreferences;
+    private Column<T> addRowColumn;
     private final List<T> providerItems = new ArrayList<>();
     private ListDataProvider<T> rowProvider;
     private final List<Consumer<EditableGridEvent<T, K>>> listeners = new ArrayList<>();
@@ -59,6 +63,8 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         addClassName("pacos-editable-grid");
         setWidthFull();
         setMultiSort(false);
+        setColumnReorderingAllowed(false);
+        columnPreferences = new EditableGridColumns<>(this);
         addButton.addClassName("pacos-grid-add-row");
         addButton.setAriaLabel("Add new row");
         addButton.addClickListener(event -> addAndEditRow());
@@ -75,6 +81,34 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
     @Override
     public Column<T> addColumn(ValueProvider<T, ?> valueProvider) {
         return super.addColumn(valueProvider).setSortable(true).setResizable(true);
+    }
+
+    /** Returns the current keyed column preferences, including hidden columns. */
+    public EditableGridColumnLayout getColumnLayout() {
+        return columnPreferences.snapshot();
+    }
+
+    /** Restores preferences without emitting a layout change or mutating rows. */
+    public void applyColumnLayout(EditableGridColumnLayout layout) {
+        columnPreferences.apply(layout);
+    }
+
+    /** Subscribes to user presentation changes, separately from row mutation events. */
+    public Registration addColumnLayoutChangeListener(Consumer<EditableGridColumnLayout> listener) {
+        return columnPreferences.addListener(listener);
+    }
+
+    /**
+     * Enables the optional visibility menu in the supplied permanent action column.
+     * Install all keyed columns and the add-row footer before calling this method.
+     */
+    public void enableColumnVisibilityConfiguration(Column<T> actionColumn,
+            Map<String, String> labels, Set<String> requiredKeys) {
+        Set<String> required = new HashSet<>(requiredKeys);
+        if (addRowColumn != null) {
+            required.add(Objects.requireNonNull(addRowColumn.getKey(), "footer column key"));
+        }
+        actionColumn.setHeader(columnPreferences.configureVisibility(actionColumn, labels, required));
     }
 
     /** Installs the accessible add-row button in a footer of the first configured column. */
@@ -95,6 +129,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         }
         var footer = appendFooterRow();
         footer.getCell(column).setComponent(addButton);
+        addRowColumn = column;
         footerInstalled = true;
         updateHeightPolicy();
     }
@@ -129,7 +164,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         if (bufferedConfigured && isRowEditable(row)) {
             scrollToItem(row);
             getEditor().editItem(row);
-            getColumns().stream().map(Column::getEditorComponent)
+            getColumns().stream().filter(Column::isVisible).map(Column::getEditorComponent)
                     .filter(Focusable.class::isInstance)
                     .findFirst().ifPresent(component -> ((Focusable<?>) component).focus());
         }

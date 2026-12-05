@@ -2,6 +2,10 @@ package org.pacos.common.view.grid;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.pacos.common.view.grid.EditableGridColumnLayout.ColumnState;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.vaadin.flow.data.renderer.ComponentRenderer;
@@ -117,6 +121,41 @@ class PacosEditableGridTest {
 
         assertSame(provider, grid.getDataProvider());
         assertEquals(List.of(10, 11, 1), grid.rows().stream().map(Row::id).toList());
+    }
+
+    @Test
+    void whenApplyLayoutThenRestorePreferencesWithoutEmittingMutationsOrLayoutEvents() {
+        var grid = grid();
+        grid.addColumn(Row::id).setKey("id");
+        grid.addColumn(Row::value).setKey("value");
+        List<EditableGridColumnLayout> layouts = new ArrayList<>();
+        List<EditableGridEvent<Row, Integer>> mutations = new ArrayList<>();
+        grid.addColumnLayoutChangeListener(layouts::add);
+        grid.addMutationListener(mutations::add);
+        var saved = new EditableGridColumnLayout(List.of(
+                new ColumnState("value", true, "180px"), new ColumnState("id", false, "100px")));
+
+        grid.applyColumnLayout(saved);
+
+        assertEquals(saved, grid.getColumnLayout());
+        assertTrue(layouts.isEmpty());
+        assertTrue(mutations.isEmpty());
+    }
+
+    @Test
+    void whenConfigureVisibilityThenProtectFooterAndActionColumns() {
+        var grid = grid();
+        var name = grid.addColumn(Row::value).setKey("name");
+        var action = grid.addColumn(new ComponentRenderer<>(row -> new Span("Action"))).setKey("action");
+        grid.installAddRowFooter(name);
+        grid.enableColumnVisibilityConfiguration(action, Map.of("name", "Name"), Set.of());
+
+        grid.applyColumnLayout(new EditableGridColumnLayout(List.of(
+                new ColumnState("action", false, "10px"), new ColumnState("name", false, "180px"))));
+
+        assertTrue(name.isVisible());
+        assertTrue(action.isVisible());
+        assertEquals(action, grid.getColumns().getLast());
     }
 
     private PacosEditableGrid<Row, Integer> grid() {
