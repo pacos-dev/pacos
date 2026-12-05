@@ -27,6 +27,8 @@ public class UserVariableForm extends VerticalLayout {
         this.variableCollection = variableCollection;
         variableGrid = new PacosEditableGrid<>(UserVariableDTO::getUuid, this::newVariable);
         UserVariableGridConfiguration.configure(variableGrid);
+        variableGrid.setClipboardCodec(new UserVariableClipboardCodec());
+        variableGrid.setPasteHandler(this::mergePastedVariables);
         variableGrid.addMutationListener(this::onMutation);
         setVariables(system.getUserVariableProxy().loadVariables(variableCollection.getId()));
         setSizeFull();
@@ -52,6 +54,29 @@ public class UserVariableForm extends VerticalLayout {
             }
         }
         markAsChanged();
+    }
+
+    /** Merges clipboard values by name, retaining the identity and initial value of existing rows. */
+    boolean mergePastedVariables(List<UserVariableDTO> incoming) {
+        if (incoming.isEmpty() || incoming.stream().anyMatch(row -> !validName(row.getName()))
+                || !variableGrid.commitPendingEdit()) {
+            return false;
+        }
+        for (UserVariableDTO row : incoming) {
+            var existing = variableGrid.rows().stream()
+                    .filter(value -> row.getName().equalsIgnoreCase(value.getName())).findFirst();
+            if (existing.isPresent()) {
+                UserVariableDTO target = existing.orElseThrow();
+                target.setCurrentValue(row.getCurrentValue());
+                target.setEnabled(true);
+                variableGrid.rowEdited(target);
+                variableGrid.getDataProvider().refreshItem(target);
+            } else {
+                row.setCollectionId(variableCollection.getId());
+                variableGrid.appendRows(List.of(row));
+            }
+        }
+        return true;
     }
 
     public boolean isValid() {

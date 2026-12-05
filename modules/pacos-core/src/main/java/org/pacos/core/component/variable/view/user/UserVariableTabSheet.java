@@ -1,6 +1,5 @@
 package org.pacos.core.component.variable.view.user;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
@@ -18,8 +17,6 @@ import org.pacos.common.view.tab.PacosEditorTabSheet;
 import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
-import org.pacos.core.component.variable.event.user.PasteToClipboardSelectedVariables;
-import org.pacos.core.component.variable.event.user.PasteVariableEvent;
 import org.pacos.core.component.variable.system.user.UserVariableEvent;
 import org.pacos.core.component.variable.system.user.UserVariableSystem;
 import org.pacos.theme.PacosSvgIcon;
@@ -44,7 +41,7 @@ public class UserVariableTabSheet extends Div {
         };
         tabs = new PacosEditorTabSheet<>(executor, new EditorCloseConfirmation<>(system.getPanel()));
         tabs.setEmptyContent(createEmptyState());
-        menu = new VariableMenuBar(system);
+        menu = new VariableMenuBar(() -> copyVariables(true), () -> pasteVariables(true));
         system.setVariableGrid(this);
         setSizeFull();
         add(menu, tabs);
@@ -61,9 +58,9 @@ public class UserVariableTabSheet extends Div {
         system.subscribe(UserVariableEvent.CLOSE_TAB, value -> closeDeletedCollection((UserVariableCollectionDTO) value));
         system.subscribe(UserVariableEvent.REFRESH_COLLECTION_NAME, value -> refreshTabName((UserVariableCollectionDTO) value));
         system.subscribe(UserVariableEvent.SAVE_SHORTCUT_EVENT, value -> tabs.save(tabs.selectedKey(), EditorTabEvent.Origin.SHORTCUT));
-        system.subscribe(UserVariableEvent.COPY_SHORTCUT_EVENT, value -> copyVariables());
+        system.subscribe(UserVariableEvent.COPY_SHORTCUT_EVENT, value -> copyVariables(false));
         system.subscribe(UserVariableEvent.DELETE_SHORTCUT_EVENT, value -> deleteVariables());
-        system.subscribe(UserVariableEvent.PASTE_SHORTCUT_EVENT, value -> pasteVariables());
+        system.subscribe(UserVariableEvent.PASTE_SHORTCUT_EVENT, value -> pasteVariables(false));
         system.getUiSystem().subscribe(UserVariableEvent.REFRESH_VARIABLE, refreshListener);
     }
 
@@ -108,20 +105,27 @@ public class UserVariableTabSheet extends Div {
         tabs.keys().forEach(key -> document(key).ifPresent(value -> value.form().refreshVariableChangesFromPlugin(variable)));
     }
 
-    private void copyVariables() {
-        getSelectedTab().filter(UserVariableForm::isEditorClosed)
-                .filter(form -> !form.getSelectedItems().isEmpty())
-                .ifPresent(form -> PasteToClipboardSelectedVariables.fireEvent(form.getSelectedItems()));
+    private void copyVariables(boolean explicitCommand) {
+        if (!tabs.isBusy()) {
+            getSelectedTab().ifPresent(form -> form.getVariableGrid().copySelectedRows(explicitCommand));
+        }
     }
 
-    private void pasteVariables() {
-        getSelectedTab().filter(UserVariableForm::isEditorClosed)
-                .ifPresent(form -> PasteVariableEvent.fireEvent(system, form));
+    private void pasteVariables(boolean explicitCommand) {
+        if (!tabs.isBusy()) {
+            getSelectedTab().ifPresent(form -> form.getVariableGrid().pasteRows(explicitCommand)
+                    .whenComplete((pasted, error) -> {
+                        if (error != null) {
+                            NotificationUtils.error("Could not paste variables");
+                        }
+                    }));
+        }
     }
 
     private void deleteVariables() {
-        getSelectedTab().filter(UserVariableForm::isEditorClosed)
-                .ifPresent(form -> List.copyOf(form.getSelectedItems()).forEach(form::removeParam));
+        if (!tabs.isBusy()) {
+            getSelectedTab().ifPresent(form -> form.getVariableGrid().deleteSelectedRows(false));
+        }
     }
 
     private void refreshTabName(UserVariableCollectionDTO collection) {
