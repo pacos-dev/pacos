@@ -22,7 +22,6 @@ public final class NewCollectionDialog extends Dialog {
         setHeaderTitle("New collection");
         setWidth("340px");
         setMaxWidth("calc(100vw - 32px)");
-        setModal(true);
         setCloseOnOutsideClick(false);
 
         name.setWidthFull();
