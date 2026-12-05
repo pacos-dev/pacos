@@ -1,33 +1,35 @@
 package org.pacos.core.component.settings.view;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.any;
-import static org.mockito.Mockito.doNothing;
-
+import com.vaadin.flow.data.provider.hierarchy.HierarchicalQuery;
+import com.vaadin.flow.shared.Registration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-
-import com.vaadin.flow.shared.Registration;
 
 import org.config.PluginManagerMock;
 import org.config.VaadinMock;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
-import org.pacos.core.component.settings.view.config.SettingsConfig;
-import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.component.setting.SettingPageLayout;
+import org.pacos.base.component.setting.SettingTab;
+import org.pacos.base.window.shortcut.ShortcutType;
+import org.pacos.core.component.registry.proxy.RegistryProxy;
+import org.pacos.core.component.settings.view.config.SettingsConfig;
 import org.pacos.core.component.settings.view.config.SystemAccessConfig;
+import org.pacos.core.component.settings.view.tab.SystemAccessTabLayout;
 import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
 import org.springframework.context.ApplicationContext;
 
-import com.vaadin.flow.data.provider.hierarchy.HierarchicalQuery;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class PanelSettingsTest {
 
@@ -37,6 +39,7 @@ class PanelSettingsTest {
 
         ApplicationContext applicationContext = Mockito.mock(ApplicationContext.class);
         AutowireCapableBeanFactory beanFactory = Mockito.mock(AutowireCapableBeanFactory.class);
+        configureSystemAccessPage(applicationContext);
         PluginManagerMock.mockTabResources(Map.of("SystemAccessConfig", new SystemAccessConfig(applicationContext)), applicationContext);
         when(applicationContext.getAutowireCapableBeanFactory()).thenReturn(beanFactory);
 
@@ -48,6 +51,7 @@ class PanelSettingsTest {
         VaadinMock.mockSystem();
         ApplicationContext applicationContext = Mockito.mock(ApplicationContext.class);
         AutowireCapableBeanFactory beanFactory = Mockito.mock(AutowireCapableBeanFactory.class);
+        configureSystemAccessPage(applicationContext);
         PluginManagerMock.mockTabResources(Map.of("SystemAccessConfig", new SystemAccessConfig(applicationContext)), applicationContext);
         when(applicationContext.getAutowireCapableBeanFactory()).thenReturn(beanFactory);
         PanelSettings panel = new PanelSettings(new SettingsConfig());
@@ -64,6 +68,7 @@ class PanelSettingsTest {
         VaadinMock.mockSystem();
         ApplicationContext applicationContext = Mockito.mock(ApplicationContext.class);
         AutowireCapableBeanFactory beanFactory = Mockito.mock(AutowireCapableBeanFactory.class);
+        configureSystemAccessPage(applicationContext);
         PluginManagerMock.mockTabResources(new HashMap<>(),applicationContext);
         when(applicationContext.getAutowireCapableBeanFactory()).thenReturn(beanFactory);
         SystemAccessConfig config = new SystemAccessConfig(applicationContext) {
@@ -99,47 +104,47 @@ class PanelSettingsTest {
 
     @Test
     void whenPageAcceptsCloseThenShutdownWindow() {
-        var page = mock(SettingPageLayout.class);
+        var page = page();
         var panel = panelWithPages(Map.of("Variables", page));
-        when(page.requestPageClose()).thenReturn(CompletableFuture.completedFuture(true));
+        doReturn(CompletableFuture.completedFuture(true)).when(page).requestPageClose();
 
-        panel.getWindowHeader().getCloseBtn().click();
+        requestClose(panel);
 
         verify(panel).shutDown();
     }
 
     @Test
     void whenPageRejectsCloseThenKeepWindowOpen() {
-        var page = mock(SettingPageLayout.class);
+        var page = page();
         var panel = panelWithPages(Map.of("Variables", page));
-        when(page.requestPageClose()).thenReturn(CompletableFuture.completedFuture(false));
+        doReturn(CompletableFuture.completedFuture(false)).when(page).requestPageClose();
 
-        panel.getWindowHeader().getCloseBtn().click();
+        requestClose(panel);
 
         verify(panel, never()).shutDown();
     }
 
     @Test
     void whenPageAcceptsCloseButRemainsDirtyThenKeepWindowOpen() {
-        var page = mock(SettingPageLayout.class);
+        var page = page();
         var panel = panelWithPages(Map.of("Variables", page));
-        when(page.requestPageClose()).thenReturn(CompletableFuture.completedFuture(true));
+        doReturn(CompletableFuture.completedFuture(true)).when(page).requestPageClose();
         when(page.hasUnsavedChanges()).thenReturn(true);
 
-        panel.getWindowHeader().getCloseBtn().click();
+        requestClose(panel);
 
         verify(panel, never()).shutDown();
     }
 
     @Test
     void whenHiddenPageRejectsCloseThenKeepWindowOpen() {
-        var first = mock(SettingPageLayout.class);
-        var second = mock(SettingPageLayout.class);
+        var first = page();
+        var second = page();
         var panel = panelWithPages(Map.of("First", first, "Second", second));
         panel.selectTab("Second");
-        when(first.requestPageClose()).thenReturn(CompletableFuture.completedFuture(false));
+        doReturn(CompletableFuture.completedFuture(false)).when(first).requestPageClose();
 
-        panel.getWindowHeader().getCloseBtn().click();
+        requestClose(panel);
 
         verify(first).requestPageClose();
         verify(second, never()).requestPageClose();
@@ -148,16 +153,16 @@ class PanelSettingsTest {
 
     @Test
     void whenMultiplePagesAcceptCloseThenShutdownAfterLastCompletion() {
-        var first = mock(SettingPageLayout.class);
-        var second = mock(SettingPageLayout.class);
+        var first = page();
+        var second = page();
         var panel = panelWithPages(Map.of("First", first, "Second", second));
         panel.selectTab("Second");
         var pending = new CompletableFuture<Boolean>();
-        when(first.requestPageClose()).thenReturn(pending);
-        when(second.requestPageClose()).thenReturn(CompletableFuture.completedFuture(true));
+        doReturn(pending).when(first).requestPageClose();
+        doReturn(CompletableFuture.completedFuture(true)).when(second).requestPageClose();
 
-        panel.getWindowHeader().getCloseBtn().click();
-        panel.getWindowHeader().getCloseBtn().click();
+        requestClose(panel);
+        requestClose(panel);
 
         verify(first).requestPageClose();
         verify(second, never()).requestPageClose();
@@ -171,9 +176,9 @@ class PanelSettingsTest {
 
     @Test
     void whenSettingsPageRemovedThenDisposePageAndRemoveStateRegistration() {
-        var page = mock(SettingPageLayout.class);
+        var page = page();
         var registration = mock(Registration.class);
-        when(page.addUnsavedChangesListener(any())).thenReturn(registration);
+        doReturn(registration).when(page).addUnsavedChangesListener(any());
         var panel = panelWithPages(Map.of("Variables", page));
         PluginManagerMock.mockTabResources(new HashMap<>(), mock(ApplicationContext.class));
 
@@ -202,5 +207,32 @@ class PanelSettingsTest {
         var panel = spy(new PanelSettings(new SettingsConfig()));
         doNothing().when(panel).shutDown();
         return panel;
+    }
+
+    private void configureSystemAccessPage(ApplicationContext context) {
+        when(context.getBean(SystemAccessTabLayout.class))
+                .thenAnswer(ignored -> new SystemAccessTabLayout(mock(RegistryProxy.class)));
+    }
+
+    private SettingPageLayout page() {
+        return spy(new TestPage());
+    }
+
+    private void requestClose(PanelSettings panel) {
+        try {
+            var requestClose = PanelSettings.class.getDeclaredMethod("requestClose");
+            requestClose.setAccessible(true);
+            requestClose.invoke(panel);
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("Could not invoke settings close workflow", exception);
+        }
+    }
+
+    private static final class TestPage extends SettingPageLayout {
+
+        @Override
+        public void onShortCutDetected(ShortcutType shortcutType) {
+            // No-op test page.
+        }
     }
 }

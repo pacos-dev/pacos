@@ -1,21 +1,20 @@
 package org.pacos.core.component.variable.view.global;
 
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
-
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Span;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
 import org.config.VaadinMock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.pacos.base.component.NoContent;
-import org.pacos.base.session.UserSession;
+import org.pacos.base.session.UserDTO;
 import org.pacos.base.utils.component.TextFieldUtils;
 import org.pacos.common.view.tab.PacosEditorTabSheet;
 import org.pacos.common.view.tab.document.BatchResult;
-import org.pacos.core.component.variable.VariablePermissions;
 import org.pacos.core.component.variable.dto.SystemVariableDTO;
 import org.pacos.core.component.variable.proxy.SystemVariableProxy;
 import org.pacos.core.component.variable.system.global.GlobalVariableEvent;
@@ -29,7 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.nullable;
-import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -45,7 +43,11 @@ class SystemVariableTabSheetTest {
 
     @BeforeEach
     void init() {
-        VaadinMock.mockSystem();
+        initialize(new UserDTO(2, "admin", 0));
+    }
+
+    private void initialize(UserDTO user) {
+        VaadinMock.mockSystem(user);
         proxy = mock(SystemVariableProxy.class);
         when(proxy.isUnique(nullable(Integer.class), anyString())).thenReturn(true);
         system = new GlobalVariableSystem(proxy);
@@ -134,7 +136,7 @@ class SystemVariableTabSheetTest {
 
     @Test
     void whenEditPermissionDeniedThenSaveDeniedAndCloseAllowed() {
-        doReturn(false).when(UserSession.getCurrent()).hasPermission(VariablePermissions.EDIT_GLOBAL_VARIABLE);
+        initialize(new UserDTO("guest"));
         open(variable(1, "$original"));
 
         assertFalse(tabs.find(1).orElseThrow().canSave());
