@@ -76,7 +76,7 @@ window.pacos.textHighlighter = (() => {
     const states = new WeakMap();
     const styleId = 'pacos-text-highlighter-styles';
     const styleContent = [
-        'mark.search-highlight { background: var(--pacos-search-highlight-background, #ffeb3b); color: var(--pacos-search-highlight-color, #000); padding: 0 1px; border-radius: 2px; }',
+        'mark.search-highlight { background: var(--pacos-search-highlight-background, #ffff00); color: var(--pacos-search-highlight-color, #000); border-radius: 2px; }',
         'mark.search-highlight-active { background: var(--pacos-search-highlight-active-background, #ff9800); color: var(--pacos-search-highlight-active-color, #000); outline: 1px solid var(--pacos-search-highlight-active-outline, #e65100); }'
     ].join('');
 
@@ -271,7 +271,11 @@ window.pacos.textHighlighter = (() => {
             state.activeMatchIndex = Number.isInteger(activeMatchIndex) ? activeMatchIndex : -1;
         }
 
-        scheduleRender(state);
+        if (state.renderTimer !== null) {
+            window.clearTimeout(state.renderTimer);
+            state.renderTimer = null;
+        }
+        render(state);
     }
 
     function clear(root) {

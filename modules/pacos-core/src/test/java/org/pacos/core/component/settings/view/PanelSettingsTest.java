@@ -25,6 +25,7 @@ import org.springframework.context.ApplicationContext;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
@@ -193,6 +194,27 @@ class PanelSettingsTest {
         verify(page).dispose();
     }
 
+    @Test
+    void whenSearchHasNoMatchesThenHidePageWithoutDisposingItsChanges() {
+        var page = page();
+        var panel = panelWithPages(Map.of("Dock", page));
+        var grid = (MenuGrid) panel.getMenuGrid();
+        when(page.hasUnsavedChanges()).thenReturn(true);
+
+        grid.onFilterSet("Dock");
+        grid.onFilterSet("Dock xyz");
+
+        assertTrue(grid.asSingleSelect().isEmpty());
+        assertTrue(page.getParent().isEmpty());
+        verify(page, never()).dispose();
+
+        grid.onFilterSet("Dock");
+        assertEquals("Dock", grid.asSingleSelect().getValue().name());
+        assertTrue(page.getParent().isPresent());
+        assertTrue(page.hasUnsavedChanges());
+        verify(page, never()).dispose();
+    }
+
     private PanelSettings panelWithPages(Map<String, SettingPageLayout> pages) {
         VaadinMock.mockSystem();
         var context = mock(ApplicationContext.class);
@@ -202,6 +224,7 @@ class PanelSettingsTest {
         pages.forEach((name, page) -> {
             var config = mock(SettingTab.class);
             when(config.getTitle()).thenReturn(name);
+            when(config.getSearchIndex()).thenReturn(name);
             when(config.getId()).thenReturn(name);
             when(config.generateContent()).thenReturn(page);
             when(config.shouldBeDisplayed(any())).thenReturn(true);

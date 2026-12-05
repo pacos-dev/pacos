@@ -26,6 +26,7 @@ import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.component.SplitterUtils;
+import org.pacos.base.utils.component.TextHighlighter;
 import org.pacos.base.utils.notification.NotificationUtils;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.shortcut.ShortcutType;
@@ -56,7 +57,7 @@ public class PanelSettings extends DesktopWindow {
         super(moduleConfig);
         setSize(1100, 600);
         this.userSession = UserSession.getCurrent();
-        this.menuGrid = new MenuGrid(loadAllowedSettingTabs());
+        this.menuGrid = new MenuGrid(loadAllowedSettingTabs(), Runnable::run, this::highlightSearchContent);
 
         add(new SplitterUtils(menuGrid, content, 25).orientation(SplitLayout.Orientation.HORIZONTAL));
         menuGrid.addSelectionListener(e -> menuItemSelectListener(e.getFirstSelectedItem()));
@@ -148,6 +149,8 @@ public class PanelSettings extends DesktopWindow {
     @Override
     public void close() {
         disposed = true;
+        menuGrid.disposeSearch();
+        TextHighlighter.clear(content);
         List.copyOf(contentMap.keySet()).forEach(this::releasePage);
         super.close();
     }
@@ -159,13 +162,28 @@ public class PanelSettings extends DesktopWindow {
         }
     }
 
+    private void highlightSearchContent(String query) {
+        if (!disposed) {
+            TextHighlighter.highlight(content, query);
+        }
+    }
+
     private void menuItemSelectListener(Optional<MenuNode> menuNodeOpt) {
         if (menuNodeOpt.isEmpty()) {
-            NoContent noContent = new NoContent("No result was found", "");
-            content.setContent(noContent);
+            showNoResults();
+            highlightSearchContent("");
         } else {
             showContentForSelectedItem(menuNodeOpt.get());
+            highlightSearchContent(menuGrid.getSearchQuery().strip());
         }
+    }
+
+    private void showNoResults() {
+        Image illustration = PacosSvgIcon.SETTINGS_EMPTY_STATE.createImage("");
+        illustration.setWidth("120px");
+        illustration.setHeight("120px");
+        content.setContent(new NoContent(illustration, "No result was found",
+                "Try a different search term or clear the search field."));
     }
 
     private void showContentForSelectedItem(MenuNode menuNode) {
@@ -182,7 +200,9 @@ public class PanelSettings extends DesktopWindow {
                 SettingPageLayout tabLayout = contentMap.computeIfAbsent(menuNode, this::createPage);
                 tabLayout.addThemeName(PacosLayoutVariant.SURFACE.getVariantName());
                 tabLayout.setSizeFull();
-                content.setContent(tabLayout);
+                if (content.getContent() != tabLayout) {
+                    content.setContent(tabLayout);
+                }
             }
         } catch (Exception ex) {
             NotificationUtils.error(ex);
@@ -222,7 +242,7 @@ public class PanelSettings extends DesktopWindow {
                 .anyMatch(node -> node.entity() != null && !allowedIds.contains(node.entity().getId()));
         removedPages.forEach(this::releasePage);
         if (selectedRemoved) {
-            content.setContent(new NoContent("No result was found", ""));
+            showNoResults();
         }
         reloadSettingMenu();
         if (selectedRemoved) {
@@ -244,7 +264,6 @@ public class PanelSettings extends DesktopWindow {
 
     void reloadSettingMenu() {
         menuGrid.reload(loadAllowedSettingTabs());
-        menuGrid.getDataProvider().refreshAll();
     }
 
     protected void addTabWhenPluginInstalled() {
