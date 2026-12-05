@@ -160,6 +160,28 @@ class TextHighlighterE2ETest {
         }
     }
 
+    @Test
+    void whenRangeQueryChangesThenPreserveOriginalTextNodeAndUpdateMatches() throws IOException {
+        try (Playwright playwright = Playwright.create()) {
+            Browser browser = playwright.chromium().launch();
+            try {
+                Page page = browser.newPage();
+                page.setContent("<div id='target'><span>System variables</span></div>");
+                page.addScriptTag(new Page.AddScriptTagOptions().setContent(loadSystemScript()));
+                page.evaluate("() => { window.originalNode = document.querySelector('#target span').firstChild;"
+                        + " window.pacos.textHighlighter.highlightRanges(document.querySelector('#target'), 'var'); }");
+                assertEquals(true, page.evaluate("() => window.originalNode === document.querySelector('#target span').firstChild"));
+                page.evaluate("() => window.pacos.textHighlighter.highlightRanges(document.querySelector('#target'), 'vari')");
+                assertEquals("vari", page.evaluate("() => [...CSS.highlights.values()][0].values().next().value.toString()"));
+                assertEquals(true, page.evaluate("() => window.originalNode === document.querySelector('#target span').firstChild"));
+                page.evaluate("() => window.pacos.textHighlighter.clear(document.querySelector('#target'))");
+                assertEquals(0, page.evaluate("() => CSS.highlights.size"));
+            } finally {
+                browser.close();
+            }
+        }
+    }
+
     private static String loadSystemScript() throws IOException {
         try (InputStream input = TextHighlighterE2ETest.class.getResourceAsStream(
                 "/META-INF/resources/js/system.js")) {

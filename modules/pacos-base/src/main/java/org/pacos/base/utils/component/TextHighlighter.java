@@ -24,6 +24,7 @@ public final class TextHighlighter {
 
     private static final String HIGHLIGHT_SCRIPT =
             "window.pacos.textHighlighter.highlight($0, $1, $2)";
+    private static final String RANGE_SCRIPT = "window.pacos.textHighlighter.highlightRanges($0, $1)";
     private static final String CLEAR_SCRIPT =
             "window.pacos.textHighlighter.clear($0)";
     private static final Map<Component, HighlightState> STATES = new WeakHashMap<>();
@@ -60,7 +61,24 @@ public final class TextHighlighter {
 
         HighlightState state = stateFor(target);
         state.query = query;
+        state.ranges = false;
         state.activeMatchIndex = activeMatchIndex;
+        target.getUI().ifPresent(ui -> executeHighlight(ui, target, state));
+    }
+
+    /** Highlights without replacing framework-owned DOM text nodes. */
+    public static void highlightRanges(Component target, String query) {
+        if (target == null) {
+            return;
+        }
+        if (query == null || query.isBlank()) {
+            clear(target);
+            return;
+        }
+        HighlightState state = stateFor(target);
+        state.query = query;
+        state.ranges = true;
+        state.activeMatchIndex = -1;
         target.getUI().ifPresent(ui -> executeHighlight(ui, target, state));
     }
 
@@ -105,7 +123,11 @@ public final class TextHighlighter {
     }
 
     private static void executeHighlight(UI ui, Component target, HighlightState state) {
-        ui.getPage().executeJs(HIGHLIGHT_SCRIPT, target.getElement(), state.query, state.activeMatchIndex);
+        if (state.ranges) {
+            ui.getPage().executeJs(RANGE_SCRIPT, target.getElement(), state.query);
+        } else {
+            ui.getPage().executeJs(HIGHLIGHT_SCRIPT, target.getElement(), state.query, state.activeMatchIndex);
+        }
     }
 
     private static void executeClear(UI ui, Component target) {
@@ -114,6 +136,7 @@ public final class TextHighlighter {
 
     private static final class HighlightState {
         private volatile String query;
+        private volatile boolean ranges;
         private volatile int activeMatchIndex = -1;
     }
 }

@@ -52,9 +52,6 @@ public class PanelSettings extends DesktopWindow {
     private final MenuGrid menuGrid;
     private boolean closePending;
     private boolean disposed;
-    private SettingPageLayout highlightedPage;
-    private String highlightQuery = "";
-    private boolean highlightUpdateScheduled;
 
     public PanelSettings(SettingsConfig moduleConfig) {
         super(moduleConfig);
@@ -153,10 +150,7 @@ public class PanelSettings extends DesktopWindow {
     public void close() {
         disposed = true;
         menuGrid.disposeSearch();
-        if (highlightedPage != null) {
-            TextHighlighter.clear(highlightedPage);
-            highlightedPage = null;
-        }
+        TextHighlighter.clear(content);
         List.copyOf(contentMap.keySet()).forEach(this::releasePage);
         super.close();
     }
@@ -169,39 +163,16 @@ public class PanelSettings extends DesktopWindow {
     }
 
     private void highlightSearchContent(String query) {
-        highlightQuery = query;
-        if (disposed || highlightUpdateScheduled) {
-            return;
-        }
-        if (getUI().isEmpty()) {
-            applySearchHighlight();
-            return;
-        }
-        highlightUpdateScheduled = true;
-        getUI().orElseThrow().beforeClientResponse(this, context -> {
-            highlightUpdateScheduled = false;
-            if (!disposed) {
-                applySearchHighlight();
-            }
-        });
-    }
-
-    private void applySearchHighlight() {
-        SettingPageLayout current = content.getContent() instanceof SettingPageLayout page ? page : null;
-        if (highlightedPage != null && highlightedPage != current) {
-            TextHighlighter.clear(highlightedPage);
-        }
-        highlightedPage = current;
-        if (current != null) {
-            TextHighlighter.highlight(current, highlightQuery);
+        if (!disposed) {
+            TextHighlighter.highlightRanges(content, query);
         }
     }
 
     private void menuItemSelectListener(Optional<MenuNode> menuNodeOpt) {
-        highlightSearchContent("");
         if (menuNodeOpt.isEmpty()) {
             NoContent noContent = new NoContent("No result was found", "");
             content.setContent(noContent);
+            highlightSearchContent("");
         } else {
             showContentForSelectedItem(menuNodeOpt.get());
             highlightSearchContent(menuGrid.getSearchQuery().strip());
@@ -222,7 +193,9 @@ public class PanelSettings extends DesktopWindow {
                 SettingPageLayout tabLayout = contentMap.computeIfAbsent(menuNode, this::createPage);
                 tabLayout.addThemeName(PacosLayoutVariant.SURFACE.getVariantName());
                 tabLayout.setSizeFull();
-                content.setContent(tabLayout);
+                if (content.getContent() != tabLayout) {
+                    content.setContent(tabLayout);
+                }
             }
         } catch (Exception ex) {
             NotificationUtils.error(ex);
