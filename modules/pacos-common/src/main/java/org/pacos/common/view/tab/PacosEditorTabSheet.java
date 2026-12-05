@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -51,6 +52,8 @@ public final class PacosEditorTabSheet<K> extends Div {
     private Function<List<K>, CompletionStage<Boolean>> orderCommit =
             order -> CompletableFuture.completedFuture(true);
     private Supplier<CompletionStage<Boolean>> workspacePrepare = () -> CompletableFuture.completedFuture(true);
+    private BiFunction<K, K, CompletionStage<Boolean>> selectionCommit =
+            (previous, next) -> CompletableFuture.completedFuture(true);
     private K selected;
     private boolean updating;
     private boolean transitioning;
@@ -143,6 +146,14 @@ public final class PacosEditorTabSheet<K> extends Div {
         closeCommit = Objects.requireNonNull(commit, "commit");
     }
 
+    /** Commits the domain selection before changing the visible tab. Null keys denote no selection. */
+    public void setSelectionCommit(BiFunction<K, K, CompletionStage<Boolean>> commit) {
+        if (isBusy()) {
+            throw new IllegalStateException("Cannot configure a running workspace");
+        }
+        selectionCommit = Objects.requireNonNull(commit, "commit");
+    }
+
     /** Sets an optional domain order persistence hook. */
     public void setOrderCommit(Function<List<K>, CompletionStage<Boolean>> commit) {
         orderCommit = Objects.requireNonNull(commit, "commit");
@@ -229,10 +240,9 @@ public final class PacosEditorTabSheet<K> extends Div {
         transitioning = true;
         refresh();
         EditorDocument<K> previous = find(selected).orElse(null);
-        return EditorTabSelection.prepare(previous, workspacePrepare, () -> !disposed, executor)
-                .handleAsync((prepared, error) -> {
-                    return completeSelection(key, origin, prepared, error);
-                }, executor);
+        return EditorTabSelection.execute(previous, selected, key, selectionCommit,
+                workspacePrepare, () -> !disposed && (key == null || entries.containsKey(key)), executor)
+                .handleAsync((prepared, error) -> completeSelection(key, origin, prepared, error), executor);
     }
 
     private boolean completeSelection(K key, Origin origin, Boolean prepared, Throwable error) {
