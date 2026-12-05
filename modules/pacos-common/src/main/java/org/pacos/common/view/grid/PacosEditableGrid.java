@@ -36,25 +36,25 @@ import org.pacos.base.utils.notification.NotificationUtils;
  */
 public final class PacosEditableGrid<T, K> extends Grid<T> {
 
-    private final EditableGridRows<T, K> rows;
-    private final Supplier<T> factory;
-    private final EditableGridColumns<T> columnPreferences;
+    private transient final EditableGridRows<T, K> rows;
+    private transient final Supplier<T> factory;
+    private transient final EditableGridColumns<T> columnPreferences;
     private Column<T> addRowColumn;
     private final List<T> providerItems = new ArrayList<>();
     private ListDataProvider<T> rowProvider;
     private final List<Consumer<EditableGridEvent<T, K>>> listeners = new ArrayList<>();
     private final Button addButton = new Button("Add new row", VaadinIcon.PLUS.create());
-    private BooleanSupplier canAdd = () -> true;
-    private Predicate<T> canEdit = row -> true;
-    private Predicate<T> canRemove = row -> true;
+    private transient BooleanSupplier canAdd = () -> true;
+    private transient Predicate<T> canEdit = row -> true;
+    private transient Predicate<T> canRemove = row -> true;
     private boolean bufferedConfigured;
     private boolean footerInstalled;
     private int compactRowLimit = 12;
     private boolean pastePending;
     private long revision;
     private long pasteGeneration;
-    private GridClipboardCodec<T> clipboardCodec;
-    private Function<List<T>, Boolean> pasteHandler = this::appendRows;
+    private transient GridClipboardCodec<T> clipboardCodec;
+    private transient Function<List<T>, Boolean> pasteHandler = this::appendRows;
     private static final int MAX_CLIPBOARD_LENGTH = 2000;
     private static final String TEXT_INPUT_EXPRESSION = "event.composedPath().some(node => node instanceof HTMLElement && "
             + "(node.matches('input,textarea,[contenteditable=true],vaadin-text-field,"

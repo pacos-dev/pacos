@@ -24,7 +24,7 @@ import org.pacos.theme.PacosSvgIcon;
 
 public class SystemVariableTabSheet extends Div {
 
-    private final GlobalVariableSystem system;
+    private transient final GlobalVariableSystem system;
     private final PacosEditorTabSheet<Integer> tabs;
     private final Notifier openListener = value -> openTab((SystemVariableDTO) value);
     private final Notifier removeListener = value -> removeTab((SystemVariableDTO) value);

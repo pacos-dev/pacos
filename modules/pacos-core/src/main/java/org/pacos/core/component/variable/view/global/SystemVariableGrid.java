@@ -21,7 +21,7 @@ import com.vaadin.flow.component.html.Span;
 public class SystemVariableGrid extends Grid<SystemVariableDTO> {
 
     private final transient List<SystemVariableDTO> items;
-    private final GlobalVariableSystem system;
+    private transient final GlobalVariableSystem system;
     private Set<Integer> modifiedIds = Set.of();
     private final Notifier refreshListener = value -> refreshEntry((SystemVariableDTO) value);
     private final Notifier addListener = value -> addItem((SystemVariableDTO) value);

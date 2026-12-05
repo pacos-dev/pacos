@@ -9,7 +9,7 @@ import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
 
 public class UserCollectionValueProvider implements ValueProvider<UserVariableCollectionDTO, Component> {
 
-    private Set<UserVariableDocumentKey> modifiedKeys = Set.of();
+    private transient Set<UserVariableDocumentKey> modifiedKeys = Set.of();
 
     Set<UserVariableDocumentKey> modifiedKeys() {
         return modifiedKeys;

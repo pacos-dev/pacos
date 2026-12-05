@@ -49,30 +49,30 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     private final TabSheet sheet = new TabSheet();
     private final Div empty = new Div();
-    private final EditorTabRegistry<K> entries = new EditorTabRegistry<>();
+    private transient final EditorTabRegistry<K> entries = new EditorTabRegistry<>();
     private final Set<K> committedRemovals = new LinkedHashSet<>();
     private final List<Consumer<EditorTabEvent<K>>> listeners = new ArrayList<>();
     private final List<Consumer<EditorWorkspaceState<K>>> workspaceListeners = new ArrayList<>();
-    private EditorWorkspaceState<K> workspaceState = new EditorWorkspaceState<>(List.of());
-    private final ActionRegistry prefix = new ActionRegistry();
-    private final ActionRegistry suffix = new ActionRegistry();
-    private final EditorLifecycle<K> lifecycle;
-    private final Executor executor;
-    private final Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirmation;
-    private Function<CloseContext<K>, CompletionStage<Boolean>> closeCommit =
+    private transient EditorWorkspaceState<K> workspaceState = new EditorWorkspaceState<>(List.of());
+    private transient final ActionRegistry prefix = new ActionRegistry();
+    private transient final ActionRegistry suffix = new ActionRegistry();
+    private transient final EditorLifecycle<K> lifecycle;
+    private transient final Executor executor;
+    private transient final Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirmation;
+    private transient Function<CloseContext<K>, CompletionStage<Boolean>> closeCommit =
             context -> CompletableFuture.completedFuture(true);
-    private Function<List<K>, CompletionStage<Boolean>> orderCommit =
+    private transient Function<List<K>, CompletionStage<Boolean>> orderCommit =
             order -> CompletableFuture.completedFuture(true);
-    private Supplier<CompletionStage<Boolean>> workspacePrepare = () -> CompletableFuture.completedFuture(true);
-    private BiFunction<K, K, CompletionStage<Boolean>> selectionCommit =
+    private transient Supplier<CompletionStage<Boolean>> workspacePrepare = () -> CompletableFuture.completedFuture(true);
+    private transient BiFunction<K, K, CompletionStage<Boolean>> selectionCommit =
             (previous, next) -> CompletableFuture.completedFuture(true);
-    private K selected;
+    private transient K selected;
     private boolean updating;
     private boolean transitioning;
     private boolean disposed;
-    private Supplier<? extends EditorDocument<K>> emptyDocumentFactory;
+    private transient Supplier<? extends EditorDocument<K>> emptyDocumentFactory;
     private final Div emptyActions = new Div();
-    private Function<EditorDocument<K>, List<ComponentAction>> contextActions = document -> List.of();
+    private transient Function<EditorDocument<K>, List<ComponentAction>> contextActions = document -> List.of();
 
     public PacosEditorTabSheet(Executor executor,
             Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirmation) {

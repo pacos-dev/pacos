@@ -18,8 +18,8 @@ import org.pacos.core.component.variable.system.user.UserVariableSystem;
 public class UserVariableForm extends VerticalLayout {
     private final PacosEditableGrid<UserVariableDTO, UUID> variableGrid;
     private final UserVariableCollectionDTO variableCollection;
-    private List<RowState> baseline = List.of();
-    private List<RowState> current = List.of();
+    private transient List<RowState> baseline = List.of();
+    private transient List<RowState> current = List.of();
     private long revision;
     private final List<Runnable> listeners = new ArrayList<>();
 
