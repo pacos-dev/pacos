@@ -19,6 +19,17 @@ final class EditorTabMenu {
     static ContextMenu create(EditorTabHeader header,
             BooleanSupplier available, List<ComponentAction> commands) {
         ContextMenu menu = new ContextMenu(header);
+        try {
+            configure(menu, available, commands);
+            return menu;
+        } catch (RuntimeException exception) {
+            menu.setTarget(null);
+            menu.removeAll();
+            throw exception;
+        }
+    }
+
+    private static void configure(ContextMenu menu, BooleanSupplier available, List<ComponentAction> commands) {
         menu.setOpenOnClick(false);
         Map<ComponentAction, MenuItem> items = new LinkedHashMap<>();
         for (ComponentAction action : commands) {
@@ -35,7 +46,6 @@ final class EditorTabMenu {
         });
         refresh.run();
         menu.addOpenedChangeListener(event -> refresh.run());
-        return menu;
     }
 
     private static Span createLabel(ComponentAction action) {

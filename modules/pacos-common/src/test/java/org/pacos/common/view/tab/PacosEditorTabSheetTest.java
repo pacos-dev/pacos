@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.tabs.TabSheet;
+import com.vaadin.flow.shared.Registration;
 import org.junit.jupiter.api.Test;
 import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.common.view.tab.document.CloseDecision;
@@ -603,6 +604,89 @@ class PacosEditorTabSheetTest {
         assertEquals(List.of("one"), sheet.keys());
         verify(document).save();
         verify(document, never()).dispose();
+    }
+
+    @Test
+    void whenContextMenuFactoryFailsThenReleaseDocumentAndRegistration() {
+        var sheet = sheet();
+        var document = document("one", false);
+        var registration = mock(Registration.class);
+        when(document.addChangeListener(any())).thenReturn(registration);
+        sheet.setContextActions(ignored -> {
+            throw new IllegalStateException("Menu failed");
+        });
+
+        assertFalse(sheet.openOrSelect(document).toCompletableFuture().join());
+
+        assertTrue(sheet.keys().isEmpty());
+        assertFalse(sheet.isBusy());
+        verify(registration).remove();
+        verify(document).dispose();
+        verify(document, never()).postOpen();
+    }
+
+    @Test
+    void whenRestoreResolverFailsThenSelectAlreadyRestoredDocument() {
+        var sheet = sheet();
+        var document = document("one", false);
+
+        var restored = sheet.restore(new EditorTabSnapshot<>(List.of("one", "two"), "two"),
+                key -> {
+                    if ("one".equals(key)) {
+                        return Optional.of(document);
+                    }
+                    throw new IllegalStateException("Resolver failed");
+                }).toCompletableFuture().join();
+
+        assertFalse(restored);
+        assertEquals(List.of("one"), sheet.keys());
+        assertEquals("one", sheet.selectedKey());
+        assertFalse(sheet.isBusy());
+    }
+
+    @Test
+    void whenRestoreResolverReturnsWrongIdentityThenDisposeUnregisteredDocument() {
+        var sheet = sheet();
+        var document = document("other", false);
+
+        assertTrue(sheet.restore(new EditorTabSnapshot<>(List.of("one"), "one"),
+                key -> Optional.of(document)).toCompletableFuture().join());
+
+        assertTrue(sheet.keys().isEmpty());
+        verify(document).dispose();
+    }
+
+    @Test
+    void whenDisposeDuringRestoreThenDoNotResolveRemainingDocuments() {
+        var sheet = sheet();
+        var document = document("one", false);
+        var pending = new CompletableFuture<Boolean>();
+        when(document.preOpen()).thenReturn(pending);
+        var resolved = new ArrayList<String>();
+
+        var restored = sheet.restore(new EditorTabSnapshot<>(List.of("one", "two"), "one"), key -> {
+            resolved.add(key);
+            return Optional.of(document);
+        });
+        sheet.dispose();
+        pending.complete(true);
+
+        assertFalse(restored.toCompletableFuture().join());
+        assertEquals(List.of("one"), resolved);
+        verify(document).dispose();
+    }
+
+    @Test
+    void whenReplaceDirtyDocumentKeyThenPublishNewWorkspaceIdentity() {
+        var sheet = sheet();
+        sheet.openOrSelect(document("one", true)).toCompletableFuture().join();
+        var snapshots = new ArrayList<EditorWorkspaceState<String>>();
+        sheet.addWorkspaceStateListener(snapshots::add);
+
+        assertTrue(sheet.replaceKey("one", "two"));
+
+        assertEquals(List.of(new EditorWorkspaceState<>(List.of("one")),
+                new EditorWorkspaceState<>(List.of("two"))), snapshots);
     }
 
     private TabSheet nativeSheet(PacosEditorTabSheet<String> sheet) {

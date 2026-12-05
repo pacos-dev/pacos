@@ -113,29 +113,40 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (disposed || isBusy() || !entries.isEmpty()) {
             return CompletableFuture.completedFuture(false);
         }
-        List<EditorDocument<K>> restored = new ArrayList<>();
-        for (K key : snapshot.keys().stream().distinct().toList()) {
-            resolver.apply(key).filter(document -> Objects.equals(key, document.key()))
-                    .ifPresent(restored::add);
-        }
         transitioning = true;
         refresh();
         CompletionStage<Boolean> preparation = CompletableFuture.completedFuture(true);
-        for (EditorDocument<K> document : restored) {
-            preparation = preparation.thenComposeAsync(ignored ->
-                    registerPreparedDocument(document, null, Origin.RESTORE), executor);
+        for (K key : snapshot.keys().stream().distinct().toList()) {
+            preparation = preparation.thenComposeAsync(ignored -> {
+                if (disposed || committedRemovals.contains(key)) {
+                    return CompletableFuture.completedFuture(false);
+                }
+                Optional<EditorDocument<K>> resolved = resolver.apply(key);
+                if (resolved.isEmpty()) {
+                    return CompletableFuture.completedFuture(false);
+                }
+                EditorDocument<K> document = resolved.get();
+                if (!Objects.equals(key, document.key())) {
+                    runCleanup(document::dispose);
+                    return CompletableFuture.completedFuture(false);
+                }
+                return registerPreparedDocument(document, null, Origin.RESTORE);
+            }, executor);
         }
         return preparation.handleAsync((ignored, error) -> {
             transitioning = false;
             refresh();
+            if (error != null) {
+                LOG.warn("Workspace restore interrupted", error);
+            }
             return !disposed && error == null;
         }, executor).thenComposeAsync(accepted -> {
-            if (!accepted) {
+            if (disposed) {
                 return CompletableFuture.completedFuture(false);
             }
             K target = entries.containsKey(snapshot.selectedKey()) ? snapshot.selectedKey()
                     : keys().isEmpty() ? null : keys().getLast();
-            return select(target, Origin.RESTORE);
+            return select(target, Origin.RESTORE).thenApply(selected -> accepted && selected);
         }, executor);
     }
 
@@ -198,6 +209,9 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     public Registration addEditorListener(Consumer<EditorTabEvent<K>> listener) {
         Objects.requireNonNull(listener, "listener");
+        if (disposed) {
+            return () -> {};
+        }
         Consumer<EditorTabEvent<K>> subscription = listener::accept;
         listeners.add(subscription);
         return () -> listeners.remove(subscription);
@@ -271,7 +285,13 @@ public final class PacosEditorTabSheet<K> extends Div {
                         runCleanup(document::dispose);
                         return false;
                     }
-                    addDocument(document, decoration, origin);
+                    try {
+                        addDocument(document, decoration, origin);
+                    } catch (RuntimeException exception) {
+                        runCleanup(document::dispose);
+                        LOG.warn("Could not register editor document", exception);
+                        return false;
+                    }
                     runCleanup(document::postOpen);
                     return true;
                 }, executor);
@@ -283,24 +303,41 @@ public final class PacosEditorTabSheet<K> extends Div {
         header.getElement().addEventListener("click", event -> focusSelectedHeader(keyOfDocument(document)))
                 .setFilter("event.button === 0 && this.hasAttribute('selected')");
         Component content = document.content();
+        header.refresh(document, isBusy());
         Registration stateListener = document.addChangeListener(() -> {
             if (!disposed && keyOfDocument(document) != null) {
                 refresh();
                 emit(EditorTabEvent.Kind.STATE_CHANGED, keyOfDocument(document), null, -1, -1, null, Origin.DOCUMENT);
             }
         });
-        ContextMenu menu = configureMenu(document, header);
-        entries.put(key, new Entry<>(document, header, stateListener, menu));
-        EditorTabReordering.enable(header, (source, target) ->
-                reorder(keyOf(source), keyOf(target), Origin.DRAG_AND_DROP));
+        ContextMenu menu = null;
+        boolean registered = false;
         updating = true;
         try {
+            menu = configureMenu(document, header);
+            entries.put(key, new Entry<>(document, header, stateListener, menu));
+            registered = true;
+            EditorTabReordering.enable(header, (source, target) ->
+                    reorder(keyOf(source), keyOf(target), Origin.DRAG_AND_DROP));
             sheet.add(header, content == null ? new Div() : content);
             selectHeader(selected);
+            refresh();
+        } catch (RuntimeException exception) {
+            if (registered) {
+                entries.remove(key);
+            }
+            runCleanup(stateListener::remove);
+            if (menu != null) {
+                ContextMenu failedMenu = menu;
+                runCleanup(() -> failedMenu.setTarget(null));
+                runCleanup(failedMenu::removeAll);
+            }
+            runCleanup(() -> sheet.remove(header));
+            runCleanup(() -> selectHeader(selected));
+            throw exception;
         } finally {
             updating = false;
         }
-        refresh();
         emit(EditorTabEvent.Kind.OPENED, key, null, -1, keys().indexOf(key), null, origin);
     }
 
@@ -465,7 +502,11 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (disposed || isBusy()) {
             return false;
         }
-        return replaceKeyInternal(previous, replacement, Origin.PROGRAMMATIC);
+        boolean replaced = replaceKeyInternal(previous, replacement, Origin.PROGRAMMATIC);
+        if (replaced) {
+            refresh();
+        }
+        return replaced;
     }
 
     private boolean replaceKeyInternal(K previous, K replacement, Origin origin) {
