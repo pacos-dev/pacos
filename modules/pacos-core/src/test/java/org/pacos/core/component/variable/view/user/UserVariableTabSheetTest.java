@@ -26,6 +26,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.clearInvocations;
 import static org.pacos.core.component.variable.system.user.UserVariableEvent.OPEN_COLLECTION_VARIABLE_TAB;
 import static org.pacos.core.component.variable.system.user.UserVariableEvent.REFRESH_COLLECTION_NAME;
 
@@ -228,5 +231,24 @@ class UserVariableTabSheetTest {
         assertFalse(selection.toCompletableFuture().join());
         assertEquals(List.of(UserVariableDocumentKey.of(second)), tabSheet.getTabSheet().keys());
         assertEquals(UserVariableDocumentKey.of(second), tabSheet.getTabSheet().selectedKey());
+    }
+
+    @Test
+    void whenCollectionDraftChangesThenPublishModifiedKeysToNavigationGrid() {
+        tabSheet.dispose();
+        variableSystem = new UserVariableSystem(panel, uiSystem, userVariableCollectionProxy, userVariableProxy);
+        var grid = mock(UserVariableCollectionGrid.class);
+        when(grid.addSelectionListener(any())).thenReturn(() -> {});
+        variableSystem.setCollectionGrid(grid);
+        tabSheet = new UserVariableTabSheet(variableSystem);
+        var collection = UserVariableCollectionDTO.builder().id(1).name("Collection").build();
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, collection);
+        clearInvocations(grid);
+
+        tabSheet.getSelectedTab().orElseThrow().getVariableGrid().addRow();
+
+        verify(grid).setModifiedCollections(List.of(UserVariableDocumentKey.of(collection)));
+        variableSystem.notify(UserVariableEvent.CLOSE_TAB, collection);
+        verify(grid).setModifiedCollections(List.of());
     }
 }

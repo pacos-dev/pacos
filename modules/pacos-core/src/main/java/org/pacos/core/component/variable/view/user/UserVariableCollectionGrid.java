@@ -3,6 +3,7 @@ package org.pacos.core.component.variable.view.user;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.data.binder.Setter;
@@ -24,6 +25,7 @@ public class UserVariableCollectionGrid extends Grid<UserVariableCollectionDTO> 
     private final List<UserVariableCollectionDTO> items;
     private final transient UserVariableSystem system;
     private final GridEditableNameExtension<UserVariableCollectionDTO> editableName;
+    private final UserCollectionValueProvider nameProvider = new UserCollectionValueProvider();
 
     public UserVariableCollectionGrid(UserVariableSystem system) {
         super(UserVariableCollectionDTO.class, false);
@@ -35,7 +37,7 @@ public class UserVariableCollectionGrid extends Grid<UserVariableCollectionDTO> 
         this.system = system;
         this.items = loadItems(UserSession.getCurrent().getUserId());
 
-        Column<UserVariableCollectionDTO> nameCol = addComponentColumn(new UserCollectionValueProvider());
+        Column<UserVariableCollectionDTO> nameCol = addComponentColumn(nameProvider);
         setSizeFull();
         addItemDoubleClickListener(e -> EditCollectionEvent.fireEvent(e.getItem(), system));
 
@@ -53,6 +55,18 @@ public class UserVariableCollectionGrid extends Grid<UserVariableCollectionDTO> 
         system.subscribe(UserVariableEvent.REFRESH_COLLECTION_NAME, o -> refresh((UserVariableCollectionDTO) o));
 
 
+    }
+
+    void setModifiedCollections(List<UserVariableDocumentKey> keys) {
+        Set<UserVariableDocumentKey> previous = nameProvider.modifiedKeys();
+        Set<UserVariableDocumentKey> next = Set.copyOf(keys);
+        if (!previous.equals(next)) {
+            nameProvider.setModifiedKeys(next);
+            items.stream()
+                    .filter(item -> previous.contains(UserVariableDocumentKey.of(item))
+                            != next.contains(UserVariableDocumentKey.of(item)))
+                    .forEach(getDataProvider()::refreshItem);
+        }
     }
 
     private void onElementDeletedEvent(UserVariableSystem system) {

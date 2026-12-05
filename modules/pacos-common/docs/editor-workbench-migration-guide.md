@@ -134,6 +134,21 @@ tabs.prefixActions().register(new ComponentAction(
 
 The full action constructor supports a fresh icon supplier, tooltip and enabled/visible policies. Standard commands are already supplied; do not duplicate them. Configure setContextActions() before opening documents.
 
+### Observe aggregate workspace state
+
+Use the shared immutable `EditorWorkspaceState<K>` to mark navigation entries and parent pages. It contains `unsavedKeys()` (documents whose state requires a close decision) and `hasUnsavedChanges()`. The listener immediately receives the initial snapshot, then changed snapshots, including edits, reverts, successful saves, removals and identity changes. Pending committed removals are excluded. It is not a second source of dirty state.
+
+```java
+Registration stateRegistration = tabs.addWorkspaceStateListener(
+        state -> navigation.setModifiedDocuments(state.unsavedKeys()));
+```
+
+The navigation method is consumer-owned: retain an immutable set of document keys, render labels with `pacos-unsaved-label` when their stable key is present, and refresh only items whose membership changed. For trees use the same pattern with their existing renderer. Keep filtering, selection, editing and existing label styles intact. Use the globally defined `--pacos-color-unsaved` palette token; do not use tab-scoped variables outside tabs.
+
+For Settings pages, override `SettingPageLayout.addUnsavedChangesListener(Consumer<Boolean>)` and delegate to the sheet's aggregate listener using `state.hasUnsavedChanges()`. The parent Settings navigation then marks the page even when it is hidden. Remove registrations on definitive disposal, not on temporary detach.
+
+Reference implementations: `UserVariableTabSheet` / `UserVariableCollectionGrid` / `UserCollectionValueProvider` (including Global collection's stable key before and after persistence), and `SystemVariableSettings` / `SystemVariableGrid` / `PanelSettings`. Do not change the persisted display name or derive dirty state from rendered CSS.
+
 ## 6. Migrate close and external deletion
 
 Use close(key), closeAll(), closeOthers(), closeLeft(), closeRight() or closeUnmodified(). Required save failure/cancellation prevents closing the batch; earlier committed saves remain committed. Do not treat every terminal completion as success. For atomic domain close use setCloseContextCommit() and inspect captured targets, expected states, decision, previousSelection and nextSelection. isCurrent() is a UI-side check, not a database transaction. A simple consumer can leave the default hook unchanged.
@@ -190,8 +205,8 @@ Clipboard completion is asynchronous; copySelectedRows returns request acceptanc
 
 | Consumer | Required migration behavior |
 | --- | --- |
-| PanelVariable (reference) | Both components; UUID rows; collection/global key; clipboard name merge; navigation focus; guarded close; external deletion; named collection dialog |
-| Settings Global Variables (implemented; verification pending) | Sheet only; existing JavaScript form and Test action; stable system variable identity; independent draft/baseline; EDIT_GLOBAL_VARIABLE; external rename/refresh/deletion; close without edit permission |
+| PanelVariable (reference) | Both components; UUID rows; collection/global key; clipboard name merge; navigation focus; guarded close; external deletion; named collection dialog; aggregate dirty labels in collection navigation |
+| Settings Global Variables (implemented; verification pending) | Sheet only; existing JavaScript form and Test action; stable system variable identity; independent draft/baseline; EDIT_GLOBAL_VARIABLE; external rename/refresh/deletion; close without edit permission; aggregate dirty labels in variable grid and Settings tree |
 | Explorer | Read-only navigation documents, distinct tab instance IDs, directory history/search, file operations, maximum tab count, root fallback after last interactive close, no fallback on workspace shutdown |
 | ApiNity | Request/response synchronization, HTTP badge, archive and deleted-request recovery, save-as replacement identity, buffered/inline field behavior, clipboard formats and persisted grid preferences |
 | Database | Externally hosted editor, per-document capture before selection, execution previews, persisted order, draft recovery across session failure, no silent save of existing SQL files, atomic close/checkpoint and committed warnings |
@@ -207,6 +222,7 @@ Remove obsolete local maps, dirty CSS logic, menu builders, redundant save/close
 - [ ] Same key reuses editor and draft; first rejected selection leaves native selection null.
 - [ ] Rejected navigation selection restores active collection; no recursive events.
 - [ ] Actual edit, revert, failed save, permission denial and revision changes are covered.
+- [ ] Aggregate dirty state marks matching navigation entries and parent pages; clean/failed/partial saves, revert, discard, external removal, stable identity and listener disposal are covered. Verify light/dark colors outside tab scope.
 - [ ] Save selected/all, partial save and committed warnings; one terminal notification.
 - [ ] Close one/others/left/right/all/unmodified, Save/Discard/Cancel, active/inactive/last tab.
 - [ ] External deletion while idle, selecting, saving, confirming and committing close; deduplication; fallback excludes deleted keys; async fallback mismatch produces a warning.

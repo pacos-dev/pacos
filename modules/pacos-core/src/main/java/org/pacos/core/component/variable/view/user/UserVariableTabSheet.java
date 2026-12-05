@@ -29,6 +29,7 @@ public class UserVariableTabSheet extends Div {
     private final VariableMenuBar menu;
     private final Notifier refreshListener = value -> refreshVariables((UserVariableDTO) value);
     private final Registration selectionRegistration;
+    private final Registration collectionStateRegistration;
     private boolean synchronizingCollectionSelection;
     private boolean disposed;
 
@@ -54,6 +55,8 @@ public class UserVariableTabSheet extends Div {
         tabs.addEditorListener(this::onEditorEvent);
 
         UserVariableCollectionGrid grid = system.getCollectionGrid();
+        collectionStateRegistration = grid == null ? () -> {} : tabs.addWorkspaceStateListener(
+                state -> grid.setModifiedCollections(state.unsavedKeys()));
         selectionRegistration = grid == null ? () -> {} : grid.addSelectionListener(event -> {
             if (!disposed && !synchronizingCollectionSelection) {
                 event.getFirstSelectedItem().map(UserVariableDocumentKey::of)
@@ -187,6 +190,7 @@ public class UserVariableTabSheet extends Div {
         disposed = true;
         system.getUiSystem().unsubscribe(UserVariableEvent.REFRESH_VARIABLE, refreshListener);
         selectionRegistration.remove();
+        collectionStateRegistration.remove();
         tabs.dispose();
     }
 
