@@ -19,6 +19,7 @@
 @import url('components/vaadin-menu-bar.css');
 @import url('components/vaadin-tabs.css');
 @import url('components/vaadin-tabsheet.css');
+@import url('components/editor-workbench.css');
 @import url('components/vaadin-upload.css');
 @import url('components/vaadin-grid.css');
 @import url('components/vaadin-split-layout.css');
@@ -61,6 +62,7 @@ html{
     --vaadin-grid-row-hover-background-color: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 6%));
 
     --pacos-color-text: light-dark(#30343b, #efefef);
+    --pacos-color-unsaved: light-dark(#315fa9, #8ab4f8);
     --pacos-color-secondary: light-dark(#656b73, #9da0a8);
 
     --pacos-color-disabled: light-dark(#9298a0, #707680);

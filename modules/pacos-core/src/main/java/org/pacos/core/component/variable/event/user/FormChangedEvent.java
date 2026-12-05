@@ -7,6 +7,6 @@ public final class FormChangedEvent {
     }
 
     public static void fireEvent(Boolean changed, UserVariableForm userVariableForm) {
-        userVariableForm.getTab().markChanges(changed);
+        userVariableForm.markAsChanged();
     }
 }

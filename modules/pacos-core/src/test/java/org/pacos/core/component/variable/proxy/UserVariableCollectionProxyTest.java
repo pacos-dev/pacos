@@ -11,6 +11,9 @@ import org.pacos.core.component.variable.service.UserVariableCollectionService;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.argThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -122,5 +125,20 @@ class UserVariableCollectionProxyTest {
         //then
         assertNotNull(result);
         verify(collectionServiceMock).clone(originalCollection);
+    }
+    @Test
+    void whenCreateNamedCollectionThenPersistNormalizedName() {
+        collectionProxy.createNewCollection(1, "  My collection  ");
+
+        verify(collectionServiceMock).save(argThat(dto ->
+                "My collection".equals(dto.getName()) && Integer.valueOf(1).equals(dto.getUserId())));
+    }
+
+    @Test
+    void whenCreateCollectionWithInvalidNameThenRejectBeforePersistence() {
+        assertThrows(IllegalArgumentException.class, () -> collectionProxy.createNewCollection(1, "ab"));
+        assertThrows(IllegalArgumentException.class, () -> collectionProxy.createNewCollection(1, "a".repeat(256)));
+
+        verifyNoInteractions(collectionServiceMock);
     }
 }

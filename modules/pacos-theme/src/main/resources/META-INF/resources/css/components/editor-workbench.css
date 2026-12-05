@@ -1,0 +1,145 @@
+/* Shared editor components use the host palette in both color schemes. */
+.pacos-editor-tabsheet {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--pacos-background);
+    color: var(--pacos-color-text);
+}
+
+.pacos-editor-tabsheet > vaadin-tabsheet {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.pacos-action-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--vaadin-gap-xs, 4px);
+    min-width: 0;
+}
+
+.pacos-editor-tabsheet vaadin-tabs > vaadin-tab.pacos-editor-tab {
+    --vaadin-tab-padding: 0 8px;
+    max-width: 240px;
+}
+
+.pacos-editor-tab .pacos-tab-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.pacos-editor-tab.pacos-editor-tab-dirty .pacos-tab-label {
+    color: var(--pacos-tab-selected-text);
+}
+
+.pacos-editor-tab.pacos-editor-tab-recoverable .pacos-tab-label {
+    color: var(--pacos-color-orange);
+}
+
+.pacos-editor-tab.pacos-editor-tab-conflict .pacos-tab-label {
+    color: var(--pacos-color-error);
+}
+
+vaadin-tab.pacos-editor-tab vaadin-button.pacos-editor-tab-close[theme~="tab-close"] {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 100ms ease;
+}
+
+vaadin-tab.pacos-editor-tab:is([selected], :hover, :focus-within) vaadin-button.pacos-editor-tab-close[theme~="tab-close"],
+vaadin-tab.pacos-editor-tab vaadin-button.pacos-editor-tab-close[theme~="tab-close"]:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.pacos-action-bar vaadin-button.pacos-action-overflow {
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--pacos-color-secondary);
+    --vaadin-icon-size: 16px;
+    --vaadin-icon-visual-size: 16px;
+}
+
+.pacos-action-bar vaadin-button.pacos-action-overflow:not([disabled]):hover {
+    background: var(--pacos-background-input);
+    color: var(--pacos-color-text);
+}
+
+.pacos-editable-grid {
+    min-height: 0;
+    min-width: 0;
+    max-height: 100%;
+    flex-shrink: 1;
+}
+
+/* Keep compact grids content-sized until the available height is exhausted.
+   Vaadin's internal table scrolls and keeps the header/footer sticky. */
+.pacos-editable-grid.pacos-editable-grid-compact {
+    min-height: 0;
+    max-height: 100%;
+    flex: 0 1 auto;
+}
+
+.pacos-editable-grid-container {
+    box-sizing: border-box;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.pacos-editable-grid-container > .pacos-editable-grid {
+    min-height: 0;
+    max-height: 100%;
+}
+
+.pacos-variable-tabs {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.pacos-variable-tabs > :first-child {
+    flex: 0 0 auto;
+}
+
+.pacos-variable-tabs > .pacos-editor-tabsheet {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+}
+
+.pacos-grid-add-row {
+    color: var(--pacos-color-secondary);
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    white-space: nowrap;
+    min-height: 24px;
+    padding: 2px 6px;
+    --vaadin-icon-size: 14px;
+}
+
+.pacos-grid-add-row:hover {
+    color: var(--pacos-color-text);
+    background: var(--pacos-background-input);
+}
+
+.pacos-settings-tab-dirty,
+.pacos-unsaved-label {
+    color: var(--pacos-color-unsaved);
+}

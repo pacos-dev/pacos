@@ -1,0 +1,722 @@
+package org.pacos.common.view.tab;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
+
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.tabs.TabSheet;
+import com.vaadin.flow.shared.Registration;
+import org.junit.jupiter.api.Test;
+import org.pacos.common.view.tab.document.BatchResult;
+import org.pacos.common.view.tab.document.CloseDecision;
+import org.pacos.common.view.tab.document.CloseContext;
+import org.pacos.common.view.tab.document.DocumentState;
+import org.pacos.common.view.tab.document.EditorDocument;
+import org.pacos.common.view.tab.document.SaveResult;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class PacosEditorTabSheetTest {
+
+    @Test
+    void whenOpenSameKeyThenReuseRegisteredDocument() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        EditorDocument<String> first = document("one", false);
+        EditorDocument<String> duplicate = document("one", false);
+
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(duplicate).toCompletableFuture().join();
+
+        assertEquals(List.of("one"), sheet.keys());
+        assertSame(first, sheet.find("one").orElseThrow());
+        assertEquals("one", sheet.selectedKey());
+    }
+
+    @Test
+    void whenRestoreMissingDocumentThenPreserveAvailableOrderAndSelection() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        EditorDocument<String> first = document("one", false);
+        EditorDocument<String> last = document("three", false);
+
+        sheet.restore(new EditorTabSnapshot<>(List.of("one", "missing", "three"), "one"),
+                key -> switch (key) {
+                    case "one" -> Optional.of(first);
+                    case "three" -> Optional.of(last);
+                    default -> Optional.empty();
+                }).toCompletableFuture().join();
+
+        assertEquals(List.of("one", "three"), sheet.keys());
+        assertEquals("one", sheet.selectedKey());
+    }
+
+    @Test
+    void whenCloseDirtyDocumentIsCancelledThenKeepTab() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        sheet.openOrSelect(document("one", true)).toCompletableFuture().join();
+
+        var result = sheet.closeAll().toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.CANCELLED, result.status());
+        assertEquals(List.of("one"), sheet.keys());
+    }
+
+    @Test
+    void whenCloseCommitFailsThenKeepAllTabs() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+        sheet.setCloseCommit(documents -> CompletableFuture.completedFuture(false));
+
+        var result = sheet.closeAll().toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.FAILED, result.status());
+        assertEquals(List.of("one", "two"), sheet.keys());
+    }
+
+    @Test
+    void whenCloseLeftOfInactiveTabThenPreserveSelectedDocument() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("three", false)).toCompletableFuture().join();
+
+        var result = sheet.closeLeft("two").toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.COMPLETED, result.status());
+        assertEquals(List.of("two", "three"), sheet.keys());
+        assertEquals("three", sheet.selectedKey());
+    }
+
+    @Test
+    void whenSaveFromShortcutThenPublishShortcutOrigin() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        List<EditorTabEvent<String>> events = new ArrayList<>();
+        sheet.addEditorListener(events::add);
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+
+        sheet.save("one", EditorTabEvent.Origin.SHORTCUT).toCompletableFuture().join();
+
+        assertEquals(EditorTabEvent.Kind.BATCH_COMPLETED, events.getLast().kind());
+        assertEquals(EditorTabEvent.Origin.SHORTCUT, events.getLast().origin());
+    }
+
+    @Test
+    void whenDisposeThenReleaseDocumentAndRejectNewOpen() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        EditorDocument<String> first = document("one", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+
+        sheet.dispose();
+
+        verify(first).dispose();
+        assertTrue(sheet.keys().isEmpty());
+        assertFalse(sheet.openOrSelect(document("two", false)).toCompletableFuture().join());
+    }
+
+    @Test
+    void whenViewerIsSelectedThenHideSaveActions() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        EditorDocument<String> viewer = document("viewer", false);
+        when(viewer.supportsSave()).thenReturn(false);
+        when(viewer.canSave()).thenReturn(false);
+        sheet.openOrSelect(viewer).toCompletableFuture().join();
+
+        assertFalse(sheet.suffixActions().actions().stream()
+                .filter(action -> action.id().startsWith("save"))
+                .anyMatch(action -> action.visible().getAsBoolean()));
+    }
+
+    @Test
+    void whenLastTabClosesThenOpenConfiguredDefault() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.setEmptyDocumentFactory(() -> document("root", false));
+
+        sheet.closeAll().toCompletableFuture().join();
+
+        assertEquals(List.of("root"), sheet.keys());
+        assertEquals("root", sheet.selectedKey());
+    }
+
+    @Test
+    void whenWorkspaceClosesThenDoNotReopenDefaultDocument() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.setEmptyDocumentFactory(() -> document("root", false));
+
+        var result = sheet.requestWorkspaceClose().toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.COMPLETED, result.status());
+        assertTrue(sheet.keys().isEmpty());
+    }
+
+    @Test
+    void whenSaveAndCloseHasReplacementCollisionThenKeepBothTabs() {
+        PacosEditorTabSheet<String> sheet = new PacosEditorTabSheet<>(Runnable::run,
+                documents -> CompletableFuture.completedFuture(CloseDecision.SAVE));
+        EditorDocument<String> first = document("one", true);
+        when(first.save()).thenReturn(CompletableFuture.completedFuture(
+                new SaveResult<>(SaveResult.Status.SAVED, null, "two")));
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+
+        var result = sheet.closeAll().toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.FAILED, result.status());
+        assertEquals(SaveResult.Status.COMMITTED_WITH_WARNING, result.entries().getFirst().result().status());
+        assertEquals(List.of("one", "two"), sheet.keys());
+    }
+
+    @Test
+    void whenPreOpenRejectsThenDoNotRegisterDocument() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        EditorDocument<String> document = document("one", false);
+        when(document.preOpen()).thenReturn(CompletableFuture.completedFuture(false));
+
+        assertFalse(sheet.openOrSelect(document).toCompletableFuture().join());
+        assertTrue(sheet.keys().isEmpty());
+        verify(document).dispose();
+    }
+
+    @Test
+    void whenOpenAndCloseThenInvokeLifecycleHooks() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        EditorDocument<String> document = document("one", false);
+
+        sheet.openOrSelect(document).toCompletableFuture().join();
+        sheet.close("one").toCompletableFuture().join();
+
+        var order = inOrder(document);
+        order.verify(document).preOpen();
+        order.verify(document).postOpen();
+        order.verify(document).preClose();
+        order.verify(document).postClose();
+        order.verify(document).dispose();
+    }
+
+    @Test
+    void whenPostCloseFailsThenReportCommittedWarningAndDispose() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        EditorDocument<String> document = document("one", false);
+        doThrow(new IllegalStateException("Cleanup failed")).when(document).postClose();
+        sheet.openOrSelect(document).toCompletableFuture().join();
+
+        var result = sheet.close("one").toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.COMMITTED_WITH_WARNING, result.status());
+        assertEquals(List.of("Cleanup failed"), result.warnings());
+        assertTrue(sheet.keys().isEmpty());
+        verify(document).dispose();
+    }
+
+    @Test
+    void whenRevisionChangesDuringCloseCommitThenKeepDocumentAndReportWarning() {
+        PacosEditorTabSheet<String> sheet = sheet();
+        EditorDocument<String> document = document("one", false);
+        CompletableFuture<Boolean> pending = new CompletableFuture<>();
+        sheet.openOrSelect(document).toCompletableFuture().join();
+        sheet.setCloseContextCommit(context -> pending);
+
+        var operation = sheet.close("one");
+        when(document.state()).thenReturn(new DocumentState(1, true, false, false, false));
+        pending.complete(true);
+
+        assertEquals(BatchResult.Status.COMMITTED_WITH_WARNING, operation.toCompletableFuture().join().status());
+        assertEquals(List.of("one"), sheet.keys());
+    }
+
+    @Test
+    void whenProgrammaticallyOpeningOrSelectingThenPreserveFocus() {
+        var sheet = sheet();
+        var first = document("one", false);
+        var second = document("two", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(second).toCompletableFuture().join();
+
+        sheet.select("one").toCompletableFuture().join();
+        sheet.save("one").toCompletableFuture().join();
+
+        verify(first, never()).focusContent();
+        verify(second, never()).focusContent();
+    }
+
+    @Test
+    void whenHeaderSelectionCommitsThenFocusSelectedDocument() {
+        var sheet = sheet();
+        var first = document("one", false);
+        var second = document("two", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(second).toCompletableFuture().join();
+
+        sheet.select("one", EditorTabEvent.Origin.TAB_HEADER).toCompletableFuture().join();
+
+        verify(first).focusContent();
+        verify(second, never()).focusContent();
+    }
+
+    @Test
+    void whenActiveHeaderClickedThenFocusContentWithoutChangingSelection() {
+        var sheet = sheet();
+        var first = document("one", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+
+        sheet.focusSelectedHeader("one");
+
+        verify(first).focusContent();
+        assertEquals("one", sheet.selectedKey());
+    }
+
+    @Test
+    void whenHeaderSelectionRejectedThenPreserveFocus() {
+        var sheet = sheet();
+        var first = document("one", false);
+        var second = document("two", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(second).toCompletableFuture().join();
+        sheet.setSelectionCommit((previous, next) -> CompletableFuture.completedFuture(false));
+
+        assertFalse(sheet.select("one", EditorTabEvent.Origin.TAB_HEADER).toCompletableFuture().join());
+        sheet.focusSelectedHeader("one");
+
+        verify(first, never()).focusContent();
+        verify(second, never()).focusContent();
+        assertEquals("two", sheet.selectedKey());
+    }
+
+    @Test
+    void whenActiveTabClosesThenDoNotStealFocus() {
+        var sheet = sheet();
+        var first = document("one", false);
+        var second = document("two", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(second).toCompletableFuture().join();
+
+        sheet.close("two").toCompletableFuture().join();
+
+        assertEquals("one", sheet.selectedKey());
+        verify(first, never()).focusContent();
+        verify(second, never()).focusContent();
+    }
+
+    @Test
+    void whenFirstSelectionRejectedThenNativeSheetHasNoSelectedTab() {
+        var sheet = sheet();
+        sheet.setWorkspacePrepare(() -> CompletableFuture.completedFuture(false));
+
+        assertFalse(sheet.openOrSelect(document("one", false)).toCompletableFuture().join());
+
+        assertEquals(List.of("one"), sheet.keys());
+        assertNull(sheet.selectedKey());
+        assertNull(nativeSheet(sheet).getSelectedTab());
+        assertEquals(-1, nativeSheet(sheet).getSelectedIndex());
+
+        sheet.setWorkspacePrepare(() -> CompletableFuture.completedFuture(true));
+        assertTrue(sheet.select("one").toCompletableFuture().join());
+        assertSame(nativeSheet(sheet).getTabAt(0), nativeSheet(sheet).getSelectedTab());
+    }
+
+    @Test
+    void whenFirstSelectionCommitRejectedThenNativeSheetHasNoSelectedTab() {
+        var sheet = sheet();
+        sheet.setSelectionCommit((previous, next) -> CompletableFuture.completedFuture(false));
+
+        assertFalse(sheet.openOrSelect(document("one", false)).toCompletableFuture().join());
+
+        assertNull(sheet.selectedKey());
+        assertNull(nativeSheet(sheet).getSelectedTab());
+    }
+
+    @Test
+    void whenCommittedRemovalArrivesDuringSelectionThenReconcileAfterCompletion() {
+        var sheet = sheet();
+        var first = document("one", false);
+        var second = document("two", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(second).toCompletableFuture().join();
+        var pending = new CompletableFuture<Boolean>();
+        sheet.setSelectionCommit((previous, next) -> pending);
+
+        var selection = sheet.select("one");
+        assertTrue(sheet.removeCommittedDocument("one"));
+        assertTrue(sheet.find("one").isPresent());
+        pending.complete(true);
+
+        assertFalse(selection.toCompletableFuture().join());
+        assertEquals(List.of("two"), sheet.keys());
+        assertEquals("two", sheet.selectedKey());
+        verify(first).dispose();
+    }
+
+    @Test
+    void whenCommittedRemovalArrivesDuringSaveThenReconcileAfterCompletion() {
+        var sheet = sheet();
+        var first = document("one", true);
+        var pending = new CompletableFuture<SaveResult<String>>();
+        when(first.save()).thenReturn(pending);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        var operation = sheet.saveAll();
+
+        assertTrue(sheet.removeCommittedDocument("one"));
+        assertTrue(sheet.find("one").isPresent());
+        pending.complete(SaveResult.saved());
+        operation.toCompletableFuture().join();
+
+        assertTrue(sheet.keys().isEmpty());
+        assertNull(sheet.selectedKey());
+        assertNull(nativeSheet(sheet).getSelectedTab());
+        verify(first).dispose();
+    }
+
+    @Test
+    void whenCommittedRemovalArrivesDuringCancelledCloseThenRemoveOnlyDeletedDocument() {
+        var confirmation = new CompletableFuture<CloseDecision>();
+        var sheet = new PacosEditorTabSheet<String>(Runnable::run, documents -> confirmation);
+        var first = document("one", true);
+        var second = document("two", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(second).toCompletableFuture().join();
+        var operation = sheet.closeAll();
+
+        assertTrue(sheet.removeCommittedDocument("one"));
+        assertTrue(sheet.removeCommittedDocument("one"));
+        confirmation.complete(CloseDecision.CANCEL);
+        operation.toCompletableFuture().join();
+
+        assertEquals(List.of("two"), sheet.keys());
+        assertEquals("two", sheet.selectedKey());
+        verify(first).dispose();
+        verify(second, never()).dispose();
+    }
+
+    @Test
+    void whenNeighborDeletedDuringCloseThenDomainAndViewSelectSurvivingDocument() {
+        var confirmation = new CompletableFuture<CloseDecision>();
+        var sheet = new PacosEditorTabSheet<String>(Runnable::run, documents -> confirmation);
+        var first = document("one", true);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("three", false)).toCompletableFuture().join();
+        sheet.select("one").toCompletableFuture().join();
+        var context = new AtomicReference<CloseContext<String>>();
+        var selections = new ArrayList<String>();
+        sheet.addEditorListener(event -> {
+            if (event.kind() == EditorTabEvent.Kind.SELECTION_CHANGED) {
+                selections.add(event.key());
+            }
+        });
+        sheet.setCloseContextCommit(request -> {
+            context.set(request);
+            return CompletableFuture.completedFuture(true);
+        });
+
+        var operation = sheet.close("one");
+        assertTrue(sheet.removeCommittedDocument("two"));
+        confirmation.complete(CloseDecision.DISCARD);
+
+        assertEquals(BatchResult.Status.COMPLETED, operation.toCompletableFuture().join().status());
+        assertEquals("one", context.get().previousSelection());
+        assertEquals("three", context.get().nextSelection());
+        assertEquals("three", sheet.selectedKey());
+        assertEquals(List.of("three"), selections);
+        assertEquals(List.of("three"), sheet.keys());
+    }
+
+    @Test
+    void whenAllFallbackDocumentsDeletedDuringCloseThenDomainAndViewHaveNoSelection() {
+        var confirmation = new CompletableFuture<CloseDecision>();
+        var sheet = new PacosEditorTabSheet<String>(Runnable::run, documents -> confirmation);
+        sheet.openOrSelect(document("one", true)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+        sheet.select("one").toCompletableFuture().join();
+        var context = new AtomicReference<CloseContext<String>>();
+        sheet.setCloseContextCommit(request -> {
+            context.set(request);
+            return CompletableFuture.completedFuture(true);
+        });
+
+        var operation = sheet.close("one");
+        assertTrue(sheet.removeCommittedDocument("two"));
+        confirmation.complete(CloseDecision.DISCARD);
+
+        assertEquals(BatchResult.Status.COMPLETED, operation.toCompletableFuture().join().status());
+        assertNull(context.get().nextSelection());
+        assertNull(sheet.selectedKey());
+        assertNull(nativeSheet(sheet).getSelectedTab());
+        assertTrue(sheet.keys().isEmpty());
+    }
+
+    @Test
+    void whenFallbackDeletedDuringCloseCommitThenReportCommittedSelectionWarning() {
+        var sheet = sheet();
+        var first = document("one", false);
+        var second = document("two", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(second).toCompletableFuture().join();
+        sheet.openOrSelect(document("three", false)).toCompletableFuture().join();
+        sheet.select("one").toCompletableFuture().join();
+        var pending = new CompletableFuture<Boolean>();
+        var requests = new ArrayList<CloseContext<String>>();
+        var outcomes = new ArrayList<BatchResult<String>>();
+        sheet.setCloseContextCommit(request -> {
+            requests.add(request);
+            return pending;
+        });
+        sheet.addEditorListener(event -> {
+            if (event.kind() == EditorTabEvent.Kind.BATCH_COMPLETED) {
+                outcomes.add(event.outcome());
+            }
+        });
+
+        var operation = sheet.close("one");
+        assertEquals("two", requests.getFirst().nextSelection());
+        assertTrue(sheet.removeCommittedDocument("two"));
+        pending.complete(true);
+
+        var result = operation.toCompletableFuture().join();
+        assertEquals(BatchResult.Status.COMMITTED_WITH_WARNING, result.status());
+        assertEquals(List.of("Selection changed during close commit; domain selection reconciliation required"),
+                result.warnings());
+        assertEquals(List.of(result), outcomes);
+        assertEquals(1, requests.size());
+        assertEquals("three", sheet.selectedKey());
+        assertEquals(List.of("three"), sheet.keys());
+        verify(first).dispose();
+        verify(second).dispose();
+    }
+
+    @Test
+    void whenLastFallbackDeletedDuringCloseCommitThenReportCommittedSelectionWarning() {
+        var sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+        sheet.select("one").toCompletableFuture().join();
+        var pending = new CompletableFuture<Boolean>();
+        sheet.setCloseContextCommit(context -> pending);
+
+        var operation = sheet.close("one");
+        assertTrue(sheet.removeCommittedDocument("two"));
+        pending.complete(true);
+
+        assertEquals(BatchResult.Status.COMMITTED_WITH_WARNING, operation.toCompletableFuture().join().status());
+        assertNull(sheet.selectedKey());
+        assertTrue(sheet.keys().isEmpty());
+    }
+
+    @Test
+    void whenUnrelatedDocumentDeletedDuringCloseCommitThenCompleteWithoutSelectionWarning() {
+        var sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("three", false)).toCompletableFuture().join();
+        sheet.select("one").toCompletableFuture().join();
+        var pending = new CompletableFuture<Boolean>();
+        sheet.setCloseContextCommit(context -> pending);
+
+        var operation = sheet.close("one");
+        assertTrue(sheet.removeCommittedDocument("three"));
+        pending.complete(true);
+
+        var result = operation.toCompletableFuture().join();
+        assertEquals(BatchResult.Status.COMPLETED, result.status());
+        assertTrue(result.warnings().isEmpty());
+        assertEquals("two", sheet.selectedKey());
+        assertEquals(List.of("two"), sheet.keys());
+    }
+
+    @Test
+    void whenWorkspaceDocumentsChangeThenPublishDistinctAggregateSnapshots() {
+        var sheet = sheet();
+        var snapshots = new ArrayList<EditorWorkspaceState<String>>();
+        var registration = sheet.addWorkspaceStateListener(snapshots::add);
+        sheet.openOrSelect(document("one", true)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", true)).toCompletableFuture().join();
+        sheet.select("one").toCompletableFuture().join();
+        sheet.removeCommittedDocument("one");
+        sheet.removeCommittedDocument("two");
+
+        assertEquals(List.of(
+                new EditorWorkspaceState<String>(List.of()),
+                new EditorWorkspaceState<>(List.of("one")),
+                new EditorWorkspaceState<>(List.of("one", "two")),
+                new EditorWorkspaceState<>(List.of("two")),
+                new EditorWorkspaceState<String>(List.of())), snapshots);
+        registration.remove();
+        sheet.openOrSelect(document("three", true)).toCompletableFuture().join();
+        assertEquals(5, snapshots.size());
+        assertTrue(sheet.workspaceState().hasUnsavedChanges());
+    }
+
+    @Test
+    void whenOwnerDiscardsWorkspaceThenSkipLocalConfirmationAndDefaultReopen() {
+        var sheet = sheet();
+        var document = document("one", true);
+        sheet.openOrSelect(document).toCompletableFuture().join();
+        sheet.setEmptyDocumentFactory(() -> document("default", false));
+
+        var result = sheet.requestWorkspaceClose(CloseDecision.DISCARD).toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.COMPLETED, result.status());
+        assertTrue(sheet.keys().isEmpty());
+        verify(document, never()).save();
+        verify(document).dispose();
+    }
+
+    @Test
+    void whenOwnerCancelsWorkspaceCloseThenPreserveDocuments() {
+        var sheet = sheet();
+        var document = document("one", true);
+        sheet.openOrSelect(document).toCompletableFuture().join();
+
+        var result = sheet.requestWorkspaceClose(CloseDecision.CANCEL).toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.CANCELLED, result.status());
+        assertEquals(List.of("one"), sheet.keys());
+        verify(document, never()).save();
+        verify(document, never()).dispose();
+    }
+
+    @Test
+    void whenOwnerSaveFailsThenKeepWorkspaceOpen() {
+        var sheet = sheet();
+        var document = document("one", true);
+        when(document.save()).thenReturn(CompletableFuture.completedFuture(
+                new SaveResult<>(SaveResult.Status.FAILED, null, null)));
+        sheet.openOrSelect(document).toCompletableFuture().join();
+
+        var result = sheet.requestWorkspaceClose(CloseDecision.SAVE).toCompletableFuture().join();
+
+        assertEquals(BatchResult.Status.FAILED, result.status());
+        assertEquals(List.of("one"), sheet.keys());
+        verify(document).save();
+        verify(document, never()).dispose();
+    }
+
+    @Test
+    void whenContextMenuFactoryFailsThenReleaseDocumentAndRegistration() {
+        var sheet = sheet();
+        var document = document("one", false);
+        var registration = mock(Registration.class);
+        when(document.addChangeListener(any())).thenReturn(registration);
+        sheet.setContextActions(ignored -> {
+            throw new IllegalStateException("Menu failed");
+        });
+
+        assertFalse(sheet.openOrSelect(document).toCompletableFuture().join());
+
+        assertTrue(sheet.keys().isEmpty());
+        assertFalse(sheet.isBusy());
+        verify(registration).remove();
+        verify(document).dispose();
+        verify(document, never()).postOpen();
+    }
+
+    @Test
+    void whenRestoreResolverFailsThenSelectAlreadyRestoredDocument() {
+        var sheet = sheet();
+        var document = document("one", false);
+
+        var restored = sheet.restore(new EditorTabSnapshot<>(List.of("one", "two"), "two"),
+                key -> {
+                    if ("one".equals(key)) {
+                        return Optional.of(document);
+                    }
+                    throw new IllegalStateException("Resolver failed");
+                }).toCompletableFuture().join();
+
+        assertFalse(restored);
+        assertEquals(List.of("one"), sheet.keys());
+        assertEquals("one", sheet.selectedKey());
+        assertFalse(sheet.isBusy());
+    }
+
+    @Test
+    void whenRestoreResolverReturnsWrongIdentityThenDisposeUnregisteredDocument() {
+        var sheet = sheet();
+        var document = document("other", false);
+
+        assertTrue(sheet.restore(new EditorTabSnapshot<>(List.of("one"), "one"),
+                key -> Optional.of(document)).toCompletableFuture().join());
+
+        assertTrue(sheet.keys().isEmpty());
+        verify(document).dispose();
+    }
+
+    @Test
+    void whenDisposeDuringRestoreThenDoNotResolveRemainingDocuments() {
+        var sheet = sheet();
+        var document = document("one", false);
+        var pending = new CompletableFuture<Boolean>();
+        when(document.preOpen()).thenReturn(pending);
+        var resolved = new ArrayList<String>();
+
+        var restored = sheet.restore(new EditorTabSnapshot<>(List.of("one", "two"), "one"), key -> {
+            resolved.add(key);
+            return Optional.of(document);
+        });
+        sheet.dispose();
+        pending.complete(true);
+
+        assertFalse(restored.toCompletableFuture().join());
+        assertEquals(List.of("one"), resolved);
+        verify(document).dispose();
+    }
+
+    @Test
+    void whenReplaceDirtyDocumentKeyThenPublishNewWorkspaceIdentity() {
+        var sheet = sheet();
+        sheet.openOrSelect(document("one", true)).toCompletableFuture().join();
+        var snapshots = new ArrayList<EditorWorkspaceState<String>>();
+        sheet.addWorkspaceStateListener(snapshots::add);
+
+        assertTrue(sheet.replaceKey("one", "two"));
+
+        assertEquals(List.of(new EditorWorkspaceState<>(List.of("one")),
+                new EditorWorkspaceState<>(List.of("two"))), snapshots);
+    }
+
+    private TabSheet nativeSheet(PacosEditorTabSheet<String> sheet) {
+        return sheet.getChildren().filter(TabSheet.class::isInstance)
+                .map(TabSheet.class::cast).findFirst().orElseThrow();
+    }
+
+    private PacosEditorTabSheet<String> sheet() {
+        return new PacosEditorTabSheet<>(Runnable::run,
+                documents -> CompletableFuture.completedFuture(CloseDecision.CANCEL));
+    }
+
+    @SuppressWarnings("unchecked")
+    private EditorDocument<String> document(String key, boolean dirty) {
+        EditorDocument<String> document = mock(EditorDocument.class);
+        when(document.canClose()).thenReturn(true);
+        when(document.preOpen()).thenReturn(CompletableFuture.completedFuture(true));
+        when(document.preClose()).thenReturn(CompletableFuture.completedFuture(true));
+        when(document.key()).thenReturn(key);
+        when(document.title()).thenReturn(new Span(key));
+        when(document.displayName()).thenReturn(key);
+        when(document.content()).thenReturn(new Div());
+        when(document.state()).thenReturn(new DocumentState(0, dirty, false, false, false));
+        when(document.supportsSave()).thenReturn(true);
+        when(document.canSave()).thenReturn(true);
+        when(document.prepare()).thenReturn(CompletableFuture.completedFuture(true));
+        when(document.preSave()).thenReturn(CompletableFuture.completedFuture(true));
+        when(document.postSave(any())).thenReturn(CompletableFuture.completedFuture(null));
+        when(document.save()).thenReturn(CompletableFuture.completedFuture(SaveResult.saved()));
+        when(document.addChangeListener(any())).thenReturn(() -> {});
+        return document;
+    }
+}

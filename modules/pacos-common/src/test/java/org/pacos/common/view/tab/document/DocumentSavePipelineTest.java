@@ -1,0 +1,96 @@
+package org.pacos.common.view.tab.document;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class DocumentSavePipelineTest {
+
+    @Test
+    void whenSaveSucceedsThenInvokeHooksInOrder() {
+        EditorDocument<String> document = document();
+        List<String> order = new ArrayList<>();
+        when(document.preSave()).thenAnswer(invocation -> {
+            order.add("pre");
+            return CompletableFuture.completedFuture(true);
+        });
+        when(document.save()).thenAnswer(invocation -> {
+            order.add("save");
+            return CompletableFuture.completedFuture(SaveResult.saved());
+        });
+        when(document.postSave(any())).thenAnswer(invocation -> {
+            order.add("post");
+            return CompletableFuture.completedFuture(null);
+        });
+
+        var result = DocumentSavePipeline.execute(document, value -> true, value -> true,
+                EditorDocument::save, saved -> {
+                    order.add("reconcile");
+                    return saved;
+                }, Runnable::run).toCompletableFuture().join();
+
+        assertEquals(SaveResult.Status.SAVED, result.status());
+        assertEquals(List.of("pre", "save", "reconcile", "post"), order);
+    }
+
+    @Test
+    void whenPreSaveRejectsThenDoNotPersist() {
+        EditorDocument<String> document = document();
+        when(document.preSave()).thenReturn(CompletableFuture.completedFuture(false));
+
+        var result = DocumentSavePipeline.execute(document, value -> true, value -> true,
+                EditorDocument::save, saved -> saved, Runnable::run).toCompletableFuture().join();
+
+        assertEquals(SaveResult.Status.VALIDATION_FAILED, result.status());
+        verify(document, never()).save();
+        verify(document, never()).postSave(any());
+    }
+
+    @Test
+    void whenPostSaveFailsThenReportCommittedWarning() {
+        EditorDocument<String> document = document();
+        when(document.save()).thenReturn(CompletableFuture.completedFuture(
+                new SaveResult<>(SaveResult.Status.SAVED, null, "replacement")));
+        when(document.postSave(any())).thenReturn(
+                CompletableFuture.failedFuture(new IllegalStateException("Refresh failed")));
+
+        var result = DocumentSavePipeline.execute(document, value -> true, value -> true,
+                EditorDocument::save, saved -> saved, Runnable::run).toCompletableFuture().join();
+
+        assertEquals(SaveResult.Status.COMMITTED_WITH_WARNING, result.status());
+        assertEquals("replacement", result.replacementKey());
+    }
+
+    @Test
+    void whenRevisionChangesDuringPreSaveThenDoNotPersist() {
+        EditorDocument<String> document = document();
+        CompletableFuture<Boolean> pending = new CompletableFuture<>();
+        when(document.preSave()).thenReturn(pending);
+
+        var operation = DocumentSavePipeline.execute(document, value -> true, value -> true,
+                EditorDocument::save, result -> result, Runnable::run);
+        when(document.state()).thenReturn(new DocumentState(1, true, false, false, false));
+        pending.complete(true);
+
+        assertEquals(SaveResult.Status.CONFLICT, operation.toCompletableFuture().join().status());
+        verify(document, never()).save();
+    }
+
+    @SuppressWarnings("unchecked")
+    private EditorDocument<String> document() {
+        EditorDocument<String> document = mock(EditorDocument.class);
+        when(document.state()).thenReturn(new DocumentState(0, true, false, false, false));
+        when(document.preSave()).thenReturn(CompletableFuture.completedFuture(true));
+        when(document.postSave(any())).thenReturn(CompletableFuture.completedFuture(null));
+        return document;
+    }
+}
