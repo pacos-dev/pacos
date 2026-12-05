@@ -33,7 +33,7 @@ final class UserVariableGridConfiguration {
 
         grid.addColumn(new ComponentRenderer<>(row -> enabledCheckbox(grid, row)))
                 .setHeader("Enabled").setWidth("80px").setFlexGrow(0)
-                .setComparator(UserVariableDTO::isEnabled);
+                .setComparator(UserVariableDTO::isEnabled).setSortable(true).setResizable(true);
         var name = grid.addColumn(UserVariableDTO::getName).setHeader("Name");
         var initial = grid.addColumn(UserVariableDTO::getInitialValue).setHeader("Initial value");
         var current = grid.addColumn(UserVariableDTO::getCurrentValue).setHeader("Current value");

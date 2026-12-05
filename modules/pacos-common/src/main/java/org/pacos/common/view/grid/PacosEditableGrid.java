@@ -73,7 +73,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
 
     /** Data columns are sortable and resizable by default. Renderer/action columns remain explicit. */
     @Override
-    public <V> Column<T> addColumn(ValueProvider<T, V> valueProvider) {
+    public Column<T> addColumn(ValueProvider<T, ?> valueProvider) {
         return super.addColumn(valueProvider).setSortable(true).setResizable(true);
     }
 
@@ -380,7 +380,8 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         } else {
             rowProvider.refreshAll();
         }
-        updateHeightPolicy();        rows.snapshot().stream().filter(row -> selected.contains(rows.key(row))).forEach(this::select);
+        updateHeightPolicy();
+        rows.snapshot().stream().filter(row -> selected.contains(rows.key(row))).forEach(this::select);
     }
 
     private void emit(EditableGridEvent.Kind kind, T row) {
