@@ -424,6 +424,16 @@ public final class PacosEditorTabSheet<K> extends Div {
         return closeKeys(keys(), false, Origin.PROGRAMMATIC, false);
     }
 
+    /** Closes the workspace using an explicit owner decision, without a second prompt. */
+    public CompletionStage<BatchResult<K>> requestWorkspaceClose(CloseDecision decision) {
+        Objects.requireNonNull(decision, "decision");
+        if (decision == CloseDecision.CANCEL) {
+            return CompletableFuture.completedFuture(new BatchResult<>(BatchResult.Status.CANCELLED, List.of()));
+        }
+        return closeKeys(keys(), false, Origin.PROGRAMMATIC, false,
+                documents -> CompletableFuture.completedFuture(decision));
+    }
+
     public CompletionStage<BatchResult<K>> closeOthers(K anchor) {
         return closeKeys(entries.containsKey(anchor)
                 ? keys().stream().filter(key -> !Objects.equals(key, anchor)).toList() : List.of());
@@ -565,6 +575,11 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     private CompletionStage<BatchResult<K>> closeKeys(List<K> keys, boolean cleanOnly, Origin origin,
             boolean reopenDefault) {
+        return closeKeys(keys, cleanOnly, origin, reopenDefault, confirmation);
+    }
+
+    private CompletionStage<BatchResult<K>> closeKeys(List<K> keys, boolean cleanOnly, Origin origin,
+            boolean reopenDefault, Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> closeConfirmation) {
         if (disposed || isBusy()) {
             return unavailable();
         }
@@ -576,17 +591,13 @@ public final class PacosEditorTabSheet<K> extends Div {
             return CompletableFuture.completedFuture(new BatchResult<>(BatchResult.Status.COMPLETED, List.of()));
         }
         CompletionStage<BatchResult<K>> operation = lifecycle.closeWithOutcome(targets,
-                protectedDocuments -> confirmClose(protectedDocuments, cleanOnly),
+                protectedDocuments -> cleanOnly ? CompletableFuture.completedFuture(CloseDecision.CANCEL)
+                        : closeConfirmation.apply(protectedDocuments),
                 this::isLive,
                 context -> commitClose(context, origin),
                 (document, result) -> reconcileIdentity(document, result, origin), this::keyOfDocument);
         return finish(operation, origin).thenComposeAsync(
                 result -> reopenDefaultDocument(result, reopenDefault), executor);
-    }
-
-    private CompletionStage<CloseDecision> confirmClose(List<EditorDocument<K>> documents, boolean cleanOnly) {
-        return cleanOnly ? CompletableFuture.completedFuture(CloseDecision.CANCEL)
-                : confirmation.apply(documents);
     }
 
     private CompletionStage<CloseCommitResult> commitClose(CloseContext<K> context, Origin origin) {

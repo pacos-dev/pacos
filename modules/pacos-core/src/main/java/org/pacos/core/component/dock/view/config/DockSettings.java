@@ -20,6 +20,7 @@ import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.impl.ModalWindowConfig;
 
 import org.pacos.base.component.setting.SettingPageLayout;
+import org.pacos.base.component.setting.SettingsCloseDecision;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.CheckboxUtils;
 import org.pacos.base.utils.component.DivUtils;
@@ -112,6 +113,25 @@ public class DockSettings extends SettingPageLayout {
     @Override
     public void setWindowOwner(DesktopWindow owner) {
         this.owner = owner;
+    }
+
+    @Override
+    public boolean supportsSharedCloseDecision() {
+        return true;
+    }
+
+    @Override
+    public boolean canSaveChanges() {
+        return !disposed;
+    }
+
+    @Override
+    public CompletionStage<Boolean> requestPageClose(SettingsCloseDecision decision) {
+        if (disposed || decision == null || decision == SettingsCloseDecision.CANCEL) {
+            return CompletableFuture.completedFuture(false);
+        }
+        return CompletableFuture.completedFuture(!hasUnsavedChanges()
+                || (decision == SettingsCloseDecision.SAVE ? saveConfiguration() : discardConfiguration()));
     }
 
     @Override

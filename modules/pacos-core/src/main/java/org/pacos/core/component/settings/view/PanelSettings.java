@@ -21,6 +21,7 @@ import com.vaadin.flow.component.UI;
 import org.pacos.base.component.NoContent;
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.component.setting.SettingTab;
+import org.pacos.base.component.setting.SettingsCloseDecision;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
@@ -90,18 +91,14 @@ public class PanelSettings extends DesktopWindow {
         List<SettingPageLayout> pages = contentMap.entrySet().stream()
                 .sorted(Comparator.comparing(entry -> entry.getKey().entity().getId()))
                 .map(Map.Entry::getValue).toList();
-        CompletionStage<Boolean> decision = CompletableFuture.completedFuture(true);
-        for (SettingPageLayout page : pages) {
-            decision = decision.thenComposeAsync(accepted -> {
-                if (!Boolean.TRUE.equals(accepted) || disposed) {
-                    return CompletableFuture.completedFuture(false);
-                }
-                if (!contentMap.containsValue(page)) {
-                    return CompletableFuture.completedFuture(true);
-                }
-                return page.requestPageClose();
-            }, executor);
-        }
+        List<SettingPageLayout> dirty = pages.stream().filter(SettingPageLayout::hasUnsavedChanges).toList();
+        CompletionStage<Boolean> decision = dirty.size() > 1
+                && dirty.stream().allMatch(SettingPageLayout::supportsSharedCloseDecision)
+                ? confirmSettingsClose(dirty).thenComposeAsync(choice ->
+                        choice == null || choice == SettingsCloseDecision.CANCEL
+                                ? CompletableFuture.completedFuture(false)
+                                : closePages(pages, dirty, choice, executor), executor)
+                : closePages(pages, List.of(), null, executor);
         decision.whenCompleteAsync((accepted, error) -> {
             closePending = false;
             if (disposed) {
@@ -118,6 +115,30 @@ public class PanelSettings extends DesktopWindow {
                 shutDown();
             }
         }, executor);
+    }
+
+    CompletionStage<SettingsCloseDecision> confirmSettingsClose(List<SettingPageLayout> dirty) {
+        return new SettingsCloseConfirmation(this).request(dirty.stream().allMatch(SettingPageLayout::canSaveChanges));
+    }
+
+    private CompletionStage<Boolean> closePages(List<SettingPageLayout> pages,
+            List<SettingPageLayout> confirmed, SettingsCloseDecision choice, Executor executor) {
+        CompletionStage<Boolean> decision = CompletableFuture.completedFuture(true);
+        for (SettingPageLayout page : pages) {
+            decision = decision.thenComposeAsync(accepted -> {
+                if (!Boolean.TRUE.equals(accepted) || disposed) {
+                    return CompletableFuture.completedFuture(false);
+                }
+                if (!contentMap.containsValue(page)) {
+                    return CompletableFuture.completedFuture(true);
+                }
+                if (choice != null && page.hasUnsavedChanges() && !confirmed.contains(page)) {
+                    return CompletableFuture.completedFuture(false);
+                }
+                return confirmed.contains(page) ? page.requestPageClose(choice) : page.requestPageClose();
+            }, executor);
+        }
+        return decision;
     }
 
     @Override

@@ -39,6 +39,27 @@ public abstract class SettingPageLayout extends VerticalLayout {
         return CompletableFuture.completedFuture(!hasUnsavedChanges());
     }
 
+    /** Whether this page supports a single decision made by the Settings owner. */
+    public boolean supportsSharedCloseDecision() {
+        return !hasUnsavedChanges();
+    }
+
+    /** Whether the current draft may be saved by a shared close decision. */
+    public boolean canSaveChanges() {
+        return !hasUnsavedChanges();
+    }
+
+    /**
+     * Resolves the owner's decision without opening another confirmation.
+     * Implementations must reject unsupported decisions and preserve failed drafts.
+     */
+    public CompletionStage<Boolean> requestPageClose(SettingsCloseDecision decision) {
+        if (decision == null || decision == SettingsCloseDecision.CANCEL || hasUnsavedChanges()) {
+            return CompletableFuture.completedFuture(false);
+        }
+        return requestPageClose();
+    }
+
     /** Supplies the owning Settings window for managed child dialogs. */
     public void setWindowOwner(DesktopWindow owner) {
         // Stateless pages do not require a window owner.

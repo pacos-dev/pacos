@@ -1,6 +1,7 @@
 package org.pacos.core.component.variable.view.global;
 
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 import com.vaadin.flow.shared.Registration;
@@ -8,6 +9,8 @@ import com.vaadin.flow.shared.Registration;
 import com.vaadin.flow.component.splitlayout.SplitLayout;
 import com.vaadin.flow.component.html.Span;
 import org.pacos.base.component.setting.SettingPageLayout;
+import org.pacos.base.component.setting.SettingsCloseDecision;
+import org.pacos.common.view.tab.document.CloseDecision;
 import org.pacos.base.utils.component.InfoBox;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.SplitterUtils;
@@ -80,6 +83,30 @@ public class SystemVariableSettings extends SettingPageLayout {
     @Override
     public CompletionStage<Boolean> requestPageClose() {
         return requestWorkspaceClose().thenApply(result ->
+                (result.status() == BatchResult.Status.COMPLETED
+                    || result.status() == BatchResult.Status.COMMITTED_WITH_WARNING)
+                    && isWorkspaceEmpty());
+    }
+
+    @Override
+    public boolean supportsSharedCloseDecision() {
+        return true;
+    }
+
+    @Override
+    public boolean canSaveChanges() {
+        var tabs = tabSheet.getTabSheet();
+        return tabs.workspaceState().unsavedKeys().stream()
+                .allMatch(key -> tabs.find(key).map(document -> document.canSave()).orElse(false));
+    }
+
+    @Override
+    public CompletionStage<Boolean> requestPageClose(SettingsCloseDecision decision) {
+        if (decision == null || decision == SettingsCloseDecision.CANCEL) {
+            return CompletableFuture.completedFuture(false);
+        }
+        CloseDecision choice = decision == SettingsCloseDecision.SAVE ? CloseDecision.SAVE : CloseDecision.DISCARD;
+        return tabSheet.getTabSheet().requestWorkspaceClose(choice).thenApply(result ->
                 (result.status() == BatchResult.Status.COMPLETED
                     || result.status() == BatchResult.Status.COMMITTED_WITH_WARNING)
                     && isWorkspaceEmpty());
