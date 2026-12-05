@@ -15,15 +15,10 @@ import java.util.function.Supplier;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.contextmenu.ContextMenu;
-import com.vaadin.flow.component.dnd.DragSource;
-import com.vaadin.flow.component.dnd.DropEffect;
-import com.vaadin.flow.component.dnd.DropTarget;
-import com.vaadin.flow.component.dnd.EffectAllowed;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.tabs.Tab;
 import com.vaadin.flow.component.tabs.TabSheet;
 import com.vaadin.flow.shared.Registration;
-import com.vaadin.flow.dom.Element;
 import org.pacos.common.view.action.ActionBar;
 import org.pacos.common.view.action.ActionRegistry;
 import org.pacos.common.view.action.ComponentAction;
@@ -33,8 +28,8 @@ import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.common.view.tab.document.CloseDecision;
 import org.pacos.common.view.tab.document.EditorDocument;
 import org.pacos.common.view.tab.document.EditorLifecycle;
-import org.pacos.common.view.tab.document.SaveResult;
 import org.pacos.common.view.tab.document.DocumentSavePipeline;
+import org.pacos.common.view.tab.document.SaveResult;
 
 /** Reusable editor tabs with guarded operations and component-local notifications.
  * All public operations must be called on the owning UI thread.
@@ -133,7 +128,6 @@ public final class PacosEditorTabSheet<K> extends Div {
         }
     }
 
-    /** Sets the domain batch commit, executed before any headers are removed. */
     /** Configures capture of workspace-owned state before a document operation. */
     public void setWorkspacePrepare(Supplier<CompletionStage<Boolean>> prepare) {
         if (isBusy()) {
@@ -143,6 +137,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         lifecycle.setWorkspacePrepare(workspacePrepare);
     }
 
+    /** Sets the domain batch commit, executed before any headers are removed. */
     public void setCloseCommit(Function<List<EditorDocument<K>>, CompletionStage<Boolean>> commit) {
         closeCommit = Objects.requireNonNull(commit, "commit");
     }
@@ -205,7 +200,8 @@ public final class PacosEditorTabSheet<K> extends Div {
         });
         ContextMenu menu = configureMenu(document, header);
         entries.put(key, new Entry<>(document, header, stateListener, menu));
-        configureDrag(header);
+        EditorTabReordering.enable(header, (source, target) ->
+                reorder(keyOf(source), keyOf(target), Origin.DRAG_AND_DROP));
         updating = true;
         try {
             sheet.add(header, content == null ? new Div() : content);
@@ -232,22 +228,21 @@ public final class PacosEditorTabSheet<K> extends Div {
         transitioning = true;
         refresh();
         EditorDocument<K> previous = find(selected).orElse(null);
-        return CompletableFuture.completedFuture(true)
-                .thenComposeAsync(ignored -> disposed ? CompletableFuture.completedFuture(false)
-                        : workspacePrepare.get(), executor)
-                .thenComposeAsync(prepared -> disposed || !Boolean.TRUE.equals(prepared)
-                        ? CompletableFuture.completedFuture(false)
-                        : previous == null ? CompletableFuture.completedFuture(true) : previous.prepare(), executor)
+        return EditorTabSelection.prepare(previous, workspacePrepare, () -> !disposed, executor)
                 .handleAsync((prepared, error) -> {
-                    transitioning = false;
-                    boolean accepted = !disposed && error == null && Boolean.TRUE.equals(prepared)
-                            && (key == null || entries.containsKey(key));
-                    if (accepted) {
-                        changeSelection(key, origin);
-                    }
-                    refresh();
-                    return accepted;
+                    return completeSelection(key, origin, prepared, error);
                 }, executor);
+    }
+
+    private boolean completeSelection(K key, Origin origin, Boolean prepared, Throwable error) {
+        transitioning = false;
+        boolean accepted = !disposed && error == null && Boolean.TRUE.equals(prepared)
+                && (key == null || entries.containsKey(key));
+        if (accepted) {
+            changeSelection(key, origin);
+        }
+        refresh();
+        return accepted;
     }
 
     public CompletionStage<BatchResult<K>> save(K key) {
@@ -456,25 +451,38 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (targets.isEmpty()) {
             return CompletableFuture.completedFuture(new BatchResult<>(BatchResult.Status.COMPLETED, List.of()));
         }
-        return finish(lifecycle.close(targets,
-                protectedDocuments -> cleanOnly
-                        ? CompletableFuture.completedFuture(CloseDecision.CANCEL)
-                        : confirmation.apply(protectedDocuments),
-                document -> !disposed && keyOfDocument(document) != null,
-                documents -> closeCommit.apply(documents).thenApplyAsync(committed -> {
-                    if (disposed || !Boolean.TRUE.equals(committed)) {
-                        return false;
-                    }
-                    removeEntries(documents.stream().map(this::keyOfDocument).filter(Objects::nonNull).toList(), origin);
-                    return true;
-                }, executor), (document, result) -> reconcileIdentity(document, result, origin)), origin).thenComposeAsync(result -> {
-            if (reopenDefault && !disposed && !targets.isEmpty() && entries.isEmpty()
-                    && result.status() == BatchResult.Status.COMPLETED && emptyDocumentFactory != null) {
-                EditorDocument<K> document = Objects.requireNonNull(emptyDocumentFactory.get(), "default document");
-                return openOrSelect(document).thenApply(opened -> result);
+        CompletionStage<BatchResult<K>> operation = lifecycle.close(targets,
+                protectedDocuments -> confirmClose(protectedDocuments, cleanOnly),
+                this::isLive,
+                documents -> commitClose(documents, origin),
+                (document, result) -> reconcileIdentity(document, result, origin));
+        return finish(operation, origin).thenComposeAsync(
+                result -> reopenDefaultDocument(result, reopenDefault), executor);
+    }
+
+    private CompletionStage<CloseDecision> confirmClose(List<EditorDocument<K>> documents, boolean cleanOnly) {
+        return cleanOnly ? CompletableFuture.completedFuture(CloseDecision.CANCEL)
+                : confirmation.apply(documents);
+    }
+
+    private CompletionStage<Boolean> commitClose(List<EditorDocument<K>> documents, Origin origin) {
+        return closeCommit.apply(documents).thenApplyAsync(committed -> {
+            if (disposed || !Boolean.TRUE.equals(committed)) {
+                return false;
             }
-            return CompletableFuture.completedFuture(result);
+            List<K> closed = documents.stream().map(this::keyOfDocument).filter(Objects::nonNull).toList();
+            removeEntries(closed, origin);
+            return true;
         }, executor);
+    }
+
+    private CompletionStage<BatchResult<K>> reopenDefaultDocument(BatchResult<K> result, boolean reopenDefault) {
+        if (!reopenDefault || disposed || !entries.isEmpty()
+                || result.status() != BatchResult.Status.COMPLETED || emptyDocumentFactory == null) {
+            return CompletableFuture.completedFuture(result);
+        }
+        EditorDocument<K> document = Objects.requireNonNull(emptyDocumentFactory.get(), "default document");
+        return openOrSelect(document).thenApply(opened -> result);
     }
 
     private boolean isLive(EditorDocument<K> document) {
@@ -564,29 +572,13 @@ public final class PacosEditorTabSheet<K> extends Div {
         return entries.keyOfDocument(document);
     }
 
-    private void configureDrag(EditorTabHeader header) {
-        DragSource<EditorTabHeader> source = DragSource.create(header);
-        source.setDragData(header);
-        source.setEffectAllowed(EffectAllowed.MOVE);
-        DropTarget<EditorTabHeader> target = DropTarget.create(header);
-        target.setDropEffect(DropEffect.MOVE);
-        target.addDropListener(event -> event.getDragData().filter(EditorTabHeader.class::isInstance)
-                .map(EditorTabHeader.class::cast).ifPresent(dragged -> reorder(keyOf(dragged), keyOf(header), Origin.DRAG_AND_DROP)));
-    }
-
     private boolean canMoveHeaders(K source, K target) {
         Entry<K> from = entries.get(source);
         Entry<K> to = entries.get(target);
-        if (from == null || to == null) {
-            return false;
-        }
-        Element strip = from.header().getElement().getParent();
-        return strip != null && strip.equals(to.header().getElement().getParent());
+        return from != null && to != null && EditorTabReordering.canMove(from.header(), to.header());
     }
 
     private boolean moveHeader(K source, K target, List<K> previous, List<K> next, Origin origin) {
-        var header = entries.get(source).header().getElement();
-        var strip = header.getParent();
         if (!canMoveHeaders(source, target)) {
             return false;
         }
@@ -594,7 +586,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         int to = previous.indexOf(target);
         updating = true;
         try {
-            strip.insertChild(from < to ? to + 1 : to, header);
+            EditorTabReordering.move(entries.get(source).header(), from, to);
             entries.reorder(next);
             selectHeader(selected);
         } finally {
