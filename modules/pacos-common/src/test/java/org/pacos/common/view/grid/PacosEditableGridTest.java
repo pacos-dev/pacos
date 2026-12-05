@@ -8,6 +8,7 @@ import java.util.Set;
 import org.pacos.common.view.grid.EditableGridColumnLayout.ColumnState;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.component.html.Span;
@@ -196,6 +197,227 @@ class PacosEditableGridTest {
 
         assertTrue(grid.addRow());
         assertTrue(grid.removeRow(1));
+    }
+
+    @Test
+    void whenAddingForbiddenThenDoNotCreateOrPublishRow() {
+        var grid = grid();
+        var events = new ArrayList<EditableGridEvent<Row, Integer>>();
+        grid.addMutationListener(events::add);
+        grid.setMutationPolicies(() -> false, row -> true, row -> true);
+
+        assertFalse(grid.addRow());
+        assertTrue(grid.rows().isEmpty());
+        assertTrue(events.isEmpty());
+    }
+
+    @Test
+    void whenAppendRowsThenPublishAdditionForEachRowInOrder() {
+        var grid = grid();
+        var first = new Row(10, "first");
+        var second = new Row(11, "second");
+        var events = new ArrayList<EditableGridEvent<Row, Integer>>();
+        grid.addMutationListener(events::add);
+
+        assertTrue(grid.appendRows(List.of(first, second)));
+
+        assertEquals(List.of(first, second), grid.rows());
+        assertEquals(List.of(EditableGridEvent.Kind.ADDED, EditableGridEvent.Kind.ADDED),
+                events.stream().map(EditableGridEvent::kind).toList());
+        assertEquals(List.of(10, 11), events.stream().map(EditableGridEvent::key).toList());
+    }
+
+    @Test
+    void whenAppendEmptyOrForbiddenThenPreserveRows() {
+        var grid = grid();
+        var existing = new Row(10, "existing");
+        grid.loadRows(List.of(existing));
+        assertFalse(grid.appendRows(List.of()));
+        grid.setMutationPolicies(() -> false, row -> true, row -> true);
+
+        assertFalse(grid.appendRows(List.of(new Row(11, "new"))));
+        assertEquals(List.of(existing), grid.rows());
+    }
+
+    @Test
+    void whenAppendContainsDuplicateIdentityThenRejectEntireBatch() {
+        var grid = grid();
+        var existing = new Row(10, "existing");
+        grid.loadRows(List.of(existing));
+        var incoming = List.of(new Row(11, "new"), new Row(10, "duplicate"));
+
+        assertThrows(IllegalArgumentException.class, () -> grid.appendRows(incoming));
+
+        assertEquals(List.of(existing), grid.rows());
+    }
+
+    @Test
+    void whenEditingRegisteredRowThenPublishEditAndRejectStaleInstance() {
+        var grid = grid();
+        var row = new Row(10, "value");
+        grid.loadRows(List.of(row));
+        var events = new ArrayList<EditableGridEvent<Row, Integer>>();
+        grid.addMutationListener(events::add);
+
+        assertTrue(grid.isRowEditable(row));
+        assertTrue(grid.rowEdited(row));
+        var stale = new Row(10, "value");
+        assertFalse(grid.isRowEditable(stale));
+        assertFalse(grid.rowEdited(stale));
+
+        assertEquals(1, events.size());
+        assertEquals(EditableGridEvent.Kind.EDITED, events.getFirst().kind());
+        assertSame(row, events.getFirst().row());
+    }
+
+    @Test
+    void whenEditingForbiddenThenRejectMutation() {
+        var grid = grid();
+        var row = new Row(10, "value");
+        grid.loadRows(List.of(row));
+        grid.setMutationPolicies(() -> true, item -> false, item -> true);
+        var events = new ArrayList<EditableGridEvent<Row, Integer>>();
+        grid.addMutationListener(events::add);
+
+        assertFalse(grid.isRowEditable(row));
+        assertFalse(grid.rowEdited(row));
+        assertTrue(events.isEmpty());
+    }
+
+    @Test
+    void whenMutationListenerRemovedThenStopDeliveringEvents() {
+        var grid = grid();
+        var events = new ArrayList<EditableGridEvent<Row, Integer>>();
+        var registration = grid.addMutationListener(events::add);
+        grid.addRow();
+        registration.remove();
+
+        grid.removeRow(1);
+
+        assertEquals(1, events.size());
+        assertTrue(grid.rows().isEmpty());
+    }
+
+    @Test
+    void whenDeleteSelectionContainsForbiddenRowThenKeepEntireSelection() {
+        var grid = grid();
+        grid.setSelectionMode(Grid.SelectionMode.MULTI);
+        var first = new Row(10, "first");
+        var second = new Row(11, "protected");
+        grid.loadRows(List.of(first, second));
+        grid.select(first);
+        grid.select(second);
+        grid.setMutationPolicies(() -> true, row -> true, row -> row.id() != 11);
+
+        assertFalse(grid.deleteSelectedRows(true));
+        assertEquals(List.of(first, second), grid.rows());
+    }
+
+    @Test
+    void whenDeleteSelectedRowsThenPublishRemovalForEachSelectedRow() {
+        var grid = grid();
+        grid.setSelectionMode(Grid.SelectionMode.MULTI);
+        var first = new Row(10, "first");
+        var second = new Row(11, "second");
+        var retained = new Row(12, "retained");
+        grid.loadRows(List.of(first, second, retained));
+        grid.select(first);
+        grid.select(second);
+        var events = new ArrayList<EditableGridEvent<Row, Integer>>();
+        grid.addMutationListener(events::add);
+
+        assertTrue(grid.deleteSelectedRows(true));
+
+        assertEquals(List.of(retained), grid.rows());
+        assertEquals(List.of(10, 11), events.stream().map(EditableGridEvent::key).toList());
+        assertTrue(events.stream().allMatch(event -> event.kind() == EditableGridEvent.Kind.REMOVED));
+    }
+
+    @Test
+    void whenDeleteShortcutWithoutGridFocusThenPreserveSelectedRow() {
+        var grid = grid();
+        var row = new Row(10, "selected");
+        grid.loadRows(List.of(row));
+        grid.select(row);
+
+        assertFalse(grid.deleteSelectedRows(false));
+        grid.getElement().setAttribute("data-pacos-grid-focus", "");
+        assertTrue(grid.deleteSelectedRows(false));
+        assertTrue(grid.rows().isEmpty());
+    }
+
+    @Test
+    void whenNoSelectionThenDeleteReturnsFalse() {
+        var grid = grid();
+        grid.loadRows(List.of(new Row(10, "unselected")));
+
+        assertFalse(grid.deleteSelectedRows(true));
+        assertEquals(1, grid.rows().size());
+    }
+
+    @Test
+    void whenClipboardUnavailableThenRejectCopyAndPaste() {
+        var grid = grid();
+
+        assertFalse(grid.copySelectedRows(true));
+        assertFalse(grid.pasteRows(true).toCompletableFuture().join());
+    }
+
+    @Test
+    void whenGridDetachedThenRejectClipboardEvenWithCodec() {
+        var grid = grid();
+        grid.setClipboardCodec(new GridClipboardCodec<Row>() {
+            @Override
+            public String encode(List<Row> rows) {
+                return "encoded";
+            }
+
+            @Override
+            public List<Row> decode(String text) {
+                return List.of(new Row(10, text));
+            }
+        });
+
+        assertFalse(grid.copySelectedRows(true));
+        assertFalse(grid.pasteRows(true).toCompletableFuture().join());
+    }
+
+    @Test
+    void whenFooterInstalledWithoutColumnsThenRejectConfiguration() {
+        var grid = grid();
+
+        assertThrows(IllegalStateException.class, grid::installAddRowFooter);
+    }
+
+    @Test
+    void whenFooterColumnBelongsToAnotherGridThenRejectConfiguration() {
+        var grid = grid();
+        var foreign = grid().addColumn(Row::value);
+
+        assertThrows(IllegalArgumentException.class, () -> grid.installAddRowFooter(foreign));
+    }
+
+    @Test
+    void whenCompactLimitZeroThenKeepVirtualScrolling() {
+        var grid = grid();
+        grid.addColumn(Row::value);
+        grid.installAddRowFooter();
+        grid.setCompactRowLimit(0);
+
+        assertFalse(grid.isAllRowsVisible());
+        assertFalse(grid.hasClassName("pacos-editable-grid-compact"));
+        assertThrows(IllegalArgumentException.class, () -> grid.setCompactRowLimit(-1));
+    }
+
+    @Test
+    void whenConfigureBufferedEditorTwiceThenRejectSecondConfiguration() {
+        var grid = grid();
+        var first = new Binder<Row>();
+        var second = new Binder<Row>();
+        grid.configureBufferedEditor(first);
+
+        assertThrows(IllegalStateException.class, () -> grid.configureBufferedEditor(second));
+        assertSame(first, grid.getEditor().getBinder());
     }
 
     private PacosEditableGrid<Row, Integer> grid() {
