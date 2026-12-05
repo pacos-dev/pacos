@@ -36,9 +36,11 @@ import org.pacos.base.utils.notification.NotificationUtils;
  */
 public final class PacosEditableGrid<T, K> extends Grid<T> {
 
-    private transient final EditableGridRows<T, K> rows;
-    private transient final Supplier<T> factory;
-    private transient final EditableGridColumns<T> columnPreferences;
+    private static final String GRID_FOCUS_ATTRIBUTE = "data-pacos-grid-focus";
+
+    private final transient EditableGridRows<T, K> rows;
+    private final transient Supplier<T> factory;
+    private final transient EditableGridColumns<T> columnPreferences;
     private Column<T> addRowColumn;
     private final List<T> providerItems = new ArrayList<>();
     private ListDataProvider<T> rowProvider;
@@ -76,7 +78,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
             revision++;
             pasteGeneration++;
             pastePending = false;
-            getElement().removeAttribute("data-pacos-grid-focus");
+            getElement().removeAttribute(GRID_FOCUS_ATTRIBUTE);
         });
         refreshRows();
     }
@@ -85,13 +87,13 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         getElement().addEventListener("focusin", event -> {
             boolean textInput = event.getEventData().path(TEXT_INPUT_EXPRESSION).asBoolean(false);
             if (textInput) {
-                getElement().removeAttribute("data-pacos-grid-focus");
+                getElement().removeAttribute(GRID_FOCUS_ATTRIBUTE);
             } else {
-                getElement().setAttribute("data-pacos-grid-focus", "");
+                getElement().setAttribute(GRID_FOCUS_ATTRIBUTE, "");
             }
         }).addEventData(TEXT_INPUT_EXPRESSION);
         getElement().addEventListener("focusout", event ->
-                getElement().removeAttribute("data-pacos-grid-focus"));
+                getElement().removeAttribute(GRID_FOCUS_ATTRIBUTE));
     }
 
     /** Requests keyboard focus after the active tab content has been rendered. */
@@ -459,7 +461,7 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
     }
 
     private boolean canHandleClipboard(boolean explicitCommand) {
-        return !getEditor().isOpen() && (explicitCommand || getElement().hasAttribute("data-pacos-grid-focus"));
+        return !getEditor().isOpen() && (explicitCommand || getElement().hasAttribute(GRID_FOCUS_ATTRIBUTE));
     }
 
     private Set<K> selectedKeys() {

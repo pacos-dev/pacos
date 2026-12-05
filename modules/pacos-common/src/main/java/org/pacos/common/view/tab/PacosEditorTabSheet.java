@@ -49,16 +49,16 @@ public final class PacosEditorTabSheet<K> extends Div {
 
     private final TabSheet sheet = new TabSheet();
     private final Div empty = new Div();
-    private transient final EditorTabRegistry<K> entries = new EditorTabRegistry<>();
+    private final transient EditorTabRegistry<K> entries = new EditorTabRegistry<>();
     private final Set<K> committedRemovals = new LinkedHashSet<>();
     private final List<Consumer<EditorTabEvent<K>>> listeners = new ArrayList<>();
     private final List<Consumer<EditorWorkspaceState<K>>> workspaceListeners = new ArrayList<>();
     private transient EditorWorkspaceState<K> workspaceState = new EditorWorkspaceState<>(List.of());
-    private transient final ActionRegistry prefix = new ActionRegistry();
-    private transient final ActionRegistry suffix = new ActionRegistry();
-    private transient final EditorLifecycle<K> lifecycle;
-    private transient final Executor executor;
-    private transient final Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirmation;
+    private final transient ActionRegistry prefix = new ActionRegistry();
+    private final transient ActionRegistry suffix = new ActionRegistry();
+    private final transient EditorLifecycle<K> lifecycle;
+    private final transient Executor executor;
+    private final transient Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirmation;
     private transient Function<CloseContext<K>, CompletionStage<Boolean>> closeCommit =
             context -> CompletableFuture.completedFuture(true);
     private transient Function<List<K>, CompletionStage<Boolean>> orderCommit =

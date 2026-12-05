@@ -20,7 +20,7 @@ public final class ActionBar extends Div {
         PREFIX, SUFFIX
     }
 
-    private transient final ActionRegistry registry;
+    private final transient ActionRegistry registry;
     private final Position position;
     private Registration subscription;
     private ContextMenu menu;

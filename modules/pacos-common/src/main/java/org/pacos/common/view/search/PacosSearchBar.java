@@ -34,8 +34,8 @@ public final class PacosSearchBar extends HorizontalLayout implements AutoClosea
     private final HorizontalLayout suffix = new HorizontalLayout();
     private final Button previous;
     private final Button next;
-    private transient final Consumer<String> search;
-    private transient final BiConsumer<String, Integer> navigate;
+    private final transient Consumer<String> search;
+    private final transient BiConsumer<String, Integer> navigate;
     private final Registration valueRegistration;
     private final Registration keyRegistration;
     private final Registration attachRegistration;
