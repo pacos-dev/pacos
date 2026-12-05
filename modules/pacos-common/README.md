@@ -1,3 +1,7 @@
 # pacos-common
-It contains a set of useful implementations that can be used to build plugins.
-Basically it is a shared code created by the author of the pacos
+
+Shared components and utilities for PacOS plugins.
+
+## Developer guides
+
+- [PacosEditableGrid — technical guide and implementation examples](docs/pacos-editable-grid.md)
