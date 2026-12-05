@@ -143,3 +143,7 @@ Baseline: [4f23c06](https://github.com/pacos-dev/pacos/commit/4f23c0659f724e2739
 The owner-reported functional check is not a substitute for the final automated suite or full browser matrix. Keep legacy APIs available; VariableGrid is deprecated, not removed. Preserve module boundaries and merge Aura into dev before retargeting the workbench PR.
 
 See [implementation guide](editor-workbench.md) and [PacosEditableGrid technical reference](../modules/pacos-common/docs/pacos-editable-grid.md).
+
+## Consumer migration procedure
+
+Use the [editor workbench migration guide](../modules/pacos-common/docs/editor-workbench-migration-guide.md) for each subsequent consumer, including its preservation matrix and regression checklist.

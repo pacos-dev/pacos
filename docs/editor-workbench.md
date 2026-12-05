@@ -2,6 +2,8 @@
 
 The new API is additive and lives in pacos-common. Legacy TabSheetUtils, TabMonitoring and GridParam remain unchanged. PanelVariable is the first internal consumer. External plugin migrations have not started.
 
+For migration of an existing editor, follow the [step-by-step migration guide](../modules/pacos-common/docs/editor-workbench-migration-guide.md).
+
 ## Tab sheet
 
 Create one PacosEditorTabSheet<K> per workbench. Supply an executor that runs continuations under the owning Vaadin UI lock (including when an asynchronous save completes) and a confirmation function. EditorCloseConfirmation is the managed PacOS modal implementation.
