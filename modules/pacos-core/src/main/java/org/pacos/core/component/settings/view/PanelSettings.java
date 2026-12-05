@@ -8,7 +8,6 @@ import com.vaadin.flow.component.treegrid.TreeGrid;
 import com.vaadin.flow.shared.Registration;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -88,7 +87,10 @@ public class PanelSettings extends DesktopWindow {
         closePending = true;
         variables.get().requestWorkspaceClose().whenComplete((result, error) -> {
             closePending = false;
-            if (!disposed && error == null && result.status() == BatchResult.Status.COMPLETED) {
+            if (!disposed && error == null && result != null
+                    && (result.status() == BatchResult.Status.COMPLETED
+                        || result.status() == BatchResult.Status.COMMITTED_WITH_WARNING)
+                    && variables.get().isWorkspaceEmpty()) {
                 shutDown();
             }
         });
@@ -97,10 +99,7 @@ public class PanelSettings extends DesktopWindow {
     @Override
     public void close() {
         disposed = true;
-        pageStateRegistrations.values().forEach(Registration::remove);
-        pageStateRegistrations.clear();
-        contentMap.values().stream().filter(SystemVariableSettings.class::isInstance)
-                .map(SystemVariableSettings.class::cast).forEach(SystemVariableSettings::dispose);
+        List.copyOf(contentMap.keySet()).forEach(this::releasePage);
         super.close();
     }
 
@@ -166,25 +165,32 @@ public class PanelSettings extends DesktopWindow {
     }
 
     protected void removeTab() {
-        Set<String> existingKeys = loadAllowedSettingTabs().stream().map(SettingTab::getTitle).collect(Collectors.toSet());
-        Set<String> keys = new HashSet<>(menuGrid.itemNames());
-        keys.removeAll(existingKeys);
-
-        keys.forEach(node -> {
-            MenuNode nodeItem = menuGrid.getNodeByName(node);
-            Registration registration = pageStateRegistrations.remove(nodeItem);
-            if (registration != null) {
-                registration.remove();
-            }
-            if (nodeItem != null && nodeItem.entity() != null) {
-                menuGrid.setTabModified(nodeItem.entity().getId(), false);
-            }
-            contentMap.remove(nodeItem);
-            if (menuGrid.getSelectedItems().contains(nodeItem)) {
-                menuGrid.selectFirstItem();
-            }
-        });
+        Set<String> allowedIds = loadAllowedSettingTabs().stream()
+                .map(SettingTab::getId).collect(Collectors.toSet());
+        List<MenuNode> removedPages = contentMap.keySet().stream()
+                .filter(node -> !allowedIds.contains(node.entity().getId())).toList();
+        boolean selectedRemoved = menuGrid.getSelectedItems().stream()
+                .anyMatch(node -> node.entity() != null && !allowedIds.contains(node.entity().getId()));
+        removedPages.forEach(this::releasePage);
+        if (selectedRemoved) {
+            content.setContent(new NoContent("No result was found", ""));
+        }
         reloadSettingMenu();
+        if (selectedRemoved) {
+            menuGrid.selectFirstItem();
+        }
+    }
+
+    private void releasePage(MenuNode node) {
+        Registration registration = pageStateRegistrations.remove(node);
+        if (registration != null) {
+            registration.remove();
+        }
+        menuGrid.setTabModified(node.entity().getId(), false);
+        SettingPageLayout page = contentMap.remove(node);
+        if (page instanceof SystemVariableSettings variables) {
+            variables.dispose();
+        }
     }
 
     void reloadSettingMenu() {

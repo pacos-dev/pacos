@@ -80,6 +80,10 @@ public class SystemVariableSettings extends SettingPageLayout {
         return tabSheet.requestClose();
     }
 
+    public boolean isWorkspaceEmpty() {
+        return tabSheet.getTabSheet().keys().isEmpty();
+    }
+
     public void dispose() {
         gridStateRegistration.remove();
         tabSheet.dispose();
