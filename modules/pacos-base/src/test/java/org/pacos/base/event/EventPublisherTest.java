@@ -25,11 +25,11 @@ class EventPublisherTest {
         EventPublisher<TestEvent> eventPublisher = new EventPublisher<>();
         AtomicInteger atomicInteger = new AtomicInteger();
         atomicInteger.set(0);
-        //when
+
         eventPublisher.subscribe(TestEvent.MY_EVENT, e -> atomicInteger.set((int) e));
-        //and when
+
         eventPublisher.notify(TestEvent.MY_EVENT, 100);
-        //then
+
         assertEquals(100, atomicInteger.get());
     }
 
@@ -38,14 +38,14 @@ class EventPublisherTest {
         EventPublisher<TestEvent> eventPublisher = new EventPublisher<>();
         AtomicInteger triggerCount = new AtomicInteger();
         triggerCount.set(0);
-        //when
+
         eventPublisher.subscribe(TestEvent.MY_EVENT, e -> {
             triggerCount.set(triggerCount.get() + 1);
             assertNull(e);
         });
-        //and when
+
         eventPublisher.notify(TestEvent.MY_EVENT);
-        //then
+
         assertEquals(1, triggerCount.get());
     }
 
@@ -66,7 +66,7 @@ class EventPublisherTest {
         EventPublisher<TestEvent> eventPublisher = new EventPublisher<>();
         AtomicInteger triggerCount = new AtomicInteger();
         triggerCount.set(0);
-        //when
+
         eventPublisher.subscribe(TestEvent.MY_EVENT, e -> {
             triggerCount.set(triggerCount.get() + 1);
             throw new RuntimeException("test");
@@ -74,12 +74,11 @@ class EventPublisherTest {
         eventPublisher.subscribe(TestEvent.MY_EVENT, e -> {
             triggerCount.set(triggerCount.get() + 1);
         });
-        //when
-        assertDoesNotThrow(()->eventPublisher.notify(TestEvent.MY_EVENT));
-        //then
-        assertEquals(2,triggerCount.get());
-    }
 
+        assertDoesNotThrow(() -> eventPublisher.notify(TestEvent.MY_EVENT));
+
+        assertEquals(2, triggerCount.get());
+    }
 
     @Test
     void whenSubscribeMultipleListenersThenRegistrationOrderIsPreserved() {
@@ -129,9 +128,11 @@ class EventPublisherTest {
     void whenListenerUnsubscribesItselfThenRemainingListenersAreCalled() {
         EventPublisher<TestEvent> publisher = new EventPublisher<>();
         AtomicInteger remainingCalls = new AtomicInteger();
+        AtomicInteger selfCalls = new AtomicInteger();
         Notifier listener = new Notifier() {
             @Override
             public void notify(Object value) {
+                selfCalls.incrementAndGet();
                 publisher.unsubscribe(TestEvent.MY_EVENT, this);
             }
         };
@@ -141,6 +142,7 @@ class EventPublisherTest {
         publisher.notify(TestEvent.MY_EVENT);
         publisher.notify(TestEvent.MY_EVENT);
 
+        assertEquals(1, selfCalls.get());
         assertEquals(2, remainingCalls.get());
     }
 

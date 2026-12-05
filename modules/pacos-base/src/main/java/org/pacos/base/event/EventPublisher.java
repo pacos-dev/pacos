@@ -8,7 +8,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Provides synchronous event broadcasting using thread-safe listener snapshots.
+ * Provides synchronous, best-effort event broadcasting using thread-safe listener snapshots.
+ * Event types must not be null; payloads may be null. Duplicate registrations are retained
+ * and each unsubscribe removes one matching registration. Callbacks run in registration
+ * order on the publishing thread, without holding collection locks. A subscription change
+ * affects subsequent snapshots, not a notification already iterating its snapshot.
+ * Concurrent publications are not serialized.
+ *
+ * @param <T> event type
  */
 public class EventPublisher<T extends EventType> {
 
