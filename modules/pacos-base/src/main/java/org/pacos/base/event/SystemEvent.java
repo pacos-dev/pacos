@@ -4,7 +4,12 @@ import com.vaadin.flow.component.Component;
 
 /**
  * It introduces basic plugin management functionality.
- * Provides an event system and access to application sessions
+ * Provides an event system and access to application sessions.
+ * Listener registration and removal are thread-safe. Each notification invokes a snapshot
+ * of listeners synchronously on the calling thread, in registration order. Concurrent
+ * notifications may invoke the same listener simultaneously. Listeners are responsible
+ * for synchronizing their own state and acquiring the Vaadin session lock for UI changes.
+ * Removing a listener does not cancel callbacks in an already captured snapshot.
  */
 public class SystemEvent<T extends EventType> {
 
