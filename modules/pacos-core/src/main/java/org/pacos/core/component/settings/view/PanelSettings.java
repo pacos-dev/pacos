@@ -1,6 +1,7 @@
 package org.pacos.core.component.settings.view;
 
 import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.orderedlayout.Scroller;
 import com.vaadin.flow.component.splitlayout.SplitLayout;
 import com.vaadin.flow.component.treegrid.TreeGrid;
@@ -25,6 +26,8 @@ import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.settings.view.config.SettingsConfig;
+import org.pacos.core.component.variable.view.global.SystemVariableSettings;
+import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.theme.PacosLayoutVariant;
 import org.pacos.theme.PacosSvgIcon;
 import org.slf4j.Logger;
@@ -42,6 +45,8 @@ public class PanelSettings extends DesktopWindow {
     private final Scroller content = new Scroller();
 
     private final MenuGrid menuGrid;
+    private boolean closePending;
+    private boolean disposed;
 
     public PanelSettings(SettingsConfig moduleConfig) {
         super(moduleConfig);
@@ -54,11 +59,45 @@ public class PanelSettings extends DesktopWindow {
         menuGrid.selectFirstItem();
         menuGrid.setSizeFull();
 
+        Button close = new Button(PacosSvgIcon.CLOSE.create(), event -> requestClose());
+        close.setClassName("header-btn btn-close");
+        close.setAriaLabel("Close window");
+        getWindowHeader().addCloseButton(close);
+
         super.registerShortcut(ShortcutType.SAVE, e -> triggerShortcutOnSelectedTab(ShortcutType.SAVE));
         super.registerShortcut(ShortcutType.DELETE, e -> triggerShortcutOnSelectedTab(ShortcutType.DELETE));
 
         UISystem.getCurrent().subscribeOnAttached(this, ModuleEvent.PLUGIN_UNINSTALLED, plugin -> removeTabOnPluginUninstalled());
         UISystem.getCurrent().subscribeOnAttached(this, ModuleEvent.PLUGIN_INSTALLED, plugin -> addTabWhenPluginInstalled());
+    }
+
+    private void requestClose() {
+        if (closePending || disposed) {
+            return;
+        }
+        Optional<SystemVariableSettings> variables = contentMap.values().stream()
+                .filter(SystemVariableSettings.class::isInstance)
+                .map(SystemVariableSettings.class::cast)
+                .findFirst();
+        if (variables.isEmpty()) {
+            shutDown();
+            return;
+        }
+        closePending = true;
+        variables.get().requestWorkspaceClose().whenComplete((result, error) -> {
+            closePending = false;
+            if (!disposed && error == null && result.status() == BatchResult.Status.COMPLETED) {
+                shutDown();
+            }
+        });
+    }
+
+    @Override
+    public void close() {
+        disposed = true;
+        contentMap.values().stream().filter(SystemVariableSettings.class::isInstance)
+                .map(SystemVariableSettings.class::cast).forEach(SystemVariableSettings::dispose);
+        super.close();
     }
 
     private void triggerShortcutOnSelectedTab(ShortcutType shortcut) {
@@ -87,6 +126,9 @@ public class PanelSettings extends DesktopWindow {
                 content.setContent(noContent);
             } else {
                 SettingPageLayout tabLayout = contentMap.computeIfAbsent(menuNode, node -> node.entity().generateContent());
+                if (tabLayout instanceof SystemVariableSettings variables) {
+                    variables.setWindowOwner(this);
+                }
                 tabLayout.addThemeName(PacosLayoutVariant.SURFACE.getVariantName());
                 tabLayout.setSizeFull();
                 content.setContent(tabLayout);

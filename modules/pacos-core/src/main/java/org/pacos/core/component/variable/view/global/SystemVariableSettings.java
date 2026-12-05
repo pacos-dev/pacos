@@ -1,5 +1,7 @@
 package org.pacos.core.component.variable.view.global;
 
+import java.util.concurrent.CompletionStage;
+
 import com.vaadin.flow.component.splitlayout.SplitLayout;
 import com.vaadin.flow.component.html.Span;
 import org.pacos.base.component.setting.SettingPageLayout;
@@ -7,6 +9,8 @@ import org.pacos.base.utils.component.InfoBox;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.SplitterUtils;
 import org.pacos.base.window.shortcut.ShortcutType;
+import org.pacos.base.window.DesktopWindow;
+import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.core.component.variable.proxy.SystemVariableProxy;
 import org.pacos.core.component.variable.view.config.VariableHelpConfig;
 import org.pacos.theme.PacosSvgIcon;
@@ -53,6 +57,18 @@ public class SystemVariableSettings extends SettingPageLayout {
         setFlexShrink(0, infoBox);
 
         getStyle().set("min-height", "0");
+    }
+
+    public void setWindowOwner(DesktopWindow owner) {
+        tabSheet.setOwner(owner);
+    }
+
+    public CompletionStage<BatchResult<Integer>> requestWorkspaceClose() {
+        return tabSheet.requestClose();
+    }
+
+    public void dispose() {
+        tabSheet.dispose();
     }
 
     public static String getSearchIndex() {

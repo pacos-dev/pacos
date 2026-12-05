@@ -1,112 +1,137 @@
 package org.pacos.core.component.variable.view.global;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Executor;
 
-import org.pacos.base.component.NoContent;
-import org.pacos.theme.PacosSvgIcon;
-import org.pacos.base.session.UserSession;
-import org.pacos.base.utils.component.ButtonUtils;
-import org.pacos.base.utils.component.TabSheetUtils;
-import org.pacos.common.view.tab.TabMonitoring;
-import org.pacos.core.component.variable.VariablePermissions;
-import org.pacos.core.component.variable.dto.SystemVariableDTO;
-import org.pacos.core.component.variable.event.global.SaveGlobalVariableEvent;
-import org.pacos.core.component.variable.system.global.GlobalVariableEvent;
-import org.pacos.core.component.variable.system.global.GlobalVariableSystem;
-
-import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Image;
-import com.vaadin.flow.component.tabs.Tab;
+import org.pacos.base.component.NoContent;
+import org.pacos.base.event.Notifier;
+import org.pacos.base.window.DesktopWindow;
+import org.pacos.common.view.tab.EditorCloseConfirmation;
+import org.pacos.common.view.tab.EditorTabEvent;
+import org.pacos.common.view.tab.PacosEditorTabSheet;
+import org.pacos.common.view.tab.document.BatchResult;
+import org.pacos.common.view.tab.document.CloseDecision;
+import org.pacos.common.view.tab.document.EditorBatchNotification;
+import org.pacos.core.component.variable.dto.SystemVariableDTO;
+import org.pacos.core.component.variable.system.global.GlobalVariableEvent;
+import org.pacos.core.component.variable.system.global.GlobalVariableSystem;
+import org.pacos.theme.PacosSvgIcon;
 
 public class SystemVariableTabSheet extends Div {
 
-    private final Map<SystemVariableDTO, TabMonitoring> globalVariableDTOTabMap = new HashMap<>();
-    private final transient GlobalVariableSystem system;
-    private final TabSheetUtils tabSheet;
-    private final NoContent noContent;
+    private final GlobalVariableSystem system;
+    private final PacosEditorTabSheet<Integer> tabs;
+    private final Notifier openListener = value -> openTab((SystemVariableDTO) value);
+    private final Notifier removeListener = value -> removeTab((SystemVariableDTO) value);
+    private final Notifier refreshListener = value -> refreshTab((SystemVariableDTO) value);
+    private DesktopWindow owner;
+    private boolean disposed;
 
     public SystemVariableTabSheet(GlobalVariableSystem system) {
         this.system = system;
-        tabSheet = new TabSheetUtils();
-        noContent = createEmptyState();
-        Button saveBtn = new ButtonUtils("Save", e -> save()).asNeutral()
-                .withEnabledForPermission(VariablePermissions.EDIT_GLOBAL_VARIABLE);
-        saveBtn.setTooltipText("Ctrl + S");
-        tabSheet.setPrefixComponent(saveBtn);
+        UI ui = UI.getCurrent();
+        Executor executor = command -> {
+            if (UI.getCurrent() == ui) {
+                command.run();
+            } else {
+                ui.access(command::run);
+            }
+        };
+        tabs = new PacosEditorTabSheet<>(executor, documents -> owner == null
+                ? CompletableFuture.completedFuture(CloseDecision.CANCEL)
+                : new EditorCloseConfirmation<Integer>(owner).apply(documents));
+        tabs.setEmptyContent(createEmptyState());
+        tabs.addEditorListener(this::onEditorEvent);
+        setSizeFull();
+        add(tabs);
 
-        Button plusButton = new ButtonUtils("Close all", e -> closeAll()).asNeutral()
-                .withEnabledForPermission(VariablePermissions.EDIT_GLOBAL_VARIABLE);
+        system.subscribe(GlobalVariableEvent.OPEN_GLOBAL_VARIABLE_TAB, openListener);
+        system.subscribe(GlobalVariableEvent.REMOVED_ENTRY, removeListener);
+        system.subscribe(GlobalVariableEvent.REFRESH_ENTRY, refreshListener);
+    }
 
-        plusButton.getElement().setAttribute("aria-label", "Close all tabs");
-        tabSheet.setSuffixComponent(plusButton);
-
-        system.subscribe(GlobalVariableEvent.OPEN_GLOBAL_VARIABLE_TAB, e -> openTab((SystemVariableDTO) e));
-        system.subscribe(GlobalVariableEvent.REMOVED_ENTRY, e -> closeTab((SystemVariableDTO) e));
-        system.subscribe(GlobalVariableEvent.REFRESH_ENTRY, (e -> globalVariableDTOTabMap.get(e).markAsNoChanges()));
-        add(noContent);
-        add(tabSheet);
-        refreshState();
+    void setOwner(DesktopWindow owner) {
+        this.owner = Objects.requireNonNull(owner, "owner");
     }
 
     private NoContent createEmptyState() {
         Image illustration = PacosSvgIcon.VARIABLE_EMPTY_STATE.createImage("");
         illustration.setWidth("120px");
         illustration.setHeight("120px");
-
         return new NoContent(illustration, "No variable selected",
                 "Select a variable from the list to open its editor, or create a new one.");
     }
 
-    private void openTab(SystemVariableDTO e) {
-        if (globalVariableDTOTabMap.get(e) == null) {
-            final TabMonitoring tab = new TabMonitoring(e.getName());
-            tab.add(generateCloseBtn(e));
-            tabSheet.add(tab, new VariableForm(system, e, tab));
-            globalVariableDTOTabMap.put(e, tab);
+    private void openTab(SystemVariableDTO variable) {
+        if (disposed || variable.getId() == null) {
+            return;
         }
-        if (!tabSheet.getSelectedTab().equals(globalVariableDTOTabMap.get(e))) {
-            tabSheet.setSelectedTab(globalVariableDTOTabMap.get(e));
+        CompletionStage<Boolean> selection;
+        if (tabs.find(variable.getId()).isPresent()) {
+            selection = tabs.select(variable.getId());
+        } else if (!tabs.isBusy()) {
+            selection = tabs.openOrSelect(new SystemVariableDocument(system, variable));
+        } else {
+            synchronizeSelection();
+            return;
         }
-        refreshState();
+        selection.whenComplete((accepted, error) -> {
+            if (!disposed && (error != null || !Boolean.TRUE.equals(accepted))) {
+                synchronizeSelection();
+            }
+        });
     }
 
-    private Button generateCloseBtn(SystemVariableDTO dto) {
-        return new ButtonUtils().tabCloseBtn().withClickListener(e -> closeTab(dto));
-    }
-
-    private void closeTab(SystemVariableDTO dto) {
-        if (globalVariableDTOTabMap.containsKey(dto)) {
-            tabSheet.remove(globalVariableDTOTabMap.get(dto));
-            globalVariableDTOTabMap.remove(dto);
+    private void onEditorEvent(EditorTabEvent<Integer> event) {
+        if (event.kind() == EditorTabEvent.Kind.SELECTION_CHANGED) {
+            synchronizeSelection();
+        } else if (event.kind() == EditorTabEvent.Kind.BATCH_COMPLETED && event.outcome() != null) {
+            EditorBatchNotification.show(event.outcome());
         }
-        refreshState();
     }
 
-    private void closeAll() {
-        globalVariableDTOTabMap.values().forEach(tabSheet::remove);
-        globalVariableDTOTabMap.clear();
-        refreshState();
+    private void synchronizeSelection() {
+        SystemVariableGrid grid = system.getVariableGrid();
+        if (grid != null) {
+            grid.selectVariable(tabs.selectedKey());
+        }
     }
 
-    private void refreshState() {
-        noContent.setVisible(tabSheet.getSelectedTab() == null);
-        tabSheet.setVisible(tabSheet.getSelectedTab() != null);
+    private void removeTab(SystemVariableDTO variable) {
+        tabs.removeCommittedDocument(variable.getId());
+    }
+
+    private void refreshTab(SystemVariableDTO variable) {
+        tabs.find(variable.getId()).map(SystemVariableDocument.class::cast)
+                .ifPresent(document -> document.refresh(variable));
     }
 
     public void save() {
-        if (!UserSession.getCurrent().hasPermission(VariablePermissions.EDIT_GLOBAL_VARIABLE)) {
-            return;
-        }
+        tabs.save(tabs.selectedKey(), EditorTabEvent.Origin.SHORTCUT);
+    }
 
-        final Tab tab = tabSheet.getSelectedTab();
-        if (tab == null) {
+    CompletionStage<BatchResult<Integer>> requestClose() {
+        return tabs.requestWorkspaceClose();
+    }
+
+    void dispose() {
+        if (disposed) {
             return;
         }
-        VariableForm variableForm = (VariableForm) tabSheet.getComponent(tab);
-        if (variableForm.isValid()) {
-            SaveGlobalVariableEvent.fireEvent((TabMonitoring) tab, variableForm.getBean(), system);
-        }
+        disposed = true;
+        system.unsubscribe(GlobalVariableEvent.OPEN_GLOBAL_VARIABLE_TAB, openListener);
+        system.unsubscribe(GlobalVariableEvent.REMOVED_ENTRY, removeListener);
+        system.unsubscribe(GlobalVariableEvent.REFRESH_ENTRY, refreshListener);
+        tabs.dispose();
+        owner = null;
+    }
+
+    PacosEditorTabSheet<Integer> getTabSheet() {
+        return tabs;
     }
 }

@@ -51,8 +51,18 @@ public class SystemVariableGrid extends Grid<SystemVariableDTO> {
         UISystem.getCurrent().getVariableManager().updateVariable(SYSTEM_SCOPE, SystemVariableToVariableMapper.map(e));
     }
 
+    void selectVariable(Integer id) {
+        items.stream().filter(item -> item.getId().equals(id)).findFirst()
+                .ifPresentOrElse(this::select, this::deselectAll);
+    }
+
     private void refreshEntry(SystemVariableDTO e) {
-        setItems(items);
+        items.stream().filter(item -> item.equals(e)).findFirst().ifPresent(item -> {
+            item.setName(e.getName());
+            item.setDescription(e.getDescription());
+            item.setJs(e.getJs());
+            getDataProvider().refreshItem(item);
+        });
 
         UISystem.getCurrent().getVariableManager().updateVariable(SYSTEM_SCOPE, SystemVariableToVariableMapper.map(e));
     }
