@@ -586,7 +586,11 @@ public final class PacosEditorTabSheet<K> extends Div {
             if (!request.isCurrent()) {
                 return CloseCommitResult.accepted(List.of("Document state changed during close; reconciliation required"));
             }
-            List<String> warnings = removeEntries(closing, origin);
+            List<String> warnings = new ArrayList<>(removeEntries(closing, origin));
+            K actualSelection = selectionAfterRemoval(keys(), List.of());
+            if (!Objects.equals(request.nextSelection(), actualSelection)) {
+                warnings.add("Selection changed during close commit; domain selection reconciliation required");
+            }
             return CloseCommitResult.accepted(warnings);
         }, executor);
     }

@@ -459,6 +459,84 @@ class PacosEditorTabSheetTest {
         assertTrue(sheet.keys().isEmpty());
     }
 
+    @Test
+    void whenFallbackDeletedDuringCloseCommitThenReportCommittedSelectionWarning() {
+        var sheet = sheet();
+        var first = document("one", false);
+        var second = document("two", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(second).toCompletableFuture().join();
+        sheet.openOrSelect(document("three", false)).toCompletableFuture().join();
+        sheet.select("one").toCompletableFuture().join();
+        var pending = new CompletableFuture<Boolean>();
+        var requests = new ArrayList<CloseContext<String>>();
+        var outcomes = new ArrayList<BatchResult<String>>();
+        sheet.setCloseContextCommit(request -> {
+            requests.add(request);
+            return pending;
+        });
+        sheet.addEditorListener(event -> {
+            if (event.kind() == EditorTabEvent.Kind.BATCH_COMPLETED) {
+                outcomes.add(event.outcome());
+            }
+        });
+
+        var operation = sheet.close("one");
+        assertEquals("two", requests.getFirst().nextSelection());
+        assertTrue(sheet.removeCommittedDocument("two"));
+        pending.complete(true);
+
+        var result = operation.toCompletableFuture().join();
+        assertEquals(BatchResult.Status.COMMITTED_WITH_WARNING, result.status());
+        assertEquals(List.of("Selection changed during close commit; domain selection reconciliation required"),
+                result.warnings());
+        assertEquals(List.of(result), outcomes);
+        assertEquals(1, requests.size());
+        assertEquals("three", sheet.selectedKey());
+        assertEquals(List.of("three"), sheet.keys());
+        verify(first).dispose();
+        verify(second).dispose();
+    }
+
+    @Test
+    void whenLastFallbackDeletedDuringCloseCommitThenReportCommittedSelectionWarning() {
+        var sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+        sheet.select("one").toCompletableFuture().join();
+        var pending = new CompletableFuture<Boolean>();
+        sheet.setCloseContextCommit(context -> pending);
+
+        var operation = sheet.close("one");
+        assertTrue(sheet.removeCommittedDocument("two"));
+        pending.complete(true);
+
+        assertEquals(BatchResult.Status.COMMITTED_WITH_WARNING, operation.toCompletableFuture().join().status());
+        assertNull(sheet.selectedKey());
+        assertTrue(sheet.keys().isEmpty());
+    }
+
+    @Test
+    void whenUnrelatedDocumentDeletedDuringCloseCommitThenCompleteWithoutSelectionWarning() {
+        var sheet = sheet();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("three", false)).toCompletableFuture().join();
+        sheet.select("one").toCompletableFuture().join();
+        var pending = new CompletableFuture<Boolean>();
+        sheet.setCloseContextCommit(context -> pending);
+
+        var operation = sheet.close("one");
+        assertTrue(sheet.removeCommittedDocument("three"));
+        pending.complete(true);
+
+        var result = operation.toCompletableFuture().join();
+        assertEquals(BatchResult.Status.COMPLETED, result.status());
+        assertTrue(result.warnings().isEmpty());
+        assertEquals("two", sheet.selectedKey());
+        assertEquals(List.of("two"), sheet.keys());
+    }
+
     private TabSheet nativeSheet(PacosEditorTabSheet<String> sheet) {
         return sheet.getChildren().filter(TabSheet.class::isInstance)
                 .map(TabSheet.class::cast).findFirst().orElseThrow();
