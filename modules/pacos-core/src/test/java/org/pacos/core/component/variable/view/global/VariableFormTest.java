@@ -4,14 +4,13 @@ import com.vaadin.flow.component.formlayout.FormLayout;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.pacos.base.utils.component.TextFieldUtils;
-import org.pacos.common.view.tab.TabMonitoring;
 import org.pacos.core.component.variable.dto.SystemVariableDTO;
 import org.pacos.core.component.variable.proxy.SystemVariableProxy;
 import org.pacos.core.component.variable.system.global.GlobalVariableSystem;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.nullable;
@@ -36,7 +35,7 @@ class VariableFormTest {
         GlobalVariableSystem system = mock(GlobalVariableSystem.class);
         when(system.getSystemVariableProxy()).thenReturn(proxy);
 
-        form = new VariableForm(system, dto, mock(TabMonitoring.class));
+        form = new VariableForm(system, dto, () -> true);
     }
 
     @Test
@@ -52,15 +51,55 @@ class VariableFormTest {
     }
 
     @Test
-    void whenValidValuesAreChangedThenGetBeanUpdatesOriginalDto() {
+    void whenValidValuesAreChangedThenDraftDoesNotMutateOriginalDto() {
         nameField().setValue("$updated");
         descriptionField().setValue("Updated description");
 
-        SystemVariableDTO result = form.getBean();
+        SystemVariableDTO result = form.draft();
 
-        assertSame(dto, result);
+        assertNotSame(dto, result);
+        assertEquals("$original", dto.getName());
+        assertEquals("Original description", dto.getDescription());
         assertEquals("$updated", result.getName());
         assertEquals("Updated description", result.getDescription());
+    }
+
+    @Test
+    void whenEditRevertedThenCleanStateWithAdvancedRevision() {
+        nameField().setValue("$updated");
+        assertTrue(form.isDirty());
+
+        nameField().setValue("$original");
+
+        assertFalse(form.isDirty());
+        assertEquals(2, form.revision());
+    }
+
+    @Test
+    void whenSaveCommittedThenUpdateBaselineAndOriginalDto() {
+        nameField().setValue("$updated");
+        var draft = form.draft();
+
+        form.markSaved(draft);
+
+        assertFalse(form.isDirty());
+        assertEquals("$updated", dto.getName());
+    }
+
+    @Test
+    void whenExternalRefreshArrivesDuringEditThenKeepDraft() {
+        nameField().setValue("$draft");
+        var persisted = new SystemVariableDTO();
+        persisted.setId(7);
+        persisted.setName("$external");
+        persisted.setDescription(dto.getDescription());
+        persisted.setJs(dto.getJs());
+
+        form.refreshPersisted(persisted);
+
+        assertTrue(form.isDirty());
+        assertEquals("$draft", nameField().getValue());
+        assertEquals("$external", dto.getName());
     }
 
     private TextFieldUtils nameField() {
