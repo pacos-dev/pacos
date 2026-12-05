@@ -2,6 +2,7 @@ package org.pacos.core.component.settings.view;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -32,12 +33,13 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
     private String searchQuery;
     private final TextFieldUtils searchField;
     private boolean navigating;
+    private final Set<String> modifiedTabs = new HashSet<>();
 
     public MenuGrid(List<SettingTab> settingsTab) {
         this.menuData = new MenuData(settingsTab);
         configureStyle();
 
-        var column = addComponentHierarchyColumn(MenuGrid::generateLabel).setSortable(false);
+        var column = addComponentHierarchyColumn(this::renderLabel).setSortable(false);
 
         searchField = SearchBarDecorator.configureFor(this, column, this);
         SerializableBiFunction<Void, String, SerializablePredicate<MenuNode>> filterCombiner =
@@ -60,6 +62,21 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
         Span title = new Span(node.name());
         title.getElement().setAttribute("data-node-id", UUID.randomUUID().toString());
         return title;
+    }
+
+    Span renderLabel(MenuNode node) {
+        Span label = generateLabel(node);
+        if (node.entity() != null && modifiedTabs.contains(node.entity().getId())) {
+            label.addClassName("pacos-settings-tab-dirty");
+        }
+        return label;
+    }
+
+    void setTabModified(String tabId, boolean modified) {
+        boolean changed = modified ? modifiedTabs.add(tabId) : modifiedTabs.remove(tabId);
+        if (changed) {
+            menuData.findTabById(tabId).ifPresent(getDataProvider()::refreshItem);
+        }
     }
 
     private void configureStyle() {

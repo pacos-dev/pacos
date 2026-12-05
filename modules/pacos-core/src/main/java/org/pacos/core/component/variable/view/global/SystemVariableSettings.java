@@ -1,6 +1,9 @@
 package org.pacos.core.component.variable.view.global;
 
 import java.util.concurrent.CompletionStage;
+import java.util.function.Consumer;
+
+import com.vaadin.flow.shared.Registration;
 
 import com.vaadin.flow.component.splitlayout.SplitLayout;
 import com.vaadin.flow.component.html.Span;
@@ -58,6 +61,12 @@ public class SystemVariableSettings extends SettingPageLayout {
         setFlexShrink(0, infoBox);
 
         getStyle().set("min-height", "0");
+    }
+
+    @Override
+    public Registration addUnsavedChangesListener(Consumer<Boolean> listener) {
+        return tabSheet.getTabSheet().addWorkspaceStateListener(
+                state -> listener.accept(state.hasUnsavedChanges()));
     }
 
     public void setWindowOwner(DesktopWindow owner) {

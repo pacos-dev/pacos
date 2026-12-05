@@ -5,6 +5,7 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.orderedlayout.Scroller;
 import com.vaadin.flow.component.splitlayout.SplitLayout;
 import com.vaadin.flow.component.treegrid.TreeGrid;
+import com.vaadin.flow.shared.Registration;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -41,6 +42,7 @@ public class PanelSettings extends DesktopWindow {
 
     private static final Logger LOG = LoggerFactory.getLogger(PanelSettings.class);
     private final Map<MenuNode, SettingPageLayout> contentMap = new HashMap<>();
+    private final Map<MenuNode, Registration> pageStateRegistrations = new HashMap<>();
     private final UserSession userSession;
     private final Scroller content = new Scroller();
 
@@ -95,6 +97,8 @@ public class PanelSettings extends DesktopWindow {
     @Override
     public void close() {
         disposed = true;
+        pageStateRegistrations.values().forEach(Registration::remove);
+        pageStateRegistrations.clear();
         contentMap.values().stream().filter(SystemVariableSettings.class::isInstance)
                 .map(SystemVariableSettings.class::cast).forEach(SystemVariableSettings::dispose);
         super.close();
@@ -125,7 +129,7 @@ public class PanelSettings extends DesktopWindow {
                         "Choose an item from the navigation panel to view and manage its settings.");
                 content.setContent(noContent);
             } else {
-                SettingPageLayout tabLayout = contentMap.computeIfAbsent(menuNode, node -> node.entity().generateContent());
+                SettingPageLayout tabLayout = contentMap.computeIfAbsent(menuNode, this::createPage);
                 if (tabLayout instanceof SystemVariableSettings variables) {
                     variables.setWindowOwner(this);
                 }
@@ -137,6 +141,14 @@ public class PanelSettings extends DesktopWindow {
             NotificationUtils.error(ex);
             LOG.error("Can't load setting page layout: ", ex);
         }
+    }
+
+    private SettingPageLayout createPage(MenuNode node) {
+        SettingPageLayout page = node.entity().generateContent();
+        Registration registration = page.addUnsavedChangesListener(
+                modified -> menuGrid.setTabModified(node.entity().getId(), modified));
+        pageStateRegistrations.put(node, registration);
+        return page;
     }
 
     private List<SettingTab> loadAllowedSettingTabs() {
@@ -156,10 +168,17 @@ public class PanelSettings extends DesktopWindow {
     protected void removeTab() {
         Set<String> existingKeys = loadAllowedSettingTabs().stream().map(SettingTab::getTitle).collect(Collectors.toSet());
         Set<String> keys = new HashSet<>(menuGrid.itemNames());
-        existingKeys.removeAll(keys);
+        keys.removeAll(existingKeys);
 
-        existingKeys.forEach(node -> {
+        keys.forEach(node -> {
             MenuNode nodeItem = menuGrid.getNodeByName(node);
+            Registration registration = pageStateRegistrations.remove(nodeItem);
+            if (registration != null) {
+                registration.remove();
+            }
+            if (nodeItem != null && nodeItem.entity() != null) {
+                menuGrid.setTabModified(nodeItem.entity().getId(), false);
+            }
             contentMap.remove(nodeItem);
             if (menuGrid.getSelectedItems().contains(nodeItem)) {
                 menuGrid.selectFirstItem();
