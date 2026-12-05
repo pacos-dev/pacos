@@ -5,11 +5,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.pacos.core.component.credential.service.CredentialFieldDefinition;
-import org.pacos.core.component.credential.service.CredentialFieldType;
-import org.pacos.core.component.credential.service.CredentialFileInput;
-import org.pacos.core.component.credential.service.CredentialTypeDefinition;
-import org.pacos.core.component.credential.service.CredentialUpdateRequest;
 import org.pacos.core.component.credential.domain.CredentialEntity;
 import org.pacos.core.component.credential.repository.CredentialFileRepository;
 import org.pacos.core.component.credential.repository.CredentialValueRepository;

@@ -26,33 +26,44 @@ public final class EditorBatchNotification {
     static Optional<Summary> summarize(BatchResult<?> batch) {
         long saved = batch.entries().stream().filter(entry -> entry.result().committed()).count();
         List<String> problems = new ArrayList<>(batch.warnings());
-        boolean warning = batch.status() == BatchResult.Status.COMMITTED_WITH_WARNING;
+        boolean warning = batch.status() == BatchResult.Status.COMMITTED_WITH_WARNING
+                || batch.entries().stream().anyMatch(entry ->
+                        entry.result().status() == SaveResult.Status.COMMITTED_WITH_WARNING);
         boolean failed = batch.status() == BatchResult.Status.FAILED || batch.status() == BatchResult.Status.STALE;
-        for (var entry : batch.entries()) {
-            var result = entry.result();
-            if (result.status() == SaveResult.Status.COMMITTED_WITH_WARNING) {
-                warning = true;
-            }
-            if (!result.permitsClose() && result.status() != SaveResult.Status.CANCELLED) {
-                String message = result.message();
-                problems.add(message == null || message.isBlank() ? result.status().name() : message);
-            }
-        }
+        batch.entries().stream().map(BatchResult.Entry::result)
+                .filter(result -> !result.permitsClose() && result.status() != SaveResult.Status.CANCELLED)
+                .map(EditorBatchNotification::problemMessage)
+                .forEach(problems::add);
         String count = saved == 1 ? "Document saved" : saved + " documents saved";
         if (failed || warning || !problems.isEmpty()) {
-            String prefix = saved > 0 ? count + "; operation incomplete or completed with warnings"
-                    : warning ? "Operation completed with warnings" : "Operation could not be completed";
-            String details = problems.stream().filter(message -> message != null && !message.isBlank())
-                    .distinct().collect(Collectors.joining("; "));
-            return Optional.of(new Summary(saved > 0 || warning ? Severity.WARNING : Severity.ERROR,
-                    details.isEmpty() ? prefix : prefix + ": " + details));
+            return Optional.of(problemSummary(saved, warning, count, problems));
         }
         if (saved > 0) {
-            return Optional.of(new Summary(batch.status() == BatchResult.Status.COMPLETED
-                    ? Severity.SUCCESS : Severity.WARNING,
-                    batch.status() == BatchResult.Status.COMPLETED ? count : count + "; remaining operation cancelled"));
+            boolean completed = batch.status() == BatchResult.Status.COMPLETED;
+            return Optional.of(new Summary(completed ? Severity.SUCCESS : Severity.WARNING,
+                    completed ? count : count + "; remaining operation cancelled"));
         }
         return Optional.empty();
+    }
+
+    private static String problemMessage(SaveResult<?> result) {
+        String message = result.message();
+        return message == null || message.isBlank() ? result.status().name() : message;
+    }
+
+    private static Summary problemSummary(long saved, boolean warning, String count, List<String> problems) {
+        String prefix = problemPrefix(saved, warning, count);
+        String details = problems.stream().filter(message -> message != null && !message.isBlank())
+                .distinct().collect(Collectors.joining("; "));
+        return new Summary(saved > 0 || warning ? Severity.WARNING : Severity.ERROR,
+                details.isEmpty() ? prefix : prefix + ": " + details);
+    }
+
+    private static String problemPrefix(long saved, boolean warning, String count) {
+        if (saved > 0) {
+            return count + "; operation incomplete or completed with warnings";
+        }
+        return warning ? "Operation completed with warnings" : "Operation could not be completed";
     }
 
     enum Severity { SUCCESS, WARNING, ERROR }
