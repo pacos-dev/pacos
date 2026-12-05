@@ -29,6 +29,8 @@ public class UserVariableTabSheet extends Div {
     private final VariableMenuBar menu;
     private final Notifier refreshListener = value -> refreshVariables((UserVariableDTO) value);
     private final Registration selectionRegistration;
+    private boolean synchronizingCollectionSelection;
+    private boolean disposed;
 
     public UserVariableTabSheet(UserVariableSystem system) {
         this.system = system;
@@ -52,9 +54,13 @@ public class UserVariableTabSheet extends Div {
         tabs.addEditorListener(this::onEditorEvent);
 
         UserVariableCollectionGrid grid = system.getCollectionGrid();
-        selectionRegistration = grid == null ? () -> {} : grid.addSelectionListener(event ->
+        selectionRegistration = grid == null ? () -> {} : grid.addSelectionListener(event -> {
+            if (!disposed && !synchronizingCollectionSelection) {
                 event.getFirstSelectedItem().map(UserVariableDocumentKey::of)
-                        .filter(key -> tabs.find(key).isPresent()).ifPresent(tabs::select));
+                        .filter(key -> tabs.find(key).isPresent())
+                        .ifPresent(key -> reconcileSelection(tabs.select(key)));
+            }
+        });
 
         system.subscribe(UserVariableEvent.OPEN_COLLECTION_VARIABLE_TAB, value -> openTab((UserVariableCollectionDTO) value));
         system.subscribe(UserVariableEvent.CLOSE_ALL_TABS, value -> closeAll());
@@ -85,12 +91,28 @@ public class UserVariableTabSheet extends Div {
     }
 
     private void synchronizeCollectionSelection() {
+        if (disposed || synchronizingCollectionSelection) {
+            return;
+        }
         menu.setVisible(tabs.selectedKey() != null);
         UserVariableCollectionGrid grid = system.getCollectionGrid();
         if (grid != null) {
-            selectedDocument().map(UserVariableDocument::collection)
-                    .ifPresentOrElse(grid::select, grid::deselectAll);
+            synchronizingCollectionSelection = true;
+            try {
+                selectedDocument().map(UserVariableDocument::collection)
+                        .ifPresentOrElse(grid::select, grid::deselectAll);
+            } finally {
+                synchronizingCollectionSelection = false;
+            }
         }
+    }
+
+    private void reconcileSelection(CompletionStage<Boolean> selection) {
+        selection.whenComplete((accepted, error) -> {
+            if (!disposed && (error != null || !Boolean.TRUE.equals(accepted))) {
+                synchronizeCollectionSelection();
+            }
+        });
     }
 
     private Optional<UserVariableDocument> document(UserVariableDocumentKey key) {
@@ -134,10 +156,15 @@ public class UserVariableTabSheet extends Div {
 
     private void openTab(UserVariableCollectionDTO collection) {
         UserVariableDocumentKey key = UserVariableDocumentKey.of(collection);
+        if (disposed) {
+            return;
+        }
         if (tabs.find(key).isPresent()) {
-            tabs.select(key);
+            reconcileSelection(tabs.select(key));
         } else if (!tabs.isBusy()) {
-            tabs.openOrSelect(new UserVariableDocument(system, collection));
+            reconcileSelection(tabs.openOrSelect(new UserVariableDocument(system, collection)));
+        } else {
+            synchronizeCollectionSelection();
         }
     }
 
@@ -154,6 +181,10 @@ public class UserVariableTabSheet extends Div {
     }
 
     public void dispose() {
+        if (disposed) {
+            return;
+        }
+        disposed = true;
         system.getUiSystem().unsubscribe(UserVariableEvent.REFRESH_VARIABLE, refreshListener);
         selectionRegistration.remove();
         tabs.dispose();

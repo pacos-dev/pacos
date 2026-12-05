@@ -1,6 +1,7 @@
 package org.pacos.core.component.variable.view.user;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import org.config.VaadinMock;
 import org.junit.jupiter.api.BeforeEach;
@@ -190,5 +191,42 @@ class UserVariableTabSheetTest {
 
 
         assertEquals("test2", tabSheet.getTabSheet().find(UserVariableDocumentKey.of(collectionDTO)).orElseThrow().displayName());
+    }
+
+    @Test
+    void whenCollectionSelectionRejectedThenRestoreActiveCollection() {
+        var first = UserVariableCollectionDTO.builder().id(1).name("First").build();
+        var second = UserVariableCollectionDTO.builder().id(2).name("Second").build();
+        tabSheet.dispose();
+        when(userVariableCollectionProxy.loadUserCollections(2)).thenReturn(List.of(first, second));
+        variableSystem = new UserVariableSystem(panel, uiSystem, userVariableCollectionProxy, userVariableProxy);
+        var grid = new UserVariableCollectionGrid(variableSystem);
+        tabSheet = new UserVariableTabSheet(variableSystem);
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, first);
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, second);
+        tabSheet.getTabSheet().setWorkspacePrepare(() -> CompletableFuture.completedFuture(false));
+
+        grid.select(first);
+
+        assertEquals(UserVariableDocumentKey.of(second), tabSheet.getTabSheet().selectedKey());
+        assertEquals(second, grid.getSelectedCollection().orElseThrow());
+    }
+
+    @Test
+    void whenCollectionDeletedDuringPendingSelectionThenRemoveTabAfterCompletion() {
+        var first = UserVariableCollectionDTO.builder().id(1).name("First").build();
+        var second = UserVariableCollectionDTO.builder().id(2).name("Second").build();
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, first);
+        variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB, second);
+        var pending = new CompletableFuture<Boolean>();
+        tabSheet.getTabSheet().setSelectionCommit((previous, next) -> pending);
+
+        var selection = tabSheet.getTabSheet().select(UserVariableDocumentKey.of(first));
+        variableSystem.notify(UserVariableEvent.CLOSE_TAB, first);
+        pending.complete(true);
+
+        assertFalse(selection.toCompletableFuture().join());
+        assertEquals(List.of(UserVariableDocumentKey.of(second)), tabSheet.getTabSheet().keys());
+        assertEquals(UserVariableDocumentKey.of(second), tabSheet.getTabSheet().selectedKey());
     }
 }
