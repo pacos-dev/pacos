@@ -12,9 +12,6 @@ vaadin-grid vaadin-text-field > vaadin-button:is([slot="prefix"], [slot="suffix"
     box-shadow: none;
     color: var(--pacos-color-secondary);
 }
-vaadin-grid variable-field {
-    --variable-field-height: var(--pacos-input-height-small);
-}
 /* Compact single-line editors in grids use the same sizing contract as small fields.
  * Do not change text areas or the height of the row itself. */
 vaadin-grid vaadin-grid-cell-content :is(vaadin-text-field, vaadin-password-field,
