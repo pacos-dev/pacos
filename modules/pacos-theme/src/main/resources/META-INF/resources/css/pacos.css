@@ -103,6 +103,14 @@ html{
     --vaadin-input-field-value-line-height: calc(var(--pacos-input-height-small) - 6px);
     --vaadin-input-field-padding: 2px var(--vaadin-padding-inline-container);
 }
+
+/* Multi-selection chips may wrap, so only the minimum and padding are compact. */
+vaadin-multi-select-combo-box[theme~="small"] {
+    --pacos-field-min-height: var(--pacos-input-height-small);
+    --vaadin-field-baseline-input-height: var(--pacos-input-height-small);
+    --vaadin-padding-block-container: 2px;
+    --vaadin-input-field-padding: 2px var(--vaadin-padding-inline-container);
+}
 * {
     scrollbar-width: thin;
     scrollbar-color: light-dark(#bfc2c7, #55575c) transparent;
