@@ -120,7 +120,7 @@ vaadin-dialog:is(.app-window, [theme~="app-dialog"]) {
     transition: opacity 100ms ease;
 }
 
-.pacos-window-header .header-left:has(vaadin-button.header-btn:hover) vaadin-button.header-btn vaadin-icon,
-.pacos-window-header vaadin-button.header-btn:is(:focus-visible, [focus-ring]) vaadin-icon {
+.pacos-window-header > .header-left:has(> vaadin-button.header-btn:is(.btn-close, .btn-expand, .btn-minimize):hover) > vaadin-button.header-btn:is(.btn-close, .btn-expand, .btn-minimize) vaadin-icon,
+.pacos-window-header vaadin-button.header-btn:is(.btn-close, .btn-expand, .btn-minimize):is(:focus-visible, [focus-ring]) vaadin-icon {
     opacity: 1;
 }
