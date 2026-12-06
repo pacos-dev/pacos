@@ -3,9 +3,12 @@ package org.pacos.core.component.settings.view;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridSingleSelectionModel;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.treegrid.CollapseEvent;
+import com.vaadin.flow.component.treegrid.ExpandEvent;
 import com.vaadin.flow.data.provider.hierarchy.HierarchicalQuery;
 import org.junit.jupiter.api.Test;
 import org.pacos.base.component.setting.SettingTab;
@@ -176,6 +179,55 @@ class MenuGridTest {
 
         assertEquals(List.of("var", "vari", "var", ""), highlights);
         assertEquals(variables, grid.asSingleSelect().getValue().entity());
+    }
+
+    @Test
+    void whenClientExpandsParentThenSelectItsSettingsPage() {
+        SettingTab parent = tab("parent", "Parent", "parent");
+        MenuGrid grid = new MenuGrid(List.of(parent, tab("child", "Child", "child", "Parent")));
+        MenuNode node = grid.getNodeByName("Parent");
+        grid.select(grid.getNodeByName("Child"));
+
+        ComponentUtil.fireEvent(grid, new ExpandEvent<>(grid, true, List.of(node)));
+
+        assertEquals(node, grid.asSingleSelect().getValue());
+    }
+
+    @Test
+    void whenClientCollapsesParentThenSelectItsSettingsPage() {
+        SettingTab parent = tab("parent", "Parent", "parent");
+        MenuGrid grid = new MenuGrid(List.of(parent, tab("child", "Child", "child", "Parent")));
+        MenuNode node = grid.getNodeByName("Parent");
+        grid.select(grid.getNodeByName("Child"));
+
+        ComponentUtil.fireEvent(grid, new CollapseEvent<>(grid, true, List.of(node)));
+
+        assertEquals(node, grid.asSingleSelect().getValue());
+    }
+
+    @Test
+    void whenServerExpandsOrCollapsesParentThenKeepSelectedPage() {
+        MenuGrid grid = new MenuGrid(List.of(tab("parent", "Parent", "parent"),
+                tab("child", "Child", "child", "Parent")));
+        MenuNode parent = grid.getNodeByName("Parent");
+        MenuNode child = grid.getNodeByName("Child");
+        grid.select(child);
+
+        ComponentUtil.fireEvent(grid, new ExpandEvent<>(grid, false, List.of(parent)));
+        ComponentUtil.fireEvent(grid, new CollapseEvent<>(grid, false, List.of(parent)));
+
+        assertEquals(child, grid.asSingleSelect().getValue());
+    }
+
+    @Test
+    void whenClientExpandsGroupWithoutPageThenKeepSelectedPage() {
+        MenuGrid grid = new MenuGrid(List.of(tab("child", "Child", "child", "Group")));
+        MenuNode child = grid.getNodeByName("Child");
+        grid.select(child);
+
+        ComponentUtil.fireEvent(grid, new ExpandEvent<>(grid, true, List.of(grid.getNodeByName("Group"))));
+
+        assertEquals(child, grid.asSingleSelect().getValue());
     }
 
     private static SettingTab tab(String id, String title, String index, String... group) {
