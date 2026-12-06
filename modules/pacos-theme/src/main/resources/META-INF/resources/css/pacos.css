@@ -87,10 +87,14 @@ html{
     --pacos-launcher-hover: light-dark(rgb(0 0 0 / 4%),rgb(255 255 255 / 7%));
     --pacos-launcher-search-background: light-dark( rgb(0 0 0 / 4%), rgb(255 255 255 / 5%));
 
-    --aura-font-weight-regular: 300;
-    --aura-font-weight-medium: 400;
-    --aura-font-weight-semibold: 500;
+    --aura-font-weight-regular: 400;
+    --aura-font-weight-medium: 500;
+    --aura-font-weight-semibold: 600;
+    --variable-field-small: 13px;
 
+}
+vaadin-select-value-button{
+    font-weight: var(--aura-font-weight-regular);
 }
 /* Compact fields retain their height without reducing text readability. */
 :is(vaadin-text-field, vaadin-text-area, vaadin-password-field,
