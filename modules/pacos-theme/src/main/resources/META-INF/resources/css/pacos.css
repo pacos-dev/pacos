@@ -82,11 +82,27 @@ html{
 
     --pacos-input-height: 28px;
     --pacos-input-height-small: 24px;
+    --pacos-field-font-size-small: 13px;
 
     --pacos-launcher-hover: light-dark(rgb(0 0 0 / 4%),rgb(255 255 255 / 7%));
     --pacos-launcher-search-background: light-dark( rgb(0 0 0 / 4%), rgb(255 255 255 / 5%));
 
 }
+/* Compact fields retain their height without reducing text readability. */
+:is(vaadin-text-field, vaadin-text-area, vaadin-password-field,
+    vaadin-email-field, vaadin-number-field, vaadin-integer-field,
+    vaadin-big-decimal-field, vaadin-combo-box, vaadin-multi-select-combo-box,
+    vaadin-select, vaadin-date-picker, vaadin-time-picker, vaadin-date-time-picker,
+    vaadin-custom-field, vaadin-checkbox, vaadin-checkbox-group,
+    vaadin-radio-button, vaadin-radio-group)[theme~="small"] {
+    --aura-font-size-s: var(--pacos-field-font-size-small);
+    font-size: var(--pacos-field-font-size-small);
+}
+
+[theme~="small"]::part(input-field) {
+    font-size: var(--pacos-field-font-size-small);
+}
+
 ::part(input-field) {
   --aura-surface-color-solid: var(--pacos-background-input);
 
