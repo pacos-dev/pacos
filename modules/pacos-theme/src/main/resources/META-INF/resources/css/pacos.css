@@ -86,6 +86,10 @@ html{
     --pacos-launcher-hover: light-dark(rgb(0 0 0 / 4%),rgb(255 255 255 / 7%));
     --pacos-launcher-search-background: light-dark( rgb(0 0 0 / 4%), rgb(255 255 255 / 5%));
 
+    --aura-font-weight-regular: 300;
+    --aura-font-weight-medium: 400;
+    --aura-font-weight-semibold: 500;
+
 }
 ::part(input-field) {
     --aura-surface-color-solid: var(--pacos-background-input);

@@ -69,5 +69,4 @@ vaadin-dialog.app-window[theme~="expanded_window"]::part(overlay) {
     height: auto !important;
     max-width: none;
     max-height: none;
-    border-radius: 0;
 }
