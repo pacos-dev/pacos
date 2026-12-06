@@ -1,6 +1,7 @@
 package org.pacos.core.component.settings.view;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -54,6 +55,8 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
                 (ignored, visibility) -> (SerializablePredicate<MenuNode>) node ->
                         visibility == null || visibility.includes(MenuSearchKey.of(node)));
         setDataProvider(filterProvider);
+        addExpandListener(event -> selectToggledPage(event.isFromClient(), event.getItems()));
+        addCollapseListener(event -> selectToggledPage(event.isFromClient(), event.getItems()));
         var provider = new InMemorySearchProvider<>(menuData::getRootItems, menuData::getChildren,
                 MenuSearchKey::of, MenuGrid::rowFields, MenuGrid::contentFields);
         SearchScope<MenuNode> scope = new SearchScope<>(Integer.MAX_VALUE,
@@ -70,6 +73,16 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
             }
         });
         prependHeaderRow().getCell(column).setComponent(search.bar());
+    }
+
+    private void selectToggledPage(boolean fromClient, Collection<MenuNode> nodes) {
+        // Search and programmatic navigation expand ancestors without activating their pages.
+        if (fromClient && nodes.size() == 1) {
+            MenuNode node = nodes.iterator().next();
+            if (node.entity() != null) {
+                select(node);
+            }
+        }
     }
 
     private void applySearchVisibility(SearchVisibility<MenuSearchKey> visibility) {

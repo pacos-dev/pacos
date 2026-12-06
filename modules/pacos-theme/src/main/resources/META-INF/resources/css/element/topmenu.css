@@ -91,7 +91,7 @@ vaadin-dialog.applications-modal::part(backdrop) {
     margin-top: 3px;
     text-align: center;
     font-size: 12px;
-    font-weight: 500;
+    font-weight: 450;
     line-height: 16px;
     letter-spacing: 0.1px;
     color: var(--pacos-color-text);

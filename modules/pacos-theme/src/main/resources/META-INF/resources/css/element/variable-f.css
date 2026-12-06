@@ -57,6 +57,12 @@ html {
 /* Variable field compatibility layer */
 
 variable-field {
+    /* The addon's height describes the inner input, not the bordered host. */
+    --pacos-variable-field-outer-height: var(--pacos-input-height);
+    --variable-field-height: var(--pacos-variable-field-outer-height);
+    --variable-field-small-height: var(--variable-field-height);
+    --variable-field-line-height: var(--variable-field-height);
+
     --lumo-font-size-xxs: 11px;
     --lumo-font-size-xs: 11px;
     --lumo-font-size-s: 12px;
@@ -87,8 +93,16 @@ variable-field {
     box-sizing: border-box;
 }
 
+/* Compact editors and explicit small fields share the same outer height. */
+variable-field[theme~="small"],
+vaadin-grid variable-field {
+    --pacos-variable-field-outer-height: var(--pacos-input-height-small);
+}
+
 variable-field:not([has-label]) {
-    border: 1px solid var(--pacos-border-color);
+    --pacos-variable-field-border-width: 1px;
+    --variable-field-height: calc(var(--pacos-variable-field-outer-height) - 2 * var(--pacos-variable-field-border-width));
+    border: var(--pacos-variable-field-border-width) solid var(--pacos-border-color);
     border-radius: var(--variable-field-radius);
     box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
 }
@@ -106,6 +120,7 @@ variable-field::part(variable-input) {
     min-width: 0;
     padding: 0 6px;
     font: inherit;
+    line-height: var(--variable-field-height);
     color: inherit;
     caret-color: var(--pacos-color-text);
 }

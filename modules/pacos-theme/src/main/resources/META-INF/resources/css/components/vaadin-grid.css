@@ -12,11 +12,16 @@ vaadin-grid vaadin-text-field > vaadin-button:is([slot="prefix"], [slot="suffix"
     box-shadow: none;
     color: var(--pacos-color-secondary);
 }
-vaadin-grid variable-field {
-    --variable-field-height: var(--pacos-input-height-small);
-}
-vaadin-grid ::part(input-field) {
-    min-height: var(--pacos-input-height-small);
+/* Compact single-line editors in grids use the same sizing contract as small fields.
+ * Do not change text areas or the height of the row itself. */
+vaadin-grid vaadin-grid-cell-content :is(vaadin-text-field, vaadin-password-field,
+    vaadin-number-field, vaadin-integer-field, vaadin-email-field, vaadin-combo-box,
+    vaadin-select, vaadin-date-picker, vaadin-time-picker) {
+    --pacos-field-min-height: var(--pacos-input-height-small);
+    --vaadin-input-field-height: var(--pacos-input-height-small);
+    --vaadin-field-baseline-input-height: var(--pacos-input-height-small);
+    --vaadin-input-field-value-line-height: calc(var(--pacos-input-height-small) - 6px);
+    --vaadin-input-field-padding: 2px var(--vaadin-padding-inline-container);
 }
 
 vaadin-grid[theme~='no-selectable'] vaadin-grid-cell-content {
@@ -90,4 +95,30 @@ vaadin-grid.pacos-param-grid-bounded .pacos-param-cell-editor::part(error-messag
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+}
+
+/* Aura does not define the PacOS small grid variant. Keep natural row height
+ * for wrapped values, while reducing the vertical cell padding. */
+vaadin-grid[theme~="small"] {
+    --vaadin-grid-cell-padding: 2px 6px;
+}
+
+/* Share native and application-managed row selection across the platform.
+ * The leading inset marker does not change cell geometry. */
+vaadin-grid {
+    --pacos-grid-selection-background: light-dark(#e9edfa, #303747);
+    --pacos-grid-selection-accent: light-dark(#5578bc, #83a3e6);
+}
+
+vaadin-grid::part(selected-row-cell),
+vaadin-grid[theme~="app-tree"]::part(active-element),
+vaadin-grid[theme~="app-tree"]::part(clipboard-selected) {
+    --vaadin-grid-cell-background: var(--pacos-grid-selection-background);
+    background-color: var(--pacos-grid-selection-background) !important;
+}
+
+vaadin-grid::part(selected-row-cell first-column-cell),
+vaadin-grid[theme~="app-tree"]::part(active-element first-column-cell),
+vaadin-grid[theme~="app-tree"]::part(clipboard-selected first-column-cell) {
+    box-shadow: inset 3px 0 0 var(--pacos-grid-selection-accent) !important;
 }

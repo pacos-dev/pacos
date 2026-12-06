@@ -852,7 +852,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         commands.add(action("save-as", "Save as",
                 () -> executeDocumentAction(keyOfDocument(document), EditorDocument::canSaveAs,
                         EditorDocument::saveAs, Origin.CONTEXT_MENU, true), document::canSaveAs, document::canSaveAs));
-        commands.add(action("rename", "Rename",
+        commands.add(action("rename", "Change name",
                 () -> executeDocumentAction(keyOfDocument(document), EditorDocument::canRename,
                         EditorDocument::rename, Origin.CONTEXT_MENU, false), document::canRename, document::canRename));
         commands.add(action("close", "Close", PacosSvgIcon.CLOSE,

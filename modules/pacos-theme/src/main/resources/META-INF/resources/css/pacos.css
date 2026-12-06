@@ -82,16 +82,58 @@ html{
 
     --pacos-input-height: 28px;
     --pacos-input-height-small: 24px;
+    --pacos-field-font-size-small: 13px;
 
     --pacos-launcher-hover: light-dark(rgb(0 0 0 / 4%),rgb(255 255 255 / 7%));
     --pacos-launcher-search-background: light-dark( rgb(0 0 0 / 4%), rgb(255 255 255 / 5%));
 
-}
-::part(input-field) {
-  --aura-surface-color-solid: var(--pacos-background-input);
+    --aura-font-weight-regular: 400;
+    --aura-font-weight-medium: 500;
+    --aura-font-weight-semibold: 600;
+    --variable-field-small: 13px;
 
+}
+vaadin-select-value-button{
+    font-weight: var(--aura-font-weight-regular);
+}
+/* Compact fields retain their height without reducing text readability. */
+:is(vaadin-text-field, vaadin-text-area, vaadin-password-field,
+    vaadin-email-field, vaadin-number-field, vaadin-integer-field,
+    vaadin-big-decimal-field, vaadin-combo-box, vaadin-multi-select-combo-box,
+    vaadin-select, vaadin-date-picker, vaadin-time-picker, vaadin-date-time-picker,
+    vaadin-custom-field, vaadin-checkbox, vaadin-checkbox-group,
+    vaadin-radio-button, vaadin-radio-group)[theme~="small"] {
+    --aura-font-size-s: var(--pacos-field-font-size-small);
+    font-size: var(--pacos-field-font-size-small);
+}
+
+[theme~="small"]::part(input-field) {
+    font-size: var(--pacos-field-font-size-small);
+}
+
+::part(input-field) {
+    --aura-surface-color-solid: var(--pacos-background-input);
     box-sizing: border-box;
-    min-height: var(--pacos-input-height);
+    min-height: var(--pacos-field-min-height, var(--pacos-input-height));
+}
+
+/* The minimum follows the field's own size variant instead of overriding it.
+ * Aura also measures the text line and padding to determine intrinsic height. */
+:is(vaadin-text-field, vaadin-password-field, vaadin-number-field, vaadin-integer-field,
+    vaadin-email-field, vaadin-combo-box, vaadin-select, vaadin-date-picker, vaadin-time-picker)[theme~="small"] {
+    --pacos-field-min-height: var(--pacos-input-height-small);
+    --vaadin-input-field-height: var(--pacos-input-height-small);
+    --vaadin-field-baseline-input-height: var(--pacos-input-height-small);
+    --vaadin-input-field-value-line-height: calc(var(--pacos-input-height-small) - 6px);
+    --vaadin-input-field-padding: 2px var(--vaadin-padding-inline-container);
+}
+
+/* Multi-selection chips may wrap, so only the minimum and padding are compact. */
+vaadin-multi-select-combo-box[theme~="small"] {
+    --pacos-field-min-height: var(--pacos-input-height-small);
+    --vaadin-field-baseline-input-height: var(--pacos-input-height-small);
+    --vaadin-padding-block-container: 2px;
+    --vaadin-input-field-padding: 2px var(--vaadin-padding-inline-container);
 }
 * {
     scrollbar-width: thin;
