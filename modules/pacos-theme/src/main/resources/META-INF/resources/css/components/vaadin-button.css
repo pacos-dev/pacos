@@ -14,27 +14,27 @@
 }
 
 /* Aura uses its accent for ordinary buttons. PacOS defaults to neutral text
- * and icons, leaving explicitly semantic and specialized variants untouched. */
-:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]) {
+ * and icons, leaving semantic variants and window controls to their own styles. */
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not(:where(.pacos-window-header .header-btn)):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]) {
     --vaadin-button-text-color: var(--pacos-color-text);
     --vaadin-icon-color: currentColor;
     color: var(--vaadin-button-text-color);
 }
 
-:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]):is([theme~="icon"], [theme~="tertiary"], [theme~="tertiary-inline"]) {
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not(:where(.pacos-window-header .header-btn)):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]):is([theme~="icon"], [theme~="tertiary"], [theme~="tertiary-inline"]) {
     --vaadin-button-text-color: var(--pacos-color-secondary);
 }
 
-:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]) > :where(vaadin-icon, svg) {
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not(:where(.pacos-window-header .header-btn)):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]) > :where(vaadin-icon, svg) {
     --vaadin-icon-color: currentColor;
     color: inherit;
 }
 
-:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]):is([theme~="icon"], [theme~="tertiary"], [theme~="tertiary-inline"]):not([disabled]):hover {
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not(:where(.pacos-window-header .header-btn)):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"]):is([theme~="icon"], [theme~="tertiary"], [theme~="tertiary-inline"]):not([disabled]):hover {
     --vaadin-button-text-color: var(--pacos-color-text);
 }
 
-:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"])[disabled] {
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not(:where(.pacos-window-header .header-btn)):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"])[disabled] {
     --vaadin-button-text-color: var(--pacos-color-disabled);
 }
 
@@ -90,7 +90,7 @@ vaadin-button[theme~="danger"]:not([disabled]):hover {
     );
 }
 /* Neutral surfaces also apply to icon-only ordinary buttons. */
-:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"], [theme~="tertiary"], [theme~="tertiary-inline"]) {
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not(:where(.pacos-window-header .header-btn)):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"], [theme~="tertiary"], [theme~="tertiary-inline"]) {
     font-weight: 500;
     border-radius: var(--vaadin-radius-s);
     --vaadin-button-background: light-dark(#eef0f2, #36383c);
@@ -100,12 +100,12 @@ vaadin-button[theme~="danger"]:not([disabled]):hover {
     box-shadow: none;
 }
 
-:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"], [theme~="tertiary"], [theme~="tertiary-inline"]):not([disabled]):hover {
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not(:where(.pacos-window-header .header-btn)):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"], [theme~="tertiary"], [theme~="tertiary-inline"]):not([disabled]):hover {
     background: light-dark(#e2e5e9, #41444a);
     cursor: pointer;
 }
 
-:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"], [theme~="tertiary"], [theme~="tertiary-inline"]):not([disabled]):active {
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit):not(:where(.pacos-window-header .header-btn)):not([theme~="primary"], [theme~="danger"], [theme~="error"], [theme~="success"], [theme~="warning"], [theme~="contrast"], [theme~="primary_l"], [theme~="error_l"], [theme~="success_l"], [theme~="info_l"], [theme~="menu-btn"], [theme~="menu-system"], [theme~="grid-action"], [theme~="appearance-option"], [theme~="tab"], [theme~="tab-close"], [theme~="tertiary"], [theme~="tertiary-inline"]):not([disabled]):active {
     background: light-dark(#d5d9de, #303237);
 }
 

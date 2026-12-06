@@ -88,10 +88,20 @@ html{
 
 }
 ::part(input-field) {
-  --aura-surface-color-solid: var(--pacos-background-input);
-
+    --aura-surface-color-solid: var(--pacos-background-input);
     box-sizing: border-box;
-    min-height: var(--pacos-input-height);
+    min-height: var(--pacos-field-min-height, var(--pacos-input-height));
+}
+
+/* The minimum follows the field's own size variant instead of overriding it.
+ * Aura also measures the text line and padding to determine intrinsic height. */
+:is(vaadin-text-field, vaadin-password-field, vaadin-number-field, vaadin-integer-field,
+    vaadin-email-field, vaadin-combo-box, vaadin-select, vaadin-date-picker, vaadin-time-picker)[theme~="small"] {
+    --pacos-field-min-height: var(--pacos-input-height-small);
+    --vaadin-input-field-height: var(--pacos-input-height-small);
+    --vaadin-field-baseline-input-height: var(--pacos-input-height-small);
+    --vaadin-input-field-value-line-height: calc(var(--pacos-input-height-small) - 6px);
+    --vaadin-input-field-padding: 2px var(--vaadin-padding-inline-container);
 }
 * {
     scrollbar-width: thin;

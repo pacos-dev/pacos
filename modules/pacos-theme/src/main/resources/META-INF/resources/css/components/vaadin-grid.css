@@ -15,8 +15,16 @@ vaadin-grid vaadin-text-field > vaadin-button:is([slot="prefix"], [slot="suffix"
 vaadin-grid variable-field {
     --variable-field-height: var(--pacos-input-height-small);
 }
-vaadin-grid ::part(input-field) {
-    min-height: var(--pacos-input-height-small);
+/* Compact single-line editors in grids use the same sizing contract as small fields.
+ * Do not change text areas or the height of the row itself. */
+vaadin-grid vaadin-grid-cell-content :is(vaadin-text-field, vaadin-password-field,
+    vaadin-number-field, vaadin-integer-field, vaadin-email-field, vaadin-combo-box,
+    vaadin-select, vaadin-date-picker, vaadin-time-picker) {
+    --pacos-field-min-height: var(--pacos-input-height-small);
+    --vaadin-input-field-height: var(--pacos-input-height-small);
+    --vaadin-field-baseline-input-height: var(--pacos-input-height-small);
+    --vaadin-input-field-value-line-height: calc(var(--pacos-input-height-small) - 6px);
+    --vaadin-input-field-padding: 2px var(--vaadin-padding-inline-container);
 }
 
 vaadin-grid[theme~='no-selectable'] vaadin-grid-cell-content {

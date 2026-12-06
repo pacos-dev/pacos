@@ -21,24 +21,6 @@ vaadin-dialog:is(.app-window, [theme~="app-dialog"]) {
 .pacos-window-header vaadin-button {
     pointer-events: auto;
 }
-.pacos-window-header vaadin-button.header-btn {
-    color: #fff;
-    --vaadin-icon-stroke-width: 2.5;
-}
-
-.pacos-window-header vaadin-button.header-btn vaadin-icon {
-    color: #fff;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 100ms ease;
-}
-
-.pacos-window-header .header-left:hover vaadin-button.header-btn vaadin-icon,
-.pacos-window-header vaadin-button.header-btn[focus-ring] vaadin-icon,
-.pacos-window-header vaadin-button.header-btn:focus-visible vaadin-icon {
-    opacity: 1;
-}
-
 
 .pacos-window-header {
     display: grid;
@@ -75,13 +57,6 @@ vaadin-dialog:is(.app-window, [theme~="app-dialog"]) {
     white-space: nowrap;
 }
 
-.pacos-window-header,
-.pacos-window-header > .header-left,
-.pacos-window-header > .header-center,
-.pacos-window-header > .header-right {
-    pointer-events: none;
-}
-
 .pacos-window-header > :is(.header-left, .header-center, .header-right) > :not(.header-label) {
     pointer-events: auto;
 }
@@ -95,11 +70,15 @@ vaadin-dialog:is(.app-window, [theme~="app-dialog"]) {
     margin: 0;
     border-radius: 50%;
     border: 1px solid var(--window-control-border);
-    background: linear-gradient(180deg, var(--window-control-light), var(--window-control-dark));
+    --vaadin-button-background: linear-gradient(180deg, var(--window-control-light), var(--window-control-dark));
+    --vaadin-button-border-color: var(--window-control-border);
+    --vaadin-button-text-color: rgb(0 0 0 / 65%);
+    background: var(--vaadin-button-background);
     box-shadow: inset 0 1px 1px rgb(255 255 255 / 35%),
                 inset 0 -1px 1px rgb(0 0 0 / 8%),
                 0 1px 2px rgb(0 0 0 / 12%);
-    color: rgb(0 0 0 / 65%);
+    color: var(--vaadin-button-text-color);
+    --vaadin-icon-color: currentColor;
     --vaadin-icon-size: 10px;
     --vaadin-icon-visual-size: 10px;
     --vaadin-icon-stroke-width: 3.5;
@@ -123,8 +102,19 @@ vaadin-dialog:is(.app-window, [theme~="app-dialog"]) {
     --window-control-border: #319e26;
 }
 
+/* The traffic-light controls own their hover and pressed surfaces. The generic
+ * Aura overlay would tint these small gradients with the icon's current color. */
+.pacos-window-header vaadin-button.header-btn:is(.btn-close, .btn-expand, .btn-minimize):is(:hover, :active, [active]) {
+    background: var(--vaadin-button-background);
+    border-color: var(--window-control-border);
+}
+
+.pacos-window-header vaadin-button.header-btn:is(.btn-close, .btn-expand, .btn-minimize)::before {
+    content: none;
+}
+
 .pacos-window-header vaadin-button.header-btn:is(.btn-close, .btn-expand, .btn-minimize) vaadin-icon {
-    color: rgb(0 0 0 / 65%);
+    color: inherit;
     opacity: 0;
     pointer-events: none;
     transition: opacity 100ms ease;
