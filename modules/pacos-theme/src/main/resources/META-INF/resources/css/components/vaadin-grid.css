@@ -96,3 +96,9 @@ vaadin-grid.pacos-param-grid-bounded .pacos-param-cell-editor::part(error-messag
     clip-path: inset(50%);
     white-space: nowrap;
 }
+
+/* Aura does not define the PacOS small grid variant. Keep natural row height
+ * for wrapped values, while reducing the vertical cell padding. */
+vaadin-grid[theme~="small"] {
+    --vaadin-grid-cell-padding: 2px 6px;
+}
