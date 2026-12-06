@@ -1,14 +1,15 @@
 package org.pacos.common.view.param;
 
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.server.VaadinSession;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.textfield.TextField;
-import com.vaadin.flow.server.VaadinSession;
 import org.junit.jupiter.api.Test;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
@@ -80,7 +81,7 @@ class GridParamTest {
     void whenCreateParameterEditorThenUseCompactFields() {
         GridParam grid = new GridParam(List.of());
         var fields = grid.getColumns().stream()
-                .map(column -> column.getEditorComponent())
+                .map(Grid.Column::getEditorComponent)
                 .filter(TextField.class::isInstance)
                 .map(TextField.class::cast)
                 .toList();
