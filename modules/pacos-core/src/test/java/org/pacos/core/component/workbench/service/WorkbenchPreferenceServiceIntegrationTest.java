@@ -266,6 +266,32 @@ class WorkbenchPreferenceServiceIntegrationTest extends IntegrationTestContext {
         assertTrue(store.loadView(view).isEmpty());
     }
 
+
+    @Test
+    void whenResetViewStateThenPreserveLayoutAndOtherViewScopes() {
+        var selected = new WorkbenchViewStateKey(key, "editor", "one");
+        var other = new WorkbenchViewStateKey(key, "editor", "two");
+        String revision = store.saveView(selected, 1, "1", null);
+        store.saveView(other, 1, "2", null);
+        store.save(key, original, null);
+
+        store.resetView(selected, revision);
+
+        assertTrue(store.loadView(selected).isEmpty());
+        assertEquals("2", store.loadView(other).orElseThrow().json());
+        assertEquals(original, store.load(key).orElseThrow().state());
+    }
+
+    @Test
+    void whenResetViewUsesStaleRevisionThenKeepNewerPreferences() {
+        var view = new WorkbenchViewStateKey(key, "editor", null);
+        String revision = store.saveView(view, 1, "1", null);
+        store.saveView(view, 1, "2", revision);
+
+        assertThrows(ConcurrentModificationException.class, () -> store.resetView(view, revision));
+        assertEquals("2", store.loadView(view).orElseThrow().json());
+    }
+
     private UserDTO createUser(String login) {
         User user = new User();
         user.setLogin(login);

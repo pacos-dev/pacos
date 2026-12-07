@@ -21,6 +21,7 @@ import org.pacos.base.component.workbench.WorkbenchViewStateKey;
 import org.pacos.base.component.workbench.WorkbenchViewStateSnapshot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -28,6 +29,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -152,6 +154,49 @@ class WorkbenchViewPreferencesTest {
         verify(store).saveView(viewKey, 1, "{\"selected\":9}", "next");
     }
 
+
+    @Test
+    void whenResetCorruptedViewStateThenRestoreDefaultsWithoutRewritingDeletedRow() {
+        var view = new StatefulView();
+        when(store.loadView(viewKey)).thenReturn(Optional.of(
+                new WorkbenchViewStateSnapshot("old", 1, "invalid-json")));
+
+        preferences.restore("editor", view);
+        assertTrue(preferences.reset(view));
+        preferences.save(view);
+
+        assertEquals(0, view.selected);
+        assertEquals(1, view.restorations);
+        verify(store).resetView(viewKey, "old");
+        verify(store, never()).saveView(any(), anyInt(), anyString(), any());
+    }
+
+    @Test
+    void whenResetConflictsThenKeepLocalStateAndPreventStaleWrite() {
+        var view = new StatefulView();
+        when(store.loadView(viewKey)).thenReturn(Optional.of(
+                new WorkbenchViewStateSnapshot("old", 1, "{\"selected\":7}")));
+        doThrow(new ConcurrentModificationException()).when(store).resetView(viewKey, "old");
+
+        preferences.restore("editor", view);
+        assertFalse(preferences.reset(view));
+        preferences.save(view);
+
+        assertEquals(7, view.selected);
+        verify(store, never()).saveView(any(), anyInt(), anyString(), any());
+    }
+
+    @Test
+    void whenLoadFailedThenResetDoesNotDeleteUnknownRevision() {
+        var view = new StatefulView();
+        when(store.loadView(viewKey)).thenThrow(new IllegalStateException("Unavailable"));
+
+        preferences.restore("editor", view);
+
+        assertFalse(preferences.reset(view));
+        verify(store, never()).resetView(any(), any());
+    }
+
     public record Selection(int selected) {
     }
 
@@ -163,6 +208,11 @@ class WorkbenchViewPreferencesTest {
         @Override
         public Class<Selection> stateType() {
             return Selection.class;
+        }
+
+        @Override
+        public Selection defaultState() {
+            return new Selection(0);
         }
 
         @Override

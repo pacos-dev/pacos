@@ -49,6 +49,8 @@ class PluginWorkbenchStateStoreTest {
 
         assertEquals(snapshot, store.loadView(key).orElseThrow());
         assertEquals("new", store.saveView(key, 1, "{}", "old"));
+        store.resetView(key, "new");
+        verify(delegate).resetView(key, "new");
     }
 
     @Test
@@ -60,6 +62,7 @@ class PluginWorkbenchStateStoreTest {
         assertThrows(IllegalArgumentException.class, () -> store.reset(foreign, null));
         assertThrows(IllegalArgumentException.class, () -> store.loadView(key));
         assertThrows(IllegalArgumentException.class, () -> store.saveView(key, 1, "{}", null));
+        assertThrows(IllegalArgumentException.class, () -> store.resetView(key, null));
 
         verifyNoInteractions(delegate);
     }

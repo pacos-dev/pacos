@@ -3,6 +3,7 @@ package org.pacos.common.view.workbench;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
@@ -186,9 +187,7 @@ public final class PacosWorkbench<C> extends Div {
     /** Resets an opted-in materialized view; leaves docking and other views untouched. */
     public boolean resetViewState(String id) {
         requireOpen();
-        boolean[] reset = {false};
-        runTransition(() -> reset[0] = registry.resetPreferences(id));
-        return reset[0];
+        return callTransition(() -> registry.resetPreferences(id));
     }
 
     /** Changes context without modifying docking preferences. */
@@ -219,12 +218,19 @@ public final class PacosWorkbench<C> extends Div {
     }
 
     private void runTransition(Runnable operation) {
+        callTransition(() -> {
+            operation.run();
+            return null;
+        });
+    }
+
+    private <T> T callTransition(Supplier<T> operation) {
         if (transitioning) {
             throw new IllegalStateException("A workbench transition is already in progress");
         }
         transitioning = true;
         try {
-            operation.run();
+            return operation.get();
         } finally {
             transitioning = false;
         }
