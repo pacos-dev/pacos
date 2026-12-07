@@ -241,6 +241,31 @@ class WorkbenchPreferenceServiceIntegrationTest extends IntegrationTestContext {
         assertEquals("2", store.loadView(view).orElseThrow().json());
     }
 
+    @Test
+    void whenViewPayloadIsInvalidThenRejectWithoutPersisting() {
+        var view = new WorkbenchViewStateKey(key, "editor", null);
+
+        assertThrows(IllegalArgumentException.class, () -> store.saveView(view, 1, "not-json", null));
+        assertTrue(store.loadView(view).isEmpty());
+    }
+
+    @Test
+    void whenViewPayloadIsTooLargeThenRejectWithoutPersisting() {
+        var view = new WorkbenchViewStateKey(key, "editor", null);
+        String payload = "\"" + "x".repeat(262_144) + "\"";
+
+        assertThrows(IllegalArgumentException.class, () -> store.saveView(view, 1, payload, null));
+        assertTrue(store.loadView(view).isEmpty());
+    }
+
+    @Test
+    void whenViewStateVersionIsInvalidThenRejectWithoutPersisting() {
+        var view = new WorkbenchViewStateKey(key, "editor", null);
+
+        assertThrows(IllegalArgumentException.class, () -> store.saveView(view, 0, "{}", null));
+        assertTrue(store.loadView(view).isEmpty());
+    }
+
     private UserDTO createUser(String login) {
         User user = new User();
         user.setLogin(login);

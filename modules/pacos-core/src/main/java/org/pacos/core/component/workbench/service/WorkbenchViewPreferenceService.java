@@ -11,6 +11,7 @@ import org.pacos.base.component.workbench.WorkbenchKey;
 import org.pacos.base.component.workbench.WorkbenchViewStateKey;
 import org.pacos.base.component.workbench.WorkbenchViewStateSnapshot;
 import org.pacos.base.session.UserSession;
+import org.pacos.base.utils.ObjectMapperUtils;
 import org.pacos.core.component.workbench.domain.WorkbenchViewPreference;
 import org.pacos.core.component.workbench.repository.WorkbenchViewPreferenceRepository;
 
@@ -45,6 +46,7 @@ class WorkbenchViewPreferenceService {
         if (version < 1) {
             throw new IllegalArgumentException("View state version must be positive");
         }
+        validatePayload(json);
         if (session.getUser().isGuestSession()) {
             return UUID.randomUUID().toString();
         }
@@ -57,6 +59,24 @@ class WorkbenchViewPreferenceService {
         preference.replace(version, json);
         viewRepository.saveAndFlush(preference);
         return preference.getRevision();
+    }
+
+    /**
+     * Preferences are presentation data, not a document store. The generous limit
+     * bounds accidental large captures and parsing cost before a transaction writes.
+     */
+    private static void validatePayload(String json) {
+        if (json.length() > 262_144) {
+            throw new IllegalArgumentException("View preferences must not exceed 256 Ki characters");
+        }
+        try {
+            var value = ObjectMapperUtils.getMapper().readTree(json);
+            if (value == null || value.isMissingNode() || value.isNull()) {
+                throw new IllegalArgumentException("View preferences must contain a JSON value");
+            }
+        } catch (RuntimeException exception) {
+            throw new IllegalArgumentException("Invalid view preference JSON", exception);
+        }
     }
 
     private Optional<WorkbenchViewPreference> findView(int userId, WorkbenchViewStateKey key) {
