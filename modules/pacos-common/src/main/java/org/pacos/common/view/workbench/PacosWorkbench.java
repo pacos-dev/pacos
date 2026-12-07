@@ -183,6 +183,14 @@ public final class PacosWorkbench<C> extends Div {
         runTransition(() -> registry.checkpoint(id));
     }
 
+    /** Resets an opted-in materialized view; leaves docking and other views untouched. */
+    public boolean resetViewState(String id) {
+        requireOpen();
+        boolean[] reset = {false};
+        runTransition(() -> reset[0] = registry.resetPreferences(id));
+        return reset[0];
+    }
+
     /** Changes context without modifying docking preferences. */
     public void setContext(C nextContext) {
         requireOpen();

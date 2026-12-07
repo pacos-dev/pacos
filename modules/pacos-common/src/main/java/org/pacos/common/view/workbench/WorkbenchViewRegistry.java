@@ -148,6 +148,13 @@ final class WorkbenchViewRegistry<C> {
         }
     }
 
+    boolean resetPreferences(String id) {
+        if (!views.containsKey(id)) {
+            throw new IllegalArgumentException("Unknown view: " + id);
+        }
+        return preferences != null && preferences.reset(instances.get(id));
+    }
+
     /** Captures materialized views before clearing all plugin-owned references. */
     void dispose(boolean capture) {
         if (preferences != null) {

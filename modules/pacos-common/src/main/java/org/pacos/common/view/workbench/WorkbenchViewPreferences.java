@@ -48,6 +48,7 @@ final class WorkbenchViewPreferences {
             Entry entry = new Entry(viewKey);
             entries.put(component, entry);
             WorkbenchViewStateSnapshot snapshot = store.loadView(viewKey).orElse(null);
+            entry.loaded = true;
             if (snapshot != null) {
                 entry.revision = snapshot.revision();
                 if (snapshot.version() == view.stateVersion()) {
@@ -102,6 +103,47 @@ final class WorkbenchViewPreferences {
         }
     }
 
+    /**
+     * Explicitly restores plugin-defined defaults and removes only this view's stored state.
+     * A failed decode is recoverable if its revision was loaded successfully.
+     */
+    boolean reset(Component component) {
+        Entry entry = entries.get(component);
+        if (entry == null || !entry.loaded || !(component instanceof WorkbenchViewState<?> view)) {
+            return false;
+        }
+        try {
+            if (!Objects.equals(entry.key.scope(), view.stateScope())) {
+                return false;
+            }
+            return resetTyped(view, entry);
+        } catch (ConcurrentModificationException exception) {
+            entry.suspended = true;
+            LOG.info("Workbench view preferences changed in another window: {}", entry.key);
+        } catch (RuntimeException exception) {
+            entry.suspended = true;
+            LOG.warn("Could not reset workbench view preferences for {}", entry.key, exception);
+        }
+        return false;
+    }
+
+    private <S> boolean resetTyped(WorkbenchViewState<S> view, Entry entry) {
+        S defaults = view.defaultState();
+        if (defaults == null) {
+            return false;
+        }
+        String defaultJson = mapper.writeValueAsString(defaults);
+        int version = view.stateVersion();
+        store.resetView(entry.key, entry.revision);
+        entry.revision = null;
+        entry.suspended = true;
+        view.restoreState(defaults);
+        entry.lastVersion = version;
+        entry.lastJson = defaultJson;
+        entry.suspended = false;
+        return true;
+    }
+
     /** Releases obsolete context instances without retaining plugin component references. */
     void retain(Collection<Component> components) {
         entries.keySet().removeIf(component -> components.stream().noneMatch(current -> current == component));
@@ -118,6 +160,7 @@ final class WorkbenchViewPreferences {
         private String lastJson;
         private int lastVersion;
         private boolean suspended;
+        private boolean loaded;
 
         private Entry(WorkbenchViewStateKey key) {
             this.key = key;

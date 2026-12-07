@@ -99,6 +99,11 @@ public class WorkbenchPreferenceService implements WorkbenchStateStore {
         return viewPreferences.saveView(key, version, json, expectedRevision);
     }
 
+    @Override
+    public void resetView(WorkbenchViewStateKey key, String expectedRevision) {
+        viewPreferences.resetView(key, expectedRevision);
+    }
+
     private Optional<WorkbenchPreference> find(int userId, WorkbenchKey key) {
         return repository.findByUserIdAndPluginIdAndWorkbenchIdAndWorkspaceId(userId,
                 key.pluginId(), key.workbenchId(), key.workspaceId() == null ? "" : key.workspaceId());

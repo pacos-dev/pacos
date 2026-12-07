@@ -51,6 +51,12 @@ public final class PluginWorkbenchStateStore implements WorkbenchStateStore {
         return delegate.saveView(key, version, json, expectedRevision);
     }
 
+    @Override
+    public void resetView(WorkbenchViewStateKey key, String expectedRevision) {
+        owned(key.workbench());
+        delegate.resetView(key, expectedRevision);
+    }
+
     private WorkbenchKey owned(WorkbenchKey key) {
         Objects.requireNonNull(key, "key");
         if (!pluginId.equals(key.pluginId())) {

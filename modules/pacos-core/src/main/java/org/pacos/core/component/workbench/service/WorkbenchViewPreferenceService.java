@@ -61,6 +61,22 @@ class WorkbenchViewPreferenceService {
         return preference.getRevision();
     }
 
+    @Transactional("coreTransactionManager")
+    public void resetView(WorkbenchViewStateKey key, String expectedRevision) {
+        UserSession session = access.requireSession();
+        WorkbenchPreferenceAccess.validateViewKey(key);
+        if (session.getUser().isGuestSession()) {
+            return;
+        }
+        int userId = session.getUserId();
+        access.lockOwner(userId);
+        Optional<WorkbenchViewPreference> current = findView(userId, key);
+        WorkbenchPreferenceAccess.verifyRevision(
+                current.map(WorkbenchViewPreference::getRevision).orElse(null), expectedRevision);
+        current.ifPresent(viewRepository::delete);
+        viewRepository.flush();
+    }
+
     /**
      * Preferences are presentation data, not a document store. The generous limit
      * bounds accidental large captures and parsing cost before a transaction writes.

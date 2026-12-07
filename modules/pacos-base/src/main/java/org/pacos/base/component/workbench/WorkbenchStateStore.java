@@ -21,4 +21,7 @@ public interface WorkbenchStateStore {
 
     /** Saves a neutral view payload using its independent expected revision. */
     String saveView(WorkbenchViewStateKey key, int version, String json, String expectedRevision);
+
+    /** Deletes only the selected view and scope if its revision still matches. */
+    void resetView(WorkbenchViewStateKey key, String expectedRevision);
 }

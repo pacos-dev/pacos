@@ -16,6 +16,14 @@ public interface WorkbenchViewState<S> {
     /** Applies previously captured preferences; the component owns data-loading timing. */
     void restoreState(S state);
 
+    /**
+     * Optional default preferences for an explicit reset. Null means the view
+     * does not support live reset; the platform must not invent its defaults.
+     */
+    default S defaultState() {
+        return null;
+    }
+
     /** Increment when the plugin changes its preference schema incompatibly. */
     default int stateVersion() {
         return 1;
