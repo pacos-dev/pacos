@@ -23,6 +23,7 @@ class SearchActivationTest {
     private final List<CompletableFuture<Boolean>> requests = new ArrayList<>();
     private final List<SearchActivation.Outcome> outcomes = new ArrayList<>();
     private int clears;
+    private Runnable afterClear = () -> {};
     private final SearchActivation<String, Integer> activation = new SearchActivation<>(
             new SearchTarget<String, Integer>() {
                 @Override
@@ -37,6 +38,7 @@ class SearchActivationTest {
                 @Override
                 public void clear() {
                     clears++;
+                    afterClear.run();
                 }
             }, Runnable::run, outcomes::add);
 
@@ -109,6 +111,22 @@ class SearchActivationTest {
 
         assertTrue(requests.isEmpty());
         assertEquals(1, clears);
+    }
+
+    @Test
+    void whenClearInvalidatesActivationThenDoNotRevealResult() {
+        afterClear = activation::invalidate;
+        activation.activate(state(1));
+        assertTrue(requests.isEmpty());
+        assertTrue(outcomes.isEmpty());
+    }
+
+    @Test
+    void whenClearClosesActivationThenDoNotRevealResult() {
+        afterClear = activation::close;
+        activation.activate(state(1));
+        assertTrue(requests.isEmpty());
+        assertTrue(outcomes.isEmpty());
     }
 
     private static SearchController.State<String, Integer> state(int key) {

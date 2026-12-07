@@ -26,9 +26,9 @@ public class SystemVariableTabSheet extends Div {
 
     private final transient GlobalVariableSystem system;
     private final PacosEditorTabSheet<Integer> tabs;
-    private final Notifier openListener = value -> openTab((SystemVariableDTO) value);
-    private final Notifier removeListener = value -> removeTab((SystemVariableDTO) value);
-    private final Notifier refreshListener = value -> refreshTab((SystemVariableDTO) value);
+    private final transient Notifier openListener = value -> openTab((SystemVariableDTO) value);
+    private final transient Notifier removeListener = value -> removeTab((SystemVariableDTO) value);
+    private final transient Notifier refreshListener = value -> refreshTab((SystemVariableDTO) value);
     private DesktopWindow owner;
     private boolean disposed;
 

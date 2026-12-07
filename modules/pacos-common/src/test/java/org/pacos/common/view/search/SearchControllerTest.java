@@ -187,6 +187,13 @@ class SearchControllerTest {
         assertEquals("body", controller.state().activeOccurrence().fieldKey());
     }
 
+    @Test
+    void whenActiveFieldHasNoActiveRowThenReturnNullOccurrence() {
+        var state = new SearchController.State<String, Integer>("query", List.of(), -1, 0,
+                SearchNavigationMode.OCCURRENCE, false, null);
+        assertNull(state.activeOccurrence());
+    }
+
     private static SearchMatch<String, Integer> multiMatch(int key) {
         return new SearchMatch<>(key, "row", List.of(
                 new FieldMatch("title", "Title", SearchField.Kind.ROW, null, 0, 1),

@@ -32,6 +32,7 @@ class MenuItemBuilderTest {
     }
 
     @Test
+    @SuppressWarnings("java:S5738")
     void whenBuildWithColorThenColorSetOnIconAndTextShadow() {
         Span item = builder.withColor(Color.RED).withIconFactory(iconFactory).withLabel("Test Label").build();
 

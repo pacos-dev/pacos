@@ -99,6 +99,7 @@ public enum HttpStatusCode {
         return description;
     }
 
+    @SuppressWarnings("java:S5738") // Retain the legacy Color contract for plugins until 3.9.0.
     public Color getColor() {
         if (this.getCode() <= 100) {
             return Color.ORANGE;

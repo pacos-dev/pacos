@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.pacos.base.component.search.SearchEntry;
+import org.pacos.base.component.search.FieldMatch;
 import org.pacos.base.component.search.SearchField;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -55,7 +56,7 @@ class LiteralSearchMatcherTest {
                 new SearchField("text", null, "aaaaa", SearchField.Kind.ROW, null)));
         var matches = LiteralSearchMatcher.match(repeated, "aa", true).orElseThrow().fields();
 
-        assertEquals(List.of(0, 2), matches.stream().map(field -> field.start()).toList());
-        assertEquals(List.of(2, 4), matches.stream().map(field -> field.end()).toList());
+        assertEquals(List.of(0, 2), matches.stream().map(FieldMatch::start).toList());
+        assertEquals(List.of(2, 4), matches.stream().map(FieldMatch::end).toList());
     }
 }

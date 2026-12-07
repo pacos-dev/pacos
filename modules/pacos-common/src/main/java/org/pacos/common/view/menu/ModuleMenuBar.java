@@ -40,6 +40,7 @@ public class ModuleMenuBar extends MenuBar {
         menuItems.put(element, item);
     }
 
+    @SuppressWarnings("java:S5738") // Retain the legacy Color contract for plugins until 3.9.0.
     protected static Icon colorIcon(IconFactory icon, Color color) {
         return IconUtils.colorIcon(icon, color);
     }

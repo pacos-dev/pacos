@@ -10,12 +10,14 @@ import org.pacos.base.utils.component.SpanUtils;
 public class MenuItemBuilder {
 
     private static final String SCC_CLASS = "menuitem";
+    @SuppressWarnings("java:S5738") // Retain the legacy Color contract for plugins until 3.9.0.
     private Color color;
     private IconFactory icon;
     private PacosSvgIcon svgIcon;
     private String label;
     private String shortcut;
 
+    @SuppressWarnings("java:S5738") // Retain the legacy Color contract for plugins until 3.9.0.
     public MenuItemBuilder withColor(Color color) {
         this.color = color;
         return this;

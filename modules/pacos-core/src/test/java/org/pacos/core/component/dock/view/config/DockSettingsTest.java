@@ -23,6 +23,7 @@ import org.pacos.core.component.registry.service.RegistryName;
 
 import org.config.util.TestWindowConfig;
 import org.junit.jupiter.api.Test;
+import com.vaadin.flow.component.Component;
 import org.mockito.MockedStatic;
 import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
@@ -141,7 +142,7 @@ class DockSettingsTest {
     }
 
     private CheckboxUtils checkbox(DockSettings page) {
-        return page.appIconContent.getChildren().flatMap(component -> component.getChildren())
+        return page.appIconContent.getChildren().flatMap(Component::getChildren)
                 .filter(CheckboxUtils.class::isInstance).map(CheckboxUtils.class::cast)
                 .findFirst().orElseThrow();
     }

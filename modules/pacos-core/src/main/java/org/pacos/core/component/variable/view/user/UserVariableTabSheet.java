@@ -27,7 +27,7 @@ public class UserVariableTabSheet extends Div {
     private final transient UserVariableSystem system;
     private final PacosEditorTabSheet<UserVariableDocumentKey> tabs;
     private final transient VariableMenuBar menu;
-    private final Notifier refreshListener = value -> refreshVariables((UserVariableDTO) value);
+    private final transient Notifier refreshListener = value -> refreshVariables((UserVariableDTO) value);
     private final Registration selectionRegistration;
     private final Registration collectionStateRegistration;
     private boolean synchronizingCollectionSelection;
