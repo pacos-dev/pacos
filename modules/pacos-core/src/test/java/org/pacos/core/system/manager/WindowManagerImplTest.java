@@ -286,12 +286,14 @@ class WindowManagerImplTest {
     }
 
     @Test
-    void whenRemovePluginWindowsThenReleaseResourcesOfMatchingWindowsOnly() {
+    void whenRemoveMinimizedPluginWindowsThenReleaseResourcesOfMatchingWindowsOnly() {
         DesktopWindow first = windowManager.showModalWindow(modalConfig);
         DesktopWindow second = windowManager.showWarningWindow(warningConfig);
         AtomicInteger closed = new AtomicInteger();
         first.addCloseAction(closed::incrementAndGet);
         second.addCloseAction(closed::incrementAndGet);
+        first.minimize();
+        first.getElement().removeFromTree();
 
         windowManager.closeAllInstances(modalConfig);
 

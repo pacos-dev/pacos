@@ -21,6 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.pacos.base.component.setting.SettingTab;
+import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.listener.PluginListener;
 import org.pacos.base.window.config.WindowConfig;
@@ -79,6 +80,7 @@ class PluginLifecycleTest {
         pluginState = new PluginState();
         applicationContext = mock(ApplicationContext.class);
         when(applicationContext.getBeanNamesForType(CredentialVaultService.class)).thenReturn(new String[0]);
+        when(applicationContext.getBeanNamesForType(WorkbenchStateStore.class)).thenReturn(new String[0]);
         swaggerUIConfigReload = mock(SwaggerUIConfigReload.class);
         System.setProperty("workingDir", tempDir.toString());
         lifecycle = new PluginLifecycle(swaggerUIConfigReload, applicationContext, pluginState);
