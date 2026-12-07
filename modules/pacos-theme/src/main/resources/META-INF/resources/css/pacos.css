@@ -93,6 +93,9 @@ html{
     --variable-field-small: 13px;
 
 }
+vaadin-context-menu-item[role="menuitem"]:not([aria-checked])::part(checkmark) {
+    display: none;
+}
 vaadin-select-value-button{
     font-weight: var(--aura-font-weight-regular);
 }

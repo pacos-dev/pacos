@@ -32,11 +32,6 @@ class PacosIconTest {
     }
 
     @Test
-    void whenFileAddIconThenGetUrlReturnsCorrectPath() {
-        assertEquals("img/icon/file_add.png", PacosIcon.FILE_ADD.getUrl());
-    }
-
-    @Test
     void whenWebIconThenGetUrlReturnsCorrectPath() {
         assertEquals("img/icon/web.png", PacosIcon.WEB.getUrl());
     }

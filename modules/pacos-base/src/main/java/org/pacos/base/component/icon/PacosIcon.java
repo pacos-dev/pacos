@@ -13,7 +13,6 @@ public enum PacosIcon {
     QUESTION("question"),
     ADD_CREDENTIAL("add_credential"),
     UNLOCK("unlock"),
-    FILE_ADD("file_add"),
     WEB("web"),
     SETTINGS("settings"),
     POWER_OFF("power_off"),

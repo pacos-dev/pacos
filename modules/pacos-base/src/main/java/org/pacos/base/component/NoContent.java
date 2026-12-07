@@ -15,6 +15,7 @@ public class NoContent extends Div {
         this("There is currently", "no content to display here");
     }
 
+    @Deprecated
     public NoContent(String line1, String line2) {
         addClassName("no-content");
         addClassName("tetiary");
