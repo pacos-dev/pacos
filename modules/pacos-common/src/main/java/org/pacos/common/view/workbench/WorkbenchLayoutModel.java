@@ -1,0 +1,190 @@
+package org.pacos.common.view.workbench;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import org.pacos.base.component.workbench.WorkbenchDefinition;
+import org.pacos.base.component.workbench.WorkbenchPosition;
+import org.pacos.base.component.workbench.WorkbenchSplitter;
+import org.pacos.base.component.workbench.WorkbenchState;
+import org.pacos.base.component.workbench.WorkbenchViewDefinition;
+
+/**
+ * Pure layout operations for both built-in workbench topologies.
+ * UI rendering and persistence are deliberately separate from this model.
+ */
+public final class WorkbenchLayoutModel {
+
+    private final WorkbenchDefinition definition;
+    private final Map<String, WorkbenchViewDefinition> views;
+
+    public WorkbenchLayoutModel(WorkbenchDefinition definition) {
+        this.definition = Objects.requireNonNull(definition, "definition");
+        Map<String, WorkbenchViewDefinition> byId = new LinkedHashMap<>();
+        definition.views().forEach(view -> byId.put(view.id(), view));
+        views = Map.copyOf(byId);
+    }
+
+    /** Reconciles saved preferences with the current plugin definition. */
+    public WorkbenchState restore(WorkbenchState saved) {
+        if (saved == null) {
+            return WorkbenchState.defaults(definition);
+        }
+        Map<String, WorkbenchPosition> positions = new LinkedHashMap<>();
+        Map<String, Integer> orders = new LinkedHashMap<>();
+        Map<WorkbenchPosition, String> active = new EnumMap<>(WorkbenchPosition.class);
+        Map<WorkbenchSplitter, Double> splitters = new EnumMap<>(WorkbenchSplitter.class);
+        splitters.putAll(definition.splitterDefaults());
+        saved.splitters().forEach((splitter, value) -> {
+            if (splitters.containsKey(splitter)) {
+                splitters.put(splitter, value);
+            }
+        });
+        for (WorkbenchPosition position : definition.topology().positions()) {
+            List<String> retained = orderedAt(saved, position).stream()
+                    .filter(id -> views.containsKey(id) && views.get(id).allowedPositions().contains(position))
+                    .toList();
+            for (String id : retained) {
+                positions.put(id, position);
+                orders.put(id, ordersAt(positions, position) - 1);
+            }
+        }
+        for (WorkbenchViewDefinition view : definition.views()) {
+            if (!positions.containsKey(view.id())) {
+                WorkbenchPosition position = view.defaultPosition();
+                positions.put(view.id(), position);
+                orders.put(view.id(), ordersAt(positions, position) - 1);
+            }
+        }
+        saved.activeViews().forEach((position, id) -> {
+            if (positions.get(id) == position) {
+                active.put(position, id);
+            }
+        });
+        for (WorkbenchViewDefinition view : definition.views()) {
+            boolean previouslyActive = saved.activeViews().containsValue(view.id());
+            boolean newDefaultActive = !saved.positions().containsKey(view.id()) && view.defaultActive();
+            if (previouslyActive || newDefaultActive) {
+                active.putIfAbsent(positions.get(view.id()), view.id());
+            }
+        }
+        return new WorkbenchState(positions, orders, active, splitters);
+    }
+
+    /** Activates a registered view, replacing the visible view in the same region. */
+    public WorkbenchState activate(WorkbenchState state, String id) {
+        WorkbenchPosition position = positionOf(state, id);
+        if (id.equals(state.activeViews().get(position))) {
+            return state;
+        }
+        Map<WorkbenchPosition, String> active = activeCopy(state);
+        active.put(position, id);
+        return new WorkbenchState(state.positions(), state.orders(), active, state.splitters());
+    }
+
+    /** Hides a view without changing its registered placement or destroying its content. */
+    public WorkbenchState close(WorkbenchState state, String id) {
+        WorkbenchPosition position = positionOf(state, id);
+        if (!id.equals(state.activeViews().get(position))) {
+            return state;
+        }
+        Map<WorkbenchPosition, String> active = activeCopy(state);
+        active.remove(position);
+        return new WorkbenchState(state.positions(), state.orders(), active, state.splitters());
+    }
+
+    /** Switches the visibility of the selected view. */
+    public WorkbenchState toggle(WorkbenchState state, String id) {
+        WorkbenchPosition position = positionOf(state, id);
+        return id.equals(state.activeViews().get(position)) ? close(state, id) : activate(state, id);
+    }
+
+    /**
+     * Moves a registered view to a final zero-based index in the destination region.
+     * The index is evaluated after removing the moved view from its source.
+     * Moving a visible view makes it visible at the destination.
+     */
+    public WorkbenchState move(WorkbenchState state, String id, WorkbenchPosition destination, int index) {
+        WorkbenchPosition source = positionOf(state, id);
+        if (!views.get(id).allowedPositions().contains(destination) || index < 0) {
+            throw new IllegalArgumentException("Invalid destination or order");
+        }
+        Map<String, WorkbenchPosition> positions = new LinkedHashMap<>(state.positions());
+        Map<String, Integer> orders = new LinkedHashMap<>(state.orders());
+        List<String> sourceOrder = orderedAt(state, source);
+        sourceOrder.remove(id);
+        List<String> destinationOrder = source == destination ? sourceOrder : orderedAt(state, destination);
+        destinationOrder.add(Math.min(index, destinationOrder.size()), id);
+        positions.put(id, destination);
+        updateOrders(orders, sourceOrder);
+        if (source != destination) {
+            updateOrders(orders, destinationOrder);
+        }
+        Map<WorkbenchPosition, String> active = activeCopy(state);
+        if (source != destination && id.equals(active.get(source))) {
+            active.remove(source);
+            active.put(destination, id);
+        }
+        WorkbenchState next = new WorkbenchState(positions, orders, active, state.splitters());
+        return state.equals(next) ? state : next;
+    }
+
+    /** Updates a splitter supported by the selected topology. */
+    public WorkbenchState resize(WorkbenchState state, WorkbenchSplitter splitter, double value) {
+        if (!definition.splitterDefaults().containsKey(splitter)) {
+            throw new IllegalArgumentException("Unsupported splitter: " + splitter);
+        }
+        if (Double.valueOf(value).equals(state.splitters().get(splitter))) {
+            return state;
+        }
+        Map<WorkbenchSplitter, Double> splitters = new EnumMap<>(WorkbenchSplitter.class);
+        splitters.putAll(state.splitters());
+        splitters.put(splitter, value);
+        return new WorkbenchState(state.positions(), state.orders(), state.activeViews(), splitters);
+    }
+
+    /** Restores the plugin defaults rather than the previous saved layout. */
+    public WorkbenchState reset() {
+        return WorkbenchState.defaults(definition);
+    }
+
+    private WorkbenchPosition positionOf(WorkbenchState state, String id) {
+        WorkbenchPosition position = state.positions().get(id);
+        if (!views.containsKey(id) || position == null) {
+            throw new IllegalArgumentException("Unknown view: " + id);
+        }
+        return position;
+    }
+
+    private static int ordersAt(Map<String, WorkbenchPosition> positions, WorkbenchPosition position) {
+        return (int) positions.values().stream().filter(position::equals).count();
+    }
+
+    private static List<String> orderedAt(WorkbenchState state, WorkbenchPosition position) {
+        List<String> ids = new ArrayList<>();
+        state.positions().forEach((id, placed) -> {
+            if (placed == position) {
+                ids.add(id);
+            }
+        });
+        ids.sort(Comparator.comparingInt(state.orders()::get));
+        return ids;
+    }
+
+    private static Map<WorkbenchPosition, String> activeCopy(WorkbenchState state) {
+        Map<WorkbenchPosition, String> active = new EnumMap<>(WorkbenchPosition.class);
+        active.putAll(state.activeViews());
+        return active;
+    }
+
+    private static void updateOrders(Map<String, Integer> orders, List<String> ids) {
+        for (int index = 0; index < ids.size(); index++) {
+            orders.put(ids.get(index), index);
+        }
+    }
+}
