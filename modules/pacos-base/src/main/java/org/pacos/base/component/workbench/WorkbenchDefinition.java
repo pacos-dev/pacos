@@ -7,7 +7,17 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/** Immutable plugin-defined layout policy. List order determines the default rail order. */
+/**
+ * Immutable plugin-defined layout policy. List order determines the default rail order.
+ * View identities must be unique, permitted positions must belong to the topology, and
+ * at most one default view may be active at each position. Unspecified splitter defaults
+ * are inherited from the topology.
+ *
+ * @param key stable preference namespace
+ * @param topology supported dock structure
+ * @param views ordered view definitions, defensively copied
+ * @param splitterDefaults optional overrides for supported splitters, strictly between 0 and 100
+ */
 public record WorkbenchDefinition(WorkbenchKey key, WorkbenchTopology topology,
                                   List<WorkbenchViewDefinition> views,
                                   Map<WorkbenchSplitter, Double> splitterDefaults) {
@@ -41,6 +51,13 @@ public record WorkbenchDefinition(WorkbenchKey key, WorkbenchTopology topology,
         splitterDefaults = Map.copyOf(defaults);
     }
 
+    /**
+     * Uses all splitter defaults supplied by the topology.
+     *
+     * @param key stable preference namespace
+     * @param topology supported dock structure
+     * @param views ordered view definitions
+     */
     public WorkbenchDefinition(WorkbenchKey key, WorkbenchTopology topology,
             List<WorkbenchViewDefinition> views) {
         this(key, topology, views, Map.of());

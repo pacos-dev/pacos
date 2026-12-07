@@ -7,7 +7,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/** Persistable layout preferences. Does not contain components, documents or domain data. */
+/**
+ * Immutable, persistable layout preferences. Does not contain components, documents or
+ * domain data. All maps are defensively copied. Every placed view has a nonnegative order
+ * unique within its region; each active view belongs to its active region.
+ *
+ * @param positions placement by stable view identifier
+ * @param orders zero-based ordering within each region (gaps are accepted when reading old state)
+ * @param activeViews currently visible view identifiers by region
+ * @param splitters supported splitter positions in percent, strictly between 0 and 100
+ */
 public record WorkbenchState(Map<String, WorkbenchPosition> positions,
                              Map<String, Integer> orders,
                              Map<WorkbenchPosition, String> activeViews,
@@ -30,7 +39,12 @@ public record WorkbenchState(Map<String, WorkbenchPosition> positions,
         splitters.values().forEach(WorkbenchDefinition::requireSplitterPosition);
     }
 
-    /** Builds a new state from a plugin's defaults, including its initial visible views. */
+    /**
+     * Builds a new state from a plugin's defaults, including its initial visible views.
+     *
+     * @param definition current plugin-defined layout
+     * @return immutable initial state in definition order
+     */
     public static WorkbenchState defaults(WorkbenchDefinition definition) {
         Objects.requireNonNull(definition, "definition");
         Map<String, WorkbenchPosition> positions = new LinkedHashMap<>();
