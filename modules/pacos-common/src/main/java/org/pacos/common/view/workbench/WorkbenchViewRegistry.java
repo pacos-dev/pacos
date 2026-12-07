@@ -28,7 +28,7 @@ final class WorkbenchViewRegistry<C> {
 
     private final Map<String, WorkbenchView<C>> views = new LinkedHashMap<>();
     private final Map<String, Component> instances = new LinkedHashMap<>();
-    private final WorkbenchViewPreferences preferences;
+    private WorkbenchViewPreferences preferences;
     private Component fixedCenter;
     private C context;
 
@@ -147,6 +147,7 @@ final class WorkbenchViewRegistry<C> {
         if (preferences != null) {
             instances.values().forEach(preferences::save);
             preferences.clear();
+            preferences = null;
         }
         instances.clear();
         views.clear();
