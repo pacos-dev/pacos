@@ -32,7 +32,11 @@ public final class SearchController<T, K> implements AutoCloseable {
         }
 
         public FieldMatch activeOccurrence() {
-            return activeFieldIndex < 0 ? null : activeMatch().fields().get(activeFieldIndex);
+            if (activeFieldIndex < 0) {
+                return null;
+            }
+            SearchMatch<T, K> match = activeMatch();
+            return match == null ? null : match.fields().get(activeFieldIndex);
         }
 
         public int resultCount() {

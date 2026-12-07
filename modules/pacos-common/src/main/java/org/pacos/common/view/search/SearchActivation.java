@@ -37,13 +37,13 @@ public final class SearchActivation<T, K> implements AutoCloseable {
         }
         long request = ++generation;
         target.clear();
-        if (closed || request != generation || state.pending() || state.activeMatch() == null) {
+        if (!isCurrent(request) || state.pending() || state.activeMatch() == null) {
             return;
         }
         CompletionStage<Boolean> result;
         try {
             result = Objects.requireNonNull(target.reveal(state.activeMatch(), state.activeOccurrence(),
-                    state.query(), () -> !closed && request == generation));
+                    state.query(), () -> isCurrent(request)));
         } catch (RuntimeException error) {
             complete(request, false, error);
             return;
@@ -51,8 +51,12 @@ public final class SearchActivation<T, K> implements AutoCloseable {
         result.whenCompleteAsync((accepted, error) -> complete(request, accepted, error), executor);
     }
 
+    private boolean isCurrent(long request) {
+        return !closed && request == generation;
+    }
+
     private void complete(long request, Boolean accepted, Throwable error) {
-        if (closed || request != generation) {
+        if (!isCurrent(request)) {
             return;
         }
         Status status = Boolean.TRUE.equals(accepted) ? Status.ACCEPTED : Status.REJECTED;

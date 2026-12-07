@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -853,7 +854,7 @@ class PacosEditorTabSheetTest {
                 .filter(item -> item.id().equals("close-all")).findFirst().orElseThrow();
 
         assertTrue(action.iconOnly());
-        assertTrue(action.icon() != null);
+        assertNotNull(action.icon());
         assertEquals("Close all tabs", action.label());
         assertTrue(action.invoke());
         assertTrue(sheet.keys().isEmpty());
@@ -862,7 +863,7 @@ class PacosEditorTabSheetTest {
     @Test
     void whenStandardActionPresentationIsDefaultThenKeepExistingLabels() {
         var sheet = sheet();
-        assertTrue(sheet.suffixActions().actions().stream().noneMatch(action -> action.iconOnly()));
+        assertTrue(sheet.suffixActions().actions().stream().noneMatch(ComponentAction::iconOnly));
     }
 
     @Test
