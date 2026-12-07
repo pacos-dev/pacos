@@ -29,6 +29,11 @@ public interface EditorDocument<K> {
     /** Registers a state/title change listener. The caller owns its registration. */
     Registration addChangeListener(Runnable listener);
 
+    /** Whether this document tracks modifications for the close-unmodified operation. */
+    default boolean supportsModification() {
+        return true;
+    }
+
     /** Whether this document type exposes a save operation, regardless of current permissions. */
     default boolean supportsSave() {
         return true;

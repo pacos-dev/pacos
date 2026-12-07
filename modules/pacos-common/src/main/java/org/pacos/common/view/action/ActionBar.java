@@ -68,7 +68,12 @@ public final class ActionBar extends Div {
     }
 
     private Button createButton(ComponentAction action) {
-        Button button = new ButtonUtils(action.label()).asNeutral();
+        Button button = new ButtonUtils(action.iconOnly() ? "" : action.label()).asNeutral();
+        if (action.iconOnly()) {
+            button.addThemeName("icon");
+            button.addClassName("pacos-action-icon-only");
+        }
+        button.setAriaLabel(action.label());
         if (action.icon() != null) {
             button.setIcon(action.icon().get());
         }

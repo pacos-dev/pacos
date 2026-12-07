@@ -4,6 +4,7 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.IconFactory;
 import org.pacos.base.component.Color;
+import org.pacos.theme.PacosSvgIcon;
 import org.pacos.base.utils.component.SpanUtils;
 
 public class MenuItemBuilder {
@@ -11,6 +12,7 @@ public class MenuItemBuilder {
     private static final String SCC_CLASS = "menuitem";
     private Color color;
     private IconFactory icon;
+    private PacosSvgIcon svgIcon;
     private String label;
     private String shortcut;
 
@@ -21,6 +23,13 @@ public class MenuItemBuilder {
 
     public MenuItemBuilder withIconFactory(IconFactory iconFactory) {
         this.icon = iconFactory;
+        this.svgIcon = null;
+        return this;
+    }
+
+    public MenuItemBuilder withSvgIcon(PacosSvgIcon svgIcon) {
+        this.svgIcon = svgIcon;
+        this.icon = null;
         return this;
     }
 
@@ -37,9 +46,9 @@ public class MenuItemBuilder {
     public Span build() {
         Span item = new Span();
         item.addClassName(SCC_CLASS);
-        item.getParent().ifPresent(parent ->
-                parent.setClassName("icon-menuitem"));
-        if (icon != null) {
+        if (svgIcon != null) {
+            item.add(svgIcon.create());
+        } else if (icon != null) {
             Icon iconBase = icon.create();
             if (color != null) {
                 iconBase.setColor(color.getColor());

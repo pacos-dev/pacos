@@ -494,8 +494,14 @@ public final class PacosEditorTabSheet<K> extends Div {
     }
 
     private List<K> unmodifiedKeys() {
-        return keys().stream().filter(key -> !entries.get(key).document()
-                .state().requiresConfirmation()).toList();
+        return keys().stream().filter(key -> {
+            EditorDocument<K> document = entries.get(key).document();
+            return document.supportsModification() && !document.state().requiresConfirmation();
+        }).toList();
+    }
+
+    private boolean supportsCloseUnmodified() {
+        return entries.values().stream().anyMatch(entry -> entry.document().supportsModification());
     }
 
     public EditorTabSnapshot<K> snapshot() {
@@ -867,7 +873,8 @@ public final class PacosEditorTabSheet<K> extends Div {
                 () -> closeKeys(EditorTabOrder.right(keys(), keyOfDocument(document)), false, Origin.CONTEXT_MENU),
                 () -> canCloseKeys(EditorTabOrder.right(keys(), keyOfDocument(document)))));
         commands.add(action("close-clean", "Close unmodified tabs",
-                () -> closeKeys(unmodifiedKeys(), true, Origin.CONTEXT_MENU), () -> canCloseKeys(unmodifiedKeys())));
+                () -> closeKeys(unmodifiedKeys(), true, Origin.CONTEXT_MENU),
+                this::supportsCloseUnmodified, () -> canCloseKeys(unmodifiedKeys())));
         commands.add(action("close-all", "Close all tabs", () -> closeAll(Origin.CONTEXT_MENU),
                 () -> canCloseKeys(keys())));
         commands.addAll(contextActions.apply(document));
@@ -883,7 +890,7 @@ public final class PacosEditorTabSheet<K> extends Div {
                 () -> entries.values().stream().anyMatch(entry -> entry.document().canSave())));
         suffix.register(action("close-all", "Close all tabs", () -> closeAll(Origin.ACTION_BAR), () -> canCloseKeys(keys())));
         suffix.register(action("close-clean", "Close unmodified tabs", () -> closeKeys(unmodifiedKeys(), true, Origin.ACTION_BAR),
-                () -> canCloseKeys(unmodifiedKeys())));
+                this::supportsCloseUnmodified, () -> canCloseKeys(unmodifiedKeys())));
     }
 
     private ComponentAction action(String id, String label, Runnable command,

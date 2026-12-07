@@ -808,6 +808,36 @@ class PacosEditorTabSheetTest {
         assertEquals(List.of("one"), sheet.keys());
     }
 
+    @Test
+    void whenWorkspaceContainsOnlyViewersThenHideCloseUnmodifiedAndKeepTabs() {
+        var sheet = sheet();
+        var viewer = document("viewer", false);
+        when(viewer.supportsModification()).thenReturn(false);
+        when(viewer.supportsSave()).thenReturn(false);
+        sheet.openOrSelect(viewer).toCompletableFuture().join();
+        var action = sheet.suffixActions().actions().stream()
+                .filter(item -> item.id().equals("close-clean")).findFirst().orElseThrow();
+        assertFalse(action.visible().getAsBoolean());
+        assertFalse(action.invoke());
+        sheet.closeUnmodified().toCompletableFuture().join();
+        assertEquals(List.of("viewer"), sheet.keys());
+    }
+
+    @Test
+    void whenWorkspaceContainsEditorsAndViewersThenCloseOnlyCleanEditors() {
+        var sheet = sheet();
+        var viewer = document("viewer", false);
+        when(viewer.supportsModification()).thenReturn(false);
+        sheet.openOrSelect(viewer).toCompletableFuture().join();
+        sheet.openOrSelect(document("clean", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("dirty", true)).toCompletableFuture().join();
+        var action = sheet.suffixActions().actions().stream()
+                .filter(item -> item.id().equals("close-clean")).findFirst().orElseThrow();
+        assertTrue(action.visible().getAsBoolean());
+        assertTrue(action.invoke());
+        assertEquals(List.of("viewer", "dirty"), sheet.keys());
+    }
+
     private TabSheet nativeSheet(PacosEditorTabSheet<String> sheet) {
         return sheet.getChildren().filter(TabSheet.class::isInstance)
                 .map(TabSheet.class::cast).findFirst().orElseThrow();
@@ -829,6 +859,7 @@ class PacosEditorTabSheetTest {
         when(document.displayName()).thenReturn(key);
         when(document.content()).thenReturn(new Div());
         when(document.state()).thenReturn(new DocumentState(0, dirty, false, false, false));
+        when(document.supportsModification()).thenReturn(true);
         when(document.supportsSave()).thenReturn(true);
         when(document.canSave()).thenReturn(true);
         when(document.prepare()).thenReturn(CompletableFuture.completedFuture(true));

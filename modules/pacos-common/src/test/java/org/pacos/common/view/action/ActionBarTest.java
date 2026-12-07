@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ActionBarTest {
 
@@ -89,6 +90,39 @@ class ActionBarTest {
         assertEquals(1, buttons(bar).size());
         assertEquals("Save", buttons(bar).getFirst().getText());
         assertFalse(buttons(bar).getFirst().hasClassName("pacos-action-overflow"));
+    }
+
+    @Test
+    void whenPrefixActionIsIconOnlyThenHideTextAndRetainAccessibleLabel() {
+        var calls = new AtomicInteger();
+        registry.register(new ComponentAction("new", "New tab", "Open new directory tab",
+                () -> new Span("+"), () -> true, () -> true, calls::incrementAndGet).asIconOnly());
+        var bar = new ActionBar(registry, ActionBar.Position.PREFIX);
+
+        var button = buttons(bar).getFirst();
+        assertEquals("", button.getText());
+        assertEquals("New tab", button.getElement().getAttribute("aria-label"));
+        assertNotNull(button.getIcon());
+        assertTrue(button.hasClassName("pacos-action-icon-only"));
+        button.click();
+        assertEquals(1, calls.get());
+    }
+
+    @Test
+    void whenActionHasIconAndDefaultPresentationThenKeepLabelVisible() {
+        registry.register(new ComponentAction("new", "New tab", null,
+                () -> new Span("+"), () -> true, () -> true, () -> {}));
+        var button = buttons(new ActionBar(registry, ActionBar.Position.PREFIX)).getFirst();
+
+        assertEquals("New tab", button.getText());
+        assertNotNull(button.getIcon());
+        assertFalse(button.hasClassName("pacos-action-icon-only"));
+    }
+
+    @Test
+    void whenIconOnlyActionHasNoIconThenRejectConfiguration() {
+        var action = new ComponentAction("new", "New tab", () -> {});
+        assertThrows(IllegalArgumentException.class, action::asIconOnly);
     }
 
     private void registerTwo() {

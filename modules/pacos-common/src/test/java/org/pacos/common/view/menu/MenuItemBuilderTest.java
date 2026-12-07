@@ -1,6 +1,8 @@
 package org.pacos.common.view.menu;
 
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.SvgIcon;
+import org.pacos.theme.PacosSvgIcon;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.IconFactory;
 import com.vaadin.flow.component.icon.VaadinIcon;
@@ -92,5 +94,12 @@ class MenuItemBuilderTest {
 
         assertTrue(item.getClassNames().contains("menuitem"));
         assertFalse(item.getChildren().findFirst().isPresent());
+    }
+
+    @Test
+    void whenBuildSvgMenuItemThenPlaceIconBeforeLabel() {
+        Span item = new MenuItemBuilder().withLabel("Open").withSvgIcon(PacosSvgIcon.EXTERNAL_LINK).build();
+        assertEquals(2, item.getChildren().count());
+        assertTrue(item.getChildren().findFirst().orElseThrow() instanceof SvgIcon);
     }
 }

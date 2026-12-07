@@ -58,6 +58,17 @@ vaadin-tab.pacos-editor-tab vaadin-button.pacos-editor-tab-close[theme~="tab-clo
     pointer-events: auto;
 }
 
+.pacos-action-bar vaadin-button.pacos-action-icon-only {
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0;
+    margin: 0;
+    --vaadin-icon-size: 16px;
+    --vaadin-icon-visual-size: 16px;
+}
+
 .pacos-action-bar vaadin-button.pacos-action-overflow {
     width: 28px;
     min-width: 28px;
