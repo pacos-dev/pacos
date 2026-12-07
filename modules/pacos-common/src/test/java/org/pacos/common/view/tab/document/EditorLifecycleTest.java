@@ -6,6 +6,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
+import org.pacos.base.component.tab.document.BatchResult;
+import org.pacos.base.component.tab.document.CloseCommitResult;
+import org.pacos.base.component.tab.document.CloseDecision;
+import org.pacos.base.component.tab.document.DocumentState;
+import org.pacos.base.component.tab.document.EditorDocument;
+import org.pacos.base.component.tab.document.SaveResult;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;

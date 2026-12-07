@@ -12,9 +12,12 @@ import com.vaadin.flow.data.provider.hierarchy.TreeDataProvider;
 import org.junit.jupiter.api.Test;
 import org.pacos.base.component.search.FieldMatch;
 import org.pacos.base.component.search.SearchField;
+import org.pacos.base.component.search.SearchGridOptions;
 import org.pacos.base.component.search.SearchMatch;
 import org.pacos.base.component.search.SearchMode;
 import org.pacos.base.component.search.SearchNavigationMode;
+import org.pacos.base.component.search.SearchState;
+import org.pacos.base.component.search.SearchVisibility;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -99,9 +102,9 @@ class GridSearchAdapterTest {
         assertFalse(adapter.reveal(match, null, "user", () -> true).toCompletableFuture().join());
     }
 
-    private static SearchController.State<String, String> state(String query,
+    private static SearchState<String, String> state(String query,
             List<SearchMatch<String, String>> matches, int index, boolean pending) {
-        return new SearchController.State<>(query, matches, index, -1,
+        return new SearchState<>(query, matches, index, -1,
                 SearchNavigationMode.ITEM, pending, null);
     }
 

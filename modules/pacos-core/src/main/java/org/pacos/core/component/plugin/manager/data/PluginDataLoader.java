@@ -27,6 +27,7 @@ public class PluginDataLoader {
 
     private static final Logger LOG = LoggerFactory.getLogger(PluginDataLoader.class);
     private final ApplicationContext context;
+    private volatile boolean windowsClosing;
 
     private final Set<WindowConfig> windowConfigSet;
     private final Set<SettingTab> settingsTab;
@@ -118,6 +119,20 @@ public class PluginDataLoader {
         return settingsTab;
     }
 
+    /** Prevents new application windows while the lifecycle worker drains existing ones. */
+    public void beginWindowShutdown() {
+        windowsClosing = true;
+    }
+
+    /** Re-enables window creation only if shutdown was rejected before context closure. */
+    public void cancelWindowShutdown() {
+        windowsClosing = false;
+    }
+
+    public boolean isWindowShutdown() {
+        return windowsClosing;
+    }
+
     public Set<WindowConfig> getWindowConfigSet() {
         return windowConfigSet;
     }
@@ -139,6 +154,7 @@ public class PluginDataLoader {
     }
 
     public void close() {
+        beginWindowShutdown();
         try {
             if (context() instanceof ConfigurableApplicationContext configurableContext) {
                 long closeStartedAt = System.nanoTime();

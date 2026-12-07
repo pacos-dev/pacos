@@ -7,6 +7,9 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
+import org.pacos.base.component.tab.document.EditorDocument;
+import org.pacos.base.component.tab.document.SaveResult;
+
 /** Prepares and executes optional document commands independently of tab presentation. */
 public final class DocumentCommandPipeline {
 

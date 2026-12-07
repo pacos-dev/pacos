@@ -67,6 +67,13 @@ public class UserSession implements SecurityManager, Serializable {
         return uiSystems.get(ui);
     }
 
+    /** Snapshot of all UI owners, including minimized or temporarily detached windows. */
+    public Map<UI, UISystem> getUISystemEntries() {
+        Map<UI, UISystem> snapshot = new HashMap<>(uiSystems);
+        snapshot.entrySet().removeIf(entry -> entry.getKey() == null || entry.getValue() == null);
+        return Map.copyOf(snapshot);
+    }
+
     public Collection<UISystem> getUISystems() {
         return uiSystems.values();
     }
@@ -111,9 +118,13 @@ public class UserSession implements SecurityManager, Serializable {
         if (detachedUI == null) {
             return;
         }
-        UISystem system = uiSystems.get(detachedUI);
+        UI current = UI.getCurrent();
+        if (current == null) {
+            return;
+        }
+        UISystem system = uiSystems.remove(detachedUI);
         if (system != null) {
-            uiSystems.put(UI.getCurrent(), system);
+            uiSystems.put(current, system);
         }
     }
 

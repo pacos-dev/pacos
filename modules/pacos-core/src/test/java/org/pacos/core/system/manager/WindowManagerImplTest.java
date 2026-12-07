@@ -16,6 +16,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.config.PluginManagerMock;
 import org.config.VaadinMock;
@@ -267,4 +268,36 @@ class WindowManagerImplTest {
         assertEquals(de, window.get());
     }
 
+
+    @Test
+    void whenDetachAllThenReleaseWindowResourcesAndClearWindowRegistry() {
+        DesktopWindow first = windowManager.showModalWindow(modalConfig);
+        DesktopWindow second = windowManager.showWarningWindow(warningConfig);
+        AtomicInteger closed = new AtomicInteger();
+        first.addCloseAction(closed::incrementAndGet);
+        second.addCloseAction(closed::incrementAndGet);
+
+        windowManager.detachAll();
+        windowManager.detachAll();
+
+        assertEquals(2, closed.get());
+        assertTrue(windowManager.getAllInitializedWindows().isEmpty());
+        assertTrue(windowManager.getWindowDisplayedOnFront().isEmpty());
+    }
+
+    @Test
+    void whenRemoveMinimizedPluginWindowsThenReleaseResourcesOfMatchingWindowsOnly() {
+        DesktopWindow first = windowManager.showModalWindow(modalConfig);
+        DesktopWindow second = windowManager.showWarningWindow(warningConfig);
+        AtomicInteger closed = new AtomicInteger();
+        first.addCloseAction(closed::incrementAndGet);
+        second.addCloseAction(closed::incrementAndGet);
+        first.minimize();
+        first.getElement().removeFromTree();
+
+        windowManager.closeAllInstances(modalConfig);
+
+        assertEquals(1, closed.get());
+        assertEquals(List.of(second), windowManager.getAllInitializedWindows());
+    }
 }

@@ -20,6 +20,7 @@ import java.io.Serial;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.pacos.base.event.ModuleEvent;
@@ -54,6 +55,8 @@ public abstract class DesktopWindow extends Dialog {
     private final List<DesktopWindow> childWindow = new ArrayList<>();
     private final VerticalLayout content;
     private DesktopWindow parentWindow;
+    private final List<Runnable> closeActions = new ArrayList<>();
+    private boolean definitivelyClosed;
 
     private UI ui;
     protected UserSession session;
@@ -205,6 +208,7 @@ public abstract class DesktopWindow extends Dialog {
      */
     @Override
     public void close() {
+        disposeWindowResources();
         detachFromParentWindow();
         super.close();
         getElement().removeFromTree();
@@ -214,6 +218,36 @@ public abstract class DesktopWindow extends Dialog {
 
         childWindow.clear();
         uiSystem.getShortcutManager().unregisterAll(this);
+    }
+
+    /**
+     * Registers cleanup after close acceptance, but not on minimize or temporary detach.
+     * Each action executes once, even when another action fails.
+     */
+    public Registration addCloseAction(Runnable action) {
+        Objects.requireNonNull(action, "action");
+        if (definitivelyClosed) {
+            throw new IllegalStateException("Window is already closed");
+        }
+        closeActions.add(action);
+        return Registration.once(() -> closeActions.remove(action));
+    }
+
+    /** Releases registered resources even if an overriding close method fails. */
+    public final void disposeWindowResources() {
+        if (definitivelyClosed) {
+            return;
+        }
+        definitivelyClosed = true;
+        List<Runnable> actions = List.copyOf(closeActions);
+        closeActions.clear();
+        for (Runnable action : actions) {
+            try {
+                action.run();
+            } catch (RuntimeException exception) {
+                LOG.warn("Window resource cleanup failed", exception);
+            }
+        }
     }
 
     /**

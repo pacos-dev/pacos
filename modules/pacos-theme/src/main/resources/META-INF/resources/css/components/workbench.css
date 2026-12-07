@@ -1,0 +1,73 @@
+.pacos-workbench,
+.pacos-workbench-shell,
+.pacos-workbench-content,
+.pacos-workbench-area,
+.pacos-workbench-split {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.pacos-workbench {
+    background: var(--pacos-background);
+    color: var(--pacos-color-text);
+}
+
+.pacos-workbench-rail {
+    box-sizing: border-box;
+    width: 30px;
+    min-width: 30px;
+    flex: 0 0 30px;
+    align-items: center;
+    background: var(--pacos-background-secondary);
+}
+
+.pacos-workbench-rail-left {
+    border-right: 1px solid var(--pacos-border-color);
+}
+
+.pacos-workbench-rail-right {
+    border-left: 1px solid var(--pacos-border-color);
+}
+
+.pacos-workbench-rail-section,
+.pacos-workbench-fixed-actions {
+    width: 100%;
+    align-items: center;
+}
+
+.pacos-workbench-rail-spacer {
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+.pacos-workbench-drop-end {
+    width: 100%;
+    min-height: 8px;
+}
+
+.pacos-workbench-rail-button {
+    width: 26px;
+    min-width: 26px;
+    height: 26px;
+    min-height: 26px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--pacos-color-secondary);
+    --vaadin-icon-size: 16px;
+    --vaadin-icon-visual-size: 16px;
+}
+
+.pacos-workbench-rail-button:hover,
+.pacos-workbench-rail-button.active {
+    background: var(--pacos-background-input);
+    color: var(--pacos-color-text);
+}
+
+.pacos-workbench-split-single::part(splitter) {
+    display: none;
+}

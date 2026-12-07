@@ -1,0 +1,62 @@
+name: Workbench verification
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'modules/pacos-base/**'
+      - 'modules/pacos-common/**'
+      - 'modules/pacos-core/**'
+      - 'modules/pacos-theme/**'
+      - 'pom.xml'
+      - 'pacos-bom/**'
+      - 'scripts/WorkbenchCoverageCheck.java'
+      - '.github/workflows/workbench-verify.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workbench-verify-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Install BOM
+        run: mvn -B -f pacos-bom/pom.xml install
+      - name: Verify core and dependent modules
+        run: |
+          mvn -B -pl modules/pacos-core -am clean verify \
+            -Pcoverage-create-reports \
+            -Dpacos.e2e.skip=true \
+            -DworkingDir=./pacos
+      - name: Enforce minimum Workbench coverage
+        run: java scripts/WorkbenchCoverageCheck.java
+      - name: Publish coverage summary
+        if: always()
+        run: |
+          if [ -f target/workbench-coverage-summary.md ]; then
+            cat target/workbench-coverage-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload diagnostics and coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workbench-verification
+          path: |
+            modules/*/target/surefire-reports/**
+            modules/*/target/failsafe-reports/**
+            modules/*/target/site/jacoco/jacoco.xml
+            target/workbench-coverage-summary.md
+          if-no-files-found: warn
+          retention-days: 14

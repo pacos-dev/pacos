@@ -4,10 +4,12 @@ import java.net.MalformedURLException;
 import java.time.Duration;
 import java.time.Instant;
 
+import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.credential.CredentialService;
 import org.pacos.core.component.credential.service.CredentialVaultService;
 import org.pacos.core.component.credential.service.PluginCredentialService;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
+import org.pacos.core.component.workbench.service.PluginWorkbenchStateStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
@@ -53,6 +55,12 @@ public class PluginRuntimeFactory {
                     moduleContext.registerBean(CredentialService.class,
                             () -> new PluginCredentialService(
                                     parentContext.getBean(CredentialVaultService.class), pluginName),
+                            definition -> definition.setPrimary(true));
+                }
+                if (parentContext.getBeanNamesForType(WorkbenchStateStore.class).length > 0) {
+                    moduleContext.registerBean(WorkbenchStateStore.class,
+                            () -> new PluginWorkbenchStateStore(
+                                    parentContext.getBean(WorkbenchStateStore.class), pluginName),
                             definition -> definition.setPrimary(true));
                 }
                 moduleContext.refresh();

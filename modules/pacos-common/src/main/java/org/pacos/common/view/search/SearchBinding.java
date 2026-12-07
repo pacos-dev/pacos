@@ -12,11 +12,14 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.treegrid.TreeGrid;
 import com.vaadin.flow.shared.Registration;
 
+import org.pacos.base.component.search.SearchGridOptions;
 import org.pacos.base.component.search.SearchMatch;
 import org.pacos.base.component.search.SearchNavigationMode;
 import org.pacos.base.component.search.SearchProvider;
 import org.pacos.base.component.search.SearchScope;
+import org.pacos.base.component.search.SearchState;
 import org.pacos.base.component.search.SearchTarget;
+import org.pacos.base.component.search.SearchVisibility;
 
 /** Owns one search session, its toolbar, result presentation and activation.
  * All calls and executor callbacks must run under the owning UI lock.
@@ -33,7 +36,7 @@ public final class SearchBinding<T, K> implements AutoCloseable {
     private boolean closed;
     private boolean suspended;
     private boolean synchronizingSelection;
-    private Consumer<SearchController.State<T, K>> stateListener = state -> { };
+    private Consumer<SearchState<T, K>> stateListener = state -> { };
 
     private record Targets<T, K>(
             Function<Consumer<K>, GridSearchAdapter<T, K>> adapterFactory,
@@ -83,7 +86,7 @@ public final class SearchBinding<T, K> implements AutoCloseable {
     }
 
     /** Observes state independently of selection or target activation. */
-    public void setStateListener(Consumer<SearchController.State<T, K>> listener) {
+    public void setStateListener(Consumer<SearchState<T, K>> listener) {
         Objects.requireNonNull(listener);
         if (!closed) {
             stateListener = listener;
@@ -94,7 +97,7 @@ public final class SearchBinding<T, K> implements AutoCloseable {
         return bar;
     }
 
-    public SearchController.State<T, K> state() {
+    public SearchState<T, K> state() {
         return controller.state();
     }
 
@@ -127,7 +130,7 @@ public final class SearchBinding<T, K> implements AutoCloseable {
     }
 
     @SuppressWarnings("java:S2589") // Adapter and activation callbacks may close this binding reentrantly.
-    private void render(SearchController.State<T, K> state) {
+    private void render(SearchState<T, K> state) {
         if (closed) {
             return;
         }

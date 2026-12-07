@@ -12,7 +12,13 @@ import com.vaadin.flow.server.VaadinSession;
 import com.vaadin.flow.shared.Registration;
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.function.Consumer;
@@ -20,7 +26,9 @@ import java.util.function.Consumer;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
+import org.pacos.base.window.config.WindowConfig;
 import org.pacos.base.window.manager.VariableManager;
+import org.pacos.base.window.manager.WindowManager;
 import org.pacos.core.config.session.UserSessionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,6 +67,109 @@ public class ServiceListener implements VaadinServiceInitListener {
                 }
             });
         });
+    }
+
+    /**
+     * Closes every matching window under its session lock before plugin context shutdown.
+     * Called by the plugin lifecycle worker, never waiting on other sessions from a UI
+     * request. A timeout is a failed stop, not permission to unload live components.
+     */
+    public static void closePluginWindows(Set<WindowConfig> configurations) {
+        if (configurations.isEmpty()) {
+            return;
+        }
+        List<VaadinSession> sessions = List.copyOf(allSessions);
+        VaadinSession current = VaadinSession.getCurrent();
+        boolean ownsSessionLock = current != null && current.hasLock();
+        if (ownsSessionLock && sessions.stream().anyMatch(session -> session != current)) {
+            throw new IllegalStateException("Plugin windows must be closed by the lifecycle worker");
+        }
+        List<CompletableFuture<Void>> completions = new ArrayList<>();
+        for (VaadinSession session : sessions) {
+            if (ownsSessionLock && session == current) {
+                closePluginWindowsInSession(session, configurations);
+                continue;
+            }
+            completions.add(schedulePluginWindowClose(session, configurations));
+        }
+        try {
+            CompletableFuture.allOf(completions.toArray(CompletableFuture[]::new))
+                    .get(10, TimeUnit.SECONDS);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Plugin window shutdown interrupted", exception);
+        } catch (ExecutionException | TimeoutException exception) {
+            throw new IllegalStateException("Plugin windows did not close before context shutdown", exception);
+        } finally {
+            completions.forEach(completion -> completion.cancel(false));
+        }
+    }
+
+    /**
+     * Queues cleanup under the target session lock and exposes its completion to the
+     * lifecycle worker. Cancellation removes pending work that has not started yet.
+     */
+    private static CompletableFuture<Void> schedulePluginWindowClose(
+            VaadinSession session, Set<WindowConfig> configurations) {
+        CompletableFuture<Void> completion = new CompletableFuture<>();
+        try {
+            FutureAccess access = new FutureAccess(session,
+                    () -> completePluginWindowClose(session, configurations, completion));
+            session.getPendingAccessQueue().add(access);
+            completion.whenComplete((unused, failure) -> {
+                if (failure != null) {
+                    session.getPendingAccessQueue().remove(access);
+                }
+            });
+            VaadinService service = session.getService();
+            service.getExecutor().execute(() -> service.ensureAccessQueuePurged(session));
+        } catch (RuntimeException exception) {
+            completion.completeExceptionally(exception);
+        }
+        return completion;
+    }
+
+    /** Completes the acknowledgement only after the session's managed windows are closed. */
+    private static void completePluginWindowClose(VaadinSession session,
+            Set<WindowConfig> configurations, CompletableFuture<Void> completion) {
+        if (completion.isDone()) {
+            return;
+        }
+        try {
+            if (allSessions.contains(session)) {
+                closePluginWindowsInSession(session, configurations);
+            }
+            completion.complete(null);
+        } catch (RuntimeException exception) {
+            completion.completeExceptionally(exception);
+        }
+    }
+
+    private static void closePluginWindowsInSession(VaadinSession session, Set<WindowConfig> configurations) {
+        UserSession user = session.getAttribute(UserSession.class);
+        if (user == null) {
+            return;
+        }
+        UI previous = UI.getCurrent();
+        try {
+            user.getUISystemEntries().forEach((ui, system) -> {
+                UI.setCurrent(ui);
+                WindowManager manager = system.getWindowManager();
+                if (manager == null) {
+                    return;
+                }
+                for (WindowConfig configuration : configurations) {
+                    manager.closeAllInstances(configuration);
+                    if (manager.getAllInitializedWindows().stream()
+                            .anyMatch(window -> configuration.equals(window.getConfig()))) {
+                        throw new IllegalStateException("Plugin window could not be closed");
+                    }
+                    system.notify(ModuleEvent.MODULE_REMOVED, configuration);
+                }
+            });
+        } finally {
+            UI.setCurrent(previous);
+        }
     }
 
     /** Registers a plugin handler for current and future authenticated or anonymous Vaadin sessions. */
@@ -187,8 +298,11 @@ public class ServiceListener implements VaadinServiceInitListener {
 
     static void sessionDestroyListener() {
         LOG.info("A session has been destroyed! {}", VaadinSession.getCurrent());
-        allSessions.remove(VaadinSession.getCurrent());
-        UserSessionService.destroyUserSession();
+        try {
+            UserSessionService.destroyUserSession();
+        } finally {
+            allSessions.remove(VaadinSession.getCurrent());
+        }
     }
 
     static void sessionInitListener() {

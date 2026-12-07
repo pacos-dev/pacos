@@ -23,60 +23,18 @@ pipeline {
                 checkout scm
                 script {
                     def sourceBranch = env.CHANGE_BRANCH ?: env.BRANCH_NAME ?: env.GIT_BRANCH ?: ''
-                    env.SONAR_SOURCE_BRANCH = sourceBranch
                     env.SONAR_ENABLED = (
+                        env.CHANGE_ID ||
                         sourceBranch == 'main' ||
                         sourceBranch == 'origin/main' ||
                         sourceBranch == '*/main' ||
                         sourceBranch.endsWith('/sonar') ||
                         sourceBranch.endsWith('-sonar')
                     ) ? 'true' : 'false'
-                    echo "SonarQube analysis ${env.SONAR_ENABLED == 'true' ? 'enabled' : 'disabled'} for source branch '${sourceBranch}' (BRANCH_NAME='${env.BRANCH_NAME}', CHANGE_BRANCH='${env.CHANGE_BRANCH}')."
+                    echo "SonarQube analysis ${env.SONAR_ENABLED == 'true' ? 'enabled' : 'disabled'} for source branch '${sourceBranch}' (PR=${env.CHANGE_ID ?: 'none'})."
                     env.GITHUB_LAST_STAGE = 'Checkout'
                 }
                 milestone(ordinal: 1)
-                script {
-                    def sourceBranch = env.CHANGE_BRANCH ?: env.BRANCH_NAME ?: env.GIT_BRANCH ?: ''
-                    env.SONAR_SOURCE_BRANCH = sourceBranch
-                    def branchOptedIn = sourceBranch == 'main' ||
-                        sourceBranch == 'origin/main' ||
-                        sourceBranch == '*/main' ||
-                        sourceBranch.endsWith('/sonar') ||
-                        sourceBranch.endsWith('-sonar')
-                    def sonarCommentFound = false
-
-                    if (env.CHANGE_ID) {
-                        try {
-                            withCredentials([usernamePassword(
-                                credentialsId: 'github-pacos-token',
-                                usernameVariable: 'GITHUB_USERNAME',
-                                passwordVariable: 'GITHUB_TOKEN'
-                            )]) {
-                                def commentsJson = sh(
-                                    script: """
-                                        curl --fail --silent --show-error \\
-                                          --url "https://api.github.com/repos/pacos-dev/pacos/issues/${env.CHANGE_ID}/comments?per_page=100" \\
-                                          --header "Accept: application/vnd.github+json" \\
-                                          --header "Authorization: Bearer \$GITHUB_TOKEN" \\
-                                          --header "X-GitHub-Api-Version: 2022-11-28"
-                                    """,
-                                    returnStdout: true
-                                ).trim()
-                                def comments = new groovy.json.JsonSlurperClassic().parseText(commentsJson)
-                                sonarCommentFound = comments.any { comment ->
-                                    ((comment.body ?: '') =~ /(?i)\bsonar\b/).find()
-                                }
-                            }
-                        } catch (Exception exception) {
-                            echo "WARNING: Could not inspect pull request comments for Sonar opt-in: ${exception.message}"
-                        }
-                    }
-
-                    env.SONAR_COMMENT_OPT_IN = sonarCommentFound ? 'true' : 'false'
-                    env.SONAR_ENABLED = (branchOptedIn || sonarCommentFound) ? 'true' : 'false'
-                    echo "SonarQube analysis ${env.SONAR_ENABLED == 'true' ? 'enabled' : 'disabled'} for source branch '${sourceBranch}' (PR comment opt-in=${env.SONAR_COMMENT_OPT_IN})."
-                    env.GITHUB_LAST_STAGE = 'Checkout'
-                }
             }
         }
 
@@ -199,7 +157,26 @@ pipeline {
                 }
             }
         }
-        // Run SonarQube analysis on main and opted-in branches. Jenkins PR jobs expose the source branch through CHANGE_BRANCH.
+        stage('Workbench coverage gate') {
+            when {
+                expression { env.SKIP_REPORT_COMMIT != 'true' && env.MAVEN_BUILD_EXIT_CODE == '0' }
+            }
+            steps {
+                script { env.GITHUB_LAST_STAGE = 'Workbench coverage gate' }
+                sh '''#!/usr/bin/env bash
+                    set -o pipefail
+                    java scripts/WorkbenchCoverageCheck.java 2>&1 | tee -a .jenkins/build.log
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'target/workbench-coverage-summary.md,modules/*/target/site/jacoco/jacoco.xml',
+                            allowEmptyArchive: true
+                }
+            }
+        }
+
+        // Analyze every pull request, main and standalone Sonar branches.
         // SonarQube Community Build cannot attach analysis results to GitHub pull requests.
         stage('SonarQube Analysis') {
             when {

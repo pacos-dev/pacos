@@ -5,9 +5,9 @@ import java.util.concurrent.CompletableFuture;
 
 import com.vaadin.flow.shared.Registration;
 import org.junit.jupiter.api.Test;
+import org.pacos.base.component.tab.document.BatchResult;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.manager.ShortcutManager;
-import org.pacos.common.view.tab.document.BatchResult;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;

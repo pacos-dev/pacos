@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import org.pacos.base.component.tab.document.BatchResult;
+import org.pacos.base.component.tab.document.SaveResult;
 import org.pacos.base.utils.notification.NotificationUtils;
 
 /** Presents one terminal notification for a batch, independent of domain post-save hooks. */

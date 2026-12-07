@@ -6,6 +6,7 @@ import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.page.Page;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import com.vaadin.flow.component.icon.SvgIcon;
 import com.vaadin.flow.component.ShortcutEventListener;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -55,6 +56,46 @@ class DesktopWindowTest {
         assertNotNull(UISystem.getCurrent());
         this.config = new WindowConfigTest();
         this.window = spy(new DesktopWindowTestImpl(config));
+    }
+
+
+    @Test
+    void whenWindowMinimizedThenKeepCloseActionsUntilDefinitiveClose() {
+        AtomicInteger calls = new AtomicInteger();
+        window.addCloseAction(calls::incrementAndGet);
+
+        window.minimize();
+        assertEquals(0, calls.get());
+
+        window.close();
+        window.close();
+
+        assertEquals(1, calls.get());
+    }
+
+    @Test
+    void whenCloseActionFailsThenContinueCleaningRemainingResources() {
+        AtomicInteger calls = new AtomicInteger();
+        window.addCloseAction(() -> {
+            throw new IllegalStateException("Cleanup failure");
+        });
+        window.addCloseAction(calls::incrementAndGet);
+
+        window.close();
+
+        assertEquals(1, calls.get());
+        assertFalse(window.isOpened());
+    }
+
+    @Test
+    void whenCloseActionRegistrationRemovedThenDoNotInvokeIt() {
+        AtomicInteger calls = new AtomicInteger();
+        var registration = window.addCloseAction(calls::incrementAndGet);
+        registration.remove();
+
+        window.close();
+
+        assertEquals(0, calls.get());
     }
 
     @Test

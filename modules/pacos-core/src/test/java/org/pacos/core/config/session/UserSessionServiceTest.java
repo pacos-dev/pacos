@@ -1,25 +1,33 @@
 package org.pacos.core.config.session;
 
 import java.util.Optional;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.Set;
 
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.internal.CurrentInstance;
 import com.vaadin.flow.server.VaadinSession;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.pacos.base.event.UISystem;
+import org.pacos.base.window.manager.WindowManager;
 import org.pacos.base.session.UserDTO;
 import org.pacos.base.session.UserSession;
 import org.pacos.core.component.user.proxy.UserProxyService;
 import org.pacos.core.system.view.login.LoginForm;
 import org.mockito.ArgumentCaptor;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -211,4 +219,42 @@ class UserSessionServiceTest {
     }
 
 
+
+    @Test
+    void whenDestroyUserSessionWithoutCurrentUiThenCloseEveryUiBeforeClearingOwner() {
+        var user = new UserSession(new UserDTO(8, "owner", null));
+        when(vaadinSession.getAttribute(UserSession.class)).thenReturn(user);
+        UI first = mock(UI.class);
+        UI second = mock(UI.class);
+        UISystem firstSystem = mock(UISystem.class);
+        UISystem secondSystem = mock(UISystem.class);
+        WindowManager firstManager = mock(WindowManager.class);
+        WindowManager secondManager = mock(WindowManager.class);
+        when(firstSystem.getWindowManager()).thenReturn(firstManager);
+        when(secondSystem.getWindowManager()).thenReturn(secondManager);
+        UI.setCurrent(first);
+        user.setUiSystem(firstSystem);
+        UI.setCurrent(second);
+        user.setUiSystem(secondSystem);
+        UI.setCurrent(null);
+        List<UI> closed = new ArrayList<>();
+        doAnswer(call -> {
+            assertSame(user, vaadinSession.getAttribute(UserSession.class));
+            assertSame(first, UI.getCurrent());
+            closed.add(first);
+            return null;
+        }).when(firstManager).detachAll();
+        doAnswer(call -> {
+            assertSame(user, vaadinSession.getAttribute(UserSession.class));
+            assertSame(second, UI.getCurrent());
+            closed.add(second);
+            return null;
+        }).when(secondManager).detachAll();
+
+        UserSessionService.destroyUserSession();
+
+        assertEquals(Set.of(first, second), Set.copyOf(closed));
+        assertEquals(2, closed.size());
+        verify(vaadinSession).setAttribute(UserSession.class, null);
+    }
 }

@@ -3,8 +3,8 @@ package org.pacos.common.view.tab;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import org.junit.jupiter.api.Test;
-import org.pacos.common.view.tab.document.DocumentState;
-import org.pacos.common.view.tab.document.EditorDocument;
+import org.pacos.base.component.tab.document.DocumentState;
+import org.pacos.base.component.tab.document.EditorDocument;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertEquals;

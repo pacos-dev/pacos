@@ -13,59 +13,31 @@ import org.pacos.base.component.search.SearchMatch;
 import org.pacos.base.component.search.SearchNavigationMode;
 import org.pacos.base.component.search.SearchProvider;
 import org.pacos.base.component.search.SearchScope;
+import org.pacos.base.component.search.SearchState;
 
 /** Per-view search state. Calls and completions must be serialized by the owning executor.
  * The executor must run continuations under the owning UI lock for Vaadin consumers.
  */
 public final class SearchController<T, K> implements AutoCloseable {
 
-    public record State<T, K>(String query, List<SearchMatch<T, K>> matches,
-                              int activeIndex, int activeFieldIndex, SearchNavigationMode mode,
-                              boolean pending, Throwable error) {
-
-        public State {
-            matches = List.copyOf(matches);
-        }
-
-        public SearchMatch<T, K> activeMatch() {
-            return activeIndex < 0 ? null : matches.get(activeIndex);
-        }
-
-        public FieldMatch activeOccurrence() {
-            if (activeFieldIndex < 0) {
-                return null;
-            }
-            SearchMatch<T, K> match = activeMatch();
-            return match == null ? null : match.fields().get(activeFieldIndex);
-        }
-
-        public int resultCount() {
-            return SearchPosition.count(matches, mode);
-        }
-
-        public int resultNumber() {
-            return new SearchPosition(activeIndex, activeFieldIndex).ordinal(matches, mode) + 1;
-        }
-    }
-
     private final SearchProvider<T, K> provider;
     private final SearchScope<T> scope;
     private final Executor executor;
-    private final Consumer<State<T, K>> listener;
+    private final Consumer<SearchState<T, K>> listener;
     private SearchNavigationMode mode;
-    private State<T, K> state;
+    private SearchState<T, K> state;
     private K refreshKey;
     private FieldMatch refreshOccurrence;
     private long generation;
     private boolean closed;
 
     public SearchController(SearchProvider<T, K> provider, SearchScope<T> scope,
-            Executor executor, Consumer<State<T, K>> listener) {
+            Executor executor, Consumer<SearchState<T, K>> listener) {
         this(provider, scope, executor, listener, SearchNavigationMode.ITEM);
     }
 
     public SearchController(SearchProvider<T, K> provider, SearchScope<T> scope,
-            Executor executor, Consumer<State<T, K>> listener, SearchNavigationMode mode) {
+            Executor executor, Consumer<SearchState<T, K>> listener, SearchNavigationMode mode) {
         this.provider = Objects.requireNonNull(provider);
         this.scope = Objects.requireNonNull(scope);
         this.executor = Objects.requireNonNull(executor);
@@ -74,7 +46,7 @@ public final class SearchController<T, K> implements AutoCloseable {
         state = empty("", false, null);
     }
 
-    public State<T, K> state() {
+    public SearchState<T, K> state() {
         return state;
     }
 
@@ -134,7 +106,7 @@ public final class SearchController<T, K> implements AutoCloseable {
     }
 
     private void updatePosition(SearchPosition position) {
-        publish(new State<>(state.query(), state.matches(), position.row(), position.field(),
+        publish(new SearchState<>(state.query(), state.matches(), position.row(), position.field(),
                 mode, state.pending(), state.error()));
     }
 
@@ -186,18 +158,18 @@ public final class SearchController<T, K> implements AutoCloseable {
             return;
         }
         SearchPosition position = SearchPosition.restore(snapshot, mode, previousKey, previousOccurrence);
-        publish(new State<>(query, snapshot, position.row(), position.field(), mode, false, null));
+        publish(new SearchState<>(query, snapshot, position.row(), position.field(), mode, false, null));
     }
 
-    private State<T, K> empty(String query, boolean pending, Throwable error) {
-        return new State<>(query, List.of(), -1, -1, mode, pending, error);
+    private SearchState<T, K> empty(String query, boolean pending, Throwable error) {
+        return new SearchState<>(query, List.of(), -1, -1, mode, pending, error);
     }
 
     private static String normalize(String query) {
         return query == null ? "" : query.strip();
     }
 
-    private void publish(State<T, K> next) {
+    private void publish(SearchState<T, K> next) {
         state = next;
         listener.accept(next);
     }

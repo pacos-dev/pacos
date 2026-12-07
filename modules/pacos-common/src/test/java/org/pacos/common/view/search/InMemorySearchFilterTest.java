@@ -8,6 +8,8 @@ import com.vaadin.flow.data.provider.Query;
 import com.vaadin.flow.function.SerializablePredicate;
 import org.junit.jupiter.api.Test;
 
+import org.pacos.base.component.search.SearchVisibility;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 

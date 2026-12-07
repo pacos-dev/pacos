@@ -12,6 +12,7 @@ import org.pacos.base.component.search.FieldMatch;
 import org.pacos.base.component.search.SearchField;
 import org.pacos.base.component.search.SearchMatch;
 import org.pacos.base.component.search.SearchNavigationMode;
+import org.pacos.base.component.search.SearchState;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -57,7 +58,7 @@ class PacosSearchBarTest {
         bar.setQuery("user");
         var match = new SearchMatch<>(1, "row", List.of(
                 new FieldMatch("name", "Name", SearchField.Kind.ROW, null, 0, 4)));
-        bar.render(new SearchController.State<>("user", List.of(match), 0, -1,
+        bar.render(new SearchState<>("user", List.of(match), 0, -1,
                 SearchNavigationMode.ITEM, false, null));
 
         assertEquals("1 / 1", counter.getText());
@@ -68,13 +69,13 @@ class PacosSearchBarTest {
     @Test
     void whenRenderPendingOrEmptyThenDisableNavigation() {
         bar.setQuery("user");
-        bar.render(new SearchController.State<>("user", List.of(), -1, -1,
+        bar.render(new SearchState<>("user", List.of(), -1, -1,
                 SearchNavigationMode.ITEM, true, null));
 
         assertTrue(suffix.isVisible());
         assertFalse(previous.isEnabled());
         assertFalse(next.isEnabled());
-        bar.render(new SearchController.State<>("user", List.of(), -1, -1,
+        bar.render(new SearchState<>("user", List.of(), -1, -1,
                 SearchNavigationMode.ITEM, false, null));
         assertEquals("0 / 0", counter.getText());
         assertFalse(next.isEnabled());

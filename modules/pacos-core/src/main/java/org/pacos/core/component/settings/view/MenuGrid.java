@@ -13,13 +13,13 @@ import java.util.function.Consumer;
 import org.pacos.base.component.Style;
 import org.pacos.base.component.Theme;
 import org.pacos.base.component.search.SearchField;
+import org.pacos.base.component.search.SearchGridOptions;
 import org.pacos.base.component.search.SearchScope;
+import org.pacos.base.component.search.SearchVisibility;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.common.event.ColumnFilterEvent;
 import org.pacos.common.view.search.InMemorySearchProvider;
 import org.pacos.common.view.search.SearchBinding;
-import org.pacos.common.view.search.SearchGridOptions;
-import org.pacos.common.view.search.SearchVisibility;
 import org.pacos.common.view.search.TreeGridSearchAdapter;
 
 import com.vaadin.flow.component.grid.GridSingleSelectionModel;

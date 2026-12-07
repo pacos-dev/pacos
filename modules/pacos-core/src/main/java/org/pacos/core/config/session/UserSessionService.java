@@ -87,16 +87,31 @@ public class UserSessionService {
     }
 
     public static void destroyUserSession() {
-        if (VaadinSession.getCurrent().getAttribute(UserSession.class) != null) {
-            UserSession session = VaadinSession.getCurrent().getAttribute(UserSession.class);
-            if (UI.getCurrent() != null
-                    && session != null
-                    && session.getUISystem() != null
-                    && session.getUISystem().getWindowManager() != null) {
-                session.getUISystem().getWindowManager().detachAll();
-                LOG.debug("User logout with success {}", session.getUser());
-            }
-            VaadinSession.getCurrent().setAttribute(UserSession.class, null);
+        VaadinSession vaadin = VaadinSession.getCurrent();
+        if (vaadin == null) {
+            return;
+        }
+        UserSession session = vaadin.getAttribute(UserSession.class);
+        if (session == null) {
+            return;
+        }
+        UI previous = UI.getCurrent();
+        try {
+            // Logout/session destruction already owns the session lock.
+            // Keep the old authenticated owner until every UI has finished cleanup.
+            session.getUISystemEntries().forEach((ui, system) -> {
+                try {
+                    UI.setCurrent(ui);
+                    if (system.getWindowManager() != null) {
+                        system.getWindowManager().detachAll();
+                    }
+                } catch (RuntimeException exception) {
+                    LOG.warn("Failed to close windows during session destruction", exception);
+                }
+            });
+        } finally {
+            UI.setCurrent(previous);
+            vaadin.setAttribute(UserSession.class, null);
         }
     }
 
