@@ -1,8 +1,6 @@
-package org.pacos.common.view.search;
+package org.pacos.base.component.search;
 
 import java.util.Objects;
-
-import org.pacos.base.component.search.SearchMode;
 
 /** Per-view configuration. Content counts are deliberately disabled by default. */
 public record SearchGridOptions(SearchMode mode, boolean selectResult, boolean scrollToResult,

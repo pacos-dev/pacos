@@ -15,8 +15,10 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.shared.Registration;
 
 import org.pacos.base.component.search.FieldMatch;
+import org.pacos.base.component.search.SearchGridOptions;
 import org.pacos.base.component.search.SearchMatch;
 import org.pacos.base.component.search.SearchTarget;
+import org.pacos.base.component.search.SearchVisibility;
 
 /** Integrates search with an existing Grid without replacing its data provider.
  * The filter callback owns a separate search visibility slot and refreshes the provider.

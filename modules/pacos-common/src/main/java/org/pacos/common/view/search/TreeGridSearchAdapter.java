@@ -11,8 +11,10 @@ import java.util.function.Function;
 import com.vaadin.flow.component.treegrid.TreeGrid;
 
 import org.pacos.base.component.search.FieldMatch;
+import org.pacos.base.component.search.SearchGridOptions;
 import org.pacos.base.component.search.SearchMatch;
 import org.pacos.base.component.search.SearchTarget;
+import org.pacos.base.component.search.SearchVisibility;
 
 /** Tree adapter supporting canonical in-memory paths or consumer-owned lazy reveal.
  * Lazy adapters can resolve each path segment and scroll by index without loading the full tree.

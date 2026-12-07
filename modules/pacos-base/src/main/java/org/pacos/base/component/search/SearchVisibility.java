@@ -1,11 +1,9 @@
-package org.pacos.common.view.search;
+package org.pacos.base.component.search;
 
 import java.io.Serializable;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
-import org.pacos.base.component.search.SearchMatch;
 
 /** Immutable search-only visibility; an active empty result hides every row. */
 public record SearchVisibility<K>(boolean filtered, Set<K> visibleKeys) implements Serializable {

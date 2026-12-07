@@ -7,6 +7,7 @@ import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Span;
 import org.junit.jupiter.api.Test;
 import org.pacos.base.component.search.SearchField;
+import org.pacos.base.component.search.SearchGridOptions;
 import org.pacos.base.component.search.SearchScope;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

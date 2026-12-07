@@ -7,6 +7,8 @@ import com.vaadin.flow.data.provider.InMemoryDataProvider;
 import com.vaadin.flow.function.SerializableFunction;
 import com.vaadin.flow.function.SerializablePredicate;
 
+import org.pacos.base.component.search.SearchVisibility;
+
 /** Owns only the search filter of a ListDataProvider or TreeDataProvider.
  * Never replaces a provider or removes a consumer's independently installed filter.
  * A consumer managing dynamic filters can instead supply its own visibility callback.

@@ -14,10 +14,12 @@ import com.vaadin.flow.data.provider.hierarchy.TreeDataProvider;
 import org.junit.jupiter.api.Test;
 import org.pacos.base.component.search.FieldMatch;
 import org.pacos.base.component.search.SearchField;
+import org.pacos.base.component.search.SearchGridOptions;
 import org.pacos.base.component.search.SearchMatch;
 import org.pacos.base.component.search.SearchMode;
 import org.pacos.base.component.search.SearchNavigationMode;
 import org.pacos.base.component.search.SearchTarget;
+import org.pacos.base.component.search.SearchVisibility;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

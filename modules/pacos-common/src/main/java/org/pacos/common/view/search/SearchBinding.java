@@ -12,11 +12,13 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.treegrid.TreeGrid;
 import com.vaadin.flow.shared.Registration;
 
+import org.pacos.base.component.search.SearchGridOptions;
 import org.pacos.base.component.search.SearchMatch;
 import org.pacos.base.component.search.SearchNavigationMode;
 import org.pacos.base.component.search.SearchProvider;
 import org.pacos.base.component.search.SearchScope;
 import org.pacos.base.component.search.SearchTarget;
+import org.pacos.base.component.search.SearchVisibility;
 
 /** Owns one search session, its toolbar, result presentation and activation.
  * All calls and executor callbacks must run under the owning UI lock.
