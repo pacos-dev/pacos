@@ -36,6 +36,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
 import static org.pacos.base.component.workbench.WorkbenchPosition.LEFT_BOTTOM;
@@ -380,5 +381,102 @@ class PacosWorkbenchTest {
             verify(store).load(standard.key());
             verifyNoMoreInteractions(store);
         }
+    }
+
+    @Test
+    void whenOwnerClosesDuringViewFactoryThenDisposeAfterTransitionWithoutPublishing() {
+        var definition = new WorkbenchDefinition(new WorkbenchKey("database", "main"),
+                WorkbenchTopology.STANDARD, List.of(
+                        new WorkbenchViewDefinition("first", LEFT_TOP, Set.of(LEFT_TOP), true),
+                        new WorkbenchViewDefinition("second", RIGHT_TOP, Set.of(RIGHT_TOP), false)));
+        DesktopWindow owner = mock(DesktopWindow.class);
+        Registration registration = mock(Registration.class);
+        when(owner.addCloseAction(any())).thenReturn(registration);
+        var closeAction = new AtomicReference<Runnable>();
+        var workbench = new PacosWorkbench<Void>(definition, List.of(
+                WorkbenchView.workspace("first", "First", Span::new, () -> explorer),
+                WorkbenchView.workspace("second", "Second", Span::new, () -> {
+                    closeAction.get().run();
+                    return editor;
+                })));
+        workbench.bindToWindow(owner);
+        ArgumentCaptor<Runnable> action = ArgumentCaptor.forClass(Runnable.class);
+        verify(owner).addCloseAction(action.capture());
+        closeAction.set(action.getValue());
+        List<WorkbenchEvent> events = new ArrayList<>();
+        workbench.addWorkbenchListener(events::add);
+
+        workbench.activateView("second");
+        workbench.dispose();
+
+        assertTrue(explorer.getParent().isEmpty());
+        assertTrue(editor.getParent().isEmpty());
+        assertTrue(workbench.getChildren().findAny().isEmpty());
+        assertTrue(events.isEmpty());
+        verify(registration, times(1)).remove();
+        assertThrows(IllegalStateException.class, () -> workbench.activateView("first"));
+    }
+
+    @Test
+    void whenFactoryRequestsDisposalAndThrowsThenReleaseResourcesAndPreserveException() {
+        var definition = new WorkbenchDefinition(new WorkbenchKey("database", "main"),
+                WorkbenchTopology.STANDARD, List.of(
+                        new WorkbenchViewDefinition("first", LEFT_TOP, Set.of(LEFT_TOP), true),
+                        new WorkbenchViewDefinition("second", RIGHT_TOP, Set.of(RIGHT_TOP), false)));
+        var reference = new AtomicReference<PacosWorkbench<Void>>();
+        var failure = new IllegalArgumentException("Factory failed");
+        var workbench = new PacosWorkbench<Void>(definition, List.of(
+                WorkbenchView.workspace("first", "First", Span::new, () -> explorer),
+                WorkbenchView.workspace("second", "Second", Span::new, () -> {
+                    reference.get().dispose();
+                    throw failure;
+                })));
+        reference.set(workbench);
+
+        assertSame(failure, assertThrows(IllegalArgumentException.class,
+                () -> workbench.activateView("second")));
+
+        assertTrue(explorer.getParent().isEmpty());
+        assertTrue(workbench.getChildren().findAny().isEmpty());
+        assertThrows(IllegalStateException.class, () -> workbench.activateView("first"));
+    }
+
+    @Test
+    void whenContextFactoryRequestsDisposalThenKeepNoContextComponents() {
+        var definition = new WorkbenchDefinition(new WorkbenchKey("automata", "main"),
+                WorkbenchTopology.EXTENDED, List.of(
+                        new WorkbenchViewDefinition("form", RIGHT_CENTER, Set.of(RIGHT_CENTER), true)));
+        var reference = new AtomicReference<PacosWorkbench<String>>();
+        var nextForm = new Div();
+        var workbench = new PacosWorkbench<String>(definition, List.of(
+                WorkbenchView.contextual("form", "Form", Span::new, context -> {
+                    if ("next".equals(context)) {
+                        reference.get().dispose();
+                        return nextForm;
+                    }
+                    return explorer;
+                })), null, editor, "initial");
+        reference.set(workbench);
+
+        workbench.setContext("next");
+
+        assertTrue(explorer.getParent().isEmpty());
+        assertTrue(editor.getParent().isEmpty());
+        assertTrue(nextForm.getParent().isEmpty());
+        assertThrows(IllegalStateException.class, () -> workbench.setContext("initial"));
+    }
+
+    @Test
+    void whenListenerDisposesWorkbenchThenStopRemainingEventDelivery() {
+        var workbench = standardWorkbench();
+        List<WorkbenchEvent> delivered = new ArrayList<>();
+        workbench.addWorkbenchListener(event -> workbench.dispose());
+        workbench.addWorkbenchListener(delivered::add);
+
+        workbench.hideView("explorer");
+
+        assertTrue(delivered.isEmpty());
+        assertTrue(editor.getParent().isEmpty());
+        assertThrows(IllegalStateException.class, () -> workbench.activateView("explorer"));
     }
 }

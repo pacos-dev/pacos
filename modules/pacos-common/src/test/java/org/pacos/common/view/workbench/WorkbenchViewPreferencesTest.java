@@ -23,6 +23,7 @@ import org.pacos.base.component.workbench.WorkbenchViewStateSnapshot;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -197,6 +198,74 @@ class WorkbenchViewPreferencesTest {
         verify(store, never()).resetView(any(), any());
     }
 
+
+    @Test
+    void whenCaptureRequestsDisposalThenSkipFurtherCaptureAndPersistence() {
+        var view = new StatefulView();
+        var other = new StatefulView();
+        var definition = new WorkbenchDefinition(key, WorkbenchTopology.STANDARD, List.of(
+                new WorkbenchViewDefinition("editor", WorkbenchPosition.RIGHT_TOP,
+                        Set.of(WorkbenchPosition.RIGHT_TOP), true),
+                new WorkbenchViewDefinition("other", WorkbenchPosition.LEFT_TOP,
+                        Set.of(WorkbenchPosition.LEFT_TOP), true)));
+        var workbench = PacosWorkbench.<Void>persisted(definition, List.of(
+                WorkbenchView.workspace("editor", "Editor", Span::new, () -> view),
+                WorkbenchView.workspace("other", "Other", Span::new, () -> other)),
+                store, null, null);
+        view.onCapture = workbench::dispose;
+
+        workbench.hideView("editor");
+
+        assertEquals(1, view.captures);
+        assertEquals(0, other.captures);
+        assertTrue(view.getParent().isEmpty());
+        assertTrue(other.getParent().isEmpty());
+        verify(store, never()).saveView(any(), anyInt(), anyString(), any());
+        verify(store, never()).save(any(), any(), any());
+        assertThrows(IllegalStateException.class, () -> workbench.activateView("editor"));
+    }
+
+    @Test
+    void whenRestoreRequestsDisposalThenDoNotAttachOrPersistTheNewView() {
+        var view = new StatefulView();
+        var definition = new WorkbenchDefinition(key, WorkbenchTopology.STANDARD,
+                List.of(new WorkbenchViewDefinition("editor", WorkbenchPosition.RIGHT_TOP,
+                        Set.of(WorkbenchPosition.RIGHT_TOP), false)));
+        when(store.loadView(viewKey)).thenReturn(Optional.of(
+                new WorkbenchViewStateSnapshot("old", 1, "{\"selected\":7}")));
+        var workbench = PacosWorkbench.<Void>persisted(definition,
+                List.of(WorkbenchView.workspace("editor", "Editor", Span::new, () -> view)),
+                store, null, null);
+        view.onRestore = workbench::dispose;
+
+        workbench.activateView("editor");
+
+        assertEquals(1, view.restorations);
+        assertEquals(0, view.captures);
+        assertTrue(view.getParent().isEmpty());
+        verify(store, never()).saveView(any(), anyInt(), anyString(), any());
+        verify(store, never()).save(any(), any(), any());
+    }
+
+    @Test
+    void whenNormalTeardownCaptureCallsDisposeAgainThenCaptureExactlyOnce() {
+        var view = new StatefulView();
+        var definition = new WorkbenchDefinition(key, WorkbenchTopology.STANDARD,
+                List.of(new WorkbenchViewDefinition("editor", WorkbenchPosition.RIGHT_TOP,
+                        Set.of(WorkbenchPosition.RIGHT_TOP), true)));
+        var workbench = PacosWorkbench.<Void>persisted(definition,
+                List.of(WorkbenchView.workspace("editor", "Editor", Span::new, () -> view)),
+                store, null, null);
+        view.onCapture = workbench::dispose;
+
+        workbench.dispose();
+        workbench.dispose();
+
+        assertEquals(1, view.captures);
+        assertTrue(view.getParent().isEmpty());
+        verify(store, times(1)).saveView(eq(viewKey), eq(1), anyString(), isNull());
+    }
+
     public record Selection(int selected) {
     }
 
@@ -204,6 +273,9 @@ class WorkbenchViewPreferencesTest {
 
         private int selected;
         private int restorations;
+        private int captures;
+        private transient Runnable onCapture = () -> { };
+        private transient Runnable onRestore = () -> { };
 
         @Override
         public Class<Selection> stateType() {
@@ -217,6 +289,8 @@ class WorkbenchViewPreferencesTest {
 
         @Override
         public Selection captureState() {
+            captures++;
+            onCapture.run();
             return new Selection(selected);
         }
 
@@ -224,6 +298,7 @@ class WorkbenchViewPreferencesTest {
         public void restoreState(Selection state) {
             selected = state.selected();
             restorations++;
+            onRestore.run();
         }
     }
 }
