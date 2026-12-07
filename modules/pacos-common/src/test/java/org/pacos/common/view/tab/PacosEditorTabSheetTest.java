@@ -11,6 +11,7 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.tabs.TabSheet;
 import com.vaadin.flow.shared.Registration;
 import org.junit.jupiter.api.Test;
+import org.pacos.common.view.action.ComponentAction;
 import org.pacos.common.view.tab.document.BatchResult;
 import org.pacos.common.view.tab.document.CloseDecision;
 import org.pacos.common.view.tab.document.CloseContext;
@@ -862,6 +863,20 @@ class PacosEditorTabSheetTest {
     void whenStandardActionPresentationIsDefaultThenKeepExistingLabels() {
         var sheet = sheet();
         assertTrue(sheet.suffixActions().actions().stream().noneMatch(action -> action.iconOnly()));
+    }
+
+    @Test
+    void whenStandardActionsAreHiddenThenKeepCustomActionsAndCloseOperationsAvailable() {
+        var sheet = new PacosEditorTabSheet<String>(Runnable::run,
+                documents -> CompletableFuture.completedFuture(CloseDecision.CANCEL),
+                PacosEditorTabSheet.StandardActionPresentation.HIDDEN);
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        assertTrue(sheet.suffixActions().actions().isEmpty());
+
+        sheet.suffixActions().register(new ComponentAction("custom", "Custom", () -> {}));
+        assertEquals(1, sheet.suffixActions().actions().size());
+        sheet.closeAll().toCompletableFuture().join();
+        assertTrue(sheet.keys().isEmpty());
     }
 
     private TabSheet nativeSheet(PacosEditorTabSheet<String> sheet) {
