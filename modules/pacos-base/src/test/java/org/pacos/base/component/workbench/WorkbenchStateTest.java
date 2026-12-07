@@ -1,5 +1,6 @@
 package org.pacos.base.component.workbench;
 
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,8 +36,8 @@ class WorkbenchStateTest {
     void whenStateCreatedThenCopyAllPreferences() {
         var positions = new HashMap<>(Map.of("editor", WorkbenchPosition.RIGHT_TOP));
         var orders = new HashMap<>(Map.of("editor", 0));
-        var active = new HashMap<>(Map.of(WorkbenchPosition.RIGHT_TOP, "editor"));
-        var splitters = new HashMap<>(Map.of(WorkbenchSplitter.MAIN_HORIZONTAL, 40.0));
+        var active = new EnumMap<>(Map.of(WorkbenchPosition.RIGHT_TOP, "editor"));
+        var splitters = new EnumMap<>(Map.of(WorkbenchSplitter.MAIN_HORIZONTAL, 40.0));
         var state = new WorkbenchState(positions, orders, active, splitters);
 
         positions.clear();
@@ -48,7 +49,8 @@ class WorkbenchStateTest {
         assertEquals(Map.of("editor", 0), state.orders());
         assertEquals(Map.of(WorkbenchPosition.RIGHT_TOP, "editor"), state.activeViews());
         assertEquals(Map.of(WorkbenchSplitter.MAIN_HORIZONTAL, 40.0), state.splitters());
-        assertThrows(UnsupportedOperationException.class, () -> state.positions().clear());
+        var immutablePositions = state.positions();
+        assertThrows(UnsupportedOperationException.class, immutablePositions::clear);
     }
 
     @Test
@@ -56,8 +58,10 @@ class WorkbenchStateTest {
         var positions = Map.of("editor", WorkbenchPosition.RIGHT_TOP);
         Map<String, Integer> orders = Map.of();
 
+        Map<WorkbenchPosition, String> active = Map.of();
+        Map<WorkbenchSplitter, Double> splitters = Map.of();
         assertThrows(IllegalArgumentException.class,
-                () -> new WorkbenchState(positions, orders, Map.of(), Map.of()));
+                () -> new WorkbenchState(positions, orders, active, splitters));
     }
 
     @Test
@@ -65,8 +69,10 @@ class WorkbenchStateTest {
         var positions = Map.of("first", WorkbenchPosition.RIGHT_TOP, "second", WorkbenchPosition.RIGHT_TOP);
         var orders = Map.of("first", 0, "second", 0);
 
+        Map<WorkbenchPosition, String> active = Map.of();
+        Map<WorkbenchSplitter, Double> splitters = Map.of();
         assertThrows(IllegalArgumentException.class,
-                () -> new WorkbenchState(positions, orders, Map.of(), Map.of()));
+                () -> new WorkbenchState(positions, orders, active, splitters));
     }
 
     @Test
@@ -74,8 +80,10 @@ class WorkbenchStateTest {
         var positions = Map.of("first", WorkbenchPosition.RIGHT_TOP);
         var orders = Map.of("first", -1);
 
+        Map<WorkbenchPosition, String> active = Map.of();
+        Map<WorkbenchSplitter, Double> splitters = Map.of();
         assertThrows(IllegalArgumentException.class,
-                () -> new WorkbenchState(positions, orders, Map.of(), Map.of()));
+                () -> new WorkbenchState(positions, orders, active, splitters));
     }
 
     @Test
@@ -84,24 +92,31 @@ class WorkbenchStateTest {
         var orders = Map.of("editor", 0);
         var active = Map.of(WorkbenchPosition.LEFT_TOP, "editor");
 
+        Map<WorkbenchSplitter, Double> splitters = Map.of();
         assertThrows(IllegalArgumentException.class,
-                () -> new WorkbenchState(positions, orders, active, Map.of()));
+                () -> new WorkbenchState(positions, orders, active, splitters));
     }
 
     @Test
     void whenActiveViewIsUnknownThenRejectState() {
         var active = Map.of(WorkbenchPosition.RIGHT_TOP, "editor");
 
+        Map<String, WorkbenchPosition> positions = Map.of();
+        Map<String, Integer> orders = Map.of();
+        Map<WorkbenchSplitter, Double> splitters = Map.of();
         assertThrows(IllegalArgumentException.class,
-                () -> new WorkbenchState(Map.of(), Map.of(), active, Map.of()));
+                () -> new WorkbenchState(positions, orders, active, splitters));
     }
 
     @Test
     void whenSplitterIsCollapsedThenRejectState() {
         var splitters = Map.of(WorkbenchSplitter.MAIN_HORIZONTAL, 100.0);
 
+        Map<String, WorkbenchPosition> positions = Map.of();
+        Map<String, Integer> orders = Map.of();
+        Map<WorkbenchPosition, String> active = Map.of();
         assertThrows(IllegalArgumentException.class,
-                () -> new WorkbenchState(Map.of(), Map.of(), Map.of(), splitters));
+                () -> new WorkbenchState(positions, orders, active, splitters));
     }
 
     private WorkbenchViewDefinition view(String id, WorkbenchPosition position, boolean active) {

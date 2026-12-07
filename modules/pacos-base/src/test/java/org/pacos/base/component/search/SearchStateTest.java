@@ -68,6 +68,7 @@ class SearchStateTest {
         source.clear();
 
         assertEquals(2, state.matches().size());
-        assertThrows(UnsupportedOperationException.class, () -> state.matches().clear());
+        var immutableMatches = state.matches();
+        assertThrows(UnsupportedOperationException.class, immutableMatches::clear);
     }
 }

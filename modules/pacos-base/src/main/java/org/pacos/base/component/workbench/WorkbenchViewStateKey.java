@@ -14,9 +14,9 @@ public record WorkbenchViewStateKey(WorkbenchKey workbench, String viewId, Strin
 
     public WorkbenchViewStateKey {
         Objects.requireNonNull(workbench, "workbench");
-        viewId = WorkbenchKey.requireIdentifier(viewId, "viewId");
+        WorkbenchKey.requireIdentifier(viewId, "viewId");
         if (scope != null) {
-            scope = WorkbenchKey.requireIdentifier(scope, "scope");
+            WorkbenchKey.requireIdentifier(scope, "scope");
         }
     }
 }

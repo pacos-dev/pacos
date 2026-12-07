@@ -75,18 +75,20 @@ class WorkbenchDefinitionTest {
     @Test
     void whenDefineUnsupportedSplitterThenRejectDefinition() {
         var splitters = Map.of(WorkbenchSplitter.BOTTOM_DOCK, 50.0);
+        List<WorkbenchViewDefinition> views = List.of();
 
         assertThrows(IllegalArgumentException.class,
-                () -> new WorkbenchDefinition(key, WorkbenchTopology.STANDARD, List.of(), splitters));
+                () -> new WorkbenchDefinition(key, WorkbenchTopology.STANDARD, views, splitters));
     }
 
     @Test
     void whenDefineInvalidSplitterPositionsThenRejectDefinition() {
+        List<WorkbenchViewDefinition> views = List.of();
         for (double value : List.of(0.0, 100.0, Double.NaN, Double.POSITIVE_INFINITY)) {
             var splitters = Map.of(WorkbenchSplitter.MAIN_HORIZONTAL, value);
 
             assertThrows(IllegalArgumentException.class,
-                    () -> new WorkbenchDefinition(key, WorkbenchTopology.STANDARD, List.of(), splitters));
+                    () -> new WorkbenchDefinition(key, WorkbenchTopology.STANDARD, views, splitters));
         }
     }
 

@@ -16,7 +16,7 @@ public record WorkbenchViewDefinition(String id, WorkbenchPosition defaultPositi
                                       Set<WorkbenchPosition> allowedPositions, boolean defaultActive) {
 
     public WorkbenchViewDefinition {
-        id = WorkbenchKey.requireIdentifier(id, "view id");
+        WorkbenchKey.requireIdentifier(id, "view id");
         Objects.requireNonNull(defaultPosition, "defaultPosition");
         allowedPositions = Set.copyOf(allowedPositions);
         if (!allowedPositions.contains(defaultPosition)) {

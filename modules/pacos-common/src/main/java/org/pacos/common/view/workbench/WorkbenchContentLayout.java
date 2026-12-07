@@ -18,8 +18,8 @@ import org.pacos.base.component.workbench.WorkbenchTopology;
 final class WorkbenchContentLayout extends Div {
 
     private final Map<WorkbenchPosition, Slot> slots = new EnumMap<>(WorkbenchPosition.class);
-    private final Node root;
-    private Slot fixedCenter;
+    private final transient Node root;
+    private transient Slot fixedCenter;
     private final BiConsumer<WorkbenchSplitter, Double> resizeListener;
 
     WorkbenchContentLayout(WorkbenchTopology topology, Component center,
@@ -150,7 +150,7 @@ final class WorkbenchContentLayout extends Div {
             split.addToSecondary(secondary.component());
             split.addSplitterDragEndListener(event -> {
                 if (expanded) {
-                    double position = Math.max(1.0, Math.min(99.0, split.getSplitterPosition()));
+                    double position = Math.clamp(split.getSplitterPosition(), 1.0, 99.0);
                     if (Double.isFinite(position)) {
                         resizeListener.accept(id, position);
                     }

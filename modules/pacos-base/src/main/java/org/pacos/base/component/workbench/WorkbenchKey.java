@@ -14,10 +14,10 @@ import java.util.Objects;
 public record WorkbenchKey(String pluginId, String workbenchId, String workspaceId) {
 
     public WorkbenchKey {
-        pluginId = requireIdentifier(pluginId, "pluginId");
-        workbenchId = requireIdentifier(workbenchId, "workbenchId");
+        requireIdentifier(pluginId, "pluginId");
+        requireIdentifier(workbenchId, "workbenchId");
         if (workspaceId != null) {
-            workspaceId = requireIdentifier(workspaceId, "workspaceId");
+            requireIdentifier(workspaceId, "workspaceId");
         }
     }
 
@@ -31,11 +31,10 @@ public record WorkbenchKey(String pluginId, String workbenchId, String workspace
         this(pluginId, workbenchId, null);
     }
 
-    static String requireIdentifier(String value, String name) {
+    static void requireIdentifier(String value, String name) {
         Objects.requireNonNull(value, name);
         if (value.isBlank() || !value.equals(value.strip())) {
             throw new IllegalArgumentException(name + " must be a nonblank stable identifier");
         }
-        return value;
     }
 }

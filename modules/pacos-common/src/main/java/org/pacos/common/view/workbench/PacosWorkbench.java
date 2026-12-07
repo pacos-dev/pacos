@@ -33,14 +33,14 @@ import org.pacos.base.session.UserSession;
  */
 public final class PacosWorkbench<C> extends Div {
 
-    private final WorkbenchLayoutModel model;
-    private final WorkbenchViewRegistry<C> registry;
-    private final WorkbenchEventPublisher events = new WorkbenchEventPublisher();
-    private final WorkbenchMenu menu;
+    private final transient WorkbenchLayoutModel model;
+    private final transient WorkbenchViewRegistry<C> registry;
+    private final transient WorkbenchEventPublisher events = new WorkbenchEventPublisher();
+    private final transient WorkbenchMenu menu;
     private final WorkbenchContentLayout content;
     private WorkbenchState state;
     private boolean disposed;
-    private WorkbenchPreferenceBinding preferences;
+    private transient WorkbenchPreferenceBinding preferences;
     private boolean transitioning;
     private Registration ownerRegistration;
     private UserSession owningSession;

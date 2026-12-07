@@ -25,8 +25,8 @@ public record WorkbenchView<C>(String id, String label, Supplier<? extends Compo
                                boolean contextDependent) {
 
     public WorkbenchView {
-        id = WorkbenchKey.requireIdentifier(id, "view id");
-        label = Objects.requireNonNull(label, "label");
+        WorkbenchKey.requireIdentifier(id, "view id");
+        Objects.requireNonNull(label, "label");
         if (label.isBlank()) {
             throw new IllegalArgumentException("View label must not be blank");
         }

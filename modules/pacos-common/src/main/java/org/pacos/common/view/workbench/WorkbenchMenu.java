@@ -139,17 +139,17 @@ final class WorkbenchMenu {
     }
 
     private void acceptDrop(Object data, WorkbenchPosition destination, int insertionIndex) {
-        if (!(data instanceof DragData drag) || drag.owner() != owner
-                || !definitions.containsKey(drag.id())
-                || !definitions.get(drag.id()).allowedPositions().contains(destination)) {
+        if (!(data instanceof DragData(var dragOwner, var id)) || dragOwner != owner
+                || !definitions.containsKey(id)
+                || !definitions.get(id).allowedPositions().contains(destination)) {
             return;
         }
         int index = insertionIndex;
-        if (state.positions().get(drag.id()) == destination
-                && state.orders().get(drag.id()) < insertionIndex) {
+        if (state.positions().get(id) == destination
+                && state.orders().get(id) < insertionIndex) {
             index--;
         }
-        moveListener.accept(new Move(drag.id(), destination, index));
+        moveListener.accept(new Move(id, destination, index));
     }
 
     private VerticalLayout rail(String side, WorkbenchPosition top,
