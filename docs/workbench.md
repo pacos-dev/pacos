@@ -38,7 +38,11 @@ left rail | LEFT_TOP    |             | RIGHT_TOP    | right rail
 
 Six dock positions, non-dockable center, six splitters: LEFT_DOCK (20%), RIGHT_DOCK (80%), BOTTOM_DOCK (80%), LEFT_VERTICAL (50%), RIGHT_VERTICAL (50%), BOTTOM_HORIZONTAL (50%). Percentages describe the primary component of each native split, not absolute screen coordinates. This is the Automation topology. Empty dock regions collapse, and previously saved proportions are restored when both sides become visible.
 
-Both topologies support one active view per dock position, with additional hidden views registered on the rail. Drag/drop and Arrange panels commands use the same ordering and movement model. Plugins can restrict allowed positions and override splitter defaults. A visible view moved to an occupied region replaces the active view there; a hidden view remains hidden when moved. Fixed rail actions are independent.
+Both topologies support one active view per dock position, with additional hidden views registered on the rail. Drag/drop and each view's native context menu use the same ordering
+and movement model. Left-click toggles the view; right-click opens its Move up, Move down, Move to and Restore default layout commands. Move to offers only permitted positions;
+unavailable moves are disabled. Restore default layout resets the entire docking layout, not the view's presentation state. No global Arrange panels button is present. Both rails
+use the default workbench background, 38 px rail width and 34 px view buttons with 20 px icons. Plugins can restrict allowed positions and override splitter defaults. A visible
+view moved to an occupied region replaces the active view there; a hidden view remains hidden when moved. Fixed rail actions are independent.
 
 ## Public contracts
 
@@ -144,3 +148,9 @@ Concurrent windows use expected revisions, not unconditional last-write-wins. A 
 | bindToWindow(owner), dispose() | Definitive owner-bound or explicit cleanup |
 
 Use PacosEditorTabSheet for documents and SearchBinding for search. They are independent shared components that can live inside docked views or the fixed center. The workbench does not persist open tabs, search results or documents. See [editor integration](editor-workbench.md).
+
+### Drop targets in empty rail regions
+
+Unused rail space is split between adjacent regions; dropping in either half appends to that region, including empty groups. There is no trailing spacer below bottom buttons. The
+native drop event resolves the actual source component against the current workbench's registry. Native Vaadin drag-over classes highlight permitted destinations during a drag,
+including empty groups. Existing button targets still support insertion before a view. Cross-workbench and forbidden drops remain rejected by the server.

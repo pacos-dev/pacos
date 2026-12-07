@@ -1,22 +1,25 @@
 package org.pacos.common.view.workbench;
 
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.dnd.DragSource;
+import com.vaadin.flow.component.dnd.DropEffect;
+import com.vaadin.flow.component.dnd.DropEvent;
+import com.vaadin.flow.component.dnd.DropTarget;
+import com.vaadin.flow.component.dnd.EffectAllowed;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.shared.Registration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
-
-import com.vaadin.flow.component.Component;
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.dnd.DragSource;
-import com.vaadin.flow.component.dnd.DropEffect;
-import com.vaadin.flow.component.dnd.DropTarget;
-import com.vaadin.flow.component.dnd.EffectAllowed;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-import com.vaadin.flow.shared.Registration;
 
 import org.pacos.base.component.workbench.WorkbenchDefinition;
 import org.pacos.base.component.workbench.WorkbenchPosition;
@@ -30,18 +33,14 @@ final class WorkbenchMenu {
     record Move(String id, WorkbenchPosition destination, int index) {
     }
 
-    private record DragData(Object owner, String id) {
-    }
-
-    private final Object owner = new Object();
+    private final Map<Component, String> dragSources = new IdentityHashMap<>();
     private final Map<String, Button> buttons = new LinkedHashMap<>();
     private final Map<String, WorkbenchViewDefinition> definitions = new LinkedHashMap<>();
     private final Map<WorkbenchPosition, VerticalLayout> sections = new EnumMap<>(WorkbenchPosition.class);
     private final Map<WorkbenchPosition, VerticalLayout> fixedActions = new EnumMap<>(WorkbenchPosition.class);
-    private final Map<WorkbenchPosition, Div> endTargets = new EnumMap<>(WorkbenchPosition.class);
     private final VerticalLayout leftRail;
     private final VerticalLayout rightRail;
-    private final WorkbenchArrangeMenu arrangeMenu;
+    private final Map<String, WorkbenchViewMenu> viewMenus = new LinkedHashMap<>();
     private final Consumer<Move> moveListener;
     private WorkbenchState state;
 
@@ -52,13 +51,11 @@ final class WorkbenchMenu {
         this.moveListener = moveListener;
         definition.views().forEach(view -> definitions.put(view.id(), view));
         definition.topology().positions().forEach(this::createSection);
-        views.values().forEach(view -> createButton(view, toggleListener));
+        views.values().forEach(view -> createButton(view, toggleListener, resetLayout));
         leftRail = rail("left", WorkbenchPosition.LEFT_TOP, WorkbenchPosition.LEFT_CENTER,
                 WorkbenchPosition.LEFT_BOTTOM);
         rightRail = rail("right", WorkbenchPosition.RIGHT_TOP, WorkbenchPosition.RIGHT_CENTER,
                 WorkbenchPosition.RIGHT_BOTTOM);
-        arrangeMenu = new WorkbenchArrangeMenu(definition, views, () -> state, moveListener, resetLayout);
-        rightRail.add(arrangeMenu.button());
         renderOrder();
         renderSelection();
     }
@@ -104,14 +101,6 @@ final class WorkbenchMenu {
         section.setPadding(false);
         section.setSpacing(false);
         section.addClassName("pacos-workbench-rail-section");
-        Div end = new Div();
-        end.addClassName("pacos-workbench-drop-end");
-        end.getElement().setAttribute("title", "Move view to end");
-        DropTarget<Div> target = DropTarget.create(end);
-        target.setActive(true);
-        target.setDropEffect(DropEffect.MOVE);
-        target.addDropListener(event -> event.getDragData().ifPresent(data ->
-                acceptDrop(data, position, ordered(position).size())));
         VerticalLayout actions = new VerticalLayout();
         actions.setPadding(false);
         actions.setSpacing(false);
@@ -119,29 +108,36 @@ final class WorkbenchMenu {
         actions.setVisible(false);
         fixedActions.put(position, actions);
         sections.put(position, section);
-        endTargets.put(position, end);
     }
 
-    private void createButton(WorkbenchView<?> view, Consumer<String> toggleListener) {
+    private void createButton(WorkbenchView<?> view, Consumer<String> toggleListener, Runnable resetLayout) {
         Button button = new Button(view.icon().get(), event -> toggleListener.accept(view.id()));
+        button.addThemeVariants(ButtonVariant.TERTIARY);
         button.addClassName("pacos-workbench-rail-button");
-        button.getElement().setAttribute("title", view.label());
+        button.getElement().setAttribute("title", view.label() + " (right-click for panel options)");
         button.getElement().setAttribute("aria-label", view.label());
         DragSource<Button> source = DragSource.create(button);
         source.setEffectAllowed(EffectAllowed.MOVE);
-        source.setDragData(new DragData(owner, view.id()));
+        dragSources.put(button, view.id());
+        definitions.get(view.id()).allowedPositions().forEach(position ->
+                button.addClassName("pacos-workbench-allow-" + position.name()));
         DropTarget<Button> target = DropTarget.create(button);
         target.setActive(true);
         target.setDropEffect(DropEffect.MOVE);
-        target.addDropListener(event -> event.getDragData().ifPresent(data ->
-                acceptDrop(data, state.positions().get(view.id()), state.orders().get(view.id()))));
+        target.addDropListener(event -> acceptDrop(event,
+                state.positions().get(view.id()), state.orders().get(view.id())));
         buttons.put(view.id(), button);
+        viewMenus.put(view.id(), new WorkbenchViewMenu(button, definitions.get(view.id()),
+                () -> state, moveListener, resetLayout));
     }
 
-    private void acceptDrop(Object data, WorkbenchPosition destination, int insertionIndex) {
-        if (!(data instanceof DragData(var dragOwner, var id)) || dragOwner != owner
-                || !definitions.containsKey(id)
-                || !definitions.get(id).allowedPositions().contains(destination)) {
+    /**
+     * Resolves the native Vaadin source component in this workbench's registry.
+     * A source from another window or a forbidden position never reaches the layout model.
+     */
+    private void acceptDrop(DropEvent<?> event, WorkbenchPosition destination, int insertionIndex) {
+        String id = dragSources.get(event.getDragSourceComponent().orElse(null));
+        if (id == null || !definitions.get(id).allowedPositions().contains(destination)) {
             return;
         }
         int index = insertionIndex;
@@ -156,21 +152,40 @@ final class WorkbenchMenu {
             WorkbenchPosition middle, WorkbenchPosition bottom) {
         VerticalLayout rail = new VerticalLayout();
         rail.setHeightFull();
+        rail.setAlignItems(Alignment.CENTER);
         rail.setPadding(false);
         rail.setSpacing(false);
         rail.addClassNames("pacos-workbench-rail", "pacos-workbench-rail-" + side);
-        rail.add(sections.get(top), fixedActions.get(top), spacer());
+        rail.add(sections.get(top), fixedActions.get(top));
         if (sections.containsKey(middle)) {
-            rail.add(sections.get(middle), fixedActions.get(middle), spacer());
+            addDropGap(rail, top, middle);
+            rail.add(sections.get(middle), fixedActions.get(middle));
+            addDropGap(rail, middle, bottom);
+        } else {
+            addDropGap(rail, top, bottom);
         }
         rail.add(sections.get(bottom), fixedActions.get(bottom));
         return rail;
     }
 
-    private static Div spacer() {
-        Div spacer = new Div();
-        spacer.addClassName("pacos-workbench-rail-spacer");
-        return spacer;
+    /**
+     * Splits unused rail space between adjacent docking regions. Both halves
+     * accept an append operation, even when the corresponding region has no buttons.
+     */
+    private void addDropGap(VerticalLayout rail, WorkbenchPosition before, WorkbenchPosition after) {
+        rail.add(createDropZone(before), createDropZone(after));
+    }
+
+    private Div createDropZone(WorkbenchPosition position) {
+        Div zone = new Div();
+        zone.addClassNames("pacos-workbench-drop-zone", "pacos-workbench-rail-spacer");
+        zone.getElement().setAttribute("data-workbench-position", position.name());
+        zone.getElement().setAttribute("aria-hidden", "true");
+        DropTarget<Div> target = DropTarget.create(zone);
+        target.setActive(true);
+        target.setDropEffect(DropEffect.MOVE);
+        target.addDropListener(event -> acceptDrop(event, position, ordered(position).size()));
+        return zone;
     }
 
     private List<String> ordered(WorkbenchPosition position) {
@@ -184,17 +199,37 @@ final class WorkbenchMenu {
         return ids;
     }
 
+    /**
+     * Reconciles the existing rail children instead of detaching every button and
+     * native drop target. A move across rails only reparents the moved button.
+     */
     private void renderOrder() {
-        sections.values().forEach(VerticalLayout::removeAll);
-        sections.forEach((position, section) -> {
-            ordered(position).forEach(id -> section.add(buttons.get(id)));
-            section.add(endTargets.get(position));
+        buttons.forEach((id, button) -> {
+            WorkbenchPosition destination = state.positions().get(id);
+            Component parent = button.getParent().orElse(null);
+            if (parent instanceof VerticalLayout section && section != sections.get(destination)) {
+                section.remove(button);
+            }
         });
+        sections.forEach(this::renderSection);
+        viewMenus.values().forEach(WorkbenchViewMenu::refresh);
+    }
+
+    private void renderSection(WorkbenchPosition position, VerticalLayout section) {
+        List<String> ids = ordered(position);
+        for (int index = 0; index < ids.size(); index++) {
+            Button button = buttons.get(ids.get(index));
+            button.getElement().setAttribute("data-workbench-position", position.name());
+            if (section.getComponentCount() <= index || section.getComponentAt(index) != button) {
+                section.addComponentAtIndex(index, button);
+            }
+        }
     }
 
     /** Releases rail actions and callbacks held by the view buttons. */
     void clear() {
-        arrangeMenu.clear();
+        viewMenus.values().forEach(WorkbenchViewMenu::clear);
+        viewMenus.clear();
         sections.values().forEach(VerticalLayout::removeAll);
         fixedActions.values().forEach(VerticalLayout::removeAll);
         fixedActions.clear();
@@ -203,7 +238,7 @@ final class WorkbenchMenu {
         buttons.clear();
         definitions.clear();
         sections.clear();
-        endTargets.clear();
+        dragSources.clear();
     }
 
     private void renderSelection() {

@@ -23,9 +23,7 @@ class WorkbenchPreferenceMigrationTest {
             execute(connection, "INSERT INTO APP_USER VALUES (5)");
             execute(connection, "INSERT INTO APP_USER VALUES (6)");
             apply(connection, "V1_2026_12_07_19_00__workbench_preferences.sql");
-            apply(connection, "V1_2026_12_07_19_10__workbench_view_preferences.sql");
             apply(connection, "V1_2026_12_07_19_00__workbench_preferences.sql");
-            apply(connection, "V1_2026_12_07_19_10__workbench_view_preferences.sql");
 
             execute(connection, layout("one", 5, "database", ""));
             execute(connection, layout("two", 6, "database", ""));

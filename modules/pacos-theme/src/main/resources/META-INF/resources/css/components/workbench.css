@@ -16,11 +16,14 @@
 
 .pacos-workbench-rail {
     box-sizing: border-box;
-    width: 30px;
-    min-width: 30px;
-    flex: 0 0 30px;
+    width: 38px;
+    min-width: 38px;
+    flex: 0 0 38px;
     align-items: center;
-    background: var(--pacos-background-secondary);
+    min-height: 0;
+    padding: 0;
+    gap: 0;
+    background: var(--pacos-background);
 }
 
 .pacos-workbench-rail-left {
@@ -34,7 +37,17 @@
 .pacos-workbench-rail-section,
 .pacos-workbench-fixed-actions {
     width: 100%;
+    flex: 0 0 auto;
     align-items: center;
+    padding: 0;
+    gap: 0;
+}
+
+.pacos-workbench-drop-zone {
+    box-sizing: border-box;
+    width: 100%;
+    border-radius: var(--vaadin-radius-s);
+    background: color-mix(in srgb, var(--pacos-workbench-drop-color, transparent) 7%, transparent);
 }
 
 .pacos-workbench-rail-spacer {
@@ -42,30 +55,53 @@
     min-height: 0;
 }
 
-.pacos-workbench-drop-end {
-    width: 100%;
+/* Keep a usable landing area during dragging even in a densely populated rail.
+ * In the resting layout, nothing follows the bottom group's final button. */
+.pacos-workbench:has(.pacos-workbench-rail-button.v-dragged) .pacos-workbench-rail-spacer {
     min-height: 8px;
 }
 
-.pacos-workbench-rail-button {
-    width: 26px;
-    min-width: 26px;
-    height: 26px;
-    min-height: 26px;
+/* Native Flow DnD classes provide immediate feedback without server round trips.
+ * Match the dragged view's allowed positions within its own workbench. */
+.pacos-workbench:has(.v-dragged.pacos-workbench-allow-LEFT_TOP) [data-workbench-position="LEFT_TOP"],
+.pacos-workbench:has(.v-dragged.pacos-workbench-allow-LEFT_CENTER) [data-workbench-position="LEFT_CENTER"],
+.pacos-workbench:has(.v-dragged.pacos-workbench-allow-LEFT_BOTTOM) [data-workbench-position="LEFT_BOTTOM"],
+.pacos-workbench:has(.v-dragged.pacos-workbench-allow-RIGHT_TOP) [data-workbench-position="RIGHT_TOP"],
+.pacos-workbench:has(.v-dragged.pacos-workbench-allow-RIGHT_CENTER) [data-workbench-position="RIGHT_CENTER"],
+.pacos-workbench:has(.v-dragged.pacos-workbench-allow-RIGHT_BOTTOM) [data-workbench-position="RIGHT_BOTTOM"] {
+    --pacos-workbench-drop-color: var(--pacos-color-info);
+}
+
+.pacos-workbench-drop-zone.v-drag-over-target {
+    background: color-mix(in srgb, var(--pacos-workbench-drop-color, transparent) 20%, transparent);
+    outline: 2px dashed var(--pacos-workbench-drop-color, transparent);
+    outline-offset: -2px;
+}
+
+.pacos-workbench-rail vaadin-button.pacos-workbench-rail-button {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
     padding: 0;
     margin: 0;
     border: 0;
     background: transparent;
     box-shadow: none;
     color: var(--pacos-color-secondary);
-    --vaadin-icon-size: 16px;
-    --vaadin-icon-visual-size: 16px;
+    --vaadin-icon-size: 20px;
+    --vaadin-icon-visual-size: 20px;
 }
 
-.pacos-workbench-rail-button:hover,
-.pacos-workbench-rail-button.active {
+.pacos-workbench-rail vaadin-button.pacos-workbench-rail-button:hover,
+.pacos-workbench-rail vaadin-button.pacos-workbench-rail-button.active {
     background: var(--pacos-background-input);
     color: var(--pacos-color-text);
+    --vaadin-button-text-color: var(--pacos-color-text);
+}
+
+.pacos-workbench-rail vaadin-button.pacos-workbench-rail-button.v-drag-over-target {
+    box-shadow: inset 0 2px var(--pacos-workbench-drop-color, transparent);
 }
 
 .pacos-workbench-split-single::part(splitter) {

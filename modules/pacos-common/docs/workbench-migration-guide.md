@@ -23,16 +23,16 @@ Existing SearchProvider, SearchTarget, SearchEntry, SearchField, SearchMatch, Fi
 
 ## 3. Replace layout definitions and local docking
 
-| Legacy responsibility | Shared replacement |
-| --- | --- |
-| Local workbench/view enums | WorkbenchDefinition and WorkbenchViewDefinition; retain domain IDs as stable strings |
-| Local LayoutManager / content split trees | PacosWorkbench and WorkbenchTopology |
-| Local rail menu, button order, drag listeners | WorkbenchView registration and shared Arrange panels |
-| Custom fixed toolbar or rail controls | addRailAction(position, component) |
-| Local layout config DTO, serialization, repository | WorkbenchStateStore, injected from the plugin context |
-| Local document/session manager | Retain plugin responsibilities; use PacosEditorTabSheet when appropriate |
-| Context-dependent view caching | WorkbenchView.contextual, with plugin-owned document caching if needed |
-| Optional UI preferences inside a view | WorkbenchViewState<S> when there is a concrete need |
+| Legacy responsibility                              | Shared replacement                                                                   |
+|----------------------------------------------------|--------------------------------------------------------------------------------------|
+| Local workbench/view enums                         | WorkbenchDefinition and WorkbenchViewDefinition; retain domain IDs as stable strings |
+| Local LayoutManager / content split trees          | PacosWorkbench and WorkbenchTopology                                                 |
+| Local rail menu, button order, drag listeners      | WorkbenchView registration and shared per-view context menus                         |
+| Custom fixed toolbar or rail controls              | addRailAction(position, component)                                                   |
+| Local layout config DTO, serialization, repository | WorkbenchStateStore, injected from the plugin context                                |
+| Local document/session manager                     | Retain plugin responsibilities; use PacosEditorTabSheet when appropriate             |
+| Context-dependent view caching                     | WorkbenchView.contextual, with plugin-owned document caching if needed               |
+| Optional UI preferences inside a view              | WorkbenchViewState<S> when there is a concrete need                                  |
 
 Do not delete domain entities, draft stores, permissions or services just because a class name contains Workbench. Delete replaced local UI infrastructure only after its consumers and tests migrate. Do not migrate old SNAPSHOT layout preferences; first open uses the new definition.
 
@@ -101,7 +101,7 @@ Use native Vaadin components, PacosSvgIcon, PacOS shared Aura styling and theme 
 
 - [ ] Every original view and fixed action is represented, with stable IDs and allowed destinations.
 - [ ] Default topology and splitter values match the plugin's reference behavior.
-- [ ] Drag/drop both directions, same-rail order, invalid/foreign drops and keyboard-accessible Arrange panels commands work in the browser.
+- [ ] Drag/drop both directions, same-rail order, invalid/foreign drops and per-view context-menu commands, focus and keyboard navigation work in the browser.
 - [ ] Hiding/moving/reopening a panel preserves its component and does not lose drafts or close connections.
 - [ ] Context replacement preserves domain ownership and correctly restores optional UI preferences; null context is supported.
 - [ ] Reset layout, independent view reset, schema mismatch, stale revision, failed read/write and multi-user/multi-window isolation work.

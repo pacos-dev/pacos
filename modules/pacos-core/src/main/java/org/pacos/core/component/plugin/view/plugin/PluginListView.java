@@ -1,27 +1,27 @@
 package org.pacos.core.component.plugin.view.plugin;
 
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.Unit;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.Scroller;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.splitlayout.SplitLayout;
+import com.vaadin.flow.data.value.ValueChangeMode;
 import java.util.ArrayList;
 import java.util.List;
 
 import org.pacos.base.component.NoContent;
 import org.pacos.base.component.Spinner;
+import org.pacos.base.utils.component.TextFieldUtils;
 import org.pacos.base.utils.notification.NotificationUtils;
 import org.pacos.config.repository.data.AppRepository;
 import org.pacos.config.repository.info.Plugin;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.loader.PluginRefreshListener;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
-
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.html.Image;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-import com.vaadin.flow.data.value.ValueChangeMode;
-import org.pacos.base.utils.component.TextFieldUtils;
 import org.pacos.theme.PacosSvgIcon;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.orderedlayout.Scroller;
-import com.vaadin.flow.component.splitlayout.SplitLayout;
 
 public class PluginListView extends Div implements PluginRefreshListener {
 
@@ -66,8 +66,8 @@ public class PluginListView extends Div implements PluginRefreshListener {
 
     static NoContent createEmptyState(String title, String description) {
         Image illustration = PacosSvgIcon.PLUGIN_EMPTY_STATE.createImage("");
-        illustration.setWidth("120px");
-        illustration.setHeight("120px");
+        illustration.setWidth(120, Unit.PIXELS);
+        illustration.setHeight(120, Unit.PIXELS);
         return new NoContent(illustration, title, description);
     }
 
@@ -80,7 +80,10 @@ public class PluginListView extends Div implements PluginRefreshListener {
 
         if (handler.getPluginToDisplay().isEmpty()) {
             if (installerContext) {
-                add(new NoContent("There is no plugin to display here now", ""));
+                Image illustration = PacosSvgIcon.PLUGIN_EMPTY_STATE.createImage("");
+                illustration.setWidth(120, Unit.PIXELS);
+                illustration.setHeight(120, Unit.PIXELS);
+                add(new NoContent(illustration, "There is no plugin to display here now", ""));
             } else {
                 add(createEmptyState(pluginList == null
                         ? "Repository unavailable" : "No plugins available",

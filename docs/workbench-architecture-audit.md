@@ -66,4 +66,12 @@ No merge or release approval follows from this audit until the above blocking ch
 ## Reentrant teardown follow-up
 
 - A definitive close requested during a transition now moves the workbench to DISPOSING immediately instead of throwing from the transition guard. No new layout operations or events are accepted. Candidate view creation, preference callbacks and dock rendering stop at the next safe boundary; structural cleanup runs synchronously from the transition's finally block, including when a factory fails. Deferred disposal deliberately skips fresh capture calls and further persistence; a storage operation that already started is not rolled back. Normal disposal still captures preferences for the original session. Added seven regression tests covering owner-close during factory execution, failed factory, context replacement, listener delivery, capture/restore callbacks and recursive normal disposal. CI and coverage must confirm the new code.
-- Product decision: retain independent per-window local layouts and optimistic preference revisions; no live cross-window synchronization. The existing conflict notification and reopening behavior are intentional. The native Arrange menu already provides non-pointer commands; keyboard and focus verification remains a real-browser acceptance check, not a missing docking feature.
+- Product decision: retain independent per-window local layouts and optimistic preference revisions; no live cross-window synchronization. The existing conflict notification and
+  reopening behavior are intentional. The native per-view context menus replace the original global Arrange menu and provide the movement and layout-reset commands. Keyboard and
+  focus verification remains a real-browser acceptance check.
+
+## Rail UI refinement
+
+The standalone Arrange panels control has been removed. Each view button retains left-click activation and native drag/drop, and owns a right-click context menu with relative
+movement, allowed docking destinations and Restore default layout. Menus are released on disposal; fixed plugin rail actions are unchanged. Shared Aura styling uses the default
+workbench surface, 38 px rails and 34 px buttons with 20 px icons. Actual browser rendering and keyboard behavior must be verified.
