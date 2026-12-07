@@ -75,8 +75,20 @@ public final class PacosEditorTabSheet<K> extends Div {
     private final Div emptyActions = new Div();
     private transient Function<EditorDocument<K>, List<ComponentAction>> contextActions = document -> List.of();
 
+    public enum StandardActionPresentation {
+        LABEL, ICON_ONLY
+    }
+
     public PacosEditorTabSheet(Executor executor,
             Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirmation) {
+        this(executor, confirmation, StandardActionPresentation.LABEL);
+    }
+
+    /** Configures the presentation of built-in suffix actions without changing their commands. */
+    public PacosEditorTabSheet(Executor executor,
+            Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirmation,
+            StandardActionPresentation presentation) {
+        Objects.requireNonNull(presentation, "presentation");
         this.executor = Objects.requireNonNull(executor, "executor");
         this.confirmation = Objects.requireNonNull(confirmation, "confirmation");
         lifecycle = new EditorLifecycle<>(executor);
@@ -92,7 +104,7 @@ public final class PacosEditorTabSheet<K> extends Div {
                 select(requested, event.isFromClient() ? Origin.TAB_HEADER : Origin.PROGRAMMATIC);
             }
         });
-        registerStandardActions();
+        registerStandardActions(presentation);
         emptyActions.add(new ActionBar(prefix, ActionBar.Position.PREFIX));
         add(emptyActions, empty, sheet);
         refresh();
@@ -881,16 +893,24 @@ public final class PacosEditorTabSheet<K> extends Div {
         return EditorTabMenu.create(header, () -> isLive(document) && !isBusy(), commands);
     }
 
-    private void registerStandardActions() {
-        suffix.register(action("save", "Save", PacosSvgIcon.SAVE, () -> save(selected, Origin.ACTION_BAR),
+    private void registerStandardActions(StandardActionPresentation presentation) {
+        boolean compact = presentation == StandardActionPresentation.ICON_ONLY;
+        suffix.register(present(action("save", "Save", PacosSvgIcon.SAVE, () -> save(selected, Origin.ACTION_BAR),
                 () -> find(selected).map(EditorDocument::supportsSave).orElse(false),
-                () -> find(selected).map(EditorDocument::canSave).orElse(false)));
-        suffix.register(action("save-all", "Save all", () -> saveKeys(keys(), Origin.ACTION_BAR),
+                () -> find(selected).map(EditorDocument::canSave).orElse(false)), compact));
+        suffix.register(present(action("save-all", "Save all", compact ? PacosSvgIcon.SAVE : null,
+                () -> saveKeys(keys(), Origin.ACTION_BAR),
                 () -> entries.values().stream().anyMatch(entry -> entry.document().supportsSave()),
-                () -> entries.values().stream().anyMatch(entry -> entry.document().canSave())));
-        suffix.register(action("close-all", "Close all tabs", () -> closeAll(Origin.ACTION_BAR), () -> canCloseKeys(keys())));
-        suffix.register(action("close-clean", "Close unmodified tabs", () -> closeKeys(unmodifiedKeys(), true, Origin.ACTION_BAR),
-                this::supportsCloseUnmodified, () -> canCloseKeys(unmodifiedKeys())));
+                () -> entries.values().stream().anyMatch(entry -> entry.document().canSave())), compact));
+        suffix.register(present(action("close-all", "Close all tabs", compact ? PacosSvgIcon.CLOSE : null,
+                () -> closeAll(Origin.ACTION_BAR), () -> canCloseKeys(keys())), compact));
+        suffix.register(present(action("close-clean", "Close unmodified tabs", compact ? PacosSvgIcon.CHECK : null,
+                () -> closeKeys(unmodifiedKeys(), true, Origin.ACTION_BAR),
+                this::supportsCloseUnmodified, () -> canCloseKeys(unmodifiedKeys())), compact));
+    }
+
+    private static ComponentAction present(ComponentAction action, boolean compact) {
+        return compact ? action.asIconOnly() : action;
     }
 
     private ComponentAction action(String id, String label, Runnable command,
