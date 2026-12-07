@@ -10,6 +10,8 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.shared.Registration;
 import com.vaadin.flow.server.VaadinSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import org.pacos.base.component.workbench.WorkbenchDefinition;
 import org.pacos.base.component.workbench.WorkbenchEvent;
@@ -33,13 +35,20 @@ import org.pacos.base.session.UserSession;
  */
 public final class PacosWorkbench<C> extends Div {
 
+    private static final Logger LOG = LoggerFactory.getLogger(PacosWorkbench.class);
+
+    private enum Lifecycle {
+        ACTIVE, DISPOSING, DISPOSED
+    }
+
     private final transient WorkbenchLayoutModel model;
     private final transient WorkbenchViewRegistry<C> registry;
     private final transient WorkbenchEventPublisher events = new WorkbenchEventPublisher();
     private final transient WorkbenchMenu menu;
     private final WorkbenchContentLayout content;
     private WorkbenchState state;
-    private boolean disposed;
+    private Lifecycle lifecycle = Lifecycle.ACTIVE;
+    private boolean captureDuringDisposal;
     private transient WorkbenchPreferenceBinding preferences;
     private boolean transitioning;
     private Registration ownerRegistration;
@@ -73,10 +82,13 @@ public final class PacosWorkbench<C> extends Div {
 
     private PacosWorkbench(WorkbenchDefinition definition, List<WorkbenchView<C>> registrations,
             WorkbenchState savedState, Component center, C initialContext,
-            WorkbenchViewPreferences viewPreferences) {
+            WorkbenchStateStore store) {
         Objects.requireNonNull(definition, "definition");
         model = new WorkbenchLayoutModel(definition);
-        registry = new WorkbenchViewRegistry<>(definition, registrations, center, initialContext, viewPreferences);
+        WorkbenchViewPreferences viewPreferences = store == null ? null
+                : new WorkbenchViewPreferences(definition.key(), store, this::canAccessViewPreferences);
+        registry = new WorkbenchViewRegistry<>(definition, registrations, center, initialContext,
+                viewPreferences, this::isActive);
         state = model.restore(savedState);
         menu = new WorkbenchMenu(definition, registry.registrations(), state, this::toggleView,
                 move -> moveView(move.id(), move.destination(), move.index()), this::resetLayout);
@@ -111,8 +123,7 @@ public final class PacosWorkbench<C> extends Div {
         UserSession owner = currentSession();
         WorkbenchPreferenceBinding binding = new WorkbenchPreferenceBinding(definition.key(), store);
         PacosWorkbench<C> workbench = new PacosWorkbench<>(definition, views,
-                binding.load(), center, initialContext,
-                new WorkbenchViewPreferences(definition.key(), store));
+                binding.load(), center, initialContext, store);
         workbench.preferences = binding;
         workbench.owningSession = owner;
         return workbench;
@@ -270,7 +281,7 @@ public final class PacosWorkbench<C> extends Div {
         if (registry.owns(Objects.requireNonNull(action))) {
             throw new IllegalArgumentException("View content cannot be a fixed rail action");
         }
-        return menu.addRailAction(Objects.requireNonNull(position), action);
+        return callTransition(() -> menu.addRailAction(Objects.requireNonNull(position), action));
     }
 
     /**
@@ -308,9 +319,11 @@ public final class PacosWorkbench<C> extends Div {
      */
     public void setContext(C nextContext) {
         requireOpen();
-        if (!registry.hasContext(nextContext)) {
-            runTransition(() -> registry.changeContext(state, nextContext, content));
-        }
+        runTransition(() -> {
+            if (!registry.hasContext(nextContext) && isActive()) {
+                registry.changeContext(state, nextContext, content);
+            }
+        });
     }
 
     private void apply(WorkbenchState next, WorkbenchEvent.Kind kind, String id,
@@ -322,10 +335,16 @@ public final class PacosWorkbench<C> extends Div {
         WorkbenchEvent event = new WorkbenchEvent(kind, id, splitter, previous, next);
         runTransition(() -> {
             registry.checkpointHidden(previous, next);
+            if (!isActive()) {
+                return;
+            }
             registry.render(next, content);
+            if (!isActive()) {
+                return;
+            }
             state = next;
             menu.render(state);
-            if (preferences != null) {
+            if (isActive() && preferences != null) {
                 preferences.changed(event);
             }
         });
@@ -348,6 +367,9 @@ public final class PacosWorkbench<C> extends Div {
             return operation.get();
         } finally {
             transitioning = false;
+            if (lifecycle == Lifecycle.DISPOSING) {
+                finishDisposal(false);
+            }
         }
     }
 
@@ -356,26 +378,57 @@ public final class PacosWorkbench<C> extends Div {
      * only for the original session, removes subscriptions and releases component references.
      * Temporary detach, hide and minimize are not disposal. The plugin remains responsible
      * for domain resource cleanup; invoke disposal before destroying resources needed by
-     * preference capture.
+     * preference capture. A request from a transition callback immediately stops further
+     * work and defers structural cleanup to that transition's finally block. Deferred
+     * cleanup skips fresh preference captures because the owner may have closed its resources.
      */
     public void dispose() {
-        if (disposed) {
+        if (!isActive()) {
             return;
         }
-        runTransition(() -> {
-            disposed = true;
-            if (ownerRegistration != null) {
-                ownerRegistration.remove();
-                ownerRegistration = null;
+        lifecycle = Lifecycle.DISPOSING;
+        events.dispose();
+        if (!transitioning) {
+            finishDisposal(true);
+        }
+    }
+
+    /** Releases independent resources even if a component detach callback fails. */
+    private void finishDisposal(boolean capture) {
+        captureDuringDisposal = capture && isOwningSession();
+        try {
+            Registration registration = ownerRegistration;
+            ownerRegistration = null;
+            if (registration != null) {
+                cleanup(registration::remove);
             }
-            events.dispose();
-            registry.dispose(isOwningSession());
+            cleanup(() -> registry.dispose(captureDuringDisposal));
+            captureDuringDisposal = false;
             owningSession = null;
-            content.clear();
-            menu.clear();
             preferences = null;
-            removeAll();
-        });
+            cleanup(content::clear);
+            cleanup(menu::clear);
+            cleanup(this::removeAll);
+        } finally {
+            captureDuringDisposal = false;
+            lifecycle = Lifecycle.DISPOSED;
+        }
+    }
+
+    private static void cleanup(Runnable action) {
+        try {
+            action.run();
+        } catch (RuntimeException exception) {
+            LOG.warn("Workbench resource cleanup failed", exception);
+        }
+    }
+
+    private boolean isActive() {
+        return lifecycle == Lifecycle.ACTIVE;
+    }
+
+    private boolean canAccessViewPreferences() {
+        return (isActive() || captureDuringDisposal) && isOwningSession();
     }
 
     private static UserSession currentSession() {
@@ -387,8 +440,8 @@ public final class PacosWorkbench<C> extends Div {
     }
 
     private void requireOpen() {
-        if (disposed) {
-            throw new IllegalStateException("Workbench is disposed");
+        if (!isActive()) {
+            throw new IllegalStateException("Workbench is closing or disposed");
         }
         if (!isOwningSession()) {
             throw new IllegalStateException("Workbench belongs to an expired user session");

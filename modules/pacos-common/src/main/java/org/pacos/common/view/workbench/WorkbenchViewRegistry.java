@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 
 import com.vaadin.flow.component.Component;
@@ -28,13 +29,15 @@ final class WorkbenchViewRegistry<C> {
 
     private final Map<String, WorkbenchView<C>> views = new LinkedHashMap<>();
     private final Map<String, Component> instances = new LinkedHashMap<>();
+    private final BooleanSupplier active;
     private WorkbenchViewPreferences preferences;
     private Component fixedCenter;
     private C context;
 
     WorkbenchViewRegistry(WorkbenchDefinition definition, List<WorkbenchView<C>> registrations,
-            Component center, C context, WorkbenchViewPreferences preferences) {
+            Component center, C context, WorkbenchViewPreferences preferences, BooleanSupplier active) {
         this.preferences = preferences;
+        this.active = Objects.requireNonNull(active, "active");
         this.context = context;
         this.fixedCenter = center;
         for (WorkbenchView<C> view : registrations) {
@@ -85,26 +88,43 @@ final class WorkbenchViewRegistry<C> {
                 preferences.save(previous);
             }
         });
-        render(state, next, retained, layout);
-        context = next;
+        if (active.getAsBoolean()) {
+            render(state, next, retained, layout);
+            context = next;
+        }
     }
 
     private void render(WorkbenchState state, C currentContext, Map<String, Component> candidate,
             WorkbenchContentLayout layout) {
         Map<WorkbenchPosition, Component> visible = new EnumMap<>(WorkbenchPosition.class);
         try {
-            state.activeViews().forEach((position, id) -> visible.put(position,
-                    candidate.computeIfAbsent(id, key -> create(key, currentContext, candidate.values()))));
+            for (var entry : state.activeViews().entrySet()) {
+                if (!active.getAsBoolean()) {
+                    return;
+                }
+                Component component = candidate.computeIfAbsent(entry.getValue(),
+                        key -> create(key, currentContext, candidate.values()));
+                visible.put(entry.getKey(), component);
+            }
+            if (!active.getAsBoolean()) {
+                return;
+            }
             validateUnique(candidate.values());
             if (preferences != null) {
                 candidate.forEach(preferences::restore);
             }
-            layout.render(state, visible);
+            if (!active.getAsBoolean()) {
+                return;
+            }
+            layout.render(state, visible, active);
         } catch (RuntimeException exception) {
             if (preferences != null) {
                 preferences.retain(instances.values());
             }
             throw exception;
+        }
+        if (!active.getAsBoolean()) {
+            return;
         }
         instances.clear();
         instances.putAll(candidate);
@@ -157,16 +177,19 @@ final class WorkbenchViewRegistry<C> {
 
     /** Captures materialized views before clearing all plugin-owned references. */
     void dispose(boolean capture) {
-        if (preferences != null) {
-            if (capture) {
+        try {
+            if (preferences != null && capture) {
                 instances.values().forEach(preferences::save);
             }
-            preferences.clear();
-            preferences = null;
+        } finally {
+            if (preferences != null) {
+                preferences.clear();
+                preferences = null;
+            }
+            instances.clear();
+            views.clear();
+            fixedCenter = null;
+            context = null;
         }
-        instances.clear();
-        views.clear();
-        fixedCenter = null;
-        context = null;
     }
 }

@@ -4,6 +4,7 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
@@ -70,14 +71,20 @@ final class WorkbenchContentLayout extends Div {
     }
 
     /** Removes changed content first so a move cannot detach its newly rendered destination. */
-    void render(WorkbenchState state, Map<WorkbenchPosition, Component> content) {
+    void render(WorkbenchState state, Map<WorkbenchPosition, Component> content, BooleanSupplier active) {
         slots.forEach((position, slot) -> {
-            if (slot.content != content.get(position)) {
+            if (active.getAsBoolean() && slot.content != content.get(position)) {
                 slot.show(null);
             }
         });
-        slots.forEach((position, slot) -> slot.show(content.get(position)));
-        root.refresh(state);
+        slots.forEach((position, slot) -> {
+            if (active.getAsBoolean()) {
+                slot.show(content.get(position));
+            }
+        });
+        if (active.getAsBoolean()) {
+            root.refresh(state);
+        }
     }
 
     void clear() {
