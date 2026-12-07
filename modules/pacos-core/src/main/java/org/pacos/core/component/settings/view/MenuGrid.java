@@ -37,7 +37,7 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
     private static final String TITLE_FIELD = "title";
     private final MenuData menuData;
     private final HierarchicalConfigurableFilterDataProvider<MenuNode, Void, SearchVisibility<MenuSearchKey>> filterProvider;
-    private final SearchBinding<MenuNode, MenuSearchKey> search;
+    private final transient SearchBinding<MenuNode, MenuSearchKey> search;
     private final Set<String> modifiedTabs = new HashSet<>();
     private String lastHiddenTabId;
     private boolean searchDisposed;

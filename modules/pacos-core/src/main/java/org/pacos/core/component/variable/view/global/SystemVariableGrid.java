@@ -23,9 +23,9 @@ public class SystemVariableGrid extends Grid<SystemVariableDTO> {
     private final transient List<SystemVariableDTO> items;
     private final transient GlobalVariableSystem system;
     private Set<Integer> modifiedIds = Set.of();
-    private final Notifier refreshListener = value -> refreshEntry((SystemVariableDTO) value);
-    private final Notifier addListener = value -> addItem((SystemVariableDTO) value);
-    private final Notifier removeListener = value -> removeEntry((SystemVariableDTO) value);
+    private final transient Notifier refreshListener = value -> refreshEntry((SystemVariableDTO) value);
+    private final transient Notifier addListener = value -> addItem((SystemVariableDTO) value);
+    private final transient Notifier removeListener = value -> removeEntry((SystemVariableDTO) value);
     private static final Scope SYSTEM_SCOPE = ScopeDefinition.SYSTEM;
 
     public SystemVariableGrid(GlobalVariableSystem system) {

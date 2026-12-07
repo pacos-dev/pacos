@@ -1,6 +1,7 @@
 package org.pacos.core.component.settings.view.tab;
 
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.function.SerializableRunnable;
 import java.util.ArrayList;
 import java.util.List;
@@ -154,7 +155,7 @@ class SystemUpdateTabLayoutTest {
                 .when(ui).accessLater(any(SerializableRunnable.class), any(SerializableRunnable.class));
         var layout = spy(new SystemUpdateTabLayout(registryProxy, autoUpdateService));
         doReturn(Optional.of(ui)).when(layout).getUI();
-        ButtonUtils button = layout.getChildren().flatMap(component -> component.getChildren())
+        ButtonUtils button = layout.getChildren().flatMap(Component::getChildren)
                 .filter(ButtonUtils.class::isInstance).map(ButtonUtils.class::cast)
                 .filter(candidate -> "Update plugins".equals(candidate.getText())).findFirst().orElseThrow();
 

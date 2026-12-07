@@ -17,6 +17,7 @@ import org.pacos.base.utils.component.SplitterUtils;
 import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.common.view.tab.document.BatchResult;
+import org.pacos.common.view.tab.document.EditorDocument;
 import org.pacos.core.component.variable.proxy.SystemVariableProxy;
 import org.pacos.core.component.variable.view.config.VariableHelpConfig;
 import org.pacos.theme.PacosSvgIcon;
@@ -96,7 +97,7 @@ public class SystemVariableSettings extends SettingPageLayout {
     public boolean canSaveChanges() {
         var tabs = tabSheet.getTabSheet();
         return tabs.workspaceState().unsavedKeys().stream()
-                .allMatch(key -> tabs.find(key).map(document -> document.canSave()).orElse(false));
+                .allMatch(key -> tabs.find(key).map(EditorDocument::canSave).orElse(false));
     }
 
     @Override
