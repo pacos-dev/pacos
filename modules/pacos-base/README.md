@@ -75,3 +75,7 @@ public class MyWindow extends DesktopWindow {
 ### File picker appearance
 
 `FilePickerField` uses the ordinary PacOS text-field height, with a neutral compact icon-only prefix button. Labels and validation indicators retain their native layout. The shared Aura theme owns button colors; explicit semantic variants remain colored.
+
+### Shared Workbench contracts
+
+The plugin-facing Workbench, Search and EditorTabSheet contracts live in `org.pacos.base.component.workbench`, `org.pacos.base.component.search` and `org.pacos.base.component.tab` (including `document`). See the [Workbench API guide](../../docs/workbench.md) and [migration guide](../pacos-common/docs/workbench-migration-guide.md). Concrete UI implementations remain in pacos-common.

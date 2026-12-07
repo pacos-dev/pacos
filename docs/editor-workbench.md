@@ -2,6 +2,8 @@
 
 The editor document, state, result and event contracts live in pacos-base (`org.pacos.base.component.tab` and `org.pacos.base.component.tab.document`). Concrete editor components live in pacos-common. Legacy TabSheetUtils, TabMonitoring and GridParam remain unchanged. PanelVariable is the first internal consumer. External plugin migrations have not started.
 
+For full dock layout, fixed rail actions and layout persistence, see [PacosWorkbench](workbench.md). It is independent of the editor document lifecycle.
+
 For migration of an existing editor, follow the [step-by-step migration guide](../modules/pacos-common/docs/editor-workbench-migration-guide.md).
 
 ## Tab sheet
