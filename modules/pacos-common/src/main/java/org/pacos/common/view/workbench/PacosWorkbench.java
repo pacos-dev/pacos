@@ -138,7 +138,10 @@ public final class PacosWorkbench<C> extends Div {
      */
     public Registration addRailAction(WorkbenchPosition position, Component action) {
         requireOpen();
-        return menu.addRailAction(Objects.requireNonNull(position), Objects.requireNonNull(action));
+        if (registry.owns(Objects.requireNonNull(action))) {
+            throw new IllegalArgumentException("View content cannot be a fixed rail action");
+        }
+        return menu.addRailAction(Objects.requireNonNull(position), action);
     }
 
     /** Explicit checkpoint for an instantiated view, without changing layout preferences. */

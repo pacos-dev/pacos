@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
@@ -223,6 +224,96 @@ class PacosWorkbenchTest {
 
         assertThrows(IllegalArgumentException.class, () -> workbench.addRailAction(LEFT_TOP, action));
         assertSame(parent, action.getParent().orElseThrow());
+    }
+
+    @Test
+    void whenHiddenComponentIsRegisteredAsRailActionThenRejectWithoutReparenting() {
+        var workbench = standardWorkbench();
+        workbench.hideView("explorer");
+
+        assertThrows(IllegalArgumentException.class, () -> workbench.addRailAction(LEFT_TOP, explorer));
+        assertTrue(explorer.getParent().isEmpty());
+
+        workbench.activateView("explorer");
+        assertTrue(explorer.getParent().isPresent());
+    }
+
+    @Test
+    void whenFactoryReturnsComponentOwnedByAnotherParentThenDoNotStealIt() {
+        var parent = new Div(editor);
+        var views = List.of(
+                WorkbenchView.<Void>workspace("explorer", "Explorer", Span::new, () -> explorer),
+                WorkbenchView.<Void>workspace("editor", "Editor", Span::new, () -> editor));
+
+        assertThrows(IllegalArgumentException.class, () -> new PacosWorkbench<>(standard, views));
+        assertSame(parent, editor.getParent().orElseThrow());
+        assertTrue(explorer.getParent().isEmpty());
+    }
+
+    @Test
+    void whenTwoViewsShareInstanceThenRejectEvenIfOnlyOneWouldBeVisible() {
+        var definition = new WorkbenchDefinition(new WorkbenchKey("database", "main"),
+                WorkbenchTopology.STANDARD, List.of(
+                        new WorkbenchViewDefinition("first", LEFT_TOP, Set.of(LEFT_TOP), true),
+                        new WorkbenchViewDefinition("second", LEFT_TOP, Set.of(LEFT_TOP), false)));
+        var workbench = new PacosWorkbench<Void>(definition, List.of(
+                WorkbenchView.workspace("first", "First", Span::new, () -> explorer),
+                WorkbenchView.workspace("second", "Second", Span::new, () -> explorer)));
+        var before = workbench.state();
+        var parent = explorer.getParent().orElseThrow();
+
+        assertThrows(IllegalArgumentException.class, () -> workbench.activateView("second"));
+
+        assertSame(before, workbench.state());
+        assertSame(parent, explorer.getParent().orElseThrow());
+    }
+
+    @Test
+    void whenFactoryFailsThenPreservePreviousStateAndAllowNextTransition() {
+        var definition = new WorkbenchDefinition(new WorkbenchKey("database", "main"),
+                WorkbenchTopology.STANDARD, List.of(
+                        new WorkbenchViewDefinition("first", LEFT_TOP, Set.of(LEFT_TOP), true),
+                        new WorkbenchViewDefinition("second", LEFT_TOP, Set.of(LEFT_TOP), false)));
+        var calls = new AtomicInteger();
+        var workbench = new PacosWorkbench<Void>(definition, List.of(
+                WorkbenchView.workspace("first", "First", Span::new, () -> explorer),
+                WorkbenchView.workspace("second", "Second", Span::new, () -> {
+                    if (calls.getAndIncrement() == 0) {
+                        throw new IllegalStateException("Factory failed");
+                    }
+                    return editor;
+                })));
+        var before = workbench.state();
+
+        assertThrows(IllegalStateException.class, () -> workbench.activateView("second"));
+        assertSame(before, workbench.state());
+        assertTrue(explorer.getParent().isPresent());
+
+        workbench.activateView("second");
+        assertTrue(editor.getParent().isPresent());
+        assertTrue(explorer.getParent().isEmpty());
+    }
+
+    @Test
+    void whenViewFactoryAttemptsNestedLayoutMutationThenRejectDuringTransition() {
+        var definition = new WorkbenchDefinition(new WorkbenchKey("database", "main"),
+                WorkbenchTopology.STANDARD, List.of(
+                        new WorkbenchViewDefinition("first", LEFT_TOP, Set.of(LEFT_TOP), true),
+                        new WorkbenchViewDefinition("second", RIGHT_TOP, Set.of(RIGHT_TOP), false)));
+        var reference = new AtomicReference<PacosWorkbench<Void>>();
+        var workbench = new PacosWorkbench<Void>(definition, List.of(
+                WorkbenchView.workspace("first", "First", Span::new, () -> explorer),
+                WorkbenchView.workspace("second", "Second", Span::new, () -> {
+                    reference.get().hideView("first");
+                    return editor;
+                })));
+        reference.set(workbench);
+
+        assertThrows(IllegalStateException.class, () -> workbench.activateView("second"));
+
+        assertEquals("first", workbench.state().activeViews().get(LEFT_TOP));
+        assertTrue(explorer.getParent().isPresent());
+        assertTrue(editor.getParent().isEmpty());
     }
 
     private PacosWorkbench<Void> standardWorkbench() {

@@ -115,7 +115,9 @@ final class WorkbenchViewRegistry<C> {
 
     private Component create(String id, C currentContext, Collection<Component> candidate) {
         Component component = Objects.requireNonNull(views.get(id).content().apply(currentContext), "view content");
-        if (component == fixedCenter || candidate.stream().anyMatch(existing -> existing == component)) {
+        if (component == fixedCenter || candidate.stream().anyMatch(existing -> existing == component)
+                || instances.entrySet().stream().anyMatch(entry -> !entry.getKey().equals(id)
+                        && entry.getValue() == component)) {
             throw new IllegalArgumentException("A component cannot be registered as two workbench views");
         }
         if (component.getParent().isPresent() && instances.get(id) != component) {
@@ -131,6 +133,10 @@ final class WorkbenchViewRegistry<C> {
                 throw new IllegalArgumentException("A component cannot be registered as two workbench views");
             }
         }
+    }
+
+    boolean owns(Component component) {
+        return component == fixedCenter || instances.values().stream().anyMatch(existing -> existing == component);
     }
 
     void checkpoint(String id) {
