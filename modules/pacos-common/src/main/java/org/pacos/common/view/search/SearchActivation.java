@@ -5,6 +5,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
+import org.pacos.base.component.search.SearchState;
 import org.pacos.base.component.search.SearchTarget;
 
 /** Bridges search state to a view and rejects superseded activation completions.
@@ -31,7 +32,7 @@ public final class SearchActivation<T, K> implements AutoCloseable {
         this.listener = Objects.requireNonNull(listener);
     }
 
-    public void activate(SearchController.State<T, K> state) {
+    public void activate(SearchState<T, K> state) {
         if (closed) {
             return;
         }

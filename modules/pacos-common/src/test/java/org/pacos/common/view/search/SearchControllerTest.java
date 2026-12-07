@@ -10,6 +10,7 @@ import org.pacos.base.component.search.SearchField;
 import org.pacos.base.component.search.SearchMatch;
 import org.pacos.base.component.search.SearchNavigationMode;
 import org.pacos.base.component.search.SearchScope;
+import org.pacos.base.component.search.SearchState;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -20,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SearchControllerTest {
 
     private final List<CompletableFuture<List<SearchMatch<String, Integer>>>> requests = new ArrayList<>();
-    private final List<SearchController.State<String, Integer>> states = new ArrayList<>();
+    private final List<SearchState<String, Integer>> states = new ArrayList<>();
     private final SearchController<String, Integer> controller = new SearchController<>(
             (query, scope) -> {
                 var future = new CompletableFuture<List<SearchMatch<String, Integer>>>();
@@ -189,7 +190,7 @@ class SearchControllerTest {
 
     @Test
     void whenActiveFieldHasNoActiveRowThenReturnNullOccurrence() {
-        var state = new SearchController.State<String, Integer>("query", List.of(), -1, 0,
+        var state = new SearchState<String, Integer>("query", List.of(), -1, 0,
                 SearchNavigationMode.OCCURRENCE, false, null);
         assertNull(state.activeOccurrence());
     }

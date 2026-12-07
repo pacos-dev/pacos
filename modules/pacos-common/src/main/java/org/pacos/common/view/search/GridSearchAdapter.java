@@ -17,6 +17,7 @@ import com.vaadin.flow.shared.Registration;
 import org.pacos.base.component.search.FieldMatch;
 import org.pacos.base.component.search.SearchGridOptions;
 import org.pacos.base.component.search.SearchMatch;
+import org.pacos.base.component.search.SearchState;
 import org.pacos.base.component.search.SearchTarget;
 import org.pacos.base.component.search.SearchVisibility;
 
@@ -52,7 +53,7 @@ public class GridSearchAdapter<T, K> implements SearchTarget<T, K>, AutoCloseabl
     }
 
     /** Updates filtering and renderer state before activation. Navigation alone need not refresh rows. */
-    public void applyState(SearchController.State<T, K> state) {
+    public void applyState(SearchState<T, K> state) {
         if (closed) {
             return;
         }

@@ -11,6 +11,7 @@ import org.pacos.base.component.search.FieldMatch;
 import org.pacos.base.component.search.SearchField;
 import org.pacos.base.component.search.SearchMatch;
 import org.pacos.base.component.search.SearchNavigationMode;
+import org.pacos.base.component.search.SearchState;
 import org.pacos.base.component.search.SearchTarget;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -71,7 +72,7 @@ class SearchActivationTest {
     @Test
     void whenClearQueryThenInvalidatePendingActivation() {
         activation.activate(state(1));
-        activation.activate(new SearchController.State<>("", List.of(), -1, -1,
+        activation.activate(new SearchState<>("", List.of(), -1, -1,
                 SearchNavigationMode.ITEM, false, null));
         assertFalse(guards.getFirst().getAsBoolean());
         assertEquals(2, clears);
@@ -106,7 +107,7 @@ class SearchActivationTest {
     @Test
     void whenPendingStateActivatedThenDoNotRevealResult() {
         var previous = state(1);
-        activation.activate(new SearchController.State<>("query", previous.matches(), 0, -1,
+        activation.activate(new SearchState<>("query", previous.matches(), 0, -1,
                 SearchNavigationMode.ITEM, true, null));
 
         assertTrue(requests.isEmpty());
@@ -129,10 +130,10 @@ class SearchActivationTest {
         assertTrue(outcomes.isEmpty());
     }
 
-    private static SearchController.State<String, Integer> state(int key) {
+    private static SearchState<String, Integer> state(int key) {
         var match = new SearchMatch<>(key, "row", List.of(
                 new FieldMatch("title", "Title", SearchField.Kind.ROW, null, 0, 1)));
-        return new SearchController.State<>("query", List.of(match), 0, -1,
+        return new SearchState<>("query", List.of(match), 0, -1,
                 SearchNavigationMode.ITEM, false, null);
     }
 }

@@ -18,6 +18,7 @@ import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.value.ValueChangeMode;
 import com.vaadin.flow.shared.Registration;
 
+import org.pacos.base.component.search.SearchState;
 import org.pacos.theme.PacosSvgIcon;
 
 /** Compact search field with navigation controls shown only for a non-blank query.
@@ -146,7 +147,7 @@ public final class PacosSearchBar extends HorizontalLayout implements AutoClosea
     }
 
     /** Applies a controller snapshot; pending and empty searches have no navigable results. */
-    public void render(SearchController.State<?, ?> state) {
+    public void render(SearchState<?, ?> state) {
         if (closed) {
             return;
         }
