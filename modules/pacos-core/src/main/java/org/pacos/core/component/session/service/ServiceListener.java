@@ -80,13 +80,13 @@ public class ServiceListener implements VaadinServiceInitListener {
         }
         List<VaadinSession> sessions = List.copyOf(allSessions);
         VaadinSession current = VaadinSession.getCurrent();
-        if (current != null && current.hasLock()
-                && sessions.stream().anyMatch(session -> session != current)) {
+        boolean ownsSessionLock = current != null && current.hasLock();
+        if (ownsSessionLock && sessions.stream().anyMatch(session -> session != current)) {
             throw new IllegalStateException("Plugin windows must be closed by the lifecycle worker");
         }
         List<CompletableFuture<Void>> completions = new ArrayList<>();
         for (VaadinSession session : sessions) {
-            if (session == current && session.hasLock()) {
+            if (ownsSessionLock && session == current) {
                 closePluginWindowsInSession(session, configurations);
                 continue;
             }
