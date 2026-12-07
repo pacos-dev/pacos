@@ -2,12 +2,17 @@ package org.pacos.base.component.workbench;
 
 import java.util.Optional;
 
-/** Platform-owned persistence for the authenticated user's layout preferences. */
+/** Platform-owned persistence for the current user's layout preferences. */
 public interface WorkbenchStateStore {
 
-    Optional<WorkbenchState> load(WorkbenchKey key);
+    Optional<WorkbenchStateSnapshot> load(WorkbenchKey key);
 
-    void save(WorkbenchKey key, WorkbenchState state);
+    /**
+     * Saves preferences only if the expected revision still matches. A null revision
+     * denotes an absent record. Returns the new revision. Conflicting writes are rejected.
+     */
+    String save(WorkbenchKey key, WorkbenchState state, String expectedRevision);
 
-    void reset(WorkbenchKey key);
+    /** Removes preferences only if the expected revision still matches. */
+    void reset(WorkbenchKey key, String expectedRevision);
 }
