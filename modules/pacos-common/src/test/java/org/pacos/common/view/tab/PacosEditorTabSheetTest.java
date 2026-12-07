@@ -838,6 +838,32 @@ class PacosEditorTabSheetTest {
         assertEquals(List.of("viewer", "dirty"), sheet.keys());
     }
 
+    @Test
+    void whenStandardActionsAreCompactThenCloseAllUsesIconWithoutChangingCommand() {
+        var sheet = new PacosEditorTabSheet<String>(Runnable::run,
+                documents -> CompletableFuture.completedFuture(CloseDecision.CANCEL),
+                PacosEditorTabSheet.StandardActionPresentation.ICON_ONLY);
+        var viewer = document("viewer", false);
+        when(viewer.supportsModification()).thenReturn(false);
+        when(viewer.supportsSave()).thenReturn(false);
+        sheet.openOrSelect(viewer).toCompletableFuture().join();
+
+        var action = sheet.suffixActions().actions().stream()
+                .filter(item -> item.id().equals("close-all")).findFirst().orElseThrow();
+
+        assertTrue(action.iconOnly());
+        assertTrue(action.icon() != null);
+        assertEquals("Close all tabs", action.label());
+        assertTrue(action.invoke());
+        assertTrue(sheet.keys().isEmpty());
+    }
+
+    @Test
+    void whenStandardActionPresentationIsDefaultThenKeepExistingLabels() {
+        var sheet = sheet();
+        assertTrue(sheet.suffixActions().actions().stream().noneMatch(action -> action.iconOnly()));
+    }
+
     private TabSheet nativeSheet(PacosEditorTabSheet<String> sheet) {
         return sheet.getChildren().filter(TabSheet.class::isInstance)
                 .map(TabSheet.class::cast).findFirst().orElseThrow();
