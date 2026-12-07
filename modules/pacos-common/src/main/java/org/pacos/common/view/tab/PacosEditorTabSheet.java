@@ -76,7 +76,7 @@ public final class PacosEditorTabSheet<K> extends Div {
     private transient Function<EditorDocument<K>, List<ComponentAction>> contextActions = document -> List.of();
 
     public enum StandardActionPresentation {
-        LABEL, ICON_ONLY
+        LABEL, ICON_ONLY, HIDDEN
     }
 
     public PacosEditorTabSheet(Executor executor,
@@ -84,7 +84,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         this(executor, confirmation, StandardActionPresentation.LABEL);
     }
 
-    /** Configures the presentation of built-in suffix actions without changing their commands. */
+    /** Configures built-in suffix actions; HIDDEN leaves context menu commands and custom actions available. */
     public PacosEditorTabSheet(Executor executor,
             Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirmation,
             StandardActionPresentation presentation) {
@@ -894,6 +894,9 @@ public final class PacosEditorTabSheet<K> extends Div {
     }
 
     private void registerStandardActions(StandardActionPresentation presentation) {
+        if (presentation == StandardActionPresentation.HIDDEN) {
+            return;
+        }
         boolean compact = presentation == StandardActionPresentation.ICON_ONLY;
         suffix.register(present(action("save", "Save", PacosSvgIcon.SAVE, () -> save(selected, Origin.ACTION_BAR),
                 () -> find(selected).map(EditorDocument::supportsSave).orElse(false),
