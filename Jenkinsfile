@@ -199,6 +199,25 @@ pipeline {
                 }
             }
         }
+        stage('Workbench coverage gate') {
+            when {
+                expression { env.SKIP_REPORT_COMMIT != 'true' && env.MAVEN_BUILD_EXIT_CODE == '0' }
+            }
+            steps {
+                script { env.GITHUB_LAST_STAGE = 'Workbench coverage gate' }
+                sh '''#!/usr/bin/env bash
+                    set -o pipefail
+                    java scripts/WorkbenchCoverageCheck.java 2>&1 | tee -a .jenkins/build.log
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'target/workbench-coverage-summary.md,modules/*/target/site/jacoco/jacoco.xml',
+                            allowEmptyArchive: true
+                }
+            }
+        }
+
         // Run SonarQube analysis on main and opted-in branches. Jenkins PR jobs expose the source branch through CHANGE_BRANCH.
         // SonarQube Community Build cannot attach analysis results to GitHub pull requests.
         stage('SonarQube Analysis') {

@@ -10,7 +10,7 @@ on:
       - 'modules/pacos-theme/**'
       - 'pom.xml'
       - 'pacos-bom/**'
-      - 'scripts/check-workbench-coverage.py'
+      - 'scripts/WorkbenchCoverageCheck.java'
       - '.github/workflows/workbench-verify.yml'
   workflow_dispatch:
 
@@ -41,7 +41,7 @@ jobs:
             -Dpacos.e2e.skip=true \
             -DworkingDir=./pacos
       - name: Enforce minimum Workbench coverage
-        run: python3 scripts/check-workbench-coverage.py
+        run: java scripts/WorkbenchCoverageCheck.java
       - name: Publish coverage summary
         if: always()
         run: |
