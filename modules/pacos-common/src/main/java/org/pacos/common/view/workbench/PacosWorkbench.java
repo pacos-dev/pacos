@@ -203,6 +203,7 @@ public final class PacosWorkbench<C> extends Div {
         disposed = true;
         listeners.clear();
         content.clear();
+        menu.clear();
         instances.clear();
         views.clear();
         context = null;

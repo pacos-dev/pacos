@@ -1,0 +1,180 @@
+package org.pacos.common.view.workbench;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Span;
+import org.junit.jupiter.api.Test;
+
+import org.pacos.base.component.workbench.WorkbenchDefinition;
+import org.pacos.base.component.workbench.WorkbenchEvent;
+import org.pacos.base.component.workbench.WorkbenchKey;
+import org.pacos.base.component.workbench.WorkbenchSplitter;
+import org.pacos.base.component.workbench.WorkbenchTopology;
+import org.pacos.base.component.workbench.WorkbenchView;
+import org.pacos.base.component.workbench.WorkbenchViewDefinition;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.pacos.base.component.workbench.WorkbenchPosition.LEFT_BOTTOM;
+import static org.pacos.base.component.workbench.WorkbenchPosition.LEFT_CENTER;
+import static org.pacos.base.component.workbench.WorkbenchPosition.LEFT_TOP;
+import static org.pacos.base.component.workbench.WorkbenchPosition.RIGHT_CENTER;
+import static org.pacos.base.component.workbench.WorkbenchPosition.RIGHT_TOP;
+
+class PacosWorkbenchTest {
+
+    private final WorkbenchDefinition standard = new WorkbenchDefinition(
+            new WorkbenchKey("database", "main"), WorkbenchTopology.STANDARD, List.of(
+                    new WorkbenchViewDefinition("explorer", LEFT_TOP, Set.of(LEFT_TOP, LEFT_BOTTOM), true),
+                    new WorkbenchViewDefinition("editor", RIGHT_TOP, Set.of(RIGHT_TOP), true)));
+    private final Div explorer = new Div();
+    private final Div editor = new Div();
+
+    @Test
+    void whenViewHiddenAndOpenedThenReuseComponent() {
+        AtomicInteger created = new AtomicInteger();
+        var workbench = new PacosWorkbench<Void>(standard, List.of(
+                WorkbenchView.workspace("explorer", "Explorer", Span::new, () -> {
+                    created.incrementAndGet();
+                    return explorer;
+                }),
+                WorkbenchView.workspace("editor", "Editor", Span::new, () -> editor)));
+
+        workbench.hideView("explorer");
+        assertTrue(explorer.getParent().isEmpty());
+
+        workbench.activateView("explorer");
+
+        assertEquals(1, created.get());
+        assertTrue(explorer.getParent().isPresent());
+        assertEquals("explorer", workbench.state().activeViews().get(LEFT_TOP));
+    }
+
+    @Test
+    void whenMoveActiveViewThenPreserveOtherVisibleComponent() {
+        var workbench = standardWorkbench();
+        var editorParent = editor.getParent().orElseThrow();
+
+        workbench.moveView("explorer", LEFT_BOTTOM, 0);
+
+        assertEquals("explorer", workbench.state().activeViews().get(LEFT_BOTTOM));
+        assertFalse(workbench.state().activeViews().containsKey(LEFT_TOP));
+        assertTrue(explorer.getParent().isPresent());
+        assertSame(editorParent, editor.getParent().orElseThrow());
+    }
+
+    @Test
+    void whenApplyLayoutChangesThenEmitOneEventPerEffectiveOperation() {
+        var workbench = standardWorkbench();
+        List<WorkbenchEvent> events = new ArrayList<>();
+        var registration = workbench.addWorkbenchListener(events::add);
+
+        workbench.activateView("explorer");
+        workbench.hideView("explorer");
+        workbench.hideView("explorer");
+        workbench.resize(WorkbenchSplitter.MAIN_HORIZONTAL, 40.0);
+        workbench.resetLayout();
+        registration.remove();
+        workbench.hideView("editor");
+
+        assertEquals(List.of(WorkbenchEvent.Kind.HIDDEN, WorkbenchEvent.Kind.RESIZED,
+                WorkbenchEvent.Kind.RESET), events.stream().map(WorkbenchEvent::kind).toList());
+        assertEquals("explorer", events.getFirst().viewId());
+        assertEquals(WorkbenchSplitter.MAIN_HORIZONTAL, events.get(1).splitter());
+    }
+
+    @Test
+    void whenAllDockedViewsAreHiddenThenKeepExtendedCenter() {
+        var definition = new WorkbenchDefinition(new WorkbenchKey("automata", "main"),
+                WorkbenchTopology.EXTENDED, List.of(
+                        new WorkbenchViewDefinition("blocks", LEFT_CENTER, Set.of(LEFT_CENTER), true)));
+        var center = new Div();
+        var workbench = new PacosWorkbench<Void>(definition, List.of(
+                WorkbenchView.workspace("blocks", "Blocks", Span::new, Div::new)),
+                null, center, null);
+        var parent = center.getParent().orElseThrow();
+
+        workbench.hideView("blocks");
+
+        assertTrue(workbench.state().activeViews().isEmpty());
+        assertSame(parent, center.getParent().orElseThrow());
+
+        workbench.dispose();
+
+        assertTrue(center.getParent().isEmpty());
+    }
+
+    @Test
+    void whenContextChangesThenRefreshContextualViewOnly() {
+        var definition = new WorkbenchDefinition(new WorkbenchKey("automata", "main"),
+                WorkbenchTopology.EXTENDED, List.of(
+                        new WorkbenchViewDefinition("project", LEFT_TOP, Set.of(LEFT_TOP), true),
+                        new WorkbenchViewDefinition("form", RIGHT_CENTER, Set.of(RIGHT_CENTER), true)));
+        var firstForm = new Div();
+        var secondForm = new Div();
+        var workbench = new PacosWorkbench<String>(definition, List.of(
+                WorkbenchView.workspace("project", "Project", Span::new, () -> explorer),
+                WorkbenchView.contextual("form", "Form", Span::new,
+                        context -> "first".equals(context) ? firstForm : secondForm)),
+                null, editor, "first");
+        var projectParent = explorer.getParent().orElseThrow();
+        var previous = workbench.state();
+
+        workbench.setContext("second");
+
+        assertTrue(firstForm.getParent().isEmpty());
+        assertTrue(secondForm.getParent().isPresent());
+        assertSame(projectParent, explorer.getParent().orElseThrow());
+        assertSame(previous, workbench.state());
+    }
+
+    @Test
+    void whenDisposeThenDetachContentAndRejectFurtherOperations() {
+        var workbench = standardWorkbench();
+
+        workbench.dispose();
+        workbench.dispose();
+
+        assertTrue(explorer.getParent().isEmpty());
+        assertTrue(editor.getParent().isEmpty());
+        assertThrows(IllegalStateException.class, () -> workbench.activateView("editor"));
+    }
+
+    @Test
+    void whenMissingViewRegistrationThenRejectWorkbench() {
+        List<WorkbenchView<Void>> views = List.of(
+                WorkbenchView.workspace("explorer", "Explorer", Span::new, () -> explorer));
+
+        assertThrows(IllegalArgumentException.class, () -> new PacosWorkbench<>(standard, views));
+    }
+
+    @Test
+    void whenContextFactoryFailsThenPreserveVisibleState() {
+        var definition = new WorkbenchDefinition(new WorkbenchKey("automata", "main"),
+                WorkbenchTopology.EXTENDED, List.of(
+                        new WorkbenchViewDefinition("form", RIGHT_CENTER, Set.of(RIGHT_CENTER), true)));
+        var workbench = new PacosWorkbench<String>(definition, List.of(
+                WorkbenchView.contextual("form", "Form", Span::new, context -> {
+                    if ("invalid".equals(context)) {
+                        throw new IllegalStateException("Unavailable");
+                    }
+                    return explorer;
+                })), null, editor, "initial");
+
+        assertThrows(IllegalStateException.class, () -> workbench.setContext("invalid"));
+        assertTrue(explorer.getParent().isPresent());
+    }
+
+    private PacosWorkbench<Void> standardWorkbench() {
+        return new PacosWorkbench<>(standard, List.of(
+                WorkbenchView.workspace("explorer", "Explorer", Span::new, () -> explorer),
+                WorkbenchView.workspace("editor", "Editor", Span::new, () -> editor)));
+    }
+}

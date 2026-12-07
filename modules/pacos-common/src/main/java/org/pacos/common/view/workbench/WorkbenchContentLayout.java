@@ -19,6 +19,7 @@ final class WorkbenchContentLayout extends Div {
 
     private final Map<WorkbenchPosition, Slot> slots = new EnumMap<>(WorkbenchPosition.class);
     private final Node root;
+    private Slot fixedCenter;
     private final BiConsumer<WorkbenchSplitter, Double> resizeListener;
 
     WorkbenchContentLayout(WorkbenchTopology topology, Component center,
@@ -47,7 +48,7 @@ final class WorkbenchContentLayout extends Div {
                 slot(WorkbenchPosition.LEFT_TOP), slot(WorkbenchPosition.LEFT_CENTER));
         Node right = vertical(WorkbenchSplitter.RIGHT_VERTICAL,
                 slot(WorkbenchPosition.RIGHT_TOP), slot(WorkbenchPosition.RIGHT_CENTER));
-        Slot fixedCenter = new Slot();
+        fixedCenter = new Slot();
         fixedCenter.show(center);
         Node centerAndRight = horizontal(WorkbenchSplitter.RIGHT_DOCK, fixedCenter, right);
         Node upper = horizontal(WorkbenchSplitter.LEFT_DOCK, left, centerAndRight);
@@ -81,6 +82,9 @@ final class WorkbenchContentLayout extends Div {
 
     void clear() {
         slots.values().forEach(slot -> slot.show(null));
+        if (fixedCenter != null) {
+            fixedCenter.show(null);
+        }
         removeAll();
     }
 

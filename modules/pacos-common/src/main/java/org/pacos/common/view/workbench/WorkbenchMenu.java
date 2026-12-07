@@ -88,6 +88,7 @@ final class WorkbenchMenu {
         end.addClassName("pacos-workbench-drop-end");
         end.getElement().setAttribute("title", "Move view to end");
         DropTarget<Div> target = DropTarget.create(end);
+        target.setActive(true);
         target.setDropEffect(DropEffect.MOVE);
         target.addDropListener(event -> event.getDragData().ifPresent(data ->
                 acceptDrop(data, position, ordered(position).size())));
@@ -104,6 +105,7 @@ final class WorkbenchMenu {
         source.setEffectAllowed(EffectAllowed.MOVE);
         source.setDragData(new DragData(owner, view.id()));
         DropTarget<Button> target = DropTarget.create(button);
+        target.setActive(true);
         target.setDropEffect(DropEffect.MOVE);
         target.addDropListener(event -> event.getDragData().ifPresent(data ->
                 acceptDrop(data, state.positions().get(view.id()), state.orders().get(view.id()))));
@@ -161,6 +163,17 @@ final class WorkbenchMenu {
             ordered(position).forEach(id -> section.add(buttons.get(id)));
             section.add(endTargets.get(position));
         });
+    }
+
+    /** Releases rail actions and callbacks held by the view buttons. */
+    void clear() {
+        sections.values().forEach(VerticalLayout::removeAll);
+        leftRail.removeAll();
+        rightRail.removeAll();
+        buttons.clear();
+        definitions.clear();
+        sections.clear();
+        endTargets.clear();
     }
 
     private void renderSelection() {
