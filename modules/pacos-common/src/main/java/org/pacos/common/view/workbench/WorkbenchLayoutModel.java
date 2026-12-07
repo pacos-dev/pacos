@@ -23,6 +23,11 @@ public final class WorkbenchLayoutModel {
     private final WorkbenchDefinition definition;
     private final Map<String, WorkbenchViewDefinition> views;
 
+    /**
+     * Creates a pure transition model for the supplied layout definition.
+     *
+     * @param definition immutable current plugin layout policy
+     */
     public WorkbenchLayoutModel(WorkbenchDefinition definition) {
         this.definition = Objects.requireNonNull(definition, "definition");
         Map<String, WorkbenchViewDefinition> byId = new LinkedHashMap<>();
@@ -30,7 +35,14 @@ public final class WorkbenchLayoutModel {
         views = Map.copyOf(byId);
     }
 
-    /** Reconciles saved preferences with the current plugin definition. */
+    /**
+     * Reconciles saved preferences with the current plugin definition.
+     * Unknown views and splitters are dropped, orders normalized, invalid placements
+     * reset, and previously visible views prioritized over newly introduced defaults.
+     *
+     * @param saved previous preferences, or null for first opening
+     * @return reconciled immutable state
+     */
     public WorkbenchState restore(WorkbenchState saved) {
         if (saved == null) {
             return WorkbenchState.defaults(definition);
@@ -80,7 +92,13 @@ public final class WorkbenchLayoutModel {
         return new WorkbenchState(positions, orders, active, splitters);
     }
 
-    /** Activates a registered view, replacing the visible view in the same region. */
+    /**
+     * Activates a registered view, replacing the visible view in the same region.
+     *
+     * @param state current reconciled state
+     * @param id registered view identifier
+     * @return next state, or original instance when unchanged
+     */
     public WorkbenchState activate(WorkbenchState state, String id) {
         WorkbenchPosition position = positionOf(state, id);
         if (id.equals(state.activeViews().get(position))) {
@@ -91,7 +109,13 @@ public final class WorkbenchLayoutModel {
         return new WorkbenchState(state.positions(), state.orders(), active, state.splitters());
     }
 
-    /** Hides a view without changing its registered placement or destroying its content. */
+    /**
+     * Hides a view without changing its placement or ordering.
+     *
+     * @param state current reconciled state
+     * @param id registered view identifier
+     * @return next state, or original instance when already hidden
+     */
     public WorkbenchState close(WorkbenchState state, String id) {
         WorkbenchPosition position = positionOf(state, id);
         if (!id.equals(state.activeViews().get(position))) {
@@ -102,7 +126,13 @@ public final class WorkbenchLayoutModel {
         return new WorkbenchState(state.positions(), state.orders(), active, state.splitters());
     }
 
-    /** Switches the visibility of the selected view. */
+    /**
+     * Switches the visibility of the selected view.
+     *
+     * @param state current reconciled state
+     * @param id registered view identifier
+     * @return resulting layout state
+     */
     public WorkbenchState toggle(WorkbenchState state, String id) {
         WorkbenchPosition position = positionOf(state, id);
         return id.equals(state.activeViews().get(position)) ? close(state, id) : activate(state, id);
@@ -112,6 +142,12 @@ public final class WorkbenchLayoutModel {
      * Moves a registered view to a final zero-based index in the destination region.
      * The index is evaluated after removing the moved view from its source.
      * Moving a visible view makes it visible at the destination.
+     *
+     * @param state current reconciled state
+     * @param id registered view identifier
+     * @param destination allowed destination
+     * @param index final zero-based index; values beyond the end append
+     * @return next state, or original instance when unchanged
      */
     public WorkbenchState move(WorkbenchState state, String id, WorkbenchPosition destination, int index) {
         WorkbenchPosition source = positionOf(state, id);
@@ -138,7 +174,14 @@ public final class WorkbenchLayoutModel {
         return state.equals(next) ? state : next;
     }
 
-    /** Updates a splitter supported by the selected topology. */
+    /**
+     * Updates a splitter supported by the selected topology.
+     *
+     * @param state current reconciled state
+     * @param splitter supported native splitter
+     * @param value finite percentage strictly between 0 and 100
+     * @return next state, or original instance when unchanged
+     */
     public WorkbenchState resize(WorkbenchState state, WorkbenchSplitter splitter, double value) {
         if (!definition.splitterDefaults().containsKey(splitter)) {
             throw new IllegalArgumentException("Unsupported splitter: " + splitter);
@@ -152,7 +195,11 @@ public final class WorkbenchLayoutModel {
         return new WorkbenchState(state.positions(), state.orders(), state.activeViews(), splitters);
     }
 
-    /** Restores the plugin defaults rather than the previous saved layout. */
+    /**
+     * Restores the plugin defaults rather than the previous saved layout.
+     *
+     * @return immutable default layout
+     */
     public WorkbenchState reset() {
         return WorkbenchState.defaults(definition);
     }

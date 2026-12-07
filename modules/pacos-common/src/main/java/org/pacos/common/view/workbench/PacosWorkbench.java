@@ -25,6 +25,11 @@ import org.pacos.base.session.UserSession;
  * Window-owned workbench with independent plugin-defined views and layout preferences.
  * Invoke operations under the owning UI lock. Hiding or moving a view does not close
  * its documents or release domain resources. The consumer owns definitive domain cleanup.
+ * Prefer the owner-bound persisted factory in managed desktop windows. Standalone instances
+ * require explicit disposal. Layout changes are synchronous and events describe committed
+ * local transitions, not successful persistence.
+ *
+ * @param <C> plugin-owned selection/context type; use Void for workspace-only views
  */
 public final class PacosWorkbench<C> extends Div {
 
@@ -40,6 +45,12 @@ public final class PacosWorkbench<C> extends Div {
     private Registration ownerRegistration;
     private UserSession owningSession;
 
+    /**
+     * Creates a non-persisted standard workbench using the plugin defaults.
+     *
+     * @param definition standard layout definition
+     * @param views presentation registrations matching the definition IDs
+     */
     public PacosWorkbench(WorkbenchDefinition definition, List<WorkbenchView<C>> views) {
         this(definition, views, null, null, null);
     }
@@ -47,6 +58,13 @@ public final class PacosWorkbench<C> extends Div {
     /**
      * Creates a workbench using reconciled preferences and optional fixed center content.
      * Extended layouts require a center; standard layouts do not accept one.
+     * This constructor does not bind persistence or a window owner.
+     *
+     * @param definition layout definition
+     * @param registrations exactly one presentation registration per view ID
+     * @param savedState optional saved layout, reconciled against the definition
+     * @param center unparented fixed center for extended topology, otherwise null
+     * @param initialContext initial selection context, possibly null
      */
     public PacosWorkbench(WorkbenchDefinition definition, List<WorkbenchView<C>> registrations,
             WorkbenchState savedState, Component center, C initialContext) {
@@ -78,6 +96,15 @@ public final class PacosWorkbench<C> extends Div {
     /**
      * Creates a workbench with platform-managed preferences. The store resolves the
      * authenticated user; the plugin provides only the layout namespace.
+     * Bind the result to a window or explicitly dispose it when no longer needed.
+     *
+     * @param definition layout definition
+     * @param views presentation registrations matching the definition IDs
+     * @param store injected platform preference SPI
+     * @param center unparented fixed center for extended topology, otherwise null
+     * @param initialContext initial selection context, possibly null
+     * @param <C> plugin context type
+     * @return workbench with reconciled preferences
      */
     public static <C> PacosWorkbench<C> persisted(WorkbenchDefinition definition,
             List<WorkbenchView<C>> views, WorkbenchStateStore store, Component center, C initialContext) {
@@ -91,7 +118,19 @@ public final class PacosWorkbench<C> extends Div {
         return workbench;
     }
 
-    /** Creates a persisted workbench and binds its teardown to the owning window. */
+    /**
+     * Creates a persisted workbench and binds its teardown to the owning window.
+     * Use this factory during managed window construction, under the owning session lock.
+     *
+     * @param owner managed desktop window
+     * @param definition layout definition
+     * @param views presentation registrations matching the definition IDs
+     * @param store injected platform preference SPI
+     * @param center unparented fixed center for extended topology, otherwise null
+     * @param initialContext initial selection context, possibly null
+     * @param <C> plugin context type
+     * @return owner-bound workbench
+     */
     public static <C> PacosWorkbench<C> persisted(DesktopWindow owner, WorkbenchDefinition definition,
             List<WorkbenchView<C>> views, WorkbenchStateStore store, Component center, C initialContext) {
         Objects.requireNonNull(owner, "owner");
@@ -108,6 +147,9 @@ public final class PacosWorkbench<C> extends Div {
     /**
      * Binds definitive teardown to the managed desktop window. Minimize and temporary
      * detach retain the workbench. Call once during window construction.
+     *
+     * @param owner managed desktop window
+     * @throws IllegalStateException if already bound, closed or transitioning
      */
     public void bindToWindow(DesktopWindow owner) {
         requireOpen();
@@ -117,26 +159,53 @@ public final class PacosWorkbench<C> extends Div {
         ownerRegistration = Objects.requireNonNull(owner, "owner").addCloseAction(this::dispose);
     }
 
+    /** @return current immutable local layout, independent of persistence success */
     public WorkbenchState state() {
         return state;
     }
 
-    /** Registers a window-local listener for completed layout transitions. */
+    /**
+     * Registers a window-local listener for completed layout transitions.
+     * Listener-generated events are delivered in FIFO order after the preceding event.
+     * No-op changes do not emit events; disposal releases registrations.
+     *
+     * @param listener callback invoked under the owning UI lock
+     * @return removable subscription
+     */
     public Registration addWorkbenchListener(Consumer<WorkbenchEvent> listener) {
         requireOpen();
         return events.add(listener);
     }
 
+    /**
+     * Shows the registered view, replacing the visible view at its position.
+     * Hidden materialized components are retained for reuse.
+     *
+     * @param id registered view identifier
+     * @throws IllegalArgumentException if the view is unknown
+     */
     public void activateView(String id) {
         requireOpen();
         apply(model.activate(state, id), WorkbenchEvent.Kind.ACTIVATED, id, null);
     }
 
+    /**
+     * Hides the view without changing its placement or disposing domain resources.
+     * An opted-in materialized view is checkpointed when it leaves the visible layout.
+     *
+     * @param id registered view identifier
+     * @throws IllegalArgumentException if the view is unknown
+     */
     public void hideView(String id) {
         requireOpen();
         apply(model.close(state, id), WorkbenchEvent.Kind.HIDDEN, id, null);
     }
 
+    /**
+     * Activates a hidden view or hides the currently active view.
+     *
+     * @param id registered view identifier
+     */
     public void toggleView(String id) {
         requireOpen();
         WorkbenchState next = model.toggle(state, id);
@@ -145,16 +214,37 @@ public final class PacosWorkbench<C> extends Div {
         apply(next, kind, id, null);
     }
 
+    /**
+     * Moves a view to an allowed region and final zero-based index after source removal.
+     * An index beyond the destination size appends. A visible view replaces the visible
+     * view at its destination; a hidden view remains hidden.
+     *
+     * @param id registered view identifier
+     * @param destination allowed dock position
+     * @param finalIndex nonnegative index in the final destination order
+     * @throws IllegalArgumentException for unknown views, forbidden destinations or negative indices
+     */
     public void moveView(String id, WorkbenchPosition destination, int finalIndex) {
         requireOpen();
         apply(model.move(state, id, destination, finalIndex), WorkbenchEvent.Kind.MOVED, id, null);
     }
 
+    /**
+     * Changes a native splitter's stored primary-component proportion.
+     *
+     * @param splitter splitter supported by the selected topology
+     * @param position finite percentage strictly between 0 and 100
+     * @throws IllegalArgumentException if the splitter or value is invalid
+     */
     public void resize(WorkbenchSplitter splitter, double position) {
         requireOpen();
         apply(model.resize(state, splitter, position), WorkbenchEvent.Kind.RESIZED, null, splitter);
     }
 
+    /**
+     * Restores plugin-defined docking defaults and resets the stored layout when possible.
+     * Does not delete independent view preferences or domain documents.
+     */
     public void resetLayout() {
         requireOpen();
         WorkbenchState defaults = model.reset();
@@ -169,6 +259,11 @@ public final class PacosWorkbench<C> extends Div {
      * Registers a fixed rail action after the given dock group. Actions remain in
      * registration order and are not views, drag targets or persisted preferences.
      * The returned registration removes only this action.
+     *
+     * @param position supported rail group
+     * @param action unparented plugin-owned component, not a registered view
+     * @return removable action registration
+     * @throws IllegalArgumentException for an unsupported position or already owned component
      */
     public Registration addRailAction(WorkbenchPosition position, Component action) {
         requireOpen();
@@ -178,19 +273,39 @@ public final class PacosWorkbench<C> extends Div {
         return menu.addRailAction(Objects.requireNonNull(position), action);
     }
 
-    /** Explicit checkpoint for an instantiated view, without changing layout preferences. */
+    /**
+     * Explicit checkpoint for an instantiated view, without changing layout preferences.
+     * No operation is performed for an unmaterialized or non-opt-in view.
+     *
+     * @param id registered view identifier
+     * @throws IllegalArgumentException if the view is unknown
+     */
     public void saveViewState(String id) {
         requireOpen();
         runTransition(() -> registry.checkpoint(id));
     }
 
-    /** Resets an opted-in materialized view; leaves docking and other views untouched. */
+    /**
+     * Resets an opted-in materialized view; leaves docking and other views untouched.
+     * Requires plugin-provided defaults and a successfully loaded revision. A stale
+     * revision cannot erase another window's preferences.
+     *
+     * @param id registered view identifier
+     * @return true if the preference reset and default restoration succeeded
+     * @throws IllegalArgumentException if the view is unknown
+     */
     public boolean resetViewState(String id) {
         requireOpen();
         return callTransition(() -> registry.resetPreferences(id));
     }
 
-    /** Changes context without modifying docking preferences. */
+    /**
+     * Changes context without modifying docking preferences. Checkpoints outgoing
+     * contextual views and resolves new visible components; workspace views are retained.
+     * Equal contexts do not trigger rebinding.
+     *
+     * @param nextContext plugin-owned selection context, possibly null
+     */
     public void setContext(C nextContext) {
         requireOpen();
         if (!registry.hasContext(nextContext)) {
@@ -236,7 +351,13 @@ public final class PacosWorkbench<C> extends Div {
         }
     }
 
-    /** Definitive window teardown; temporary detach and hide are not disposal. */
+    /**
+     * Definitive, idempotent window teardown. Checkpoints instantiated view preferences
+     * only for the original session, removes subscriptions and releases component references.
+     * Temporary detach, hide and minimize are not disposal. The plugin remains responsible
+     * for domain resource cleanup; invoke disposal before destroying resources needed by
+     * preference capture.
+     */
     public void dispose() {
         if (disposed) {
             return;
