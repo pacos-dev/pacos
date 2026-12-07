@@ -18,12 +18,19 @@ import org.pacos.base.component.workbench.WorkbenchSplitter;
 import org.pacos.base.component.workbench.WorkbenchTopology;
 import org.pacos.base.component.workbench.WorkbenchView;
 import org.pacos.base.component.workbench.WorkbenchViewDefinition;
+import org.pacos.base.window.DesktopWindow;
+import com.vaadin.flow.shared.Registration;
+import org.mockito.ArgumentCaptor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
 import static org.pacos.base.component.workbench.WorkbenchPosition.LEFT_BOTTOM;
 import static org.pacos.base.component.workbench.WorkbenchPosition.LEFT_CENTER;
 import static org.pacos.base.component.workbench.WorkbenchPosition.LEFT_TOP;
@@ -320,5 +327,24 @@ class PacosWorkbenchTest {
         return new PacosWorkbench<>(standard, List.of(
                 WorkbenchView.workspace("explorer", "Explorer", Span::new, () -> explorer),
                 WorkbenchView.workspace("editor", "Editor", Span::new, () -> editor)));
+    }
+
+    @Test
+    void whenOwningWindowClosesThenDisposeWorkbenchAndRemoveOwnerRegistration() {
+        var workbench = standardWorkbench();
+        DesktopWindow owner = mock(DesktopWindow.class);
+        Registration registration = mock(Registration.class);
+        when(owner.addCloseAction(any())).thenReturn(registration);
+
+        workbench.bindToWindow(owner);
+        ArgumentCaptor<Runnable> action = ArgumentCaptor.forClass(Runnable.class);
+        verify(owner).addCloseAction(action.capture());
+
+        action.getValue().run();
+
+        assertTrue(explorer.getParent().isEmpty());
+        assertTrue(editor.getParent().isEmpty());
+        verify(registration).remove();
+        assertThrows(IllegalStateException.class, () -> workbench.activateView("editor"));
     }
 }

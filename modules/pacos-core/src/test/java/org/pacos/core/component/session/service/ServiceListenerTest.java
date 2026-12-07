@@ -11,6 +11,7 @@ import com.vaadin.flow.server.VaadinSession;
 import com.vaadin.flow.server.WebBrowser;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -31,6 +32,9 @@ import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.window.manager.VariableManager;
+import org.pacos.base.window.manager.WindowManager;
+import org.pacos.base.window.config.WindowConfig;
+import org.pacos.base.window.DesktopWindow;
 import org.pacos.config.repository.data.AppRepository;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.PluginLifecycle;
@@ -57,6 +61,8 @@ import org.vaadin.addons.variablefield.provider.VariableProvider;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.doAnswer;
@@ -352,5 +358,64 @@ class ServiceListenerTest {
         while ((pending = session.getPendingAccessQueue().poll()) != null) {
             pending.run();
         }
+    }
+
+    @Test
+    void whenClosePluginWindowsUnderSessionLockThenCloseInEachOwningUi() {
+        VaadinSession session = VaadinSession.getCurrent();
+        UserSession user = mock(UserSession.class);
+        when(session.getAttribute(UserSession.class)).thenReturn(user);
+        when(session.hasLock()).thenReturn(true);
+        UI first = mock(UI.class);
+        UI second = mock(UI.class);
+        UISystem firstSystem = mock(UISystem.class);
+        UISystem secondSystem = mock(UISystem.class);
+        WindowManager firstManager = mock(WindowManager.class);
+        WindowManager secondManager = mock(WindowManager.class);
+        when(user.getUISystemEntries()).thenReturn(Map.of(first, firstSystem, second, secondSystem));
+        when(firstSystem.getWindowManager()).thenReturn(firstManager);
+        when(secondSystem.getWindowManager()).thenReturn(secondManager);
+        WindowConfig config = mock(WindowConfig.class);
+        when(firstManager.getAllInitializedWindows()).thenReturn(List.of());
+        when(secondManager.getAllInitializedWindows()).thenReturn(List.of());
+        doAnswer(call -> {
+            assertSame(first, UI.getCurrent());
+            return null;
+        }).when(firstManager).closeAllInstances(config);
+        doAnswer(call -> {
+            assertSame(second, UI.getCurrent());
+            return null;
+        }).when(secondManager).closeAllInstances(config);
+        ServiceListener.addVaadinSession(session);
+        UI previous = UI.getCurrent();
+
+        ServiceListener.closePluginWindows(Set.of(config));
+
+        verify(firstManager).closeAllInstances(config);
+        verify(secondManager).closeAllInstances(config);
+        assertSame(previous, UI.getCurrent());
+    }
+
+    @Test
+    void whenPluginWindowRemainsOpenThenRejectContextShutdown() {
+        VaadinSession session = VaadinSession.getCurrent();
+        UserSession user = mock(UserSession.class);
+        when(session.getAttribute(UserSession.class)).thenReturn(user);
+        when(session.hasLock()).thenReturn(true);
+        UI ui = mock(UI.class);
+        UISystem system = mock(UISystem.class);
+        WindowManager manager = mock(WindowManager.class);
+        WindowConfig config = mock(WindowConfig.class);
+        DesktopWindow window = mock(DesktopWindow.class);
+        when(user.getUISystemEntries()).thenReturn(Map.of(ui, system));
+        when(system.getWindowManager()).thenReturn(manager);
+        when(manager.getAllInitializedWindows()).thenReturn(List.of(window));
+        when(window.getConfig()).thenReturn(config);
+        ServiceListener.addVaadinSession(session);
+        Set<WindowConfig> configurations = Set.of(config);
+
+        assertThrows(IllegalStateException.class, () -> ServiceListener.closePluginWindows(configurations));
+
+        verify(manager).closeAllInstances(config);
     }
 }
