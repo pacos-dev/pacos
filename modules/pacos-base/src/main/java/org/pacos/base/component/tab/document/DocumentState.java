@@ -1,4 +1,4 @@
-package org.pacos.common.view.tab.document;
+package org.pacos.base.component.tab.document;
 
 /** Authoritative document state, independent of presentation. Revision changes on each edit. */
 public record DocumentState(long revision, boolean dirty, boolean readOnly,

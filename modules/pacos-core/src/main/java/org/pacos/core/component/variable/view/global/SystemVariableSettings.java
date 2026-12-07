@@ -10,18 +10,18 @@ import com.vaadin.flow.component.splitlayout.SplitLayout;
 import com.vaadin.flow.component.html.Span;
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.component.setting.SettingsCloseDecision;
-import org.pacos.common.view.tab.document.CloseDecision;
-import org.pacos.base.utils.component.InfoBox;
+import org.pacos.base.component.tab.document.BatchResult;
+import org.pacos.base.component.tab.document.CloseDecision;
+import org.pacos.base.component.tab.document.EditorDocument;
 import org.pacos.base.utils.component.ButtonUtils;
+import org.pacos.base.utils.component.InfoBox;
 import org.pacos.base.utils.component.SplitterUtils;
-import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.base.window.DesktopWindow;
-import org.pacos.common.view.tab.document.BatchResult;
-import org.pacos.common.view.tab.document.EditorDocument;
+import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.core.component.variable.proxy.SystemVariableProxy;
+import org.pacos.core.component.variable.system.global.GlobalVariableSystem;
 import org.pacos.core.component.variable.view.config.VariableHelpConfig;
 import org.pacos.theme.PacosSvgIcon;
-import org.pacos.core.component.variable.system.global.GlobalVariableSystem;
 
 public class SystemVariableSettings extends SettingPageLayout {
 

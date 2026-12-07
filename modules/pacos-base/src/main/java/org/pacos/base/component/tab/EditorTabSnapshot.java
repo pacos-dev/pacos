@@ -1,4 +1,4 @@
-package org.pacos.common.view.tab;
+package org.pacos.base.component.tab;
 
 import java.util.List;
 

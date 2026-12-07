@@ -9,7 +9,7 @@ import java.util.Objects;
 import com.vaadin.flow.component.contextmenu.ContextMenu;
 import com.vaadin.flow.component.tabs.Tab;
 import com.vaadin.flow.shared.Registration;
-import org.pacos.common.view.tab.document.EditorDocument;
+import org.pacos.base.component.tab.document.EditorDocument;
 
 /** Ordered workspace registry. Keys belong to the registry, not to mutable document DTOs. */
 final class EditorTabRegistry<K> {

@@ -8,6 +8,9 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
+import org.pacos.base.component.tab.document.EditorDocument;
+import org.pacos.base.component.tab.document.SaveResult;
+
 /** Shared save pipeline for ordinary saves and Save as. All callbacks run on the owning UI. */
 public final class DocumentSavePipeline {
 

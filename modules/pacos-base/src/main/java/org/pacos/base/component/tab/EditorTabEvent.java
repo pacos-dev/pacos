@@ -1,6 +1,6 @@
-package org.pacos.common.view.tab;
+package org.pacos.base.component.tab;
 
-import org.pacos.common.view.tab.document.BatchResult;
+import org.pacos.base.component.tab.document.BatchResult;
 
 /** Notification emitted after the component has updated its registry and selection. */
 public record EditorTabEvent<K>(Kind kind, K key, K previousKey,

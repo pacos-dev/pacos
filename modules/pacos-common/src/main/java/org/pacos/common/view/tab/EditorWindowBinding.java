@@ -7,12 +7,12 @@ import java.util.concurrent.CompletionStage;
 import java.util.function.Supplier;
 
 import com.vaadin.flow.shared.Registration;
+import org.pacos.base.component.tab.EditorTabEvent.Origin;
+import org.pacos.base.component.tab.document.BatchResult;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.manager.ShortcutManager;
 import org.pacos.base.window.shortcut.ShortcutSequence;
 import org.pacos.base.window.shortcut.ShortcutType;
-import org.pacos.common.view.tab.document.BatchResult;
-import org.pacos.common.view.tab.EditorTabEvent.Origin;
 
 /**
  * Window-owned dispatcher for editor commands. One instance per window, with the

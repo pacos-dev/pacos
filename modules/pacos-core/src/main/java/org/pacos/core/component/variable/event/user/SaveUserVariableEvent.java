@@ -2,8 +2,8 @@ package org.pacos.core.component.variable.event.user;
 
 import java.util.List;
 
+import org.pacos.base.component.tab.document.SaveResult;
 import org.pacos.base.event.UISystem;
-import org.pacos.common.view.tab.document.SaveResult;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.notification.NotificationUtils;
 import org.pacos.base.variable.ScopeDefinition;

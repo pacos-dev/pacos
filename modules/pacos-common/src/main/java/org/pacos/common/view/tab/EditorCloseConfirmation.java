@@ -9,11 +9,11 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
+import org.pacos.base.component.tab.document.CloseDecision;
+import org.pacos.base.component.tab.document.EditorDocument;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.impl.ModalWindowConfig;
-import org.pacos.common.view.tab.document.CloseDecision;
-import org.pacos.common.view.tab.document.EditorDocument;
 
 /** Opens a managed child confirmation and completes every dismissal path. */
 public final class EditorCloseConfirmation<K>

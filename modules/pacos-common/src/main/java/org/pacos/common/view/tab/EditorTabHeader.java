@@ -6,8 +6,8 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.tabs.Tab;
-import org.pacos.common.view.tab.document.EditorDocument;
-import org.pacos.common.view.tab.document.DocumentState;
+import org.pacos.base.component.tab.document.DocumentState;
+import org.pacos.base.component.tab.document.EditorDocument;
 import org.pacos.theme.PacosSvgIcon;
 
 /** Presentation of a document; never acts as the source of document state. */

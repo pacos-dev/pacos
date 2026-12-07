@@ -7,7 +7,7 @@ import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-import org.pacos.common.view.tab.document.EditorDocument;
+import org.pacos.base.component.tab.document.EditorDocument;
 
 /** Prepares a selection transition without altering the currently visible editor. */
 final class EditorTabSelection {

@@ -1,9 +1,9 @@
-package org.pacos.common.view.tab.document;
+package org.pacos.base.component.tab.document;
 
 import java.util.List;
 import java.util.Objects;
 
-import org.pacos.common.view.tab.EditorTabEvent.Origin;
+import org.pacos.base.component.tab.EditorTabEvent.Origin;
 
 /** Immutable snapshot of an authorized close operation at the domain commit boundary. */
 public record CloseContext<K>(List<Target<K>> targets, CloseDecision decision, boolean confirmationRequired,

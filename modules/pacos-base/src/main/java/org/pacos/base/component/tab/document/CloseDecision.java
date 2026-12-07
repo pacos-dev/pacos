@@ -1,4 +1,4 @@
-package org.pacos.common.view.tab.document;
+package org.pacos.base.component.tab.document;
 
 /** User decision for a protected close operation. */
 public enum CloseDecision {

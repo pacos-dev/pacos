@@ -6,6 +6,9 @@ import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.Test;
 
+import org.pacos.base.component.tab.document.EditorDocument;
+import org.pacos.base.component.tab.document.SaveResult;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;

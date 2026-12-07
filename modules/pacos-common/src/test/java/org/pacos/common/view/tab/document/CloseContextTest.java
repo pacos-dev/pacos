@@ -7,6 +7,12 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 
+import org.pacos.base.component.tab.document.BatchResult;
+import org.pacos.base.component.tab.document.CloseContext;
+import org.pacos.base.component.tab.document.CloseDecision;
+import org.pacos.base.component.tab.document.DocumentState;
+import org.pacos.base.component.tab.document.EditorDocument;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;

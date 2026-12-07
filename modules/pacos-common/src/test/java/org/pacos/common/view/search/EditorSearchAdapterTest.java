@@ -10,8 +10,8 @@ import org.pacos.base.component.search.FieldMatch;
 import org.pacos.base.component.search.SearchField;
 import org.pacos.base.component.search.SearchMatch;
 import org.pacos.base.component.search.SearchTarget;
+import org.pacos.base.component.tab.document.EditorDocument;
 import org.pacos.common.view.tab.PacosEditorTabSheet;
-import org.pacos.common.view.tab.document.EditorDocument;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;

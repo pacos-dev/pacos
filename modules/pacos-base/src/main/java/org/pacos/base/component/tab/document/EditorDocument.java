@@ -1,4 +1,4 @@
-package org.pacos.common.view.tab.document;
+package org.pacos.base.component.tab.document;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;

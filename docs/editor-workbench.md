@@ -1,6 +1,6 @@
 # Shared editor workbench (issue #114)
 
-The new API is additive and lives in pacos-common. Legacy TabSheetUtils, TabMonitoring and GridParam remain unchanged. PanelVariable is the first internal consumer. External plugin migrations have not started.
+The editor document, state, result and event contracts live in pacos-base (`org.pacos.base.component.tab` and `org.pacos.base.component.tab.document`). Concrete editor components live in pacos-common. Legacy TabSheetUtils, TabMonitoring and GridParam remain unchanged. PanelVariable is the first internal consumer. External plugin migrations have not started.
 
 For migration of an existing editor, follow the [step-by-step migration guide](../modules/pacos-common/docs/editor-workbench-migration-guide.md).
 

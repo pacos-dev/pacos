@@ -11,6 +11,14 @@ import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
+import org.pacos.base.component.tab.document.BatchResult;
+import org.pacos.base.component.tab.document.CloseCommitResult;
+import org.pacos.base.component.tab.document.CloseContext;
+import org.pacos.base.component.tab.document.CloseDecision;
+import org.pacos.base.component.tab.document.DocumentState;
+import org.pacos.base.component.tab.document.EditorDocument;
+import org.pacos.base.component.tab.document.SaveResult;
+
 /** Sequential document operations. The supplied executor must serialize work on the owning UI. */
 public final class EditorLifecycle<K> {
 
