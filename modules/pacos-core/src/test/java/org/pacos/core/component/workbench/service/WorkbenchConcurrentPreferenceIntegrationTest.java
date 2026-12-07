@@ -14,8 +14,11 @@ import java.util.function.Supplier;
 import com.vaadin.flow.server.VaadinSession;
 import org.config.IntegrationTestContext;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +33,7 @@ import org.pacos.core.component.user.repository.UserRepository;
 import org.pacos.core.component.workbench.repository.WorkbenchPreferenceRepository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -47,6 +51,12 @@ class WorkbenchConcurrentPreferenceIntegrationTest extends IntegrationTestContex
 
     private final WorkbenchKey key = new WorkbenchKey("database", "concurrent");
     private final List<Integer> createdUsers = new ArrayList<>();
+
+    @BeforeEach
+    void verifyTransactionInfrastructure() {
+        assertTrue(AopUtils.isAopProxy(store));
+        assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+    }
 
     @AfterEach
     void cleanup() {
