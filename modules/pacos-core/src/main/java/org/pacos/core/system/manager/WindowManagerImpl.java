@@ -43,13 +43,20 @@ public class WindowManagerImpl implements WindowManager, Serializable {
     public void detachAll() {
         // Snapshot because closing a parent may synchronously remove its children.
         for (DesktopWindow window : getAllInitializedWindows()) {
+            if (!getAllInitializedWindows().contains(window)) {
+                continue;
+            }
             try {
                 window.disposeWindowResources();
                 window.close();
             } catch (RuntimeException exception) {
                 LOG.warn("Window cleanup failed during session shutdown", exception);
             } finally {
-                window.getElement().removeFromTree();
+                try {
+                    window.getElement().removeFromTree();
+                } catch (RuntimeException exception) {
+                    LOG.warn("Failed to detach closed window", exception);
+                }
             }
         }
         createdWindows.clear();
@@ -201,7 +208,7 @@ public class WindowManagerImpl implements WindowManager, Serializable {
         for (DesktopWindow window : getAllInitializedWindows()) {
             if (windowConfig.equals(window.getConfig())) {
                 UI owner = window.getUI().orElse(null);
-                if (owner == null || (owner == UI.getCurrent() && owner.getSession().hasLock())) {
+                if (owner == null || owner == UI.getCurrent()) {
                     close(window);
                 } else {
                     owner.access(() -> close(window));

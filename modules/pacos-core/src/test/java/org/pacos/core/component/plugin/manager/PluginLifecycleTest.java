@@ -446,6 +446,13 @@ class PluginLifecycleTest {
 
             var order = inOrder(registry, pluginResource, data, swaggerUIConfigReload);
             order.verify(registry).notifyWindowsRemoved(data);
+            if (notifyFails) {
+                verify(registry, never()).unregister(data);
+                verify(data, never()).close();
+                assertEquals(PluginStatusEnum.ON, pluginState.getState(plugin));
+                assertLifecycleLocksReleased();
+                return;
+            }
             order.verify(registry).unregister(data);
             order.verify(pluginResource).remove(plugin);
             order.verify(data).close();

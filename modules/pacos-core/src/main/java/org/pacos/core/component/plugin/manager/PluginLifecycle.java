@@ -62,6 +62,7 @@ public class PluginLifecycle {
         RuntimeException cleanupFailure = null;
 
         if (pluginData != null) {
+            extensionRegistry.notifyWindowsRemoved(pluginData);
             try {
                 extensionRegistry.unregister(pluginData);
             } catch (RuntimeException exception) {
@@ -122,8 +123,15 @@ public class PluginLifecycle {
             return CompletableFuture.completedFuture(true);
         }
 
-        boolean stopped = safeExecution(() ->
-                extensionRegistry.notifyWindowsRemoved(pluginData), e -> LOG.error("Failed to notify windows about plugin shutdown: {}", plugin, e));
+        boolean windowsClosed = safeExecution(() ->
+                extensionRegistry.notifyWindowsRemoved(pluginData),
+                e -> LOG.error("Failed to close windows before plugin shutdown: {}", plugin, e));
+        if (!windowsClosed) {
+            changePluginStatus(plugin, PluginStatusEnum.ON);
+            return CompletableFuture.completedFuture(false);
+        }
+
+        boolean stopped = true;
         try {
             stopped &= safeExecution(() -> extensionRegistry.unregister(pluginData),
                     e -> LOG.error("Failed to unregister plugin extensions: {}", plugin, e));

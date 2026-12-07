@@ -4,7 +4,6 @@ import com.vaadin.flow.server.RequestHandler;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.pacos.base.event.ModuleEvent;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.RequestHandlerRegistration;
 import org.pacos.core.component.session.service.ServiceListener;
@@ -19,8 +18,7 @@ public class PluginExtensionRegistry {
     private static final Logger LOG = LoggerFactory.getLogger(PluginExtensionRegistry.class);
 
     public void notifyWindowsRemoved(PluginDataLoader pluginData) {
-        pluginData.getWindowConfigSet().forEach(windowConfig ->
-                ServiceListener.notifyAll(ModuleEvent.MODULE_REMOVED, windowConfig));
+        ServiceListener.closePluginWindows(pluginData.getWindowConfigSet());
     }
 
     public void register(PluginDataLoader pluginData) {

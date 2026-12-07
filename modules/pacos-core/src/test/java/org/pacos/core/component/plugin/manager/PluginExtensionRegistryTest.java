@@ -7,7 +7,6 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
-import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.RequestHandlerRegistration;
@@ -50,7 +49,7 @@ class PluginExtensionRegistryTest {
 
         try (MockedStatic<ServiceListener> serviceListener = mockStatic(ServiceListener.class)) {
             new PluginExtensionRegistry().notifyWindowsRemoved(pluginData);
-            serviceListener.verify(() -> ServiceListener.notifyAll(ModuleEvent.MODULE_REMOVED, windowConfig));
+            serviceListener.verify(() -> ServiceListener.closePluginWindows(Set.of(windowConfig)));
         }
     }
 
