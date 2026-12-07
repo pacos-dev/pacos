@@ -179,4 +179,20 @@ class UserSessionTest {
         assertEquals(permissions, userSession.getPermissions());
     }
 
+
+    @Test
+    void whenRestoreUiSystemThenRemoveDetachedUiOwnership() {
+        UI replacement = Mockito.mock(UI.class);
+        try (MockedStatic<UI> mockedUI = Mockito.mockStatic(UI.class)) {
+            mockedUI.when(UI::getCurrent).thenReturn(mockUI);
+            userSession.setUiSystem(mockUISystem);
+            mockedUI.when(UI::getCurrent).thenReturn(replacement);
+
+            userSession.restoreUISystem(mockUI);
+
+            assertNull(userSession.getUISystem(mockUI));
+            assertEquals(mockUISystem, userSession.getUISystem(replacement));
+            assertEquals(1, userSession.getUISystemEntries().size());
+        }
+    }
 }
