@@ -45,3 +45,7 @@ Store only small UI preferences. Do not store credentials, query/request payload
 ## Reset and session ownership
 
 Implement `defaultState()` to opt into independent live reset. The plugin decides the default DTO; null disables live reset. Call `workbench.resetViewState(viewId)` to remove the exact persisted view scope using its expected revision and apply the defaults. This does not reset docking or other views. A corrupt payload can be reset when its revision was successfully loaded; stale/unknown revisions cannot be deleted blindly. Explicit `WorkbenchStateStore.resetView(key, revision)` can remove a known obsolete scope. Preferences survive uninstall/reinstall by default. The platform rejects mutations from workbenches belonging to an expired user session and will not save their state into a new user's session.
+
+### Reentrant close
+
+If `captureState()`, `restoreState()` or another view callback requests definitive window closure during an active transition, subsequent preference work is skipped and teardown finishes synchronously as the transition unwinds. Normal disposal checkpoints materialized views; deferred disposal does not call capture again against potentially closed plugin resources. Already completed storage operations remain committed.

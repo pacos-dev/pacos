@@ -116,6 +116,8 @@ A workspace factory creates a lazily materialized view. Once created, its compon
 
 Use owner-bound persisted construction or bindToWindow(owner). This registers one-shot cleanup on definitive close, after the window close has been accepted. Do not dispose on minimize, maximize, ordinary view hiding or temporary Vaadin detach. Dispose before destroying resources needed by captureState. Window ownership and user-session identity are checked; a stale workbench cannot persist into a replacement user's session. Plugin shutdown drains managed windows before releasing the plugin context.
 
+Definitive disposal is idempotent and can be requested from a view factory, preference callback or event listener. If a transition is already running, the workbench immediately rejects new operations and stops subsequent events, factories and preference operations. Structural cleanup finishes synchronously in the transition's `finally` block. In this exceptional path no fresh preference captures are attempted, because the plugin may already have released its domain resources. A completed persistence operation cannot be undone. Normal disposal still checkpoints opted-in materialized views for the original session.
+
 All workbench operations, factories, state callbacks and listeners run under the owning UI/session lock. Do not call them directly from background threads; use the existing UI.access/lifecycle infrastructure. Factories, capture/restore and rendering callbacks must not recursively mutate the workbench. Listeners receive committed events in FIFO order and may initiate subsequent transitions. A failing listener does not suppress other listeners. Remove external subscriptions using their actual lifecycle registrations.
 
 ## Persistence and reset

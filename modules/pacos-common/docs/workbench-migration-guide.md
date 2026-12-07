@@ -89,6 +89,8 @@ Use WorkbenchViewState<S> only for small presentation preferences, not domain ob
 
 Bind the workbench to the owning DesktopWindow using the persisted(owner, ...) factory. Keep close confirmations and domain checks in the plugin; hiding/moving a view never closes a document. Definitive window cleanup checkpoints view preferences before releasing component references. Keep resources needed by captureState alive until that checkpoint. If a custom close path bypasses managed close, call dispose() explicitly before destroying resources. Repeated disposal is safe. Minimize and temporary detach must not dispose the workbench.
 
+A close request made by a view factory or preference callback is supported. Workbench teardown completes synchronously as the active transition unwinds, without running a new preference capture against possibly closed plugin resources. Do not rely on preference capture after such a close; checkpoint before destroying domain resources if needed.
+
 Review all external listener registrations, subscriptions, timers and asynchronous callbacks. Use existing component-scoped subscription helpers and UI.access under the correct session. Reject obsolete callbacks after close/unload. Do not retain live plugin components or DTO classes in global/static maps. The platform's window cleanup does not replace plugin-owned domain cleanup or authorization checks.
 
 ## 7. Styles and integration
