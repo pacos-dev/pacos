@@ -21,6 +21,7 @@ import org.pacos.base.component.workbench.WorkbenchState;
 import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.component.workbench.WorkbenchTopology;
 import org.pacos.base.component.workbench.WorkbenchViewDefinition;
+import org.pacos.base.component.workbench.WorkbenchViewStateKey;
 import org.pacos.base.session.UserDTO;
 import org.pacos.base.session.UserSession;
 import org.pacos.core.component.user.domain.User;
@@ -194,6 +195,50 @@ class WorkbenchPreferenceServiceIntegrationTest extends IntegrationTestContext {
         vaadinStatic.when(VaadinSession::getCurrent).thenReturn(null);
 
         assertThrows(IllegalStateException.class, () -> store.load(key));
+    }
+
+    @Test
+    void whenViewPreferencesAreSavedThenKeepThemIndependentOfLayoutReset() {
+        var view = new WorkbenchViewStateKey(key, "editor", null);
+        String layoutRevision = store.save(key, original, null);
+        String viewRevision = store.saveView(view, 1, "{\"selected\":2}", null);
+
+        store.reset(key, layoutRevision);
+
+        assertTrue(store.load(key).isEmpty());
+        var snapshot = store.loadView(view).orElseThrow();
+        assertEquals(viewRevision, snapshot.revision());
+        assertEquals(1, snapshot.version());
+        assertEquals("{\"selected\":2}", snapshot.json());
+    }
+
+    @Test
+    void whenViewScopesOrUsersDifferThenKeepPreferencesIndependent() {
+        var firstScope = new WorkbenchViewStateKey(key, "editor", "one");
+        var secondScope = new WorkbenchViewStateKey(key, "editor", "two");
+        var otherView = new WorkbenchViewStateKey(key, "explorer", "one");
+        store.saveView(firstScope, 1, "1", null);
+        store.saveView(secondScope, 2, "2", null);
+        store.saveView(otherView, 1, "3", null);
+
+        switchUser(second);
+        assertTrue(store.loadView(firstScope).isEmpty());
+        store.saveView(firstScope, 1, "4", null);
+
+        switchUser(first);
+        assertEquals("1", store.loadView(firstScope).orElseThrow().json());
+        assertEquals("2", store.loadView(secondScope).orElseThrow().json());
+        assertEquals("3", store.loadView(otherView).orElseThrow().json());
+    }
+
+    @Test
+    void whenViewRevisionIsStaleThenRejectOverwrite() {
+        var view = new WorkbenchViewStateKey(key, "editor", null);
+        String revision = store.saveView(view, 1, "1", null);
+        store.saveView(view, 1, "2", revision);
+
+        assertThrows(ConcurrentModificationException.class, () -> store.saveView(view, 1, "3", revision));
+        assertEquals("2", store.loadView(view).orElseThrow().json());
     }
 
     private UserDTO createUser(String login) {
