@@ -62,7 +62,13 @@ public class PluginLifecycle {
         RuntimeException cleanupFailure = null;
 
         if (pluginData != null) {
-            extensionRegistry.notifyWindowsRemoved(pluginData);
+            pluginData.beginWindowShutdown();
+            try {
+                extensionRegistry.notifyWindowsRemoved(pluginData);
+            } catch (RuntimeException exception) {
+                pluginData.cancelWindowShutdown();
+                throw exception;
+            }
             try {
                 extensionRegistry.unregister(pluginData);
             } catch (RuntimeException exception) {
@@ -123,10 +129,12 @@ public class PluginLifecycle {
             return CompletableFuture.completedFuture(true);
         }
 
+        pluginData.beginWindowShutdown();
         boolean windowsClosed = safeExecution(() ->
                 extensionRegistry.notifyWindowsRemoved(pluginData),
                 e -> LOG.error("Failed to close windows before plugin shutdown: {}", plugin, e));
         if (!windowsClosed) {
+            pluginData.cancelWindowShutdown();
             changePluginStatus(plugin, PluginStatusEnum.ON);
             return CompletableFuture.completedFuture(false);
         }

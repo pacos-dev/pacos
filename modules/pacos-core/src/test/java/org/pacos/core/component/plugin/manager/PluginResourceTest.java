@@ -2,6 +2,7 @@ package org.pacos.core.component.plugin.manager;
 
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +19,7 @@ import org.springframework.context.ApplicationContext;
 import org.vaadin.addons.variablefield.provider.VariableProvider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -155,5 +157,30 @@ class PluginResourceTest {
     @Test
     void whenLoadRequestMappingForUnknownPluginThenReturnsEmptyOptional() {
         assertTrue(PluginResource.loadRequestMappingForPluginName("unknown").isEmpty());
+    }
+
+    @Test
+    void whenPluginWindowsAreClosingThenExcludeConfigUntilShutdownIsCancelled() {
+        PluginDTO plugin = mock(PluginDTO.class);
+        ApplicationContext context = mock(ApplicationContext.class);
+        PluginJar jar = mock(PluginJar.class);
+        WindowConfig config = mock(WindowConfig.class);
+        when(jar.getLibPath()).thenReturn(Path.of("/"));
+        when(context.getBeansOfType(WindowConfig.class)).thenReturn(Map.of("window", config));
+        PluginDataLoader data = pluginResource.add(plugin, context, jar);
+
+        assertEquals(context, PluginResource.loadContextForWindowConfig(config.getClass()));
+        data.beginWindowShutdown();
+
+        assertFalse(PluginResource.getAllWindowConfig().contains(config));
+        assertNull(PluginResource.loadContextForWindowConfig(config.getClass()));
+        assertTrue(PluginResource.isWindowClosing(config.getClass()));
+
+        data.cancelWindowShutdown();
+
+        assertEquals(context, PluginResource.loadContextForWindowConfig(config.getClass()));
+        assertTrue(PluginResource.getAllWindowConfig().contains(config));
+        assertFalse(PluginResource.isWindowClosing(config.getClass()));
+        pluginResource.remove(plugin);
     }
 }

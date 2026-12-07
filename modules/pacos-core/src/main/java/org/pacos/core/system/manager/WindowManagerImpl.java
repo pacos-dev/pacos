@@ -103,6 +103,7 @@ public class WindowManagerImpl implements WindowManager, Serializable {
 
     @Override
     public DesktopWindow showWindow(DesktopWindow window) throws WindowInitializingException {
+        requireWindowAvailable(window.getConfig());
         DesktopWindow dw = manageExistingWindow(window.getConfig());
         if (dw != null) {
             return dw;
@@ -241,6 +242,7 @@ public class WindowManagerImpl implements WindowManager, Serializable {
     }
 
     private <T extends WindowConfig> DesktopWindow initializeAndShow(T moduleConfig, ApplicationContext springContext) {
+        requireWindowAvailable(moduleConfig);
         DesktopWindow dw = manageExistingWindow(moduleConfig);
         if (dw != null) {
             return dw;
@@ -252,6 +254,12 @@ public class WindowManagerImpl implements WindowManager, Serializable {
             default -> springContext.getAutowireCapableBeanFactory().createBean(moduleConfig.activatorClass());
         };
         return showCreatedWindow(window);
+    }
+
+    private static void requireWindowAvailable(WindowConfig config) {
+        if (PluginResource.isWindowClosing(config.getClass())) {
+            throw new WindowInitializingException(new IllegalStateException("Plugin is stopping"));
+        }
     }
 
     Optional<DesktopWindow> getActiveWindow(WindowConfig config) {

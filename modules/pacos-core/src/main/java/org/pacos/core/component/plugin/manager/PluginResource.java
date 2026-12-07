@@ -119,7 +119,8 @@ public class PluginResource {
     }
 
     public static Set<WindowConfig> getAllWindowConfig() {
-        return getAllData().stream().map(PluginDataLoader::getWindowConfigSet)
+        return getAllData().stream().filter(data -> !data.isWindowShutdown())
+                .map(PluginDataLoader::getWindowConfigSet)
                 .flatMap(Set::stream).collect(Collectors.toSet());
     }
 
@@ -143,12 +144,24 @@ public class PluginResource {
                 .findFirst().orElse(null);
     }
 
+    /** Checks explicitly constructed window configs as well as normal context lookups. */
+    public static boolean isWindowClosing(Class<?> configType) {
+        PluginResource resource = pluginResource;
+        return resource != null && resource.pluginDataMap.values().stream()
+                .filter(PluginDataLoader::isWindowShutdown)
+                .flatMap(data -> data.getWindowConfigSet().stream())
+                .anyMatch(config -> config.getClass().equals(configType));
+    }
+
     public static ApplicationContext getModuleContextForWindowConfig(Class<?> clazz) {
         return loadContextForWindowConfig(clazz);
     }
 
     public static ApplicationContext loadContextForWindowConfig(Class<?> clazz) {
         for (PluginDataLoader windowConfig : getAllData()) {
+            if (windowConfig.isWindowShutdown()) {
+                continue;
+            }
             for (WindowConfig config : windowConfig.getWindowConfigSet()) {
                 if (config.getClass().equals(clazz)) {
                     return windowConfig.context();

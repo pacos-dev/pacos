@@ -418,4 +418,34 @@ class ServiceListenerTest {
 
         verify(manager).closeAllInstances(config);
     }
+
+    @Test
+    void whenLifecycleWorkerClosesWindowsThenWaitForQueuedSessionCleanup() throws Exception {
+        VaadinSession session = VaadinSession.getCurrent();
+        UserSession user = mock(UserSession.class);
+        UI ui = mock(UI.class);
+        UISystem system = mock(UISystem.class);
+        WindowManager manager = mock(WindowManager.class);
+        WindowConfig config = mock(WindowConfig.class);
+        when(session.getAttribute(UserSession.class)).thenReturn(user);
+        when(user.getUISystemEntries()).thenReturn(Map.of(ui, system));
+        when(system.getWindowManager()).thenReturn(manager);
+        when(manager.getAllInitializedWindows()).thenReturn(List.of());
+        CountDownLatch scheduled = new CountDownLatch(1);
+        when(session.getService().getExecutor()).thenReturn((Executor) command -> scheduled.countDown());
+        ServiceListener.addVaadinSession(session);
+
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            var result = worker.submit(() -> ServiceListener.closePluginWindows(Set.of(config)));
+
+            assertTrue(scheduled.await(5, TimeUnit.SECONDS));
+            assertFalse(result.isDone());
+            verify(manager, never()).closeAllInstances(config);
+
+            drainSessionQueue(session);
+            result.get(5, TimeUnit.SECONDS);
+
+            verify(manager).closeAllInstances(config);
+        }
+    }
 }
