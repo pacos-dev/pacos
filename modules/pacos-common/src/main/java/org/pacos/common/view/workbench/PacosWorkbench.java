@@ -8,6 +8,7 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.shared.Registration;
+import com.vaadin.flow.server.VaadinSession;
 
 import org.pacos.base.component.workbench.WorkbenchDefinition;
 import org.pacos.base.component.workbench.WorkbenchEvent;
@@ -17,6 +18,7 @@ import org.pacos.base.component.workbench.WorkbenchState;
 import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.component.workbench.WorkbenchView;
 import org.pacos.base.window.DesktopWindow;
+import org.pacos.base.session.UserSession;
 
 /**
  * Window-owned workbench with independent plugin-defined views and layout preferences.
@@ -35,6 +37,7 @@ public final class PacosWorkbench<C> extends Div {
     private WorkbenchPreferenceBinding preferences;
     private boolean transitioning;
     private Registration ownerRegistration;
+    private UserSession owningSession;
 
     public PacosWorkbench(WorkbenchDefinition definition, List<WorkbenchView<C>> views) {
         this(definition, views, null, null, null);
@@ -77,12 +80,28 @@ public final class PacosWorkbench<C> extends Div {
      */
     public static <C> PacosWorkbench<C> persisted(WorkbenchDefinition definition,
             List<WorkbenchView<C>> views, WorkbenchStateStore store, Component center, C initialContext) {
+        UserSession owner = currentSession();
         WorkbenchPreferenceBinding binding = new WorkbenchPreferenceBinding(definition.key(), store);
         PacosWorkbench<C> workbench = new PacosWorkbench<>(definition, views,
                 binding.load(), center, initialContext,
                 new WorkbenchViewPreferences(definition.key(), store));
         workbench.preferences = binding;
+        workbench.owningSession = owner;
         return workbench;
+    }
+
+    /** Creates a persisted workbench and binds its teardown to the owning window. */
+    public static <C> PacosWorkbench<C> persisted(DesktopWindow owner, WorkbenchDefinition definition,
+            List<WorkbenchView<C>> views, WorkbenchStateStore store, Component center, C initialContext) {
+        Objects.requireNonNull(owner, "owner");
+        PacosWorkbench<C> workbench = persisted(definition, views, store, center, initialContext);
+        try {
+            workbench.bindToWindow(owner);
+            return workbench;
+        } catch (RuntimeException exception) {
+            workbench.dispose();
+            throw exception;
+        }
     }
 
     /**
@@ -215,7 +234,8 @@ public final class PacosWorkbench<C> extends Div {
                 ownerRegistration = null;
             }
             events.dispose();
-            registry.dispose();
+            registry.dispose(isOwningSession());
+            owningSession = null;
             content.clear();
             menu.clear();
             preferences = null;
@@ -223,9 +243,20 @@ public final class PacosWorkbench<C> extends Div {
         });
     }
 
+    private static UserSession currentSession() {
+        return VaadinSession.getCurrent() == null ? null : UserSession.getCurrent();
+    }
+
+    private boolean isOwningSession() {
+        return owningSession == null || owningSession == currentSession();
+    }
+
     private void requireOpen() {
         if (disposed) {
             throw new IllegalStateException("Workbench is disposed");
+        }
+        if (!isOwningSession()) {
+            throw new IllegalStateException("Workbench belongs to an expired user session");
         }
         if (transitioning) {
             throw new IllegalStateException("A workbench transition is already in progress");

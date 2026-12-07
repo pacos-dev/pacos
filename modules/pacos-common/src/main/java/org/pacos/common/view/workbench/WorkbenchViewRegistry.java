@@ -149,9 +149,11 @@ final class WorkbenchViewRegistry<C> {
     }
 
     /** Captures materialized views before clearing all plugin-owned references. */
-    void dispose() {
+    void dispose(boolean capture) {
         if (preferences != null) {
-            instances.values().forEach(preferences::save);
+            if (capture) {
+                instances.values().forEach(preferences::save);
+            }
             preferences.clear();
             preferences = null;
         }

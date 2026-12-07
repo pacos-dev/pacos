@@ -2,6 +2,7 @@ package org.pacos.common.view.workbench;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -19,7 +20,11 @@ import org.pacos.base.component.workbench.WorkbenchTopology;
 import org.pacos.base.component.workbench.WorkbenchView;
 import org.pacos.base.component.workbench.WorkbenchViewDefinition;
 import org.pacos.base.window.DesktopWindow;
+import org.pacos.base.session.UserSession;
+import org.pacos.base.session.UserDTO;
+import org.pacos.base.component.workbench.WorkbenchStateStore;
 import com.vaadin.flow.shared.Registration;
+import com.vaadin.flow.server.VaadinSession;
 import org.mockito.ArgumentCaptor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,6 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
@@ -346,5 +353,32 @@ class PacosWorkbenchTest {
         assertTrue(editor.getParent().isEmpty());
         verify(registration).remove();
         assertThrows(IllegalStateException.class, () -> workbench.activateView("editor"));
+    }
+
+    @Test
+    void whenSessionOwnerChangesThenRejectMutationsAndDisposeWithoutSaving() {
+        var vaadin = mock(VaadinSession.class);
+        var first = new UserSession(new UserDTO(8, "first", null));
+        var second = new UserSession(new UserDTO(9, "second", null));
+        var store = mock(WorkbenchStateStore.class);
+        when(store.load(standard.key())).thenReturn(Optional.empty());
+        when(vaadin.getAttribute(UserSession.class)).thenReturn(first);
+        try (var sessions = mockStatic(VaadinSession.class)) {
+            sessions.when(VaadinSession::getCurrent).thenReturn(vaadin);
+            var workbench = PacosWorkbench.<Void>persisted(standard,
+                    List.of(WorkbenchView.workspace("explorer", "Explorer", Span::new, () -> explorer),
+                            WorkbenchView.workspace("editor", "Editor", Span::new, () -> editor)),
+                    store, null, null);
+
+            when(vaadin.getAttribute(UserSession.class)).thenReturn(second);
+
+            assertThrows(IllegalStateException.class, () -> workbench.hideView("editor"));
+            workbench.dispose();
+
+            assertTrue(explorer.getParent().isEmpty());
+            assertTrue(editor.getParent().isEmpty());
+            verify(store).load(standard.key());
+            verifyNoMoreInteractions(store);
+        }
     }
 }
