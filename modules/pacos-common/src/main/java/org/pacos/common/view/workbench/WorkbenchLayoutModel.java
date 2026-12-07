@@ -49,7 +49,13 @@ public final class WorkbenchLayoutModel {
         }
         Map<String, WorkbenchPosition> positions = new LinkedHashMap<>();
         Map<String, Integer> orders = new LinkedHashMap<>();
-        Map<WorkbenchPosition, String> active = new EnumMap<>(WorkbenchPosition.class);
+        restorePlacements(saved, positions, orders);
+        return new WorkbenchState(positions, orders, restoreActiveViews(saved, positions),
+                restoreSplitters(saved));
+    }
+
+    /** Keeps supported splitter values and uses current defaults for newly added splits. */
+    private Map<WorkbenchSplitter, Double> restoreSplitters(WorkbenchState saved) {
         Map<WorkbenchSplitter, Double> splitters = new EnumMap<>(WorkbenchSplitter.class);
         splitters.putAll(definition.splitterDefaults());
         saved.splitters().forEach((splitter, value) -> {
@@ -57,6 +63,12 @@ public final class WorkbenchLayoutModel {
                 splitters.put(splitter, value);
             }
         });
+        return splitters;
+    }
+
+    /** Retains allowed placements in saved order, then appends missing views at their defaults. */
+    private void restorePlacements(WorkbenchState saved, Map<String, WorkbenchPosition> positions,
+            Map<String, Integer> orders) {
         for (WorkbenchPosition position : definition.topology().positions()) {
             List<String> retained = orderedAt(saved, position).stream()
                     .filter(id -> views.containsKey(id) && views.get(id).allowedPositions().contains(position))
@@ -73,6 +85,12 @@ public final class WorkbenchLayoutModel {
                 orders.put(view.id(), ordersAt(positions, position) - 1);
             }
         }
+    }
+
+    /** Preserves existing visibility choices before considering newly introduced defaults. */
+    private Map<WorkbenchPosition, String> restoreActiveViews(WorkbenchState saved,
+            Map<String, WorkbenchPosition> positions) {
+        Map<WorkbenchPosition, String> active = new EnumMap<>(WorkbenchPosition.class);
         saved.activeViews().forEach((position, id) -> {
             if (positions.get(id) == position) {
                 active.put(position, id);
@@ -89,7 +107,7 @@ public final class WorkbenchLayoutModel {
                 active.putIfAbsent(positions.get(view.id()), view.id());
             }
         }
-        return new WorkbenchState(positions, orders, active, splitters);
+        return active;
     }
 
     /**

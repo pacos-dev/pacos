@@ -90,33 +90,7 @@ public class ServiceListener implements VaadinServiceInitListener {
                 closePluginWindowsInSession(session, configurations);
                 continue;
             }
-            CompletableFuture<Void> completion = new CompletableFuture<>();
-            completions.add(completion);
-            try {
-                FutureAccess access = new FutureAccess(session, () -> {
-                    if (completion.isDone()) {
-                        return;
-                    }
-                    try {
-                        if (allSessions.contains(session)) {
-                            closePluginWindowsInSession(session, configurations);
-                        }
-                        completion.complete(null);
-                    } catch (RuntimeException exception) {
-                        completion.completeExceptionally(exception);
-                    }
-                });
-                session.getPendingAccessQueue().add(access);
-                completion.whenComplete((unused, failure) -> {
-                    if (failure != null) {
-                        session.getPendingAccessQueue().remove(access);
-                    }
-                });
-                VaadinService service = session.getService();
-                service.getExecutor().execute(() -> service.ensureAccessQueuePurged(session));
-            } catch (RuntimeException exception) {
-                completion.completeExceptionally(exception);
-            }
+            completions.add(schedulePluginWindowClose(session, configurations));
         }
         try {
             CompletableFuture.allOf(completions.toArray(CompletableFuture[]::new))
@@ -128,6 +102,46 @@ public class ServiceListener implements VaadinServiceInitListener {
             throw new IllegalStateException("Plugin windows did not close before context shutdown", exception);
         } finally {
             completions.forEach(completion -> completion.cancel(false));
+        }
+    }
+
+    /**
+     * Queues cleanup under the target session lock and exposes its completion to the
+     * lifecycle worker. Cancellation removes pending work that has not started yet.
+     */
+    private static CompletableFuture<Void> schedulePluginWindowClose(
+            VaadinSession session, Set<WindowConfig> configurations) {
+        CompletableFuture<Void> completion = new CompletableFuture<>();
+        try {
+            FutureAccess access = new FutureAccess(session,
+                    () -> completePluginWindowClose(session, configurations, completion));
+            session.getPendingAccessQueue().add(access);
+            completion.whenComplete((unused, failure) -> {
+                if (failure != null) {
+                    session.getPendingAccessQueue().remove(access);
+                }
+            });
+            VaadinService service = session.getService();
+            service.getExecutor().execute(() -> service.ensureAccessQueuePurged(session));
+        } catch (RuntimeException exception) {
+            completion.completeExceptionally(exception);
+        }
+        return completion;
+    }
+
+    /** Completes the acknowledgement only after the session's managed windows are closed. */
+    private static void completePluginWindowClose(VaadinSession session,
+            Set<WindowConfig> configurations, CompletableFuture<Void> completion) {
+        if (completion.isDone()) {
+            return;
+        }
+        try {
+            if (allSessions.contains(session)) {
+                closePluginWindowsInSession(session, configurations);
+            }
+            completion.complete(null);
+        } catch (RuntimeException exception) {
+            completion.completeExceptionally(exception);
         }
     }
 
