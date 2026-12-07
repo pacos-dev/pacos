@@ -142,7 +142,8 @@ final class WorkbenchContentLayout extends Div {
             this.id = id;
             this.primary = primary;
             this.secondary = secondary;
-            split = new SplitLayout(orientation);
+            split = new SplitLayout();
+            split.setOrientation(orientation);
             split.setSizeFull();
             split.addClassName("pacos-workbench-split");
             split.addToPrimary(primary.component());

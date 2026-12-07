@@ -1,23 +1,13 @@
 package org.pacos.common.view.workbench;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.EnumMap;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.shared.Registration;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import org.pacos.base.component.workbench.WorkbenchDefinition;
 import org.pacos.base.component.workbench.WorkbenchEvent;
@@ -26,7 +16,6 @@ import org.pacos.base.component.workbench.WorkbenchSplitter;
 import org.pacos.base.component.workbench.WorkbenchState;
 import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.component.workbench.WorkbenchView;
-import org.pacos.base.component.workbench.WorkbenchViewDefinition;
 
 /**
  * Window-owned workbench with independent plugin-defined views and layout preferences.
@@ -35,19 +24,15 @@ import org.pacos.base.component.workbench.WorkbenchViewDefinition;
  */
 public final class PacosWorkbench<C> extends Div {
 
-    private static final Logger LOG = LoggerFactory.getLogger(PacosWorkbench.class);
-
     private final WorkbenchLayoutModel model;
-    private final Map<String, WorkbenchView<C>> views = new LinkedHashMap<>();
-    private final Map<String, Component> instances = new LinkedHashMap<>();
-    private final List<Consumer<WorkbenchEvent>> listeners = new ArrayList<>();
+    private final WorkbenchViewRegistry<C> registry;
+    private final WorkbenchEventPublisher events = new WorkbenchEventPublisher();
     private final WorkbenchMenu menu;
     private final WorkbenchContentLayout content;
     private WorkbenchState state;
-    private C context;
     private boolean disposed;
     private WorkbenchPreferenceBinding preferences;
-    private WorkbenchViewPreferences viewPreferences;
+    private boolean transitioning;
 
     public PacosWorkbench(WorkbenchDefinition definition, List<WorkbenchView<C>> views) {
         this(definition, views, null, null, null);
@@ -65,25 +50,11 @@ public final class PacosWorkbench<C> extends Div {
     private PacosWorkbench(WorkbenchDefinition definition, List<WorkbenchView<C>> registrations,
             WorkbenchState savedState, Component center, C initialContext,
             WorkbenchViewPreferences viewPreferences) {
-        this.viewPreferences = viewPreferences;
         Objects.requireNonNull(definition, "definition");
         model = new WorkbenchLayoutModel(definition);
-        for (WorkbenchView<C> view : registrations) {
-            if (views.putIfAbsent(view.id(), view) != null) {
-                throw new IllegalArgumentException("Duplicate view registration: " + view.id());
-            }
-        }
-        Set<String> expected = definition.views().stream()
-                .map(WorkbenchViewDefinition::id).collect(Collectors.toSet());
-        if (!expected.equals(views.keySet())) {
-            throw new IllegalArgumentException("Registrations must match the layout definition");
-        }
-        if (definition.topology().hasFixedCenter() != (center != null)) {
-            throw new IllegalArgumentException("Center content must match the topology");
-        }
-        context = initialContext;
+        registry = new WorkbenchViewRegistry<>(definition, registrations, center, initialContext, viewPreferences);
         state = model.restore(savedState);
-        menu = new WorkbenchMenu(definition, views, state, this::toggleView,
+        menu = new WorkbenchMenu(definition, registry.registrations(), state, this::toggleView,
                 move -> moveView(move.id(), move.destination(), move.index()));
         content = new WorkbenchContentLayout(definition.topology(), center, this::resize);
         HorizontalLayout shell = new HorizontalLayout(menu.leftRail(), content, menu.rightRail());
@@ -95,7 +66,7 @@ public final class PacosWorkbench<C> extends Div {
         setSizeFull();
         addClassName("pacos-workbench");
         add(shell);
-        render(state, context, instances);
+        registry.render(state, content);
     }
 
     /**
@@ -119,8 +90,7 @@ public final class PacosWorkbench<C> extends Div {
     /** Registers a window-local listener for completed layout transitions. */
     public Registration addWorkbenchListener(Consumer<WorkbenchEvent> listener) {
         requireOpen();
-        listeners.add(Objects.requireNonNull(listener));
-        return () -> listeners.remove(listener);
+        return events.add(listener);
     }
 
     public void activateView(String id) {
@@ -155,7 +125,7 @@ public final class PacosWorkbench<C> extends Div {
         requireOpen();
         WorkbenchState defaults = model.reset();
         if (state.equals(defaults) && preferences != null) {
-            preferences.reset();
+            runTransition(preferences::reset);
             return;
         }
         apply(defaults, WorkbenchEvent.Kind.RESET, null, null);
@@ -174,44 +144,15 @@ public final class PacosWorkbench<C> extends Div {
     /** Explicit checkpoint for an instantiated view, without changing layout preferences. */
     public void saveViewState(String id) {
         requireOpen();
-        if (!views.containsKey(id)) {
-            throw new IllegalArgumentException("Unknown view: " + id);
-        }
-        if (viewPreferences != null) {
-            viewPreferences.save(instances.get(id));
-        }
+        runTransition(() -> registry.checkpoint(id));
     }
 
-    /**
-     * Changes the context of document-dependent views without changing layout preferences.
-     * Workspace views retain their component instances; the plugin may reuse its document views.
-     */
+    /** Changes context without modifying docking preferences. */
     public void setContext(C nextContext) {
         requireOpen();
-        if (Objects.equals(context, nextContext)) {
-            return;
+        if (!registry.hasContext(nextContext)) {
+            runTransition(() -> registry.changeContext(state, nextContext, content));
         }
-        Map<String, Component> retained = new LinkedHashMap<>(instances);
-        views.values().stream().filter(WorkbenchView::contextDependent).forEach(view -> {
-            Component previous = retained.remove(view.id());
-            if (viewPreferences != null) {
-                viewPreferences.save(previous);
-            }
-        });
-        try {
-            render(state, nextContext, retained);
-        } catch (RuntimeException exception) {
-            if (viewPreferences != null) {
-                viewPreferences.retain(instances.values());
-            }
-            throw exception;
-        }
-        if (viewPreferences != null) {
-            viewPreferences.retain(retained.values());
-        }
-        instances.clear();
-        instances.putAll(retained);
-        context = nextContext;
     }
 
     private void apply(WorkbenchState next, WorkbenchEvent.Kind kind, String id,
@@ -220,86 +161,53 @@ public final class PacosWorkbench<C> extends Div {
             return;
         }
         WorkbenchState previous = state;
-        Map<String, Component> resolved = new LinkedHashMap<>(instances);
-        if (viewPreferences != null) {
-            previous.activeViews().values().stream()
-                    .filter(viewId -> !next.activeViews().containsValue(viewId))
-                    .forEach(viewId -> viewPreferences.save(instances.get(viewId)));
-        }
-        try {
-            render(next, context, resolved);
-        } catch (RuntimeException exception) {
-            if (viewPreferences != null) {
-                viewPreferences.retain(instances.values());
+        WorkbenchEvent event = new WorkbenchEvent(kind, id, splitter, previous, next);
+        runTransition(() -> {
+            registry.checkpointHidden(previous, next);
+            registry.render(next, content);
+            state = next;
+            menu.render(state);
+            if (preferences != null) {
+                preferences.changed(event);
             }
-            throw exception;
-        }
-        instances.clear();
-        instances.putAll(resolved);
-        state = next;
-        menu.render(state);
-        WorkbenchEvent event = new WorkbenchEvent(kind, id, splitter, previous, state);
-        if (preferences != null) {
-            preferences.changed(event);
-        }
-        for (Consumer<WorkbenchEvent> listener : List.copyOf(listeners)) {
-            try {
-                listener.accept(event);
-            } catch (RuntimeException exception) {
-                LOG.warn("Workbench listener failed", exception);
-            }
-        }
-    }
-
-    private void render(WorkbenchState next, C currentContext, Map<String, Component> resolved) {
-        Map<WorkbenchPosition, Component> visible = new EnumMap<>(WorkbenchPosition.class);
-        Set<Component> unique = Collections.newSetFromMap(new IdentityHashMap<>());
-        next.activeViews().forEach((position, id) -> {
-            Component component = resolved.computeIfAbsent(id,
-                    key -> createView(key, currentContext));
-            if (!unique.add(component)) {
-                throw new IllegalArgumentException("Two visible views cannot share one component");
-            }
-            visible.put(position, component);
         });
-        content.render(next, visible);
+        events.publish(event);
     }
 
-    private Component createView(String id, C currentContext) {
-        Component component = Objects.requireNonNull(views.get(id).content().apply(currentContext), "view content");
-        if (viewPreferences != null) {
-            viewPreferences.restore(id, component);
+    private void runTransition(Runnable operation) {
+        if (transitioning) {
+            throw new IllegalStateException("A workbench transition is already in progress");
         }
-        return component;
+        transitioning = true;
+        try {
+            operation.run();
+        } finally {
+            transitioning = false;
+        }
     }
 
-    /**
-     * Releases window-local listeners and content references on definitive window teardown.
-     * Temporary detach, minimize and panel hiding must not invoke disposal.
-     */
+    /** Definitive window teardown; temporary detach and hide are not disposal. */
     public void dispose() {
         if (disposed) {
             return;
         }
-        disposed = true;
-        if (viewPreferences != null) {
-            instances.values().forEach(viewPreferences::save);
-            viewPreferences.clear();
-            viewPreferences = null;
-        }
-        listeners.clear();
-        content.clear();
-        menu.clear();
-        instances.clear();
-        views.clear();
-        context = null;
-        preferences = null;
-        removeAll();
+        runTransition(() -> {
+            disposed = true;
+            events.dispose();
+            registry.dispose();
+            content.clear();
+            menu.clear();
+            preferences = null;
+            removeAll();
+        });
     }
 
     private void requireOpen() {
         if (disposed) {
             throw new IllegalStateException("Workbench is disposed");
+        }
+        if (transitioning) {
+            throw new IllegalStateException("A workbench transition is already in progress");
         }
     }
 }

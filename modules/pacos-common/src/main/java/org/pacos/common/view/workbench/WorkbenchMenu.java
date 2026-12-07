@@ -136,6 +136,7 @@ final class WorkbenchMenu {
 
     private void acceptDrop(Object data, WorkbenchPosition destination, int insertionIndex) {
         if (!(data instanceof DragData drag) || drag.owner() != owner
+                || !definitions.containsKey(drag.id())
                 || !definitions.get(drag.id()).allowedPositions().contains(destination)) {
             return;
         }
