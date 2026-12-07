@@ -41,11 +41,13 @@ final class WorkbenchMenu {
     private final Map<WorkbenchPosition, Div> endTargets = new EnumMap<>(WorkbenchPosition.class);
     private final VerticalLayout leftRail;
     private final VerticalLayout rightRail;
+    private final WorkbenchArrangeMenu arrangeMenu;
     private final Consumer<Move> moveListener;
     private WorkbenchState state;
 
     WorkbenchMenu(WorkbenchDefinition definition, Map<String, ? extends WorkbenchView<?>> views,
-            WorkbenchState initial, Consumer<String> toggleListener, Consumer<Move> moveListener) {
+            WorkbenchState initial, Consumer<String> toggleListener, Consumer<Move> moveListener,
+            Runnable resetLayout) {
         this.state = initial;
         this.moveListener = moveListener;
         definition.views().forEach(view -> definitions.put(view.id(), view));
@@ -55,6 +57,8 @@ final class WorkbenchMenu {
                 WorkbenchPosition.LEFT_BOTTOM);
         rightRail = rail("right", WorkbenchPosition.RIGHT_TOP, WorkbenchPosition.RIGHT_CENTER,
                 WorkbenchPosition.RIGHT_BOTTOM);
+        arrangeMenu = new WorkbenchArrangeMenu(definition, views, () -> state, moveListener, resetLayout);
+        rightRail.add(arrangeMenu.button());
         renderOrder();
         renderSelection();
     }
@@ -190,6 +194,7 @@ final class WorkbenchMenu {
 
     /** Releases rail actions and callbacks held by the view buttons. */
     void clear() {
+        arrangeMenu.clear();
         sections.values().forEach(VerticalLayout::removeAll);
         fixedActions.values().forEach(VerticalLayout::removeAll);
         fixedActions.clear();

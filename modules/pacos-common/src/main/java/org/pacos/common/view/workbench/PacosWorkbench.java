@@ -61,7 +61,7 @@ public final class PacosWorkbench<C> extends Div {
         registry = new WorkbenchViewRegistry<>(definition, registrations, center, initialContext, viewPreferences);
         state = model.restore(savedState);
         menu = new WorkbenchMenu(definition, registry.registrations(), state, this::toggleView,
-                move -> moveView(move.id(), move.destination(), move.index()));
+                move -> moveView(move.id(), move.destination(), move.index()), this::resetLayout);
         content = new WorkbenchContentLayout(definition.topology(), center, this::resize);
         HorizontalLayout shell = new HorizontalLayout(menu.leftRail(), content, menu.rightRail());
         shell.setSizeFull();
