@@ -60,7 +60,9 @@ def main():
             failed = True
     summary = "\n".join(rows) + "\n\nMinimum line coverage per Workbench module: 80%.\n"
     print(summary)
-    (root / "workbench-coverage-summary.md").write_text(summary, encoding="utf-8")
+    output = root / "target/workbench-coverage-summary.md"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(summary, encoding="utf-8")
     return 1 if failed else 0
 
 

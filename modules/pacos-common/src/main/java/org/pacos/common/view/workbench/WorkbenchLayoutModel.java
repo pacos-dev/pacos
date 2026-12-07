@@ -66,10 +66,14 @@ public final class WorkbenchLayoutModel {
                 active.put(position, id);
             }
         });
+        // Previously visible views take priority over defaults introduced by an update.
         for (WorkbenchViewDefinition view : definition.views()) {
-            boolean previouslyActive = saved.activeViews().containsValue(view.id());
-            boolean newDefaultActive = !saved.positions().containsKey(view.id()) && view.defaultActive();
-            if (previouslyActive || newDefaultActive) {
+            if (saved.activeViews().containsValue(view.id())) {
+                active.putIfAbsent(positions.get(view.id()), view.id());
+            }
+        }
+        for (WorkbenchViewDefinition view : definition.views()) {
+            if (!saved.positions().containsKey(view.id()) && view.defaultActive()) {
                 active.putIfAbsent(positions.get(view.id()), view.id());
             }
         }

@@ -166,4 +166,19 @@ class WorkbenchLayoutModelTest {
         assertEquals("explorer", restored.activeViews().get(LEFT_TOP));
         assertEquals("editor", restored.activeViews().get(RIGHT_TOP));
     }
+
+    @Test
+    void whenRestoreMovedActiveViewAndNewDefaultThenPrioritizePreviouslyActiveView() {
+        var updated = new WorkbenchDefinition(new WorkbenchKey("plugin", "main"),
+                WorkbenchTopology.STANDARD, List.of(
+                        new WorkbenchViewDefinition("new", LEFT_TOP, Set.of(LEFT_TOP), true),
+                        new WorkbenchViewDefinition("existing", LEFT_TOP, Set.of(LEFT_TOP), false)));
+        var saved = new WorkbenchState(Map.of("existing", RIGHT_TOP), Map.of("existing", 0),
+                Map.of(RIGHT_TOP, "existing"), Map.of());
+
+        var restored = new WorkbenchLayoutModel(updated).restore(saved);
+
+        assertEquals("existing", restored.activeViews().get(LEFT_TOP));
+        assertEquals(LEFT_TOP, restored.positions().get("new"));
+    }
 }

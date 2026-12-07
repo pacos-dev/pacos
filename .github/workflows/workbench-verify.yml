@@ -45,8 +45,8 @@ jobs:
       - name: Publish coverage summary
         if: always()
         run: |
-          if [ -f workbench-coverage-summary.md ]; then
-            cat workbench-coverage-summary.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -f target/workbench-coverage-summary.md ]; then
+            cat target/workbench-coverage-summary.md >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Upload diagnostics and coverage
         if: always()
@@ -57,6 +57,6 @@ jobs:
             modules/*/target/surefire-reports/**
             modules/*/target/failsafe-reports/**
             modules/*/target/site/jacoco/jacoco.xml
-            workbench-coverage-summary.md
+            target/workbench-coverage-summary.md
           if-no-files-found: warn
           retention-days: 14

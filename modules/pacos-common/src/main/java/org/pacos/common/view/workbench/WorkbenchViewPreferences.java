@@ -79,6 +79,9 @@ final class WorkbenchViewPreferences {
             return;
         }
         try {
+            if (!Objects.equals(entry.key.scope(), view.stateScope())) {
+                throw new IllegalStateException("View preference scope changed for a retained component");
+            }
             Object state = view.captureState();
             if (state == null) {
                 return;
