@@ -31,7 +31,8 @@
     border-left: 1px solid var(--pacos-border-color);
 }
 
-.pacos-workbench-rail-section {
+.pacos-workbench-rail-section,
+.pacos-workbench-fixed-actions {
     width: 100%;
     align-items: center;
 }

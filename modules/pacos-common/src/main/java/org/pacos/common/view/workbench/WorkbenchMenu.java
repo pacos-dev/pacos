@@ -16,6 +16,7 @@ import com.vaadin.flow.component.dnd.DropTarget;
 import com.vaadin.flow.component.dnd.EffectAllowed;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.shared.Registration;
 
 import org.pacos.base.component.workbench.WorkbenchDefinition;
 import org.pacos.base.component.workbench.WorkbenchPosition;
@@ -36,6 +37,7 @@ final class WorkbenchMenu {
     private final Map<String, Button> buttons = new LinkedHashMap<>();
     private final Map<String, WorkbenchViewDefinition> definitions = new LinkedHashMap<>();
     private final Map<WorkbenchPosition, VerticalLayout> sections = new EnumMap<>(WorkbenchPosition.class);
+    private final Map<WorkbenchPosition, VerticalLayout> fixedActions = new EnumMap<>(WorkbenchPosition.class);
     private final Map<WorkbenchPosition, Div> endTargets = new EnumMap<>(WorkbenchPosition.class);
     private final VerticalLayout leftRail;
     private final VerticalLayout rightRail;
@@ -65,9 +67,23 @@ final class WorkbenchMenu {
         return rightRail;
     }
 
-    void addRailAction(boolean left, Component action) {
-        VerticalLayout rail = left ? leftRail : rightRail;
-        rail.addComponentAtIndex(1, action);
+    /** Appends a fixed action below the selected dock group, outside its draggable order. */
+    Registration addRailAction(WorkbenchPosition position, Component action) {
+        VerticalLayout actions = fixedActions.get(position);
+        if (actions == null) {
+            throw new IllegalArgumentException("Unsupported rail position: " + position);
+        }
+        if (action.getParent().isPresent()) {
+            throw new IllegalArgumentException("Rail action already belongs to a component");
+        }
+        actions.add(action);
+        actions.setVisible(true);
+        return () -> {
+            if (action.getParent().orElse(null) == actions) {
+                actions.remove(action);
+                actions.setVisible(actions.getChildren().findAny().isPresent());
+            }
+        };
     }
 
     void render(WorkbenchState next) {
@@ -92,6 +108,12 @@ final class WorkbenchMenu {
         target.setDropEffect(DropEffect.MOVE);
         target.addDropListener(event -> event.getDragData().ifPresent(data ->
                 acceptDrop(data, position, ordered(position).size())));
+        VerticalLayout actions = new VerticalLayout();
+        actions.setPadding(false);
+        actions.setSpacing(false);
+        actions.addClassName("pacos-workbench-fixed-actions");
+        actions.setVisible(false);
+        fixedActions.put(position, actions);
         sections.put(position, section);
         endTargets.put(position, end);
     }
@@ -132,11 +154,11 @@ final class WorkbenchMenu {
         rail.setPadding(false);
         rail.setSpacing(false);
         rail.addClassNames("pacos-workbench-rail", "pacos-workbench-rail-" + side);
-        rail.add(sections.get(top), spacer());
+        rail.add(sections.get(top), fixedActions.get(top), spacer());
         if (sections.containsKey(middle)) {
-            rail.add(sections.get(middle), spacer());
+            rail.add(sections.get(middle), fixedActions.get(middle), spacer());
         }
-        rail.add(sections.get(bottom));
+        rail.add(sections.get(bottom), fixedActions.get(bottom));
         return rail;
     }
 
@@ -168,6 +190,8 @@ final class WorkbenchMenu {
     /** Releases rail actions and callbacks held by the view buttons. */
     void clear() {
         sections.values().forEach(VerticalLayout::removeAll);
+        fixedActions.values().forEach(VerticalLayout::removeAll);
+        fixedActions.clear();
         leftRail.removeAll();
         rightRail.removeAll();
         buttons.clear();

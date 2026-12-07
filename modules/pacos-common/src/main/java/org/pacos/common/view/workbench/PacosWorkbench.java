@@ -132,10 +132,14 @@ public final class PacosWorkbench<C> extends Div {
         apply(model.reset(), WorkbenchEvent.Kind.RESET, null, null);
     }
 
-    /** Adds a fixed action to a rail, separate from persisted dockable view order. */
-    public void addRailAction(boolean left, Component action) {
+    /**
+     * Registers a fixed rail action after the given dock group. Actions remain in
+     * registration order and are not views, drag targets or persisted preferences.
+     * The returned registration removes only this action.
+     */
+    public Registration addRailAction(WorkbenchPosition position, Component action) {
         requireOpen();
-        menu.addRailAction(left, Objects.requireNonNull(action));
+        return menu.addRailAction(Objects.requireNonNull(position), Objects.requireNonNull(action));
     }
 
     /**

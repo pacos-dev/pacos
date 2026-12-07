@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import org.junit.jupiter.api.Test;
@@ -170,6 +171,58 @@ class PacosWorkbenchTest {
 
         assertThrows(IllegalStateException.class, () -> workbench.setContext("invalid"));
         assertTrue(explorer.getParent().isPresent());
+    }
+
+    @Test
+    void whenFixedActionsAreRegisteredThenKeepThemIndependentOfViewOrder() {
+        var workbench = standardWorkbench();
+        var first = new Button("Import");
+        var second = new Button("Settings");
+        var originalState = workbench.state();
+        List<WorkbenchEvent> events = new ArrayList<>();
+        workbench.addWorkbenchListener(events::add);
+
+        var registration = workbench.addRailAction(LEFT_TOP, first);
+        workbench.addRailAction(LEFT_TOP, second);
+        var parent = first.getParent().orElseThrow();
+
+        assertSame(originalState, workbench.state());
+        assertTrue(events.isEmpty());
+        assertEquals(List.of(first, second), parent.getChildren().toList());
+
+        workbench.moveView("explorer", LEFT_BOTTOM, 0);
+        workbench.hideView("editor");
+        workbench.resetLayout();
+
+        assertSame(parent, first.getParent().orElseThrow());
+        assertEquals(List.of(first, second), parent.getChildren().toList());
+        registration.remove();
+        registration.remove();
+        assertTrue(first.getParent().isEmpty());
+        assertSame(parent, second.getParent().orElseThrow());
+
+        workbench.dispose();
+
+        assertTrue(second.getParent().isEmpty());
+    }
+
+    @Test
+    void whenFixedActionUsesUnsupportedPositionThenRejectRegistration() {
+        var workbench = standardWorkbench();
+        var action = new Button("Import");
+
+        assertThrows(IllegalArgumentException.class, () -> workbench.addRailAction(LEFT_CENTER, action));
+        assertTrue(action.getParent().isEmpty());
+    }
+
+    @Test
+    void whenFixedActionAlreadyHasParentThenDoNotStealComponent() {
+        var workbench = standardWorkbench();
+        var action = new Button("Import");
+        var parent = new Div(action);
+
+        assertThrows(IllegalArgumentException.class, () -> workbench.addRailAction(LEFT_TOP, action));
+        assertSame(parent, action.getParent().orElseThrow());
     }
 
     private PacosWorkbench<Void> standardWorkbench() {
