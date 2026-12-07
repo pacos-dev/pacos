@@ -15,11 +15,15 @@ import org.pacos.base.component.workbench.WorkbenchKey;
 import org.pacos.base.component.workbench.WorkbenchState;
 import org.pacos.base.component.workbench.WorkbenchStateSnapshot;
 import org.pacos.base.component.workbench.WorkbenchStateStore;
+import org.pacos.base.component.workbench.WorkbenchViewStateKey;
+import org.pacos.base.component.workbench.WorkbenchViewStateSnapshot;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.ObjectMapperUtils;
 import org.pacos.core.component.user.repository.UserRepository;
 import org.pacos.core.component.workbench.domain.WorkbenchPreference;
+import org.pacos.core.component.workbench.domain.WorkbenchViewPreference;
 import org.pacos.core.component.workbench.repository.WorkbenchPreferenceRepository;
+import org.pacos.core.component.workbench.repository.WorkbenchViewPreferenceRepository;
 
 /**
  * Persists only neutral layout data. Ownership comes from the current Vaadin session,
@@ -34,10 +38,13 @@ public class WorkbenchPreferenceService implements WorkbenchStateStore {
 
     private final WorkbenchPreferenceRepository repository;
     private final UserRepository users;
+    private final WorkbenchViewPreferenceRepository viewRepository;
 
-    public WorkbenchPreferenceService(WorkbenchPreferenceRepository repository, UserRepository users) {
+    public WorkbenchPreferenceService(WorkbenchPreferenceRepository repository, UserRepository users,
+            WorkbenchViewPreferenceRepository viewRepository) {
         this.repository = repository;
         this.users = users;
+        this.viewRepository = viewRepository;
     }
 
     @Override
@@ -85,6 +92,58 @@ public class WorkbenchPreferenceService implements WorkbenchStateStore {
         verifyRevision(current, expectedRevision);
         current.ifPresent(repository::delete);
         repository.flush();
+    }
+
+    @Override
+    @Transactional(value = "coreTransactionManager", readOnly = true)
+    public Optional<WorkbenchViewStateSnapshot> loadView(WorkbenchViewStateKey key) {
+        UserSession session = requireSession();
+        validateViewKey(key);
+        if (session.getUser().isGuestSession()) {
+            return Optional.empty();
+        }
+        return findView(session.getUserId(), key).map(WorkbenchViewPreference::snapshot);
+    }
+
+    @Override
+    @Transactional("coreTransactionManager")
+    public String saveView(WorkbenchViewStateKey key, int version, String json, String expectedRevision) {
+        UserSession session = requireSession();
+        validateViewKey(key);
+        Objects.requireNonNull(json, "json");
+        if (version < 1) {
+            throw new IllegalArgumentException("View state version must be positive");
+        }
+        if (session.getUser().isGuestSession()) {
+            return UUID.randomUUID().toString();
+        }
+        int userId = session.getUserId();
+        lockOwner(userId);
+        Optional<WorkbenchViewPreference> current = findView(userId, key);
+        String actualRevision = current.map(WorkbenchViewPreference::getRevision).orElse(null);
+        if (!Objects.equals(actualRevision, expectedRevision)) {
+            throw new ConcurrentModificationException("View preferences changed in another window");
+        }
+        WorkbenchViewPreference preference = current.orElseGet(() -> new WorkbenchViewPreference(userId, key));
+        preference.replace(version, json);
+        viewRepository.saveAndFlush(preference);
+        return preference.getRevision();
+    }
+
+    private Optional<WorkbenchViewPreference> findView(int userId, WorkbenchViewStateKey key) {
+        WorkbenchKey workbench = key.workbench();
+        return viewRepository.findByUserIdAndPluginIdAndWorkbenchIdAndWorkspaceIdAndViewIdAndViewScope(
+                userId, workbench.pluginId(), workbench.workbenchId(),
+                workbench.workspaceId() == null ? "" : workbench.workspaceId(),
+                key.viewId(), key.scope() == null ? "" : key.scope());
+    }
+
+    private static void validateViewKey(WorkbenchViewStateKey key) {
+        Objects.requireNonNull(key, "key");
+        validateKey(key.workbench());
+        if (key.viewId().length() > 255 || (key.scope() != null && key.scope().length() > 255)) {
+            throw new IllegalArgumentException("View identifiers must not exceed 255 characters");
+        }
     }
 
     private Optional<WorkbenchPreference> find(int userId, WorkbenchKey key) {

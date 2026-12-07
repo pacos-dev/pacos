@@ -15,4 +15,10 @@ public interface WorkbenchStateStore {
 
     /** Removes preferences only if the expected revision still matches. */
     void reset(WorkbenchKey key, String expectedRevision);
+
+    /** Loads optional presentation preferences for an individual view. */
+    Optional<WorkbenchViewStateSnapshot> loadView(WorkbenchViewStateKey key);
+
+    /** Saves a neutral view payload using its independent expected revision. */
+    String saveView(WorkbenchViewStateKey key, int version, String json, String expectedRevision);
 }

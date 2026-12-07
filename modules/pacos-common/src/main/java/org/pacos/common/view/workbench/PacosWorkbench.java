@@ -47,6 +47,7 @@ public final class PacosWorkbench<C> extends Div {
     private C context;
     private boolean disposed;
     private WorkbenchPreferenceBinding preferences;
+    private WorkbenchViewPreferences viewPreferences;
 
     public PacosWorkbench(WorkbenchDefinition definition, List<WorkbenchView<C>> views) {
         this(definition, views, null, null, null);
@@ -58,6 +59,13 @@ public final class PacosWorkbench<C> extends Div {
      */
     public PacosWorkbench(WorkbenchDefinition definition, List<WorkbenchView<C>> registrations,
             WorkbenchState savedState, Component center, C initialContext) {
+        this(definition, registrations, savedState, center, initialContext, null);
+    }
+
+    private PacosWorkbench(WorkbenchDefinition definition, List<WorkbenchView<C>> registrations,
+            WorkbenchState savedState, Component center, C initialContext,
+            WorkbenchViewPreferences viewPreferences) {
+        this.viewPreferences = viewPreferences;
         Objects.requireNonNull(definition, "definition");
         model = new WorkbenchLayoutModel(definition);
         for (WorkbenchView<C> view : registrations) {
@@ -98,7 +106,8 @@ public final class PacosWorkbench<C> extends Div {
             List<WorkbenchView<C>> views, WorkbenchStateStore store, Component center, C initialContext) {
         WorkbenchPreferenceBinding binding = new WorkbenchPreferenceBinding(definition.key(), store);
         PacosWorkbench<C> workbench = new PacosWorkbench<>(definition, views,
-                binding.load(), center, initialContext);
+                binding.load(), center, initialContext,
+                new WorkbenchViewPreferences(definition.key(), store));
         workbench.preferences = binding;
         return workbench;
     }
@@ -162,6 +171,17 @@ public final class PacosWorkbench<C> extends Div {
         return menu.addRailAction(Objects.requireNonNull(position), Objects.requireNonNull(action));
     }
 
+    /** Explicit checkpoint for an instantiated view, without changing layout preferences. */
+    public void saveViewState(String id) {
+        requireOpen();
+        if (!views.containsKey(id)) {
+            throw new IllegalArgumentException("Unknown view: " + id);
+        }
+        if (viewPreferences != null) {
+            viewPreferences.save(instances.get(id));
+        }
+    }
+
     /**
      * Changes the context of document-dependent views without changing layout preferences.
      * Workspace views retain their component instances; the plugin may reuse its document views.
@@ -172,9 +192,23 @@ public final class PacosWorkbench<C> extends Div {
             return;
         }
         Map<String, Component> retained = new LinkedHashMap<>(instances);
-        views.values().stream().filter(WorkbenchView::contextDependent)
-                .forEach(view -> retained.remove(view.id()));
-        render(state, nextContext, retained);
+        views.values().stream().filter(WorkbenchView::contextDependent).forEach(view -> {
+            Component previous = retained.remove(view.id());
+            if (viewPreferences != null) {
+                viewPreferences.save(previous);
+            }
+        });
+        try {
+            render(state, nextContext, retained);
+        } catch (RuntimeException exception) {
+            if (viewPreferences != null) {
+                viewPreferences.retain(instances.values());
+            }
+            throw exception;
+        }
+        if (viewPreferences != null) {
+            viewPreferences.retain(retained.values());
+        }
         instances.clear();
         instances.putAll(retained);
         context = nextContext;
@@ -187,7 +221,19 @@ public final class PacosWorkbench<C> extends Div {
         }
         WorkbenchState previous = state;
         Map<String, Component> resolved = new LinkedHashMap<>(instances);
-        render(next, context, resolved);
+        if (viewPreferences != null) {
+            previous.activeViews().values().stream()
+                    .filter(viewId -> !next.activeViews().containsValue(viewId))
+                    .forEach(viewId -> viewPreferences.save(instances.get(viewId)));
+        }
+        try {
+            render(next, context, resolved);
+        } catch (RuntimeException exception) {
+            if (viewPreferences != null) {
+                viewPreferences.retain(instances.values());
+            }
+            throw exception;
+        }
         instances.clear();
         instances.putAll(resolved);
         state = next;
@@ -210,13 +256,21 @@ public final class PacosWorkbench<C> extends Div {
         Set<Component> unique = Collections.newSetFromMap(new IdentityHashMap<>());
         next.activeViews().forEach((position, id) -> {
             Component component = resolved.computeIfAbsent(id,
-                    key -> Objects.requireNonNull(views.get(key).content().apply(currentContext), "view content"));
+                    key -> createView(key, currentContext));
             if (!unique.add(component)) {
                 throw new IllegalArgumentException("Two visible views cannot share one component");
             }
             visible.put(position, component);
         });
         content.render(next, visible);
+    }
+
+    private Component createView(String id, C currentContext) {
+        Component component = Objects.requireNonNull(views.get(id).content().apply(currentContext), "view content");
+        if (viewPreferences != null) {
+            viewPreferences.restore(id, component);
+        }
+        return component;
     }
 
     /**
@@ -228,6 +282,11 @@ public final class PacosWorkbench<C> extends Div {
             return;
         }
         disposed = true;
+        if (viewPreferences != null) {
+            instances.values().forEach(viewPreferences::save);
+            viewPreferences.clear();
+            viewPreferences = null;
+        }
         listeners.clear();
         content.clear();
         menu.clear();
