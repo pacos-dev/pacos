@@ -24,6 +24,7 @@ import org.pacos.base.component.workbench.WorkbenchEvent;
 import org.pacos.base.component.workbench.WorkbenchPosition;
 import org.pacos.base.component.workbench.WorkbenchSplitter;
 import org.pacos.base.component.workbench.WorkbenchState;
+import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.component.workbench.WorkbenchView;
 import org.pacos.base.component.workbench.WorkbenchViewDefinition;
 
@@ -45,6 +46,7 @@ public final class PacosWorkbench<C> extends Div {
     private WorkbenchState state;
     private C context;
     private boolean disposed;
+    private WorkbenchPreferenceBinding preferences;
 
     public PacosWorkbench(WorkbenchDefinition definition, List<WorkbenchView<C>> views) {
         this(definition, views, null, null, null);
@@ -88,6 +90,19 @@ public final class PacosWorkbench<C> extends Div {
         render(state, context, instances);
     }
 
+    /**
+     * Creates a workbench with platform-managed preferences. The store resolves the
+     * authenticated user; the plugin provides only the layout namespace.
+     */
+    public static <C> PacosWorkbench<C> persisted(WorkbenchDefinition definition,
+            List<WorkbenchView<C>> views, WorkbenchStateStore store, Component center, C initialContext) {
+        WorkbenchPreferenceBinding binding = new WorkbenchPreferenceBinding(definition.key(), store);
+        PacosWorkbench<C> workbench = new PacosWorkbench<>(definition, views,
+                binding.load(), center, initialContext);
+        workbench.preferences = binding;
+        return workbench;
+    }
+
     public WorkbenchState state() {
         return state;
     }
@@ -129,7 +144,12 @@ public final class PacosWorkbench<C> extends Div {
 
     public void resetLayout() {
         requireOpen();
-        apply(model.reset(), WorkbenchEvent.Kind.RESET, null, null);
+        WorkbenchState defaults = model.reset();
+        if (state.equals(defaults) && preferences != null) {
+            preferences.reset();
+            return;
+        }
+        apply(defaults, WorkbenchEvent.Kind.RESET, null, null);
     }
 
     /**
@@ -173,6 +193,9 @@ public final class PacosWorkbench<C> extends Div {
         state = next;
         menu.render(state);
         WorkbenchEvent event = new WorkbenchEvent(kind, id, splitter, previous, state);
+        if (preferences != null) {
+            preferences.changed(event);
+        }
         for (Consumer<WorkbenchEvent> listener : List.copyOf(listeners)) {
             try {
                 listener.accept(event);
@@ -211,6 +234,7 @@ public final class PacosWorkbench<C> extends Div {
         instances.clear();
         views.clear();
         context = null;
+        preferences = null;
         removeAll();
     }
 
