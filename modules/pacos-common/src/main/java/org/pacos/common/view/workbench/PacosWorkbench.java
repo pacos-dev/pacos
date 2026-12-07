@@ -16,6 +16,7 @@ import org.pacos.base.component.workbench.WorkbenchSplitter;
 import org.pacos.base.component.workbench.WorkbenchState;
 import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.component.workbench.WorkbenchView;
+import org.pacos.base.window.DesktopWindow;
 
 /**
  * Window-owned workbench with independent plugin-defined views and layout preferences.
@@ -33,6 +34,7 @@ public final class PacosWorkbench<C> extends Div {
     private boolean disposed;
     private WorkbenchPreferenceBinding preferences;
     private boolean transitioning;
+    private Registration ownerRegistration;
 
     public PacosWorkbench(WorkbenchDefinition definition, List<WorkbenchView<C>> views) {
         this(definition, views, null, null, null);
@@ -81,6 +83,18 @@ public final class PacosWorkbench<C> extends Div {
                 new WorkbenchViewPreferences(definition.key(), store));
         workbench.preferences = binding;
         return workbench;
+    }
+
+    /**
+     * Binds definitive teardown to the managed desktop window. Minimize and temporary
+     * detach retain the workbench. Call once during window construction.
+     */
+    public void bindToWindow(DesktopWindow owner) {
+        requireOpen();
+        if (ownerRegistration != null) {
+            throw new IllegalStateException("Workbench already has a window owner");
+        }
+        ownerRegistration = Objects.requireNonNull(owner, "owner").addCloseAction(this::dispose);
     }
 
     public WorkbenchState state() {
@@ -196,6 +210,10 @@ public final class PacosWorkbench<C> extends Div {
         }
         runTransition(() -> {
             disposed = true;
+            if (ownerRegistration != null) {
+                ownerRegistration.remove();
+                ownerRegistration = null;
+            }
             events.dispose();
             registry.dispose();
             content.clear();

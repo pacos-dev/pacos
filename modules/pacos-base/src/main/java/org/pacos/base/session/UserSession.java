@@ -67,6 +67,11 @@ public class UserSession implements SecurityManager, Serializable {
         return uiSystems.get(ui);
     }
 
+    /** Snapshot of all UI owners, including minimized or temporarily detached windows. */
+    public Map<UI, UISystem> getUISystemEntries() {
+        return Map.copyOf(uiSystems);
+    }
+
     public Collection<UISystem> getUISystems() {
         return uiSystems.values();
     }

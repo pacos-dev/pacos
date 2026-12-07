@@ -22,10 +22,14 @@ import org.pacos.base.window.manager.WindowManager;
 import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.system.event.OpenWindowEvent;
 import org.springframework.context.ApplicationContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.vaadin.flow.component.UI;
 
 public class WindowManagerImpl implements WindowManager, Serializable {
+
+    private static final Logger LOG = LoggerFactory.getLogger(WindowManagerImpl.class);
 
     private final Map<Class<?>, List<DesktopWindow>> createdWindows = new HashMap<>();
     private final LinkedHashSet<DesktopWindow> windowQueue = new LinkedHashSet<>();
@@ -37,7 +41,19 @@ public class WindowManagerImpl implements WindowManager, Serializable {
 
     @Override
     public void detachAll() {
-        createdWindows.values().forEach(c -> c.forEach(DesktopWindow::close));
+        // Snapshot because closing a parent may synchronously remove its children.
+        for (DesktopWindow window : getAllInitializedWindows()) {
+            try {
+                window.disposeWindowResources();
+                window.close();
+            } catch (RuntimeException exception) {
+                LOG.warn("Window cleanup failed during session shutdown", exception);
+            } finally {
+                window.getElement().removeFromTree();
+            }
+        }
+        createdWindows.clear();
+        windowQueue.clear();
     }
 
     @Override
@@ -48,6 +64,7 @@ public class WindowManagerImpl implements WindowManager, Serializable {
     @Override
     public void close(DesktopWindow dw) {
         try {
+            dw.disposeWindowResources();
             dw.close();
             if (createdWindows.containsKey(dw.getConfig().activatorClass())) {
                 createdWindows.get(dw.getConfig().activatorClass()).remove(dw);
@@ -183,11 +200,11 @@ public class WindowManagerImpl implements WindowManager, Serializable {
     public void closeAllInstances(WindowConfig windowConfig) {
         for (DesktopWindow window : getAllInitializedWindows()) {
             if (windowConfig.equals(window.getConfig())) {
-                //close in ui if window is attached
-                if (window.getUI().isPresent()) {
-                    window.getUI().ifPresent(ui -> ui.access(() -> close(window)));
-                } else {
+                UI owner = window.getUI().orElse(null);
+                if (owner == null || (owner == UI.getCurrent() && owner.getSession().hasLock())) {
                     close(window);
+                } else {
+                    owner.access(() -> close(window));
                 }
             }
         }
