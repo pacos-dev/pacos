@@ -65,6 +65,7 @@ class ModuleMenuBarTest {
     }
 
     @Test
+    @SuppressWarnings("java:S5738")
     void whenColorIconCalledThenIconHasColor() {
         IconFactory iconFactory = VaadinIcon.EDIT;
         Color color = Color.RED;

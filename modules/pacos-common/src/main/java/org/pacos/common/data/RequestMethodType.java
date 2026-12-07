@@ -2,6 +2,7 @@ package org.pacos.common.data;
 
 import org.pacos.base.component.Color;
 
+@SuppressWarnings("java:S5738") // Retain the legacy Color contract for plugins until 3.9.0.
 public enum RequestMethodType {
 
     GET(Color.GREEN),

@@ -5,6 +5,7 @@ import org.pacos.base.component.Color;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@SuppressWarnings("java:S5738")
 class RequestMethodTypeTest {
 
     @Test
