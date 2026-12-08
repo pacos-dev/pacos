@@ -272,7 +272,7 @@ public class PluginLifecycle {
         }
     }
 
-    private void markPreparationFailed(PluginDTO plugin, RuntimeException failure) {
+    private void markPreparationFailed(PluginDTO plugin, Exception failure) {
         LOG.error("Plugin shutdown failed; retained teardown state for retry: {}", plugin.toArtifact(), failure);
         if (pluginState.getState(plugin) != PluginStatusEnum.STOP_FAILED) {
             changePluginStatus(plugin, PluginStatusEnum.STOP_FAILED);
