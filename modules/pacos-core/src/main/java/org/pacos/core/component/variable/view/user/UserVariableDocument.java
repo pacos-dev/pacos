@@ -1,5 +1,6 @@
 package org.pacos.core.component.variable.view.user;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
@@ -10,6 +11,7 @@ import org.pacos.base.component.tab.document.DocumentState;
 import org.pacos.base.component.tab.document.EditorDocument;
 import org.pacos.base.component.tab.document.SaveResult;
 import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
+import org.pacos.core.component.variable.dto.UserVariableDTO;
 import org.pacos.core.component.variable.event.user.SaveUserVariableEvent;
 import org.pacos.core.component.variable.system.user.UserVariableSystem;
 
@@ -23,11 +25,16 @@ final class UserVariableDocument implements EditorDocument<UserVariableDocumentK
     private final Span title;
 
     UserVariableDocument(UserVariableSystem system, UserVariableCollectionDTO collection) {
+        this(system, collection, system.getUserVariableProxy().loadVariables(collection.getId()));
+    }
+
+    UserVariableDocument(UserVariableSystem system, UserVariableCollectionDTO collection,
+            List<UserVariableDTO> rows) {
         this.system = system;
         this.collection = collection;
         key = UserVariableDocumentKey.of(collection);
         title = new Span(collection.getName());
-        form = new UserVariableForm(system, collection);
+        form = new UserVariableForm(collection, rows);
     }
 
     @Override

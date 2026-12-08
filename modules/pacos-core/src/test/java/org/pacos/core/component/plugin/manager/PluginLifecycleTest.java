@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.stubbing.Answer;
 import org.pacos.base.component.setting.SettingTab;
+import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.listener.PluginListener;
@@ -95,6 +96,7 @@ class PluginLifecycleTest {
         applicationContext = mock(ApplicationContext.class);
         when(applicationContext.getBeanNamesForType(CredentialVaultService.class)).thenReturn(new String[0]);
         when(applicationContext.getBeanNamesForType(WorkbenchStateStore.class)).thenReturn(new String[0]);
+        when(applicationContext.getBeanNamesForType(TabSheetStateStore.class)).thenReturn(new String[0]);
         swaggerUIConfigReload = mock(SwaggerUIConfigReload.class);
         System.setProperty("workingDir", tempDir.toString());
         lifecycle = new PluginLifecycle(swaggerUIConfigReload, applicationContext, pluginState);

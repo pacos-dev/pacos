@@ -2,8 +2,11 @@ package org.pacos.core.component.variable.view.user;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.data.binder.Setter;
@@ -129,6 +132,12 @@ public class UserVariableCollectionGrid extends Grid<UserVariableCollectionDTO> 
         getDataCommunicator().refresh(collectionDTO);
     }
 
+
+    Map<UserVariableDocumentKey, UserVariableCollectionDTO> findCollections(List<UserVariableDocumentKey> keys) {
+        Set<UserVariableDocumentKey> requested = Set.copyOf(keys);
+        return items.stream().filter(item -> requested.contains(UserVariableDocumentKey.of(item)))
+                .collect(Collectors.toMap(UserVariableDocumentKey::of, Function.identity(), (first, second) -> first));
+    }
 
     public Optional<UserVariableCollectionDTO> getSelectedCollection() {
         if (system.getCollectionGrid().getSelectedItems().isEmpty()) {

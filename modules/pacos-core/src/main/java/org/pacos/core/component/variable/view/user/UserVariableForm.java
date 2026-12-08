@@ -24,13 +24,17 @@ public class UserVariableForm extends VerticalLayout {
     private final List<Runnable> listeners = new ArrayList<>();
 
     public UserVariableForm(UserVariableSystem system, UserVariableCollectionDTO variableCollection) {
+        this(variableCollection, system.getUserVariableProxy().loadVariables(variableCollection.getId()));
+    }
+
+    UserVariableForm(UserVariableCollectionDTO variableCollection, List<UserVariableDTO> rows) {
         this.variableCollection = variableCollection;
         variableGrid = new PacosEditableGrid<>(UserVariableDTO::getUuid, this::newVariable);
         UserVariableGridConfiguration.configure(variableGrid);
         variableGrid.setClipboardCodec(new UserVariableClipboardCodec());
         variableGrid.setPasteHandler(this::mergePastedVariables);
         variableGrid.addMutationListener(this::onMutation);
-        setVariables(system.getUserVariableProxy().loadVariables(variableCollection.getId()));
+        setVariables(rows);
         setSizeFull();
         addClassName("pacos-editable-grid-container");
         setPadding(false);

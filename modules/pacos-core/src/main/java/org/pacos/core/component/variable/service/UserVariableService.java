@@ -1,5 +1,6 @@
 package org.pacos.core.component.variable.service;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,6 +35,12 @@ public class UserVariableService {
 
     public List<UserVariable> loadForCollection(Integer variableCollectionId) {
         return userVariableRepository.findAllByCollectionId(variableCollectionId);
+    }
+
+    @Transactional(value = "coreTransactionManager", readOnly = true)
+    public List<UserVariable> loadForCollections(int userId, Collection<Integer> collectionIds) {
+        return collectionIds.isEmpty() ? List.of()
+                : userVariableRepository.findForUserAndCollections(userId, collectionIds);
     }
 
     public Optional<UserVariable> findByCollectionIdAndName(Integer collection, String variableName) {

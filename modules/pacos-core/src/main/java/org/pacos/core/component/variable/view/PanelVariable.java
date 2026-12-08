@@ -1,6 +1,7 @@
 package org.pacos.core.component.variable.view;
 
 import com.vaadin.flow.component.splitlayout.SplitLayout;
+import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.utils.component.SplitterUtils;
 import org.pacos.base.utils.component.VerticalLayoutUtils;
 import org.pacos.base.window.DesktopWindow;
@@ -28,16 +29,23 @@ public class PanelVariable extends DesktopWindow {
     private boolean disposed;
     private boolean closePending;
 
-    @Autowired
     public PanelVariable(VariableConfig moduleConfig,
                          UserVariableCollectionProxy userVariableCollectionProxy,
                          UserVariableProxy userVariableProxy) {
+        this(moduleConfig, userVariableCollectionProxy, userVariableProxy, null);
+    }
+
+    @Autowired
+    public PanelVariable(VariableConfig moduleConfig,
+                         UserVariableCollectionProxy userVariableCollectionProxy,
+                         UserVariableProxy userVariableProxy,
+                         TabSheetStateStore stateStore) {
         super(moduleConfig);
         setSize(800,450);
         this.system = new UserVariableSystem(this, uiSystem, userVariableCollectionProxy, userVariableProxy);
 
         var collections = VerticalLayoutUtils.defaults(new CollectionMenuBar(system), new UserVariableCollectionGrid(system));
-        variableTabs = new UserVariableTabSheet(system);
+        variableTabs = new UserVariableTabSheet(system, stateStore);
         add(new SplitterUtils(
                 collections,
                 variableTabs,

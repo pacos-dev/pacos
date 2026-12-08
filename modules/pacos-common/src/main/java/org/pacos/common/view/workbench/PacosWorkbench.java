@@ -121,6 +121,9 @@ public final class PacosWorkbench<C> extends Div {
     public static <C> PacosWorkbench<C> persisted(WorkbenchDefinition definition,
             List<WorkbenchView<C>> views, WorkbenchStateStore store, Component center, C initialContext) {
         UserSession owner = currentSession();
+        if (owner != null && owner.getUser() != null && owner.getUser().isGuestSession()) {
+            return new PacosWorkbench<>(definition, views, null, center, initialContext);
+        }
         WorkbenchPreferenceBinding binding = new WorkbenchPreferenceBinding(definition.key(), store);
         PacosWorkbench<C> workbench = new PacosWorkbench<>(definition, views,
                 binding.load(), center, initialContext, store);

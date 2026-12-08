@@ -1,0 +1,89 @@
+name: Export Jenkins failed tests
+
+on:
+  repository_dispatch:
+    types: [jenkins-test-report]
+  workflow_dispatch:
+    inputs:
+      build_url:
+        description: "Exact Jenkins build URL (including trailing slash)"
+        required: true
+        type: string
+      commit_sha:
+        description: "Full GitHub commit SHA reported by Jenkins"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch archived test failures
+        shell: bash
+        env:
+          BUILD_URL: ${{ inputs.build_url || github.event.client_payload.build_url }}
+          COMMIT_SHA: ${{ inputs.commit_sha || github.event.client_payload.commit_sha }}
+          JENKINS_REPORT_USER: ${{ secrets.JENKINS_REPORT_USER }}
+          JENKINS_REPORT_TOKEN: ${{ secrets.JENKINS_REPORT_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, urllib.parse
+          url = os.environ["BUILD_URL"]
+          sha = os.environ["COMMIT_SHA"]
+          if not re.fullmatch(r"https://jenkins\.pacos\.dev/jenkins/(?:job/[A-Za-z0-9._~+%\-]+/)+[0-9]+/", url):
+              raise SystemExit("Invalid Jenkins build URL")
+          path = urllib.parse.urlsplit(url).path
+          for segment in path.split("/"):
+              decoded = urllib.parse.unquote(segment)
+              if decoded in (".", "..") or "/" in decoded or "\\" in decoded:
+                  raise SystemExit("Invalid Jenkins path segment")
+          if not re.fullmatch(r"[a-f0-9]{40}", sha):
+              raise SystemExit("Invalid commit SHA")
+          PY
+          auth=()
+          if [[ -n "$JENKINS_REPORT_USER" || -n "$JENKINS_REPORT_TOKEN" ]]; then
+            test -n "$JENKINS_REPORT_USER" && test -n "$JENKINS_REPORT_TOKEN" || {
+              echo "::error::Configure both JENKINS_REPORT_USER and JENKINS_REPORT_TOKEN"
+              exit 1
+            }
+            auth=(--user "$JENKINS_REPORT_USER:$JENKINS_REPORT_TOKEN")
+          fi
+          mkdir -p test-export
+          status="$(curl --silent --show-error --fail --proto '=https' \
+            --connect-timeout 10 --max-time 60 --max-filesize 10485760 \
+            --retry 2 --retry-delay 2 "${auth[@]}" \
+            --output test-export/failed-tests.txt --write-out '%{http_code}' \
+            "${BUILD_URL}artifact/.jenkins/failed-tests.txt")"
+          test "$status" = "200" || { echo "::error::Jenkins did not return the archived report"; exit 1; }
+
+          python3 - <<'PY'
+          import os, pathlib, re
+          path = pathlib.Path("test-export/failed-tests.txt")
+          lines = path.read_text(encoding="utf-8").splitlines()
+          build = os.environ["BUILD_URL"].rstrip("/").split("/")[-1]
+          expected = ["PacOS failed test report", "Commit: " + os.environ["COMMIT_SHA"], "Build: " + build]
+          if lines[:3] != expected or len(lines) < 6:
+              raise SystemExit("Report identity does not match the requested Jenkins build")
+          for line, label in zip(lines[3:6], ["Maven exit code: ", "JUnit reports: ", "Failed tests: "]):
+              if not re.fullmatch(re.escape(label) + r"[0-9]+", line):
+                  raise SystemExit("Invalid report header")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("# Jenkins failed tests\n\n")
+              summary.write(f"- Commit: {os.environ['COMMIT_SHA']}\n- Build: {build}\n")
+              for line in lines[3:6]:
+                  summary.write(f"- {line}\n")
+              summary.write("\nDownload the artifact below for test names, exception messages and stack traces.\n")
+          PY
+
+      - name: Upload failed test report
+        uses: actions/upload-artifact@v4
+        with:
+          name: jenkins-failed-tests-${{ inputs.commit_sha || github.event.client_payload.commit_sha }}
+          path: test-export/failed-tests.txt
+          if-no-files-found: error
+          retention-days: 14
