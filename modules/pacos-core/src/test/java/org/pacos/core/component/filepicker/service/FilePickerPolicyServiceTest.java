@@ -14,7 +14,6 @@ import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -47,8 +46,8 @@ class FilePickerPolicyServiceTest {
 
         service.save(List.of(root, root));
 
-        verify(registry).saveRegistry(eq(RegistryName.FILE_PICKER_ROOTS),
-                eq(new FilePickerPolicy(List.of(root))));
+        verify(registry).saveRegistry(RegistryName.FILE_PICKER_ROOTS,
+                new FilePickerPolicy(List.of(root)));
         assertEquals(List.of(root), RootDirsLoader.getConfiguredRoots());
         assertEquals(RootDirsLoader.isAllowed(Path.of("/tmp")), service.isAllowed(Path.of("/tmp")));
     }

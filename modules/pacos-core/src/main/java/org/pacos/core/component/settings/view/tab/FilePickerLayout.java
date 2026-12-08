@@ -5,6 +5,7 @@ import com.vaadin.flow.component.combobox.MultiSelectComboBox;
 import com.vaadin.flow.component.grid.GridVariant;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.FlexComponent.JustifyContentMode;
 import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.data.validator.StringLengthValidator;
 import com.vaadin.flow.shared.Registration;
@@ -47,11 +48,11 @@ public class FilePickerLayout extends SettingPageLayout {
             + "Assign roles to limit a directory to those users; leaving roles empty makes it available to everyone.";
     private static final String PERMIT_ALL_HELP = "Empty role selection = PERMIT_ALL";
     private static final String BTN_DELETE = "Delete";
-    private final FilePickerPolicyService policyService;
-    private final List<RoleDTO> availableRoles;
+    private final transient FilePickerPolicyService policyService;
+    private final transient List<RoleDTO> availableRoles;
     private final PacosEditableGrid<DraftRoot, UUID> grid;
     private final List<Consumer<Boolean>> stateListeners = new ArrayList<>();
-    private List<RootSnapshot> baseline = List.of();
+    private transient List<RootSnapshot> baseline = List.of();
     private boolean lastDirty;
     private DesktopWindow owner;
     private transient CompletableFuture<Boolean> pendingClose;
@@ -73,7 +74,7 @@ public class FilePickerLayout extends SettingPageLayout {
         ButtonUtils save = new ButtonUtils("Save", event -> saveConfiguration()).asPrimary();
         ButtonUtils cancel = new ButtonUtils("Cancel", event -> discardConfiguration()).asNeutral();
         HorizontalLayout actions = new HorizontalLayout(save, cancel);
-        actions.setJustifyContentMode(HorizontalLayout.JustifyContentMode.END);
+        actions.setJustifyContentMode(JustifyContentMode.END);
         actions.setWidthFull();
         add(actions);
     }
@@ -96,7 +97,7 @@ public class FilePickerLayout extends SettingPageLayout {
         pathColumn.setEditorComponent(path);
         binder.forField(path).asRequired("Directory is required")
                 .withValidator(new StringLengthValidator("Maximum length is 4096", 1, 4096))
-                .withValidator(value -> isDirectory(value), "Directory does not exist")
+                .withValidator(this::isDirectory, "Directory does not exist")
                 .bind(DraftRoot::path, DraftRoot::setPath);
 
         MultiSelectComboBox<RoleDTO> roles = new MultiSelectComboBox<>();
