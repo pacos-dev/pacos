@@ -259,28 +259,34 @@ public class ServiceListener implements VaadinServiceInitListener {
             UI.setCurrent(attached ? ui : null);
             VariableManager variableManager = system.getVariableManager();
             if (variableManager != null) {
-                for (VariableProvider provider : variableProviders) {
-                    try {
-                        variableManager.removeProvider(provider);
-                    } catch (RuntimeException exception) {
-                        LOG.error("Failed to remove variable provider from a UI", exception);
-                    }
-                }
+                variableProviders.forEach(provider -> removeVariableProvider(variableManager, provider));
             }
 
             // A detached desktop may be restored later. Its server-side manager
             // still needs cleanup, but pushing to a missing client is unnecessary.
             if (attached && ui.isVisible()) {
-                try {
-                    ui.push();
-                } catch (RuntimeException exception) {
-                    LOG.debug("Could not push UI after variable provider removal", exception);
-                }
+                pushAfterProviderRemoval(ui);
             }
         } catch (RuntimeException exception) {
             LOG.error("Failed to remove variable providers from UI {}", ui, exception);
         } finally {
             UI.setCurrent(previous);
+        }
+    }
+
+    private static void removeVariableProvider(VariableManager manager, VariableProvider provider) {
+        try {
+            manager.removeProvider(provider);
+        } catch (RuntimeException exception) {
+            LOG.error("Failed to remove variable provider from a UI", exception);
+        }
+    }
+
+    private static void pushAfterProviderRemoval(UI ui) {
+        try {
+            ui.push();
+        } catch (RuntimeException exception) {
+            LOG.debug("Could not push UI after variable provider removal", exception);
         }
     }
 

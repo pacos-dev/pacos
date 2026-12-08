@@ -31,7 +31,7 @@ public class PluginLifecycle {
 
     private static final Logger LOG = LoggerFactory.getLogger(PluginLifecycle.class);
 
-    private volatile PluginResource pluginResource;
+    private PluginResource pluginResource;
     private volatile boolean platformClosing;
     private final ApplicationContext coreContext;
     private final PluginRuntimeFactory runtimeFactory;
@@ -52,7 +52,14 @@ public class PluginLifecycle {
     }
 
     void initializeResources() {
-        pluginResource = new PluginResource(coreContext);
+        PluginResource initialized = new PluginResource(coreContext);
+        synchronized (this) {
+            pluginResource = initialized;
+        }
+    }
+
+    private synchronized PluginResource getPluginResource() {
+        return pluginResource;
     }
 
     /**
@@ -132,7 +139,8 @@ public class PluginLifecycle {
     private void unloadRuntime(PluginDTO plugin) {
         PluginUnloadProgress progress = pendingUnloads.get(plugin);
         if (progress == null) {
-            PluginDataLoader data = pluginResource == null ? null : pluginResource.get(plugin);
+            PluginResource resource = getPluginResource();
+            PluginDataLoader data = resource == null ? null : resource.get(plugin);
             if (data == null) {
                 if (pluginState.canStop(plugin) || retainedStartupContexts.containsKey(plugin)) {
                     changePluginStatus(plugin, PluginStatusEnum.SHUTDOWN);
@@ -155,7 +163,7 @@ public class PluginLifecycle {
         try {
             PluginDataLoader data = progress.data();
             progress.finish(() -> extensionRegistry.unregister(data),
-                    () -> pluginResource.remove(plugin),
+                    () -> getPluginResource().remove(plugin),
                     () -> swaggerUIConfigReload.removeConfiguration(plugin));
             pendingUnloads.remove(plugin, progress);
         } catch (RuntimeException failure) {
@@ -168,10 +176,7 @@ public class PluginLifecycle {
         PluginJar jarPath = null;
         PluginDataLoader pluginData = null;
         try {
-            if (platformClosing || pluginState.getState(plugin) == PluginStatusEnum.STOP_FAILED
-                    || pluginState.getPlugins().stream()
-                    .filter(candidate -> !plugin.equals(candidate) && plugin.equalsWithoutVersion(candidate))
-                    .anyMatch(pluginState::canStop)) {
+            if (isStartBlocked(plugin)) {
                 LOG.warn("Cannot start plugin while platform closes or another runtime is retained: {}", plugin);
                 return CompletableFuture.completedFuture(false);
             }
@@ -202,25 +207,36 @@ public class PluginLifecycle {
             ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALLED, plugin);
             LOG.info("Plugin {} started", plugin);
             return CompletableFuture.completedFuture(true);
-        } catch (Exception e) {
-            if (pluginData != null) {
-                try {
-                    unloadRuntime(plugin);
-                } catch (RuntimeException cleanupFailure) {
-                    e.addSuppressed(cleanupFailure);
-                    markPreparationFailed(plugin, e);
-                    return CompletableFuture.completedFuture(false);
-                }
-            } else if (retainedStartupContexts.containsKey(plugin)) {
-                markPreparationFailed(plugin, e);
-                return CompletableFuture.completedFuture(false);
-            } else if (jarPath != null) {
-                safeExecution(jarPath::closeClassLoader, e::addSuppressed);
-            }
-            changePluginStatus(plugin, PluginStatusEnum.ERROR);
-            LOG.error(e.getMessage(), e);
+        } catch (Exception failure) {
+            handleStartupFailure(plugin, pluginData, jarPath, failure);
             return CompletableFuture.completedFuture(false);
         }
+    }
+
+    private boolean isStartBlocked(PluginDTO plugin) {
+        return platformClosing || pluginState.getState(plugin) == PluginStatusEnum.STOP_FAILED
+                || pluginState.getPlugins().stream()
+                .filter(candidate -> !plugin.equals(candidate) && plugin.equalsWithoutVersion(candidate))
+                .anyMatch(pluginState::canStop);
+    }
+
+    private void handleStartupFailure(PluginDTO plugin, PluginDataLoader data, PluginJar jar, Exception failure) {
+        if (data != null) {
+            try {
+                unloadRuntime(plugin);
+            } catch (RuntimeException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+                markPreparationFailed(plugin, failure);
+                return;
+            }
+        } else if (retainedStartupContexts.containsKey(plugin)) {
+            markPreparationFailed(plugin, failure);
+            return;
+        } else if (jar != null) {
+            safeExecution(jar::closeClassLoader, failure::addSuppressed);
+        }
+        changePluginStatus(plugin, PluginStatusEnum.ERROR);
+        LOG.error(failure.getMessage(), failure);
     }
 
     private PluginDataLoader initializePluginContext(PluginDTO plugin, PluginJar pluginJar)
@@ -228,7 +244,7 @@ public class PluginLifecycle {
         ConfigurableApplicationContext pluginContext =
                 runtimeFactory.createContext(pluginJar, plugin.getArtifactName());
         try {
-            return pluginResource.add(plugin, pluginContext, pluginJar);
+            return getPluginResource().add(plugin, pluginContext, pluginJar);
         } catch (RuntimeException e) {
             var retained = new UnregisteredRuntime(pluginContext, pluginJar);
             retainedStartupContexts.put(plugin, retained);
@@ -260,11 +276,10 @@ public class PluginLifecycle {
             } else {
                 markPreparationFailed(plugin, failure);
             }
-            LOG.error("Failed to close windows before plugin shutdown: {}", plugin, failure);
             throw failure;
         }
         try {
-            pluginResource.prepareDependentsForShutdown(data);
+            getPluginResource().prepareDependentsForShutdown(data);
             data.prepareForShutdown();
         } catch (RuntimeException failure) {
             markPreparationFailed(plugin, failure);
@@ -299,7 +314,7 @@ public class PluginLifecycle {
             return;
         }
         platformClosing = true;
-        if (pluginResource == null) {
+        if (getPluginResource() == null) {
             return;
         }
         for (PluginDTO plugin : pluginState.getPlugins()) {
