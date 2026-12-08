@@ -10,6 +10,8 @@ import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.shared.Registration;
 import org.pacos.base.component.NoContent;
 import org.pacos.base.component.tab.EditorTabEvent;
+import org.pacos.base.component.tab.TabSheetStateKey;
+import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.component.tab.document.BatchResult;
 import org.pacos.base.event.Notifier;
 import org.pacos.base.utils.notification.NotificationUtils;
@@ -34,6 +36,10 @@ public class UserVariableTabSheet extends Div {
     private boolean disposed;
 
     public UserVariableTabSheet(UserVariableSystem system) {
+        this(system, null);
+    }
+
+    public UserVariableTabSheet(UserVariableSystem system, TabSheetStateStore stateStore) {
         this.system = system;
         UI ui = UI.getCurrent();
         Executor executor = command -> {
@@ -74,6 +80,13 @@ public class UserVariableTabSheet extends Div {
         system.subscribe(UserVariableEvent.DELETE_SHORTCUT_EVENT, value -> deleteVariables());
         system.subscribe(UserVariableEvent.PASTE_SHORTCUT_EVENT, value -> pasteVariables(false));
         system.getUiSystem().subscribe(UserVariableEvent.REFRESH_VARIABLE, refreshListener);
+        if (stateStore != null && grid != null) {
+            UserVariableTabRestorer restorer = new UserVariableTabRestorer(system, grid);
+            tabs.enablePersistence(stateStore, new TabSheetStateKey("pacos-core", "user-variables"),
+                    1, UserVariableDocumentKey.class, restorer::prepare,
+                    (key, document) -> Optional.of(key), (tabId, key) -> restorer.resolve(key))
+                    .whenComplete((restored, error) -> restorer.clear());
+        }
     }
 
     private NoContent createEmptyState() {

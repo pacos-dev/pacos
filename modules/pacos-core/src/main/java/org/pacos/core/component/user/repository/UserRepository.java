@@ -25,6 +25,10 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     @Query("select u from User u where u.id = :userId")
     Optional<User> findForWorkbenchUpdate(@Param("userId") int userId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :userId")
+    Optional<User> findForTabSheetUpdate(@Param("userId") int userId);
+
     boolean existsByIdAndOnboardingDismissedTrue(Integer id);
 
     @Modifying

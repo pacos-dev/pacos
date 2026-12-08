@@ -1,6 +1,8 @@
 package org.pacos.common.view.tab;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -9,6 +11,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
+import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -28,6 +31,10 @@ import org.pacos.base.component.tab.EditorTabEvent.Origin;
 import org.pacos.base.component.tab.EditorTabEvent;
 import org.pacos.base.component.tab.EditorTabSnapshot;
 import org.pacos.base.component.tab.EditorWorkspaceState;
+import org.pacos.base.component.tab.TabSheetState;
+import org.pacos.base.component.tab.TabSheetStateKey;
+import org.pacos.base.component.tab.TabSheetStateStore;
+import org.pacos.base.component.tab.TabState;
 import org.pacos.base.component.tab.document.BatchResult;
 import org.pacos.base.component.tab.document.CloseCommitResult;
 import org.pacos.base.component.tab.document.CloseContext;
@@ -71,6 +78,8 @@ public final class PacosEditorTabSheet<K> extends Div {
     private transient BiFunction<K, K, CompletionStage<Boolean>> selectionCommit =
             (previous, next) -> CompletableFuture.completedFuture(true);
     private transient K selected;
+    private transient EditorTabPersistenceBinding<K, ?> persistence;
+    private transient Registration persistenceDetach;
     private boolean updating;
     private boolean transitioning;
     private boolean disposed;
@@ -121,6 +130,51 @@ public final class PacosEditorTabSheet<K> extends Div {
         contextActions = Objects.requireNonNull(actions, "actions");
     }
 
+    /**
+     * Enables lifecycle-based persistence and immediately restores the saved state.
+     * Configure once on a fresh sheet. Empty capture excludes an ephemeral document.
+     * The resolver validates resource access and reconstructs an independent tab.
+     */
+    public <T> CompletionStage<Boolean> enablePersistence(TabSheetStateStore store,
+            TabSheetStateKey key, int schemaVersion, Class<T> dataType,
+            BiFunction<K, EditorDocument<K>, Optional<T>> capture,
+            BiFunction<String, T, Optional<EditorDocument<K>>> resolver) {
+        return enablePersistence(store, key, schemaVersion, dataType, ignored -> {}, capture, resolver);
+    }
+
+    /**
+     * Enables persistence with a one-time bulk preparation hook and the authoritative
+     * registry key at capture time. The preparation hook runs before resolving documents.
+     */
+    public <T> CompletionStage<Boolean> enablePersistence(TabSheetStateStore store,
+            TabSheetStateKey key, int schemaVersion, Class<T> dataType,
+            Consumer<List<T>> prepareRestore,
+            BiFunction<K, EditorDocument<K>, Optional<T>> capture,
+            BiFunction<String, T, Optional<EditorDocument<K>>> resolver) {
+        if (disposed || isBusy() || !entries.isEmpty() || persistence != null) {
+            throw new IllegalStateException("Configure persistence once on an empty workspace");
+        }
+        EditorTabPersistenceBinding<K, T> binding = new EditorTabPersistenceBinding<>(
+                this, store, key, schemaVersion, dataType,
+                new EditorTabPersistenceBinding.Callbacks<>(prepareRestore, capture, resolver));
+        persistence = binding;
+        persistenceDetach = addDetachListener(event -> checkpointState());
+        return binding.restore();
+    }
+
+    /** Optional explicit checkpoint; a busy or disposed workspace is not captured. */
+    public void checkpointState() {
+        if (!disposed && !isBusy() && persistence != null) {
+            persistence.checkpoint();
+        }
+    }
+
+    private void finishPersistence(boolean checkpoint) {
+        if (persistence != null) {
+            persistence.finish(checkpoint);
+        }
+    }
+
     /** Restores an empty workspace, skipping unavailable document IDs. */
     public CompletionStage<Boolean> restore(EditorTabSnapshot<K> snapshot,
             Function<K, Optional<EditorDocument<K>>> resolver) {
@@ -129,11 +183,57 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (disposed || isBusy() || !entries.isEmpty()) {
             return CompletableFuture.completedFuture(false);
         }
+        return restoreEntries(snapshot.keys().stream().distinct().toList(),
+                key -> restoreDocument(key, resolver), snapshot::selectedKey);
+    }
+
+    <T> CompletionStage<Boolean> restorePersisted(TabSheetState<T> state,
+            BiFunction<String, T, Optional<EditorDocument<K>>> resolver,
+            BiConsumer<K, String> restoredTab) {
+        if (disposed || isBusy() || !entries.isEmpty()) {
+            return CompletableFuture.completedFuture(false);
+        }
+        Map<String, K> restoredKeys = new HashMap<>();
+        return restoreEntries(state.tabs(),
+                tab -> restorePersistedDocument(tab, resolver, restoredTab, restoredKeys),
+                () -> restoredKeys.get(state.selectedTabId()));
+    }
+
+    private <T> CompletionStage<Boolean> restorePersistedDocument(TabState<T> tab,
+            BiFunction<String, T, Optional<EditorDocument<K>>> resolver,
+            BiConsumer<K, String> restoredTab, Map<String, K> restoredKeys) {
+        if (disposed) {
+            return CompletableFuture.completedFuture(false);
+        }
+        Optional<EditorDocument<K>> resolved = resolver.apply(tab.tabId(), tab.data());
+        if (resolved.isEmpty()) {
+            return CompletableFuture.completedFuture(false);
+        }
+        EditorDocument<K> document = resolved.orElseThrow();
+        K key = Objects.requireNonNull(document.key(), "key");
+        if (entries.containsKey(key) || committedRemovals.contains(key)) {
+            if (find(key).orElse(null) != document) {
+                runCleanup(document::dispose);
+            }
+            throw new IllegalStateException("Persisted tabs resolved to the same or removed document key");
+        }
+        return registerPreparedDocument(document, null, Origin.RESTORE).thenApplyAsync(opened -> {
+            if (!Boolean.TRUE.equals(opened) || disposed) {
+                throw new IllegalStateException("Could not open a resolved persisted document");
+            }
+            restoredKeys.put(tab.tabId(), key);
+            restoredTab.accept(key, tab.tabId());
+            return true;
+        }, executor);
+    }
+
+    private <T> CompletionStage<Boolean> restoreEntries(List<T> items,
+            Function<T, CompletionStage<Boolean>> restoreItem, Supplier<K> preferredSelection) {
         transitioning = true;
         refresh();
         CompletionStage<Boolean> preparation = CompletableFuture.completedFuture(true);
-        for (K key : snapshot.keys().stream().distinct().toList()) {
-            preparation = preparation.thenComposeAsync(ignored -> restoreDocument(key, resolver), executor);
+        for (T item : items) {
+            preparation = preparation.thenComposeAsync(ignored -> restoreItem.apply(item), executor);
         }
         return preparation.handleAsync((ignored, error) -> {
             transitioning = false;
@@ -148,7 +248,8 @@ public final class PacosEditorTabSheet<K> extends Div {
             }
             List<K> restoredKeys = keys();
             K fallback = restoredKeys.isEmpty() ? null : restoredKeys.getLast();
-            K target = entries.containsKey(snapshot.selectedKey()) ? snapshot.selectedKey() : fallback;
+            K preferred = preferredSelection.get();
+            K target = entries.containsKey(preferred) ? preferred : fallback;
             return select(target, Origin.RESTORE).thenApply(selectionAccepted -> accepted && selectionAccepted);
         }, executor);
     }
@@ -545,6 +646,9 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (Objects.equals(selected, previous)) {
             selected = replacement;
         }
+        if (persistence != null) {
+            persistence.replaceKey(previous, replacement);
+        }
         emit(EditorTabEvent.Kind.IDENTITY_CHANGED, replacement, previous, -1, -1, null, origin);
         return true;
     }
@@ -610,6 +714,12 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (disposed) {
             return;
         }
+        finishPersistence(!isBusy());
+        if (persistenceDetach != null) {
+            persistenceDetach.remove();
+            persistenceDetach = null;
+        }
+        persistence = null;
         disposed = true;
         committedRemovals.clear();
         lifecycle.cancelPending();
@@ -655,19 +765,23 @@ public final class PacosEditorTabSheet<K> extends Div {
             return CompletableFuture.completedFuture(new BatchResult<>(BatchResult.Status.CANCELLED, List.of()));
         }
         if (targets.isEmpty()) {
+            if (!reopenDefault) {
+                finishPersistence(true);
+            }
             return CompletableFuture.completedFuture(new BatchResult<>(BatchResult.Status.COMPLETED, List.of()));
         }
         CompletionStage<BatchResult<K>> operation = lifecycle.closeWithOutcome(targets,
                 protectedDocuments -> cleanOnly ? CompletableFuture.completedFuture(CloseDecision.CANCEL)
                         : closeConfirmation.apply(protectedDocuments),
                 this::isLive,
-                context -> commitClose(context, origin),
+                context -> commitClose(context, origin, !reopenDefault),
                 (document, result) -> reconcileIdentity(document, result, origin), this::keyOfDocument);
         return finish(operation, origin).thenComposeAsync(
                 result -> reopenDefaultDocument(result, reopenDefault), executor);
     }
 
-    private CompletionStage<CloseCommitResult> commitClose(CloseContext<K> context, Origin origin) {
+    private CompletionStage<CloseCommitResult> commitClose(CloseContext<K> context, Origin origin,
+            boolean workspaceClose) {
         List<K> closing = context.targets().stream().map(CloseContext.Target::key).toList();
         K next = selectionAfterRemoval(keys(), closing);
         CloseContext<K> request = context.withSelection(selected, next, origin);
@@ -683,6 +797,9 @@ public final class PacosEditorTabSheet<K> extends Div {
             }
             if (!request.isCurrent()) {
                 return CloseCommitResult.accepted(List.of("Document state changed during close; reconciliation required"));
+            }
+            if (workspaceClose) {
+                finishPersistence(true);
             }
             List<String> warnings = new ArrayList<>(removeEntries(closing, origin));
             K actualSelection = selectionAfterRemoval(keys(), List.of());
@@ -767,6 +884,9 @@ public final class PacosEditorTabSheet<K> extends Div {
             for (K key : keys) {
                 Entry<K> entry = entries.remove(key);
                 if (entry != null) {
+                    if (persistence != null) {
+                        persistence.forget(key);
+                    }
                     releaseEntry(entry, warnings);
                 }
             }

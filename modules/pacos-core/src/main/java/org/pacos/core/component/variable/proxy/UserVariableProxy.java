@@ -2,8 +2,11 @@ package org.pacos.core.component.variable.proxy;
 
 import lombok.AllArgsConstructor;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.pacos.base.exception.PacosException;
 import org.pacos.core.component.variable.domain.UserVariable;
@@ -23,6 +26,13 @@ public class UserVariableProxy {
     public List<UserVariableDTO> loadVariables(Integer variableCollectionId) {
         return new ArrayList<>(userVariableService.loadForCollection(variableCollectionId).stream().map(UserVariableMapper::map)
                 .toList());
+    }
+
+    public Map<Integer, List<UserVariableDTO>> loadVariablesForCollections(int userId,
+            Collection<Integer> collectionIds) {
+        return userVariableService.loadForCollections(userId, collectionIds).stream()
+                .map(UserVariableMapper::map)
+                .collect(Collectors.groupingBy(UserVariableDTO::getCollectionId));
     }
 
     public List<UserVariableDTO> loadGlobalVariables(Integer userId) {

@@ -106,7 +106,7 @@ pipeline {
             steps {
                 script {
                     env.GITHUB_LAST_STAGE = 'Build and tests'
-                    sh 'mkdir -p .jenkins && : > .jenkins/build.log'
+                    sh 'mkdir -p .jenkins && : > .jenkins/build.log && rm -f .jenkins/failed-tests.txt && touch .jenkins/test-start'
 
                     // Run two Maven reactor threads while keeping JUnit execution sequential within each module.
                     def mavenExitCode = sh(
@@ -134,6 +134,38 @@ pipeline {
                         returnStatus: true
                     )
                     env.MAVEN_BUILD_EXIT_CODE = mavenExitCode.toString()
+
+                    if (mavenExitCode != 0) {
+                        catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE', catchInterruptions: false) {
+                            sh 'java scripts/FailedTestReport.java . .jenkins/failed-tests.txt "$GITHUB_STATUS_SHA" "$BUILD_NUMBER" "$MAVEN_BUILD_EXIT_CODE"'
+                            archiveArtifacts artifacts: '.jenkins/failed-tests.txt', allowEmptyArchive: false, onlyIfSuccessful: false
+                            withCredentials([usernamePassword(
+                                credentialsId: 'github-pacos-token',
+                                usernameVariable: 'GITHUB_USERNAME',
+                                passwordVariable: 'GITHUB_TOKEN'
+                            )]) {
+                                sh '''
+                                    set -eu
+                                    response_file="$(mktemp)"
+                                    trap 'rm -f "$response_file"' EXIT
+                                    payload="$(printf '{"event_type":"jenkins-test-report","client_payload":{"build_url":"%s","commit_sha":"%s"}}' "$BUILD_URL" "$GITHUB_STATUS_SHA")"
+                                    status="$(curl --silent --show-error --max-time 30 \
+                                      --output "$response_file" --write-out '%{http_code}' \
+                                      --request POST \
+                                      --url https://api.github.com/repos/pacos-dev/pacos/dispatches \
+                                      --header "Accept: application/vnd.github+json" \
+                                      --header "Authorization: Bearer $GITHUB_TOKEN" \
+                                      --header "X-GitHub-Api-Version: 2022-11-28" \
+                                      --data "$payload")"
+                                    if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+                                      echo "Test report repository_dispatch failed (HTTP $status). Report remains archived in Jenkins."
+                                      exit 1
+                                    fi
+                                    echo "Test report archived and GitHub export requested (HTTP $status)."
+                                '''
+                            }
+                        }
+                    }
 
                     junit(
                         testResults: '**/target/surefire-reports/TEST-*.xml',

@@ -55,6 +55,29 @@ class PacosWorkbenchTest {
     private final Div editor = new Div();
 
     @Test
+    void whenGuestCreatesPersistedWorkbenchThenKeepStateOnlyInMemory() {
+        var vaadin = mock(VaadinSession.class);
+        var store = mock(WorkbenchStateStore.class);
+        when(vaadin.getAttribute(UserSession.class)).thenReturn(new UserSession(new UserDTO("guest")));
+        try (var sessions = mockStatic(VaadinSession.class)) {
+            sessions.when(VaadinSession::getCurrent).thenReturn(vaadin);
+            var workbench = PacosWorkbench.<Void>persisted(standard,
+                    List.of(WorkbenchView.workspace("explorer", "Explorer", Span::new, () -> explorer),
+                            WorkbenchView.workspace("editor", "Editor", Span::new, () -> editor)),
+                    store, null, null);
+
+            workbench.hideView("explorer");
+            assertTrue(explorer.getParent().isEmpty());
+            workbench.activateView("explorer");
+            assertTrue(explorer.getParent().isPresent());
+            workbench.resetLayout();
+            workbench.dispose();
+
+            verifyNoMoreInteractions(store);
+        }
+    }
+
+    @Test
     void whenViewHiddenAndOpenedThenReuseComponent() {
         AtomicInteger created = new AtomicInteger();
         var workbench = new PacosWorkbench<Void>(standard, List.of(
