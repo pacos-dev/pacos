@@ -4,7 +4,8 @@ import com.vaadin.flow.component.shared.ThemeVariant;
 
 public enum PacosLayoutVariant implements ThemeVariant {
     SURFACE("surface"),
-    INLINE_FORM("inline-form");
+    INLINE_FORM("inline-form"),
+    SMALL("small");
 
     private final String variantName;
 
