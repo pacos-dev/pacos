@@ -1,6 +1,7 @@
 package org.pacos.core.component.plugin.service;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Objects;
@@ -73,7 +74,7 @@ public class PluginService {
                 Files.deleteIfExists(WorkingDir.getLibPath().resolve(artifact.getJarPath()));
                 LOG.info("Plugin file has been deleted {}", artifact.getJarPath());
             } catch (IOException exception) {
-                LOG.warn("Failed to delete lib file {}", artifact.getJarPath(), exception);
+                throw new UncheckedIOException("Failed to delete plugin archive " + artifact.getJarPath(), exception);
             }
         });
     }
@@ -93,7 +94,7 @@ public class PluginService {
         try {
             Files.deleteIfExists(WorkingDir.getLibPath().resolve(artifact.getJarPath()));
         } catch (IOException exception) {
-            LOG.warn("Failed to delete plugin file {}", artifact.getJarPath(), exception);
+            throw new UncheckedIOException("Failed to delete plugin archive " + artifact.getJarPath(), exception);
         }
     }
 

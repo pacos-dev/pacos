@@ -3,6 +3,7 @@ package org.pacos.core.component.plugin.manager;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -148,6 +149,38 @@ class PluginLifecycleExecutionTest {
                 assertEquals(0, lifecycleLock.activeLockCount());
             } finally {
                 releaseStart.countDown();
+            }
+        }
+    }
+
+    @Test
+    void whenArtifactOperationIsRunningThenQueuedLifecycleCallsWaitForAllPhases() throws Exception {
+        PluginDTO plugin = createPlugin("1.0");
+        var state = new PluginState();
+        state.addPlugin(plugin);
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var context = createAsyncContext(state, mock(PluginService.class))) {
+            var manager = context.getBean(PluginManager.class);
+            var operation = manager.executeArtifactOperation(plugin, scoped -> {
+                entered.countDown();
+                try {
+                    assertTrue(release.await(5, SECONDS));
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(error);
+                }
+                assertTrue(scoped.stop(plugin));
+            });
+            try {
+                assertTrue(entered.await(5, SECONDS));
+                var concurrent = manager.stopPlugin(plugin);
+                assertFalse(concurrent.isDone());
+                release.countDown();
+                operation.get(5, SECONDS);
+                assertTrue(concurrent.get(5, SECONDS));
+            } finally {
+                release.countDown();
             }
         }
     }

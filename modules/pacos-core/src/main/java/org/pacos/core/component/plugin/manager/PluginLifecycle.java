@@ -80,6 +80,24 @@ public class PluginLifecycle {
         return withLifecycleLock(plugin, () -> startPluginLocked(plugin));
     }
 
+    /** Runs one complete artifact mutation on the lifecycle worker under its artifact reservation. */
+    @Async("pluginContextExecutor")
+    public CompletableFuture<Void> executeArtifactOperation(PluginDTO plugin, Runnable operation) {
+        lifecycleLock.execute(plugin, () -> {
+            operation.run();
+            return null;
+        });
+        return CompletableFuture.completedFuture(null);
+    }
+
+    boolean startInOperation(PluginDTO plugin) {
+        return startPluginLocked(plugin).join();
+    }
+
+    boolean stopInOperation(PluginDTO plugin) {
+        return stopPluginLocked(plugin).join();
+    }
+
     private CompletableFuture<Boolean> withLifecycleLock(PluginDTO plugin,
                                                          Supplier<CompletableFuture<Boolean>> operation) {
         return lifecycleLock.execute(plugin, operation);

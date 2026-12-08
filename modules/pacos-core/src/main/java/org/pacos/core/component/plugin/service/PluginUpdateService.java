@@ -3,9 +3,12 @@ package org.pacos.core.component.plugin.service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CompletionException;
+import java.util.stream.Stream;
 
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.PluginManager;
+import org.pacos.core.component.plugin.manager.PluginManager.ArtifactOperations;
 import org.pacos.core.component.plugin.manager.PluginState;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.service.data.PluginUpdateResult;
@@ -100,11 +103,30 @@ public class PluginUpdateService {
 
     /** Keeps earlier versions available for rollback until the downloaded replacement starts. */
     void replacePlugin(PluginDTO newPlugin, List<PluginDTO> oldPlugins) {
-        List<PluginSnapshot> previousStates = snapshotOldPlugins(oldPlugins);
-
-        stopAndRemoveOldPlugins(oldPlugins, previousStates);
-        installAndStartNewPlugin(newPlugin, previousStates);
-        removeOldVersions(oldPlugins);
+        try {
+            pluginManager.executeArtifactOperation(newPlugin, operations -> {
+                List<PluginDTO> installed = Stream.concat(
+                        pluginService.findByArtifactNameAndGroupId(newPlugin.getArtifactName(), newPlugin.getGroupId()).stream(),
+                        pluginState.getPlugins().stream().filter(newPlugin::equalsWithoutVersion))
+                        .distinct().toList();
+                if (installed.contains(newPlugin)) {
+                    throw new IllegalStateException("Replacement version is already installed: " + newPlugin);
+                }
+                List<PluginDTO> currentOldPlugins = Stream.concat(oldPlugins.stream(), installed.stream())
+                        .filter(plugin -> !plugin.equals(newPlugin))
+                        .filter(plugin -> installed.contains(plugin) || pluginState.getState(plugin) != null)
+                        .distinct().toList();
+                List<PluginSnapshot> previousStates = snapshotOldPlugins(currentOldPlugins);
+                stopAndRemoveOldPlugins(currentOldPlugins, previousStates, operations);
+                installAndStartNewPlugin(newPlugin, previousStates, operations);
+                removeOldVersions(currentOldPlugins);
+            }).join();
+        } catch (CompletionException failure) {
+            if (failure.getCause() instanceof RuntimeException cause) {
+                throw cause;
+            }
+            throw failure;
+        }
     }
 
     private List<PluginSnapshot> snapshotOldPlugins(List<PluginDTO> oldPlugins) {
@@ -113,10 +135,11 @@ public class PluginUpdateService {
                 .toList();
     }
 
-    private void stopAndRemoveOldPlugins(List<PluginDTO> oldPlugins, List<PluginSnapshot> previousStates) {
+    private void stopAndRemoveOldPlugins(List<PluginDTO> oldPlugins, List<PluginSnapshot> previousStates,
+                                         ArtifactOperations operations) {
         try {
             for (PluginDTO oldPlugin : oldPlugins) {
-                if (!Boolean.TRUE.equals(pluginManager.stopPlugin(oldPlugin).join())) {
+                if (!operations.stop(oldPlugin)) {
                     throw new IllegalStateException("Plugin could not be stopped: " + oldPlugin);
                 }
             }
@@ -125,22 +148,23 @@ public class PluginUpdateService {
                     throw new IllegalStateException("Plugin is not in a removable state: " + oldPlugin);
                 }
             }
-            oldPlugins.forEach(pluginManager::removePlugin);
+            oldPlugins.forEach(operations::remove);
         } catch (RuntimeException exception) {
-            restoreOldPlugins(previousStates, exception);
+            restoreOldPlugins(previousStates, exception, operations);
             throw exception;
         }
     }
 
-    private void installAndStartNewPlugin(PluginDTO newPlugin, List<PluginSnapshot> previousStates) {
+    private void installAndStartNewPlugin(PluginDTO newPlugin, List<PluginSnapshot> previousStates,
+                                          ArtifactOperations operations) {
         try {
             persistUpdatedPlugin(newPlugin);
-            if (!Boolean.TRUE.equals(pluginManager.startPlugin(newPlugin).join())) {
+            if (!operations.start(newPlugin)) {
                 throw new IllegalStateException("Updated plugin could not be started: " + newPlugin);
             }
         } catch (RuntimeException exception) {
-            if (cleanupFailedUpdate(newPlugin, exception)) {
-                restoreOldPlugins(previousStates, exception);
+            if (cleanupFailedUpdate(newPlugin, exception, operations)) {
+                restoreOldPlugins(previousStates, exception, operations);
             } else {
                 previousStates.forEach(snapshot -> restorePluginRegistration(snapshot, exception));
                 LOG.error("Replacement runtime retained after failed cleanup; refusing to restart old versions: {}",
@@ -159,9 +183,10 @@ public class PluginUpdateService {
         }
     }
 
-    private boolean cleanupFailedUpdate(PluginDTO newPlugin, RuntimeException originalFailure) {
+    private boolean cleanupFailedUpdate(PluginDTO newPlugin, RuntimeException originalFailure,
+                                        ArtifactOperations operations) {
         try {
-            pluginManager.removePlugin(newPlugin);
+            operations.remove(newPlugin);
         } catch (RuntimeException cleanupException) {
             originalFailure.addSuppressed(cleanupException);
             // Do not delete the archive/catalog of a context that refused unload.
@@ -186,11 +211,12 @@ public class PluginUpdateService {
         }
     }
 
-    private void restoreOldPlugins(List<PluginSnapshot> previousStates, RuntimeException originalFailure) {
+    private void restoreOldPlugins(List<PluginSnapshot> previousStates, RuntimeException originalFailure,
+                                   ArtifactOperations operations) {
         previousStates.forEach(snapshot -> restorePluginRegistration(snapshot, originalFailure));
         previousStates.stream()
                 .filter(this::wasRunning)
-                .forEach(snapshot -> restartPlugin(snapshot, originalFailure));
+                .forEach(snapshot -> restartPlugin(snapshot, originalFailure, operations));
     }
 
     private void restorePluginRegistration(PluginSnapshot snapshot, RuntimeException originalFailure) {
@@ -220,7 +246,7 @@ public class PluginUpdateService {
                 || snapshot.state() == PluginStatusEnum.INITIALIZATION;
     }
 
-    private void restartPlugin(PluginSnapshot snapshot, RuntimeException originalFailure) {
+    private void restartPlugin(PluginSnapshot snapshot, RuntimeException originalFailure, ArtifactOperations operations) {
         try {
             if (pluginState.getState(snapshot.plugin()) == PluginStatusEnum.STOP_FAILED) {
                 return;
@@ -229,7 +255,7 @@ public class PluginUpdateService {
                 throw new IllegalStateException(
                         "Plugin was not registered during rollback: " + snapshot.plugin());
             }
-            if (!Boolean.TRUE.equals(pluginManager.startPlugin(snapshot.plugin()).join())) {
+            if (!operations.start(snapshot.plugin())) {
                 throw new IllegalStateException(
                         "Could not restore plugin after failed update: " + snapshot.plugin());
             }

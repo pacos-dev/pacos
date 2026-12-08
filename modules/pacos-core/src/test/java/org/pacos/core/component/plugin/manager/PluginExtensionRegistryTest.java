@@ -3,6 +3,7 @@ package org.pacos.core.component.plugin.manager;
 import com.vaadin.flow.server.RequestHandler;
 import com.vaadin.flow.shared.Registration;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -60,9 +61,9 @@ class PluginExtensionRegistryTest {
         Registration secondRegistration = mock(Registration.class);
         RequestHandler firstHandler = mock(RequestHandler.class);
         RequestHandler secondHandler = mock(RequestHandler.class);
-        when(pluginData.getRequestHandlerRegistration()).thenReturn(Set.of(
+        when(pluginData.getRequestHandlerRegistration()).thenReturn(new HashSet<>(Set.of(
                 new RequestHandlerRegistration(firstRegistration, firstHandler),
-                new RequestHandlerRegistration(secondRegistration, secondHandler)));
+                new RequestHandlerRegistration(secondRegistration, secondHandler))));
         when(pluginData.getVariableProviders()).thenReturn(Collections.emptySet());
 
         try (MockedStatic<ServiceListener> serviceListener = mockStatic(ServiceListener.class)) {
@@ -113,9 +114,9 @@ class PluginExtensionRegistryTest {
         RuntimeException secondFailure = new IllegalArgumentException("second");
         doThrow(firstFailure).when(firstRegistration).remove();
         doThrow(secondFailure).when(secondRegistration).remove();
-        when(pluginData.getRequestHandlerRegistration()).thenReturn(Set.of(
+        when(pluginData.getRequestHandlerRegistration()).thenReturn(new HashSet<>(Set.of(
                 new RequestHandlerRegistration(firstRegistration, firstHandler),
-                new RequestHandlerRegistration(secondRegistration, secondHandler)));
+                new RequestHandlerRegistration(secondRegistration, secondHandler))));
         when(pluginData.getVariableProviders()).thenReturn(Collections.emptySet());
 
         RuntimeException thrown;
