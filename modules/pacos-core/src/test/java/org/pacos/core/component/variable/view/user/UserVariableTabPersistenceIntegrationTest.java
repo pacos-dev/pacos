@@ -1,0 +1,161 @@
+package org.pacos.core.component.variable.view.user;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import com.vaadin.flow.internal.CurrentInstance;
+import org.config.IntegrationTestContext;
+import org.config.VaadinMock;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import org.pacos.base.component.tab.TabSheetStateKey;
+import org.pacos.base.component.tab.TabSheetStateStore;
+import org.pacos.base.session.UserDTO;
+import org.pacos.base.utils.ObjectMapperUtils;
+import org.pacos.core.component.user.domain.User;
+import org.pacos.core.component.user.repository.UserRepository;
+import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
+import org.pacos.core.component.variable.proxy.UserVariableCollectionProxy;
+import org.pacos.core.component.variable.proxy.UserVariableProxy;
+import org.pacos.core.component.variable.system.user.UserVariableEvent;
+import org.pacos.core.component.variable.system.user.UserVariableSystem;
+import org.pacos.core.component.variable.view.PanelVariable;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+
+@Transactional(value = "coreTransactionManager", propagation = Propagation.NOT_SUPPORTED)
+class UserVariableTabPersistenceIntegrationTest extends IntegrationTestContext {
+
+    private static final TabSheetStateKey KEY = new TabSheetStateKey("pacos-core", "user-variables");
+
+    @Autowired
+    private TabSheetStateStore store;
+    @Autowired
+    private UserRepository users;
+    @Autowired
+    private UserVariableCollectionProxy collections;
+    @Autowired
+    private UserVariableProxy variables;
+
+    private final List<UserVariableCollectionDTO> createdCollections = new ArrayList<>();
+    private UserDTO owner;
+    private UserVariableCollectionDTO first;
+    private UserVariableCollectionDTO second;
+    private UserVariableSystem system;
+
+    @BeforeEach
+    void prepare() {
+        owner = createOwner();
+        createdCollections.add(collections.createGlobalCollection(owner.getId()));
+        first = collections.createNewCollection(owner.getId(), "First collection");
+        createdCollections.add(first);
+        second = collections.createNewCollection(owner.getId(), "Second collection");
+        createdCollections.add(second);
+    }
+
+    @AfterEach
+    void release() {
+        try {
+            if (owner != null) {
+                VaadinMock.mockSystem(owner);
+                store.load(KEY).ifPresent(snapshot -> store.reset(KEY, snapshot.revision()));
+                createdCollections.forEach(collections::removeCollection);
+                users.deleteById(owner.getId());
+            }
+        } finally {
+            CurrentInstance.clearAll();
+        }
+    }
+
+    @Test
+    void whenCloseWorkspaceAndCreateNewSessionThenRestoreOrderAndSelectionFromDatabase() {
+        var original = openWorkspace();
+        openCollection(first);
+        openCollection(second);
+        original.getTabSheet().select(UserVariableDocumentKey.of(first)).toCompletableFuture().join();
+
+        assertTrue(original.requestClose().toCompletableFuture().join().isCommittedClose());
+        original.dispose();
+
+        var stored = ObjectMapperUtils.getMapper().readTree(store.load(KEY).orElseThrow().json());
+        assertEquals(2, stored.get("tabs").size());
+        assertEquals(first.getId().intValue(), stored.get("tabs").get(0).get("data").get("collectionId").asInt());
+        assertEquals(stored.get("tabs").get(0).get("tabId"), stored.get("selectedTabId"));
+
+        var restored = openWorkspace();
+        try {
+            assertEquals(List.of(UserVariableDocumentKey.of(first), UserVariableDocumentKey.of(second)),
+                    restored.getTabSheet().keys());
+            assertEquals(UserVariableDocumentKey.of(first), restored.getTabSheet().selectedKey());
+        } finally {
+            restored.dispose();
+        }
+    }
+
+    @Test
+    void whenCollectionDeletedBetweenSessionsThenSkipItAndSelectAvailableCollection() {
+        var original = openWorkspace();
+        openCollection(first);
+        openCollection(second);
+        original.getTabSheet().select(UserVariableDocumentKey.of(first)).toCompletableFuture().join();
+        original.dispose();
+        collections.removeCollection(first);
+        createdCollections.remove(first);
+
+        var restored = openWorkspace();
+        try {
+            assertEquals(List.of(UserVariableDocumentKey.of(second)), restored.getTabSheet().keys());
+            assertEquals(UserVariableDocumentKey.of(second), restored.getTabSheet().selectedKey());
+        } finally {
+            restored.dispose();
+        }
+    }
+
+    @Test
+    void whenCloseAllAndReopenInNewSessionThenRestoreEmptyWorkspace() {
+        var original = openWorkspace();
+        openCollection(first);
+        original.getTabSheet().checkpointState();
+        original.closeAll();
+        original.dispose();
+
+        var restored = openWorkspace();
+        try {
+            assertTrue(restored.getTabSheet().keys().isEmpty());
+            assertTrue(store.load(KEY).isPresent());
+        } finally {
+            restored.dispose();
+        }
+    }
+
+    private UserVariableTabSheet openWorkspace() {
+        var uiSystem = VaadinMock.mockSystem(owner);
+        system = new UserVariableSystem(mock(PanelVariable.class), uiSystem, collections, variables);
+        new UserVariableCollectionGrid(system);
+        return new UserVariableTabSheet(system, store);
+    }
+
+    private void openCollection(UserVariableCollectionDTO collection) {
+        system.notify(UserVariableEvent.OPEN_COLLECTION_VARIABLE_TAB, collection);
+    }
+
+    private UserDTO createOwner() {
+        User user = new User();
+        user.setLogin("tabsheet-variables-" + UUID.randomUUID());
+        user.setPasswordHash("test");
+        user = users.saveAndFlush(user);
+        if (user.getId() == UserDTO.GUEST_ID) {
+            users.deleteById(user.getId());
+            return createOwner();
+        }
+        return new UserDTO(user.getId(), user.getLogin(), null);
+    }
+}

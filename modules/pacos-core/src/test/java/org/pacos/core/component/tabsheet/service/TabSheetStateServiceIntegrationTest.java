@@ -64,6 +64,8 @@ class TabSheetStateServiceIntegrationTest extends IntegrationTestContext {
     @Test
     void whenSaveAndLoadInNewSessionThenPreserveOrderedSnapshot() {
         String revision = store.save(KEY, 1, OPEN, null);
+        vaadin = mock(VaadinSession.class);
+        vaadinStatic.when(VaadinSession::getCurrent).thenReturn(vaadin);
         switchUser(first);
         var snapshot = store.load(KEY).orElseThrow();
 
@@ -128,6 +130,15 @@ class TabSheetStateServiceIntegrationTest extends IntegrationTestContext {
     void whenSaveInvalidEnvelopeThenReject() {
         assertThrows(IllegalArgumentException.class, () -> store.save(KEY, 1, "{}", null));
         assertTrue(store.load(KEY).isEmpty());
+    }
+
+    @Test
+    void whenResetWithStaleRevisionThenPreserveNewerSnapshot() {
+        String revision = store.save(KEY, 1, OPEN, null);
+        store.save(KEY, 1, EMPTY, revision);
+
+        assertThrows(ConcurrentModificationException.class, () -> store.reset(KEY, revision));
+        assertEquals(EMPTY, store.load(KEY).orElseThrow().json());
     }
 
     @Test
