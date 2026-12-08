@@ -81,7 +81,10 @@ class WorkbenchViewMenuTest {
     }
 
     private WorkbenchViewMenu createMenu(WorkbenchViewDefinition view) {
-        return new WorkbenchViewMenu(new Button(view.id()), view, () -> state, moves::add, () -> {});
+        var positions = view.allowedPositions().isEmpty()
+                ? WorkbenchTopology.STANDARD.positions() : view.allowedPositions();
+        return new WorkbenchViewMenu(new Button(view.id()), view, positions,
+                () -> state, moves::add, () -> {});
     }
 
     @Test

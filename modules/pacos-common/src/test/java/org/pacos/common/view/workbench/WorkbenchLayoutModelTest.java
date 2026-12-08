@@ -5,10 +5,8 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
-
 import org.pacos.base.component.workbench.WorkbenchDefinition;
 import org.pacos.base.component.workbench.WorkbenchKey;
-import org.pacos.base.component.workbench.WorkbenchPosition;
 import org.pacos.base.component.workbench.WorkbenchSplitter;
 import org.pacos.base.component.workbench.WorkbenchState;
 import org.pacos.base.component.workbench.WorkbenchTopology;
@@ -68,6 +66,18 @@ class WorkbenchLayoutModelTest {
         assertEquals(0, moved.orders().get("variables"));
         assertSame(moved, model.move(moved, "history", LEFT_BOTTOM, 1));
         assertEquals(defaults, model.move(moved, "history", LEFT_BOTTOM, 0));
+    }
+
+    @Test
+    void whenViewHasNoPositionRestrictionThenAllowEveryTopologyPosition() {
+        var unrestricted = new WorkbenchDefinition(new WorkbenchKey("plugin", "unrestricted"),
+                WorkbenchTopology.STANDARD,
+                List.of(new WorkbenchViewDefinition("view", LEFT_TOP, true)));
+        var unrestrictedModel = new WorkbenchLayoutModel(unrestricted);
+
+        assertEquals(RIGHT_TOP,
+                unrestrictedModel.move(unrestrictedModel.reset(), "view", RIGHT_TOP, 0)
+                        .positions().get("view"));
     }
 
     @Test

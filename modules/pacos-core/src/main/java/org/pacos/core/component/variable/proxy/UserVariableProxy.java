@@ -1,10 +1,10 @@
 package org.pacos.core.component.variable.proxy;
 
+import lombok.AllArgsConstructor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import lombok.AllArgsConstructor;
 import org.pacos.base.exception.PacosException;
 import org.pacos.core.component.variable.domain.UserVariable;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
@@ -38,6 +38,10 @@ public class UserVariableProxy {
     public UserVariableDTO saveVariable(UserVariableDTO userVariableDTO) {
         userVariableDTO.setId(userVariableService.save(userVariableDTO));
         return userVariableDTO;
+    }
+
+    public void deleteVariable(UserVariableDTO userVariableDTO) {
+        userVariableService.delete(userVariableDTO);
     }
 
 

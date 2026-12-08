@@ -53,8 +53,8 @@ public class VariablePlugin extends Dialog {
         setCloseOnOutsideClick(true);
         getFooter().removeAll();
         getHeader().removeAll();
-        setWidth(550, Unit.PIXELS);
-        setHeight(487, Unit.PIXELS);
+        setWidth(600, Unit.PIXELS);
+        setHeight(590, Unit.PIXELS);
         setTop("15px");
         addThemeVariants(DialogVariant.LUMO_NO_PADDING);
 
@@ -64,14 +64,16 @@ public class VariablePlugin extends Dialog {
                 "Create variables in a collection to reuse values.", "Manage collections");
 
         this.variableGrid = new PluginVariableGrid(userVariableProxy, userVariableCollectionProxy);
-        this.variableGrid.setHeight(200, Unit.PIXELS);
+        this.variableGrid.setHeight(250, Unit.PIXELS);
 
         this.globalGrid = new PluginVariableGrid(userVariableProxy, userVariableCollectionProxy);
-        this.globalGrid.setHeight(200, Unit.PIXELS);
+        this.globalGrid.setHeight(250, Unit.PIXELS);
 
 
         this.collectionDTOList = new ArrayList<>(service.loadUserCollections(UserSession.getCurrent().getUserId()));
         this.globalCollection = fetchGlobalCollection(userVariableCollectionProxy);
+        globalGrid.setCollectionId(globalCollection.getId());
+        globalGrid.setAddingAllowed(true);
         globalGrid.setVariables(userVariableProxy.loadVariables(globalCollection.getId()));
 
         this.collectionDTOSelect = new CollectionSelect(collectionDTOList);
@@ -88,7 +90,7 @@ public class VariablePlugin extends Dialog {
                 openWindowAndMoveToFront(UISystem.getCurrent().getWindowManager().showWindow(VariableConfig.class))).asPrimary().floatRight();
 
         ButtonUtils helpBtn = new ButtonUtils(PacosSvgIcon.HELP.create(), e ->
-                openWindowAndMoveToFront(UISystem.getCurrent().getWindowManager().showWindow(VariableHelpConfig.class))).asPrimary().floatRight();
+                openWindowAndMoveToFront(UISystem.getCurrent().getWindowManager().showWindow(VariableHelpConfig.class))).floatRight();
         helpBtn.setAriaLabel("Variables help");
 
         HorizontalLayout content = new HorizontalLayout(new DivUtils()
@@ -122,8 +124,8 @@ public class VariablePlugin extends Dialog {
         UISystem.getCurrent().subscribe(UserVariableEvent.REFRESH_COLLECTION_LIST, e -> refreshCollectionList(collectionDTOSelect, variableCollectionId));
         UISystem.getCurrent().subscribe(UserVariableEvent.REFRESH_VARIABLE_LIST, e -> onRefreshVariableListEvent((UserVariableCollectionDTO) e, collectionDTOSelect));
 
-        BlurAndFocusDecorator.configureFor(variableGrid);
-        BlurAndFocusDecorator.configureFor(globalGrid);
+        BlurAndFocusDecorator.configureFor(variableGrid.grid());
+        BlurAndFocusDecorator.configureFor(globalGrid.grid());
 
         addOpenedChangeListener(this::addCopyShortcutListener);
         DialogJS.setAbsolutePosition("unset", "0", "0", this);
@@ -143,8 +145,11 @@ public class VariablePlugin extends Dialog {
 
     private void reloadVariableGrid(UserVariableCollectionDTO selected) {
         if (selected != null) {
+            variableGrid.setCollectionId(selected.getId());
+            variableGrid.setAddingAllowed(true);
             this.variableGrid.setVariables(userVariableProxy.loadVariables(selected.getId()));
         } else {
+            variableGrid.setAddingAllowed(false);
             this.variableGrid.setVariables(new ArrayList<>());
         }
     }
@@ -193,12 +198,14 @@ public class VariablePlugin extends Dialog {
         collectionDTOSelect.setItems(collectionDTOList);
         if (UserSession.getCurrent().getUser().getVariableCollectionId() == null) {
             collectionDTOSelect.setValue(null);
+            this.variableGrid.setAddingAllowed(false);
             this.variableGrid.setVariables(null);
         } else {
             UserVariableCollectionDTO s = collectionDTOList.stream().filter(es -> es.getId().equals(variableCollectionId))
                     .findFirst().orElse(null);
             if (s != null) {
                 collectionDTOSelect.setValue(s);
+                this.variableGrid.setAddingAllowed(true);
                 this.variableGrid.setVariables(userVariableProxy.loadVariables(s.getId()));
             }
         }
