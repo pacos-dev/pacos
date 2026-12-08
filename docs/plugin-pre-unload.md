@@ -11,6 +11,13 @@ changes the best-effort PluginListener notification contract. Existing plugins
 without hooks continue through ordinary shutdown; their @PreDestroy errors
 cannot be made observable by this protocol.
 
+Preparation hooks are bounded by `pacos.plugin.shutdown-timeout-ms` (30 seconds
+by default). On timeout the lifecycle worker is released, the runtime remains
+retained in `STOP_FAILED`, and a later stop/uninstall retries the hook. Hooks
+must honor interruption; code that ignores it may continue briefly on the
+daemon shutdown worker and must not mutate a runtime after returning from a
+failed attempt.
+
 ## State machine
 
 - Close window/discovery admission and drain managed windows. A window-only

@@ -1,6 +1,7 @@
 package org.pacos.core.component.plugin.manager;
 
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
+import org.pacos.core.component.plugin.manager.data.PluginShutdownTimeout;
 
 /**
  * Monotonic teardown cursor retained until every destructive phase succeeds.
@@ -24,19 +25,19 @@ final class PluginUnloadProgress {
         while (phase != Phase.COMPLETE) {
             switch (phase) {
                 case UNREGISTER_EXTENSIONS -> {
-                    unregister.run();
+                    PluginShutdownTimeout.run("plugin extension unregister", unregister);
                     phase = Phase.REMOVE_DISCOVERY;
                 }
                 case REMOVE_DISCOVERY -> {
-                    removeDiscovery.run();
+                    PluginShutdownTimeout.run("plugin discovery removal", removeDiscovery);
                     phase = Phase.CLOSE_RUNTIME;
                 }
                 case CLOSE_RUNTIME -> {
-                    data.close();
+                    PluginShutdownTimeout.run("plugin context close", data::close);
                     phase = Phase.REMOVE_DOCUMENTATION;
                 }
                 case REMOVE_DOCUMENTATION -> {
-                    removeDocumentation.run();
+                    PluginShutdownTimeout.run("plugin API documentation removal", removeDocumentation);
                     phase = Phase.COMPLETE;
                 }
                 case COMPLETE -> throw new IllegalStateException("Unload already complete");

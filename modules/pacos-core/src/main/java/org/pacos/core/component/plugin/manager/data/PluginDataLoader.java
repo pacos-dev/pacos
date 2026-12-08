@@ -1,5 +1,6 @@
 package org.pacos.core.component.plugin.manager.data;
 
+import com.vaadin.flow.server.RequestHandler;
 import java.net.MalformedURLException;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -20,8 +21,6 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import org.vaadin.addons.variablefield.provider.VariableProvider;
-
-import com.vaadin.flow.server.RequestHandler;
 
 /**
  * This class contains objects connected with the plugin context
@@ -173,7 +172,8 @@ public class PluginDataLoader {
                 .sorted(Map.Entry.comparingByKey())
                 .forEach(entry -> {
                     try {
-                        entry.getValue().prepareForShutdown();
+                        PluginShutdownTimeout.run("plugin shutdown preparation " + entry.getKey(),
+                                entry.getValue()::prepareForShutdown);
                     } catch (RuntimeException failure) {
                         failures.add(new IllegalStateException("Plugin shutdown preparation failed: " + entry.getKey(),
                                 failure));

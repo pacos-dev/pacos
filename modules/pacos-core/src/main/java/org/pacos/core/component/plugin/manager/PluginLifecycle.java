@@ -11,6 +11,7 @@ import org.pacos.base.event.ModuleEvent;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
+import org.pacos.core.component.plugin.manager.data.PluginShutdownTimeout;
 import org.pacos.core.component.plugin.manager.data.PluginStatus;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.session.service.ServiceListener;
@@ -347,10 +348,10 @@ public class PluginLifecycle {
                 prepared = true;
             }
             if (!contextClosed) {
-                context.close();
+                PluginShutdownTimeout.run("retained plugin context close", context::close);
                 contextClosed = true;
             }
-            jar.closeClassLoader();
+            PluginShutdownTimeout.run("retained plugin classloader close", jar::closeClassLoader);
         }
     }
 
