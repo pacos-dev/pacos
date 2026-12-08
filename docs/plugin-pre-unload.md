@@ -44,8 +44,12 @@ cleanup in their own initialization error paths.
   threads or prove that a legacy plugin has released external resources.
   Implementations must close their own resource admission, drain and verify.
 - New REST/settings discovery is hidden once window admission closes. Existing
-  REST request dispatch and asynchronous VariableProvider removal are deliberately
-  unchanged in this issue. The protocol is intended to retain resources that
+  REST request dispatch is unchanged. VariableProvider removal remains queued
+  under the Vaadin session lock, but now includes all retained UI owners,
+  including invisible and detached desktops. It removes providers directly
+  from their server-side managers, does not call UI.access or push a detached
+  or invisible UI, and isolates provider failures. A UI owned by another
+  session is not mutated under the wrong lock. The protocol is intended to retain resources that
   cannot be released, not to guarantee that every transient invocation succeeds
   during unload. It does not assert immediate garbage collection of all references.
 - Automata can adopt the dependency SPI for delegated work; Mock Server must adopt

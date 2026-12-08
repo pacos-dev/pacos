@@ -225,52 +225,62 @@ public class ServiceListener implements VaadinServiceInitListener {
         });
     }
 
+    /**
+     * Releases providers from every retained desktop, including invisible and
+     * temporarily detached UIs. The session queue already owns the session lock;
+     * UI.access would reject detached UIs and unnecessarily defer the cleanup.
+     */
     public static void removeVariableProviders(Set<VariableProvider> variableProviders) {
         if (variableProviders.isEmpty()) {
             return;
         }
-        enqueueForSessions("schedule variable provider removal", session -> {
+        enqueueForSessions("remove variable providers", session -> {
             UserSession userSession = session.getAttribute(UserSession.class);
             if (userSession == null) {
                 return;
             }
 
-            userSession.getUIs().forEach(ui -> {
-                try {
-                    ui.access(() -> removeVariableProvidersFromUi(ui, userSession, variableProviders));
-                } catch (RuntimeException exception) {
-                    LOG.error("Failed to schedule variable provider removal for UI {}", ui, exception);
-                }
-            });
+            userSession.getUISystemEntries().forEach((ui, system) ->
+                    removeVariableProvidersFromUi(session, ui, system, variableProviders));
         });
     }
 
-    private static void removeVariableProvidersFromUi(UI ui, UserSession userSession,
+    private static void removeVariableProvidersFromUi(VaadinSession session, UI ui, UISystem system,
             Set<VariableProvider> variableProviders) {
+        UI previous = UI.getCurrent();
         try {
-            UISystem uiSystem = userSession.getUISystem(ui);
-            if (uiSystem == null) {
+            VaadinSession owner = ui.getSession();
+            if (owner != null && owner != session) {
+                LOG.warn("Skipping variable provider cleanup for UI belonging to another session");
                 return;
             }
 
-            VariableManager variableManager = uiSystem.getVariableManager();
+            boolean attached = owner == session && ui.isAttached();
+            UI.setCurrent(attached ? ui : null);
+            VariableManager variableManager = system.getVariableManager();
             if (variableManager != null) {
-                variableProviders.forEach(variableProvider -> {
+                for (VariableProvider provider : variableProviders) {
                     try {
-                        variableManager.removeProvider(variableProvider);
+                        variableManager.removeProvider(provider);
                     } catch (RuntimeException exception) {
                         LOG.error("Failed to remove variable provider from a UI", exception);
                     }
-                });
+                }
+            }
+
+            // A detached desktop may be restored later. Its server-side manager
+            // still needs cleanup, but pushing to a missing client is unnecessary.
+            if (attached && ui.isVisible()) {
+                try {
+                    ui.push();
+                } catch (RuntimeException exception) {
+                    LOG.debug("Could not push UI after variable provider removal", exception);
+                }
             }
         } catch (RuntimeException exception) {
             LOG.error("Failed to remove variable providers from UI {}", ui, exception);
         } finally {
-            try {
-                ui.push();
-            } catch (RuntimeException exception) {
-                LOG.error("Failed to push UI {} after variable provider removal", ui, exception);
-            }
+            UI.setCurrent(previous);
         }
     }
 
