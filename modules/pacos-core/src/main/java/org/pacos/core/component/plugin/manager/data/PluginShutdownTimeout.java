@@ -19,7 +19,7 @@ public final class PluginShutdownTimeout {
     private static final String TIMEOUT_PROPERTY = "pacos.plugin.shutdown-timeout-ms";
     private static final long DEFAULT_TIMEOUT_MILLIS = 30_000L;
     private static final int MAX_WORKERS = 8;
-    private static final ExecutorService EXECUTOR = new ThreadPoolExecutor(
+    private static final ExecutorService SHUTDOWN_WORKERS = new ThreadPoolExecutor(
             0, MAX_WORKERS, 60, TimeUnit.SECONDS, new SynchronousQueue<>(),
             Thread.ofPlatform().daemon().inheritInheritableThreadLocals(false)
                     .name("pacos-plugin-shutdown-", 0).factory());
@@ -29,7 +29,7 @@ public final class PluginShutdownTimeout {
     private Future<?> pending;
 
     public PluginShutdownTimeout() {
-        this(EXECUTOR, PluginShutdownTimeout::timeoutMillis);
+        this(SHUTDOWN_WORKERS, PluginShutdownTimeout::timeoutMillis);
     }
 
     PluginShutdownTimeout(ExecutorService executor, LongSupplier timeout) {

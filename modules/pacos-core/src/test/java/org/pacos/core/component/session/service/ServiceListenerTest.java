@@ -617,7 +617,39 @@ class ServiceListenerTest {
     }
 
     @Test
-    void whenSessionWakeupIsRejectedBeforeDequeueThenRemovePendingWindowCleanup() throws Exception {
+    void whenWindowCleanupTerminatesAbnormallyThenFailAcknowledgement() throws InterruptedException {
+        VaadinSession session = VaadinSession.getCurrent();
+        UserSession user = mock(UserSession.class);
+        UI ui = mock(UI.class);
+        UISystem system = mock(UISystem.class);
+        WindowManager manager = mock(WindowManager.class);
+        WindowConfig config = mock(WindowConfig.class);
+        when(session.getAttribute(UserSession.class)).thenReturn(user);
+        when(user.getUISystemEntries()).thenReturn(Map.of(ui, system));
+        when(system.getWindowManager()).thenReturn(manager);
+        doThrow(new AssertionError("Window cleanup failed")).when(manager).closeAllInstances(config);
+        var scheduled = new CountDownLatch(1);
+        when(session.getService().getExecutor()).thenReturn((Executor) command -> scheduled.countDown());
+        ServiceListener.addVaadinSession(session);
+
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            var result = worker.submit(() -> ServiceListener.closePluginWindows(Set.of(config)));
+            try {
+                assertTrue(scheduled.await(5, TimeUnit.SECONDS));
+            } finally {
+                drainSessionQueue(session);
+            }
+
+            var failure = assertThrows(ExecutionException.class, () -> result.get(5, TimeUnit.SECONDS));
+
+            assertEquals("Session window cleanup terminated without acknowledgement",
+                    failure.getCause().getCause().getMessage());
+            verify(manager).closeAllInstances(config);
+        }
+    }
+
+    @Test
+    void whenSessionWakeupIsRejectedBeforeDequeueThenRemovePendingWindowCleanup() {
         VaadinSession session = VaadinSession.getCurrent();
         when(session.getService().getExecutor()).thenReturn((Executor) command -> {
             throw new RejectedExecutionException("Session executor unavailable");

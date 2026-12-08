@@ -139,9 +139,11 @@ public class ServiceListener implements VaadinServiceInitListener {
             completion.complete(null);
         } catch (RuntimeException exception) {
             completion.completeExceptionally(exception);
-        } catch (Error error) {
-            completion.completeExceptionally(error);
-            throw error;
+        } finally {
+            if (!completion.isDone()) {
+                completion.completeExceptionally(new IllegalStateException(
+                        "Session window cleanup terminated without acknowledgement"));
+            }
         }
     }
 

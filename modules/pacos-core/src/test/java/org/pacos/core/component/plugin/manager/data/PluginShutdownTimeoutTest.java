@@ -98,7 +98,7 @@ class PluginShutdownTimeoutTest {
     }
 
     @Test
-    void whenWaitingThreadIsInterruptedThenPreservePendingActionAndInterruptFlag() throws Exception {
+    void whenWaitingThreadIsInterruptedThenPreservePendingActionAndInterruptFlag() {
         var release = new CountDownLatch(1);
         var executions = new AtomicInteger();
         var interrupted = new AtomicBoolean();
