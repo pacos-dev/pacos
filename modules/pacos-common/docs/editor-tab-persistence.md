@@ -20,7 +20,7 @@ The runtime supplies a plugin-bound TabSheetStateStore. A standalone application
 
 For larger workspaces, use the overload accepting a one-time bulk preparation callback and a capture callback receiving the current registry key. Resolve only authorized resources in the callback, release prefetched data after the returned stage completes, and return an empty resolver result only for genuinely unavailable resources. A failed preOpen or duplicate resolved key suspends persistence rather than overwriting the stored snapshot. The registry key is authoritative after Save As or rename.
 
-Guest sessions never read or write persisted state, including layout and view preferences in Workbench. The editor binding also skips store calls for guests and rejects persistence from a workspace whose authenticated session owner changed. Keep temporary UI state in memory only.
+Guest sessions never read or write persisted state, including layout and view preferences in Workbench. The editor binding and Workbench factory also skip store calls for guests. The editor binding rejects persistence from a workspace whose authenticated session owner changed. Keep temporary UI state in memory only.
 
 The returned stage reports whether restoration completed. A missing snapshot is a successful empty restore. Do not initialize a default tab before restoration completes. Failed reads, unsupported versions and optimistic conflicts must not overwrite previously stored state.
 

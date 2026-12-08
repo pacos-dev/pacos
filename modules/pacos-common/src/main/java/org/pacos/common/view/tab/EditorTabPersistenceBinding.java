@@ -111,12 +111,15 @@ final class EditorTabPersistenceBinding<K, T> {
     }
 
     void checkpoint() {
-        if (!ready || suspended || finished || !sameOwner()) {
+        if (!ready || suspended || finished) {
             return;
         }
         try {
+            if (!sameOwner()) {
+                return;
+            }
             String json = mapper.writeValueAsString(captureState());
-            if (!json.equals(lastJson)) {
+            if (sameOwner() && !json.equals(lastJson)) {
                 revision = store.save(key, schemaVersion, json, revision);
                 lastJson = json;
             }
