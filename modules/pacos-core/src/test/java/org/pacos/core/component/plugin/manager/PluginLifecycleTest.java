@@ -19,6 +19,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.stubbing.Answer;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.event.ModuleEvent;
@@ -918,6 +920,79 @@ class PluginLifecycleTest {
         verify(data, never()).prepareForShutdown();
         assertEquals(PluginStatusEnum.ON, pluginState.getState(plugin));
         assertTrue(lifecycle.startPlugin(plugin).join());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void whenTeardownPhaseTimesOutThenRetainRuntimeAndResumeSameAction(boolean preparation) throws Exception {
+        PluginDTO plugin = createPlugin("1.0");
+        pluginState.addPlugin(plugin);
+        pluginState.setState(plugin, PluginStatusEnum.ON);
+        PluginDataLoader data = mockPluginResources(plugin);
+        PluginExtensionRegistry registry = mockExtensionRegistry();
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var interrupted = new AtomicBoolean();
+        var executions = new AtomicInteger();
+        var timeoutProperty = "pacos.plugin.shutdown-timeout-ms";
+        String previousTimeout = System.getProperty(timeoutProperty);
+        Answer<Void> blocked = invocation -> {
+            executions.incrementAndGet();
+            entered.countDown();
+            try {
+                if (!release.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Test did not release shutdown");
+                }
+            } catch (InterruptedException failure) {
+                interrupted.set(true);
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(failure);
+            }
+            return null;
+        };
+        if (preparation) {
+            doAnswer(blocked).when(data).prepareForShutdown();
+        } else {
+            doAnswer(blocked).when(data).close();
+        }
+
+        try {
+            System.setProperty(timeoutProperty, "500");
+            assertFalse(lifecycle.stopPlugin(plugin).join());
+            assertTrue(entered.await(5, TimeUnit.SECONDS));
+            assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
+            assertFalse(lifecycle.startPlugin(plugin).join());
+
+            assertFalse(lifecycle.stopPlugin(plugin).join());
+            assertEquals(1, executions.get());
+            assertFalse(interrupted.get());
+            assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
+            verify(registry, times(preparation ? 0 : 1)).unregister(data);
+            verify(pluginResource, times(preparation ? 0 : 1)).remove(plugin);
+            verify(swaggerUIConfigReload, never()).removeConfiguration(plugin);
+
+            release.countDown();
+            System.setProperty(timeoutProperty, "5000");
+            assertTrue(lifecycle.stopPlugin(plugin).join());
+
+            assertEquals(PluginStatusEnum.OFF, pluginState.getState(plugin));
+            assertEquals(1, executions.get());
+            assertFalse(interrupted.get());
+            verify(data).prepareForShutdown();
+            verify(data).close();
+            verify(registry).notifyWindowsRemoved(data);
+            verify(registry).unregister(data);
+            verify(pluginResource).remove(plugin);
+            verify(swaggerUIConfigReload).removeConfiguration(plugin);
+            assertLifecycleLocksReleased();
+        } finally {
+            release.countDown();
+            if (previousTimeout == null) {
+                System.clearProperty(timeoutProperty);
+            } else {
+                System.setProperty(timeoutProperty, previousTimeout);
+            }
+        }
     }
 
     private static void bindAndClose(int port, InetAddress address) throws IOException {
