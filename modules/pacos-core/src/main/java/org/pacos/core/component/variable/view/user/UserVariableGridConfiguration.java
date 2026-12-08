@@ -1,8 +1,5 @@
 package org.pacos.core.component.variable.view.user;
 
-import java.util.Objects;
-import java.util.UUID;
-
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.grid.GridVariant;
@@ -10,6 +7,9 @@ import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 import com.vaadin.flow.data.validator.StringLengthValidator;
+import java.util.Objects;
+import java.util.UUID;
+
 import org.pacos.base.component.Theme;
 import org.pacos.common.view.grid.GridMultiSelectExtension;
 import org.pacos.common.view.grid.PacosEditableGrid;
@@ -19,12 +19,12 @@ import org.pacos.theme.PacosColor;
 import org.pacos.theme.PacosSvgIcon;
 
 /** Collection-specific columns and buffered validation for the common editable grid. */
-final class UserVariableGridConfiguration {
+public final class UserVariableGridConfiguration {
 
     private UserVariableGridConfiguration() {
     }
 
-    static void configure(PacosEditableGrid<UserVariableDTO, UUID> grid) {
+    public static void configure(PacosEditableGrid<UserVariableDTO, UUID> grid) {
         grid.addThemeVariants(GridVariant.LUMO_COLUMN_BORDERS, GridVariant.LUMO_WRAP_CELL_CONTENT);
         grid.addThemeName(Theme.SMALL.getName());
         grid.addClassName("no-select");

@@ -32,8 +32,12 @@ public record WorkbenchDefinition(WorkbenchKey key, WorkbenchTopology topology,
             if (!ids.add(view.id())) {
                 throw new IllegalArgumentException("Duplicate view id: " + view.id());
             }
-            if (!topology.positions().containsAll(view.allowedPositions())) {
+            if (!view.allowedPositions().isEmpty()
+                    && !topology.positions().containsAll(view.allowedPositions())) {
                 throw new IllegalArgumentException("Unsupported docking position: " + view.id());
+            }
+            if (!topology.positions().contains(view.defaultPosition())) {
+                throw new IllegalArgumentException("Unsupported default position: " + view.id());
             }
             if (view.defaultActive() && !activePositions.add(view.defaultPosition())) {
                 throw new IllegalArgumentException("Multiple default active views at one position");

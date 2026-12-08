@@ -7,6 +7,7 @@ import com.vaadin.flow.component.contextmenu.SubMenu;
 import com.vaadin.flow.component.html.Span;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -25,13 +26,16 @@ final class WorkbenchViewMenu {
     private final ContextMenu menu;
     private final List<Availability> availability = new ArrayList<>();
     private final WorkbenchViewDefinition view;
+    private final Set<WorkbenchPosition> positions;
     private final Supplier<WorkbenchState> state;
     private final Consumer<WorkbenchMenu.Move> moveListener;
     private boolean cleared;
 
-    WorkbenchViewMenu(Button target, WorkbenchViewDefinition view, Supplier<WorkbenchState> state,
+    WorkbenchViewMenu(Button target, WorkbenchViewDefinition view, Set<WorkbenchPosition> positions,
+                      Supplier<WorkbenchState> state,
                       Consumer<WorkbenchMenu.Move> moveListener, Runnable resetLayout) {
         this.view = view;
+        this.positions = Set.copyOf(positions);
         this.state = state;
         this.moveListener = moveListener;
         menu = new ContextMenu(target);
@@ -43,11 +47,11 @@ final class WorkbenchViewMenu {
                 () -> canMoveRelative(1)));
         MenuItem destinationItem = menu.addItem("Move to");
         SubMenu destinations = destinationItem.getSubMenu();
-        view.allowedPositions().stream().sorted().forEach(position -> {
+        this.positions.stream().sorted().forEach(position -> {
             MenuItem item = destinations.addItem(destinationLabel(position), event -> moveToPosition(position));
             availability.add(new Availability(item, () -> canMoveTo(position)));
         });
-        availability.add(new Availability(destinationItem, () -> view.allowedPositions().stream()
+        availability.add(new Availability(destinationItem, () -> positions.stream()
                 .anyMatch(this::canMoveTo)));
         menu.addItem("Restore default layout", event -> {
             if (!cleared) {
@@ -75,7 +79,7 @@ final class WorkbenchViewMenu {
     }
 
     private boolean canMoveTo(WorkbenchPosition position) {
-        return view.allowedPositions().contains(position)
+        return positions.contains(position)
                 && state.get().positions().get(view.id()) != position;
     }
 

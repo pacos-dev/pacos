@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import org.pacos.base.component.workbench.WorkbenchDefinition;
 import org.pacos.base.component.workbench.WorkbenchPosition;
@@ -22,6 +23,7 @@ public final class WorkbenchLayoutModel {
 
     private final WorkbenchDefinition definition;
     private final Map<String, WorkbenchViewDefinition> views;
+    private final Set<WorkbenchPosition> positions;
 
     /**
      * Creates a pure transition model for the supplied layout definition.
@@ -30,6 +32,7 @@ public final class WorkbenchLayoutModel {
      */
     public WorkbenchLayoutModel(WorkbenchDefinition definition) {
         this.definition = Objects.requireNonNull(definition, "definition");
+        positions = definition.topology().positions();
         Map<String, WorkbenchViewDefinition> byId = new LinkedHashMap<>();
         definition.views().forEach(view -> byId.put(view.id(), view));
         views = Map.copyOf(byId);
@@ -71,7 +74,8 @@ public final class WorkbenchLayoutModel {
             Map<String, Integer> orders) {
         for (WorkbenchPosition position : definition.topology().positions()) {
             List<String> retained = orderedAt(saved, position).stream()
-                    .filter(id -> views.containsKey(id) && views.get(id).allowedPositions().contains(position))
+                    .filter(id -> views.containsKey(id)
+                            && allowedPositions(views.get(id)).contains(position))
                     .toList();
             for (String id : retained) {
                 positions.put(id, position);
@@ -169,7 +173,7 @@ public final class WorkbenchLayoutModel {
      */
     public WorkbenchState move(WorkbenchState state, String id, WorkbenchPosition destination, int index) {
         WorkbenchPosition source = positionOf(state, id);
-        if (!views.get(id).allowedPositions().contains(destination) || index < 0) {
+        if (!allowedPositions(views.get(id)).contains(destination) || index < 0) {
             throw new IllegalArgumentException("Invalid destination or order");
         }
         Map<String, WorkbenchPosition> positions = new LinkedHashMap<>(state.positions());
@@ -228,6 +232,10 @@ public final class WorkbenchLayoutModel {
             throw new IllegalArgumentException("Unknown view: " + id);
         }
         return position;
+    }
+
+    private Set<WorkbenchPosition> allowedPositions(WorkbenchViewDefinition view) {
+        return view.allowedPositions().isEmpty() ? positions : view.allowedPositions();
     }
 
     private static int ordersAt(Map<String, WorkbenchPosition> positions, WorkbenchPosition position) {

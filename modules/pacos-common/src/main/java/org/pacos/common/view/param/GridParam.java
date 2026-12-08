@@ -36,24 +36,15 @@ public class GridParam extends Grid<Param> {
     private boolean addingRow;
 
     public GridParam(List<Param> paramList) {
-        this(paramList, false);
-    }
-
-    public GridParam(List<Param> paramList, boolean withEnabledColumn) {
         super(Param.class, false);
         setParam(paramList);
 
         addThemeVariants(GridVariant.LUMO_COLUMN_BORDERS);
         addThemeVariants(GridVariant.LUMO_COMPACT);
         addThemeVariants(GridVariant.LUMO_WRAP_CELL_CONTENT);
+        addThemeName(Theme.VALUE_GRID.getName());
 
-        if (withEnabledColumn) {
-            addThemeName(Theme.PARAMETER_GRID.getName());
-        } else {
-            addThemeName(Theme.VALUE_GRID.getName());
-        }
-
-        configureColumnsAndEditor(withEnabledColumn);
+        configureColumnsAndEditor();
 
         setAllRowsVisible(true);
         setPartNameGenerator(item -> {
@@ -132,10 +123,7 @@ public class GridParam extends Grid<Param> {
         }
     }
 
-    private void configureColumnsAndEditor(boolean withEnabledColumn) {
-        if (withEnabledColumn) {
-            addColumn(new ComponentRenderer<>(Checkbox::new, this::buildCheckBoxColumn)).setHeader("Enabled");
-        }
+    private void configureColumnsAndEditor() {
         Column<Param> nameColumn = addColumn(Param::getName).setResizable(true).setHeader("Name");
         nameColumn.setRenderer(new ComponentRenderer<>(item -> {
             String value = item.getName();
