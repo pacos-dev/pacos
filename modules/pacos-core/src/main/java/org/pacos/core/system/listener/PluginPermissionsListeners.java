@@ -1,5 +1,6 @@
 package org.pacos.core.system.listener;
 
+import jakarta.validation.constraints.NotNull;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;
@@ -8,18 +9,20 @@ import org.pacos.base.exception.PacosException;
 import org.pacos.base.listener.PluginListener;
 import org.pacos.base.security.Permission;
 import org.pacos.core.component.security.service.PermissionService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Component;
-
-import jakarta.validation.constraints.NotNull;
 
 /**
  * This listener collect all available permissions for which access can be limited
  */
 @Component
 public class PluginPermissionsListeners implements PluginListener {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PluginPermissionsListeners.class);
 
     private final PermissionService permissionService;
 
@@ -70,6 +73,11 @@ public class PluginPermissionsListeners implements PluginListener {
         try {
             candidate = classLoader.loadClass(toClassName(resource));
         } catch (ClassNotFoundException e) {
+            return;
+        } catch (LinkageError e) {
+            // An optional plugin may have been built against an older PacOS API.
+            // Its broken class must not prevent the host or another plugin from starting.
+            LOG.warn("Skipping permission scan for incompatible class {}", resource.getDescription(), e);
             return;
         }
 
