@@ -9,6 +9,7 @@ public enum SettingTabName {
     SYSTEM_UPDATE("Update"),
     SYSTEM_ACCESS("Guest & Registration"),
     SYSTEM_BACKGROUND("Background"),
+    FILE_PICKER("File picker"),
     RESTART("Restart"),
     API("API access"),
     ROLES("Roles & Permissions"),

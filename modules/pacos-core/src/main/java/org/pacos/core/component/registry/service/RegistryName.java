@@ -19,4 +19,5 @@ public enum RegistryName {
     AUTO_UPDATE_PLUGIN_ENABLED,
     ACTIVE_PLUGIN_REPOSITORY_ID, //Selected plugin repository database ID
     ONBOARD_ROLES, //List int
+    FILE_PICKER_ROOTS, //FilePickerPolicy
 }

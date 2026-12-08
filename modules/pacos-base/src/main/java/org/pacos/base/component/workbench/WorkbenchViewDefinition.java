@@ -9,7 +9,8 @@ import java.util.Set;
  *
  * @param id stable identifier matching exactly one presentation factory
  * @param defaultPosition position used on first opening or when an old position is no longer allowed
- * @param allowedPositions permitted docking regions, defensively copied
+ * @param allowedPositions optionally restricted docking regions; empty means all
+ *                         positions supported by the workbench topology
  * @param defaultActive whether the view is initially visible in the default layout
  */
 public record WorkbenchViewDefinition(String id, WorkbenchPosition defaultPosition,
@@ -19,8 +20,14 @@ public record WorkbenchViewDefinition(String id, WorkbenchPosition defaultPositi
         WorkbenchKey.requireIdentifier(id, "view id");
         Objects.requireNonNull(defaultPosition, "defaultPosition");
         allowedPositions = Set.copyOf(allowedPositions);
-        if (!allowedPositions.contains(defaultPosition)) {
+        if (!allowedPositions.isEmpty() && !allowedPositions.contains(defaultPosition)) {
             throw new IllegalArgumentException("The default position must be allowed");
         }
+    }
+
+    /** Creates an unrestricted view that may use every position in its topology. */
+    public WorkbenchViewDefinition(String id, WorkbenchPosition defaultPosition,
+                                   boolean defaultActive) {
+        this(id, defaultPosition, Set.of(), defaultActive);
     }
 }

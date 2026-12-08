@@ -45,6 +45,74 @@ window.cleanupWindowOnFront = function (dialog) {
 
     delete overlay.__frontListenerInstalled;
     delete overlay.__frontListenerHandler;
+
+    const handlers = overlay.__workspaceConstraintHandlers;
+    if (handlers) {
+        window.removeEventListener('pointerdown', handlers.onPointerDown, true);
+        window.removeEventListener('pointerup', handlers.onPointerUp, true);
+        window.removeEventListener('resize', handlers.constrain);
+        delete overlay.__workspaceConstraintHandlers;
+    }
+};
+
+/**
+ * Keep draggable dialogs inside the area available to the application.
+ * The values match the workspace occupied by the top bar and left menu.
+ */
+window.constrainDialogToWorkspace = function (dialog) {
+    const overlay = dialog?.$.overlay;
+    const panel = overlay?.shadowRoot?.getElementById('overlay');
+    if (!overlay || !panel) {
+        requestAnimationFrame(() => window.constrainDialogToWorkspace(dialog));
+        return;
+    }
+    if (panel.__workspaceConstraintInstalled) return;
+
+    const workspace = {left: 38, top: 20, right: 0, bottom: 2};
+
+    const constrain = () => {
+        if (!panel.isConnected || dialog.hasAttribute('theme')
+            && dialog.getAttribute('theme').split(/\s+/).includes('expanded_window')) {
+            return;
+        }
+
+        const rect = panel.getBoundingClientRect();
+        const maxLeft = Math.max(workspace.left, window.innerWidth - workspace.right - rect.width);
+        const maxTop = Math.max(workspace.top, window.innerHeight - workspace.bottom - rect.height);
+        const left = Math.min(Math.max(rect.left, workspace.left), maxLeft);
+        const top = Math.min(Math.max(rect.top, workspace.top), maxTop);
+
+        if (Math.abs(left - rect.left) > 0.5) {
+            const currentLeft = parseFloat(getComputedStyle(panel).left);
+            panel.style.left = `${(Number.isFinite(currentLeft) ? currentLeft : rect.left)
+                + left - rect.left}px`;
+        }
+        if (Math.abs(top - rect.top) > 0.5) {
+            const currentTop = parseFloat(getComputedStyle(panel).top);
+            panel.style.top = `${(Number.isFinite(currentTop) ? currentTop : rect.top)
+                + top - rect.top}px`;
+        }
+    };
+
+    let dragging = false;
+    const onPointerDown = event => {
+        if (event.composedPath().includes(panel)) {
+            dragging = true;
+        }
+    };
+    const onPointerUp = () => {
+        if (!dragging) return;
+        dragging = false;
+        // Let Vaadin finish applying the drag position first.
+        setTimeout(constrain, 0);
+    };
+
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('pointerup', onPointerUp, true);
+    window.addEventListener('resize', constrain);
+    panel.__workspaceConstraintInstalled = true;
+    overlay.__workspaceConstraintHandlers = {onPointerDown, onPointerUp, constrain};
+    constrain();
 };
 /**
  * Called fron backend when icon on dock was clicked and window mus be moved to the top

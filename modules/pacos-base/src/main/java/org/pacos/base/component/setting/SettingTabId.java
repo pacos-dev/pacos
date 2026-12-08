@@ -5,7 +5,8 @@ public enum SettingTabId {
     SYSTEM_UPDATE("pacos.system.update"),
     PLUGIN_MANAGEMENT("pacos.plugins"),
     SYSTEM_BACKGROUND("pacos.system.background"),
-    SYSTEM_RESTART("pacos.system.restart");
+    SYSTEM_RESTART("pacos.system.restart"),
+    FILE_PICKER("pacos.system.file-picker");
 
     private final String id;
 

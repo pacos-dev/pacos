@@ -63,7 +63,7 @@ vaadin-dialog:is(.app-window, [theme~="app-dialog"]):not([theme~="black"])::part
 /* Maximized desktop windows occupy the workspace, not the system bars. */
 vaadin-dialog.app-window[theme~="expanded_window"]::part(overlay) {
     position: fixed !important;
-    inset: 21px 0 2px 40px !important;
+    inset: 20px 0 2px 38px !important;
     margin: 0;
     width: auto !important;
     height: auto !important;

@@ -1,5 +1,9 @@
 package org.pacos.base.component.filepicker;
 
+import com.vaadin.flow.component.icon.Icon;
+import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.data.value.ValueChangeMode;
 import java.io.File;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -7,11 +11,6 @@ import java.nio.file.Path;
 import org.pacos.theme.PacosColor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import com.vaadin.flow.component.icon.Icon;
-import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.component.textfield.TextField;
-import com.vaadin.flow.data.value.ValueChangeMode;
 
 /**
  * This component creates a text field with a button. After button click, modal window with explorer is displayed,
@@ -22,6 +21,7 @@ public class FilePickerField extends TextField {
 
     private final FilePickerButton filePicker;
     private static final Logger LOG = LoggerFactory.getLogger(FilePickerField.class);
+    private boolean accessRestricted = true;
 
     public FilePickerField() {
         this.filePicker = new FilePickerButton(e -> setValue(e.getFile().getAbsolutePath()));
@@ -35,6 +35,9 @@ public class FilePickerField extends TextField {
     @Override
     public void setValue(String value) {
         super.setValue(value);
+        boolean allowed = value.isEmpty() || isAllowedPath(value);
+        setInvalid(!allowed);
+        setErrorMessage(allowed ? null : "The selected path is not allowed");
         if (!value.isEmpty()) {
             try {
                 filePicker.setSelectedFile(Path.of(value));
@@ -42,13 +45,42 @@ public class FilePickerField extends TextField {
                 LOG.error("Invalid path: {}", value);
             }
         }
-        if (!value.isEmpty() && !new File(value).exists()) {
+        if (!value.isEmpty() && (!new File(value).exists() || !allowed)) {
             Icon icon = VaadinIcon.EXCLAMATION_CIRCLE.create();
             icon.setColor(PacosColor.ERROR.getColor());
             icon.getTooltip().setText("This file does not exists");
             setSuffixComponent(icon);
         } else {
             setSuffixComponent(null);
+        }
+    }
+
+    @Override
+    public String getValue() {
+        String value = super.getValue();
+        return value.isBlank() || isAllowedPath(value) ? value : "";
+    }
+
+    /** Can be used by forms that persist the field without a Binder. */
+    public boolean isAllowedPath() {
+        String value = super.getValue();
+        return !accessRestricted || value.isBlank() || isAllowedPath(value);
+    }
+
+    /** Allows trusted administrative forms to browse the complete local filesystem. */
+    public void setAccessRestricted(boolean accessRestricted) {
+        this.accessRestricted = accessRestricted;
+        filePicker.setAccessRestricted(accessRestricted);
+    }
+
+    private boolean isAllowedPath(String value) {
+        if (!accessRestricted) {
+            return true;
+        }
+        try {
+            return RootDirsLoader.isAllowed(Path.of(value));
+        } catch (InvalidPathException e) {
+            return false;
         }
     }
 

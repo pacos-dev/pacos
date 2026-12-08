@@ -38,11 +38,12 @@ html{
 
     --vaadin-popover-border-radius: var(--vaadin-radius-s);
     --pacos-green-line-color: #1ed760;
-    --pacos-dock-background: rgb(255 255 255 / 20%);
+    --pacos-top-bar-background: rgb(0 0 0 / 34%);
+    --pacos-dock-background: var(--pacos-top-bar-background);
     --pacos-dock-border-color: rgb(255 255 255 / 10%);
     --pacos-dock-shadow-color: rgb(0 0 0 / 30%);
     --pacos-dock-indicator-color: rgb(255 255 255 / 0.65);
-    --pacos-top-bar-background: rgb(0 0 0 / 34%);
+
     --vaadin-focus-ring-width: 1px;
 
     --aura-font-size-m: 12px;

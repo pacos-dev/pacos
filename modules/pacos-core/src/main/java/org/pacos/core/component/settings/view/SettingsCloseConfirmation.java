@@ -1,10 +1,10 @@
 package org.pacos.core.component.settings.view;
 
+import com.vaadin.flow.component.html.Paragraph;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import com.vaadin.flow.component.html.Paragraph;
 import org.pacos.base.component.setting.SettingsCloseDecision;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.window.DesktopWindow;
@@ -27,7 +27,7 @@ final class SettingsCloseConfirmation {
         config.setWarning(true);
         config.getWindowState().withWidth(480).withHeight(220).setCancellable(true);
         config.getContent().add(new Paragraph(
-                "There are unsaved changes in multiple settings pages. Save all changes before closing?"));
+                "There are unsaved changes in settings. Save all changes before closing?"));
         var discard = new ButtonUtils("Discard all").asNeutral();
         var save = new ButtonUtils("Save all and close").asPrimary();
         save.setEnabled(canSave);

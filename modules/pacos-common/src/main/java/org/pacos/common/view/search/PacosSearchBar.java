@@ -1,11 +1,5 @@
 package org.pacos.common.view.search;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
-
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.KeyModifier;
@@ -15,8 +9,14 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.textfield.Autocomplete;
 import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.component.textfield.TextFieldVariant;
 import com.vaadin.flow.data.value.ValueChangeMode;
 import com.vaadin.flow.shared.Registration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 import org.pacos.base.component.search.SearchState;
 import org.pacos.theme.PacosSvgIcon;
@@ -182,6 +182,11 @@ public final class PacosSearchBar extends HorizontalLayout implements AutoClosea
 
     public String query() {
         return field.getValue();
+    }
+
+    /** Adds a Vaadin theme variant to the internal search field. */
+    public void addFieldThemeVariant(TextFieldVariant variant) {
+        field.addThemeVariants(Objects.requireNonNull(variant));
     }
 
     public void setQuery(String query) {

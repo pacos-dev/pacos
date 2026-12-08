@@ -19,6 +19,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import org.pacos.base.component.workbench.WorkbenchDefinition;
@@ -33,11 +34,15 @@ final class WorkbenchMenu {
     record Move(String id, WorkbenchPosition destination, int index) {
     }
 
+    private record DragData(String id) {
+    }
+
     private final Map<Component, String> dragSources = new IdentityHashMap<>();
     private final Map<String, Button> buttons = new LinkedHashMap<>();
     private final Map<String, WorkbenchViewDefinition> definitions = new LinkedHashMap<>();
     private final Map<WorkbenchPosition, VerticalLayout> sections = new EnumMap<>(WorkbenchPosition.class);
     private final Map<WorkbenchPosition, VerticalLayout> fixedActions = new EnumMap<>(WorkbenchPosition.class);
+    private final Set<WorkbenchPosition> positions;
     private final VerticalLayout leftRail;
     private final VerticalLayout rightRail;
     private final Map<String, WorkbenchViewMenu> viewMenus = new LinkedHashMap<>();
@@ -49,6 +54,7 @@ final class WorkbenchMenu {
             Runnable resetLayout) {
         this.state = initial;
         this.moveListener = moveListener;
+        this.positions = definition.topology().positions();
         definition.views().forEach(view -> definitions.put(view.id(), view));
         definition.topology().positions().forEach(this::createSection);
         views.values().forEach(view -> createButton(view, toggleListener, resetLayout));
@@ -118,8 +124,9 @@ final class WorkbenchMenu {
         button.getElement().setAttribute("aria-label", view.label());
         DragSource<Button> source = DragSource.create(button);
         source.setEffectAllowed(EffectAllowed.MOVE);
+        source.setDragData(new DragData(view.id()));
         dragSources.put(button, view.id());
-        definitions.get(view.id()).allowedPositions().forEach(position ->
+        allowedPositions(definitions.get(view.id())).forEach(position ->
                 button.addClassName("pacos-workbench-allow-" + position.name()));
         DropTarget<Button> target = DropTarget.create(button);
         target.setActive(true);
@@ -128,16 +135,26 @@ final class WorkbenchMenu {
                 state.positions().get(view.id()), state.orders().get(view.id())));
         buttons.put(view.id(), button);
         viewMenus.put(view.id(), new WorkbenchViewMenu(button, definitions.get(view.id()),
+                allowedPositions(definitions.get(view.id())),
                 () -> state, moveListener, resetLayout));
     }
 
     /**
-     * Resolves the native Vaadin source component in this workbench's registry.
-     * A source from another window or a forbidden position never reaches the layout model.
+     * Resolves a drag source from this menu or another menu in the same UI.
+     * Vaadin only exposes drag data for sources in the current UI; unknown views
+     * and forbidden destinations never reach the layout model.
      */
     private void acceptDrop(DropEvent<?> event, WorkbenchPosition destination, int insertionIndex) {
         String id = dragSources.get(event.getDragSourceComponent().orElse(null));
-        if (id == null || !definitions.get(id).allowedPositions().contains(destination)) {
+        if (id == null) {
+            id = event.getDragData()
+                    .filter(DragData.class::isInstance)
+                    .map(DragData.class::cast)
+                    .map(DragData::id)
+                    .orElse(null);
+        }
+        if (id == null || !definitions.containsKey(id)
+                || !allowedPositions(definitions.get(id)).contains(destination)) {
             return;
         }
         int index = insertionIndex;
@@ -146,6 +163,10 @@ final class WorkbenchMenu {
             index--;
         }
         moveListener.accept(new Move(id, destination, index));
+    }
+
+    private Set<WorkbenchPosition> allowedPositions(WorkbenchViewDefinition definition) {
+        return definition.allowedPositions().isEmpty() ? positions : definition.allowedPositions();
     }
 
     private VerticalLayout rail(String side, WorkbenchPosition top,

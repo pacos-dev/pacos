@@ -1,10 +1,10 @@
 package org.pacos.core.component.variable.service;
 
+import lombok.AllArgsConstructor;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-import lombok.AllArgsConstructor;
 import org.pacos.core.component.variable.domain.UserVariable;
 import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
@@ -19,7 +19,6 @@ public class UserVariableService {
 
     private final UserVariableRepository userVariableRepository;
 
-
     @Transactional("coreTransactionManager")
     public int save(UserVariableDTO dto) {
         UserVariable existing;
@@ -31,6 +30,13 @@ public class UserVariableService {
 
         UserVariableMapper.bindFromDTO(dto, existing);
         return userVariableRepository.saveAndFlush(existing).getId();
+    }
+
+    @Transactional("coreTransactionManager")
+    public void delete(UserVariableDTO dto) {
+        if (dto.getId() != null) {
+            userVariableRepository.deleteById(dto.getId());
+        }
     }
 
     public List<UserVariable> loadForCollection(Integer variableCollectionId) {

@@ -2,26 +2,38 @@ package org.pacos.base.component.filepicker;
 
 import com.vaadin.flow.data.provider.hierarchy.AbstractBackEndHierarchicalDataProvider;
 import com.vaadin.flow.data.provider.hierarchy.HierarchicalQuery;
-import org.pacos.base.file.FileInfo;
-
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+
+import org.pacos.base.file.FileInfo;
 
 public class FilePickerDataProvider extends AbstractBackEndHierarchicalDataProvider<FilePickerRow, Long> {
 
     private final Set<FilePickerRow> rootDirs;
     private final boolean displayOnlyDir;
     private final Set<String> allowedExtensions;
+    private final boolean accessRestricted;
 
     public FilePickerDataProvider(List<FileInfo> rootDir, boolean displayOnlyDir,Set<String> allowedExtensions) {
-        this.rootDirs = rootDir.stream().map(FilePickerRow::new).collect(Collectors.toCollection(LinkedHashSet::new));
+        this(rootDir, displayOnlyDir, allowedExtensions, true);
+    }
+
+    public FilePickerDataProvider(List<FileInfo> rootDir, boolean displayOnlyDir,
+                                  Set<String> allowedExtensions, boolean accessRestricted) {
+        this.rootDirs = rootDir.stream()
+                .filter(Objects::nonNull)
+                .map(FilePickerRow::new)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
         this.displayOnlyDir = displayOnlyDir;
         this.allowedExtensions = allowedExtensions;
+        this.accessRestricted = accessRestricted;
     }
 
     @Override
@@ -32,7 +44,10 @@ public class FilePickerDataProvider extends AbstractBackEndHierarchicalDataProvi
     }
 
     private Stream<FilePickerRow> children(FilePickerRow parent) {
-        return parent == null ? rootDirs.stream() : parent.getChild().filter(this::isToDisplay);
+        return parent == null ? rootDirs.stream()
+                : parent.getChild().filter(row -> !accessRestricted || row.fileInfo().getFile() == null
+                        || RootDirsLoader.isAllowed(row.fileInfo().getFile().toPath()))
+                .filter(this::isToDisplay);
     }
 
     int[] getIndexPath(Path path) {
@@ -76,7 +91,15 @@ public class FilePickerDataProvider extends AbstractBackEndHierarchicalDataProvi
     }
 
     private int getChildCount(FilePickerRow parent) {
-        return (int) parent.getChild().filter(this::isToDisplay).count();
+        return parent == null ? 0 : (int) parent.getChild()
+                .filter(row -> !accessRestricted || row.fileInfo().getFile() == null
+                        || RootDirsLoader.isAllowed(row.fileInfo().getFile().toPath()))
+                .filter(this::isToDisplay)
+                .count();
+    }
+
+    boolean isAccessRestricted() {
+        return accessRestricted;
     }
 
     private boolean isToDisplay(FilePickerRow e) {

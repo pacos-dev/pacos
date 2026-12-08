@@ -1,27 +1,31 @@
 package org.pacos.base.component.filepicker;
 
-import com.vaadin.flow.component.button.ButtonVariant;
-import org.pacos.theme.PacosButtonVariant;
 import com.vaadin.flow.component.ModalityMode;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.dialog.DialogVariant;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridVariant;
+import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.treegrid.TreeGrid;
 import com.vaadin.flow.data.selection.SelectionEvent;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+import org.pacos.base.component.NoContent;
+import org.pacos.base.component.icon.PacosIcon;
 import org.pacos.base.exception.PacosException;
 import org.pacos.base.file.FileInfo;
 import org.pacos.base.window.DialogJS;
+import org.pacos.theme.PacosButtonVariant;
 
 public class FilePickerDialog extends Dialog {
 
@@ -43,6 +47,11 @@ public class FilePickerDialog extends Dialog {
      * @param allowedExtension Set of string eg: ".txt",".zip",".log"
      */
     public FilePickerDialog(List<FileInfo> rootDirs, boolean displayOnlyDir, Set<String> allowedExtension) {
+        this(rootDirs, displayOnlyDir, allowedExtension, true);
+    }
+
+    FilePickerDialog(List<FileInfo> rootDirs, boolean displayOnlyDir, Set<String> allowedExtension,
+                     boolean accessRestricted) {
         super();
 
         if (rootDirs == null) {
@@ -65,21 +74,34 @@ public class FilePickerDialog extends Dialog {
         label.addClassName("header-label");
         getHeader().add(label);
 
+        List<FileInfo> safeRootDirs = rootDirs.stream()
+                .filter(Objects::nonNull)
+                .filter(root -> root.getFile() != null && root.getFile().exists())
+                .toList();
+        safeRootDirs = RootDirsLoader.collapseNestedRoots(safeRootDirs);
+
         this.fileGrid = new TreeGrid<>();
         this.fileGrid.setSizeFull();
         fileGrid.addThemeVariants(GridVariant.LUMO_NO_BORDER);
         fileGrid.addThemeVariants(GridVariant.LUMO_NO_ROW_BORDERS);
 
         fileGrid.addComponentHierarchyColumn(FilePickerRow::getLabel);
-        dataProvider = new FilePickerDataProvider(rootDirs, displayOnlyDir, allowedExtension);
+        dataProvider = new FilePickerDataProvider(safeRootDirs, displayOnlyDir, allowedExtension, accessRestricted);
         fileGrid.setDataProvider(dataProvider);
         fileGrid.addSelectionListener(this::selectionListenerEvent);
+        fileGrid.addItemClickListener(event -> fileGrid.select(event.getItem()));
 
-        add(fileGrid);
+        if (safeRootDirs.isEmpty()) {
+            add(new NoContent(new Image(PacosIcon.ALERT.getUrl(), "No access"),
+                    "No directories available",
+                    "You do not have permission to access any directory. Contact your administrator."));
+        } else {
+            add(fileGrid);
+        }
         if (allowedExtension != null && !allowedExtension.isEmpty()) {
             getFooter().add("Extension: " + String.join(", ", allowedExtension));
         }
-        for (FileInfo root : rootDirs) {
+        for (FileInfo root : safeRootDirs) {
             fileGrid.expand(new FilePickerRow(root));
         }
         Button cancel = new Button("Cancel", e -> super.close());
@@ -113,6 +135,9 @@ public class FilePickerDialog extends Dialog {
     void setSelectedFile(Path path) {
         if (path != null && path.toFile().exists()) {
             path = path.toAbsolutePath().normalize();
+            if (dataProvider.isAccessRestricted() && !RootDirsLoader.isAllowed(path)) {
+                return;
+            }
             if (dataProvider.getIndexPath(path).length == 0) {
                 return;
             }
