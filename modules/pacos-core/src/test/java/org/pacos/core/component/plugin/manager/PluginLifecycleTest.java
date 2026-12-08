@@ -657,9 +657,8 @@ class PluginLifecycleTest {
             assertTrue(lifecycle.stopPlugin(plugin).join());
             var order = inOrder(registry, data, pluginResource);
             order.verify(registry).notifyWindowsRemoved(data);
-            order.verify(data).prepareForShutdown();
-            order.verify(registry).notifyWindowsRemoved(data);
-            order.verify(data).prepareForShutdown();
+            order.verify(data, times(2)).prepareForShutdown();
+            verify(registry).notifyWindowsRemoved(data);
             order.verify(registry).unregister(data);
             order.verify(pluginResource).remove(plugin);
             order.verify(data).close();

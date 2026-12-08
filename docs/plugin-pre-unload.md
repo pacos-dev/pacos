@@ -11,12 +11,17 @@ changes the best-effort PluginListener notification contract. Existing plugins
 without hooks continue through ordinary shutdown; their @PreDestroy errors
 cannot be made observable by this protocol.
 
-Preparation hooks are bounded by `pacos.plugin.shutdown-timeout-ms` (30 seconds
-by default). On timeout the lifecycle worker is released, the runtime remains
-retained in `STOP_FAILED`, and a later stop/uninstall retries the hook. Hooks
-must honor interruption; code that ignores it may continue briefly on the
-daemon shutdown worker and must not mutate a runtime after returning from a
-failed attempt.
+The wait for each teardown phase is bounded by the JVM system property
+`pacos.plugin.shutdown-timeout-ms` (30 seconds by default). Dependency and
+owned-resource preparation form one timed phase, including bean discovery.
+The timeout does not interrupt or cancel the action. Its future is retained
+by the runtime's teardown cursor; later stop/uninstall calls wait for that
+same action and consume its actual result. Late success advances the cursor,
+late failure is reported and permits another attempt. The runtime remains
+`STOP_FAILED` until the coordinator observes successful teardown. At most
+eight shutdown workers run concurrently; saturation fails closed instead of
+queuing additional work. This bounds waiting per phase, not total shutdown
+duration. A permanently stuck action requires operator intervention.
 
 ## State machine
 
@@ -24,12 +29,15 @@ failed attempt.
   failure before resource preparation may restore the previous state.
 - Prepare dependent consumers, then target-owned resources. Any failure
   retains the context and catalog, keeps admission closed and sets STOP_FAILED.
-  Retry all preparation hooks after a failed preparation; no rollback to ON.
+  Retry preparation only after the previous attempt actually finishes with a
+  failure. Window admission remains closed; already drained windows are not
+  drained again. No rollback to ON.
 - After preparation succeeds, track teardown progress: extension unregister,
   removal from public discovery, context close, classloader close, API
   documentation removal. A failure retains the teardown cursor and runtime
   reference; retry the failed phase without executing successful phases again.
   Request-handler registrations that were removed successfully are not retried.
+  Timeout or waiter interruption does not discard the pending phase result.
 - Only a fully successful runtime stop publishes OFF and PLUGIN_UNINSTALLED.
   Uninstall deletes the exact version's persisted catalog/archive under the
   same artifact operation, then removes its in-memory catalog entry.

@@ -19,7 +19,6 @@ import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
-import org.pacos.core.component.plugin.manager.data.PluginShutdownTimeout;
 import org.pacos.core.component.plugin.manager.data.RequestMapping;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -71,8 +70,7 @@ public class PluginResource {
                         .sorted(Map.Entry.comparingByKey())
                         .forEach(entry -> {
                             try {
-                                PluginShutdownTimeout.run("dependency shutdown preparation " + entry.getKey(),
-                                        () -> entry.getValue().prepareForDependencyShutdown(targetContext));
+                                entry.getValue().prepareForDependencyShutdown(targetContext);
                             } catch (RuntimeException failure) {
                                 failures.add(new IllegalStateException(
                                         "Dependency preparation failed: " + entry.getKey(), failure));

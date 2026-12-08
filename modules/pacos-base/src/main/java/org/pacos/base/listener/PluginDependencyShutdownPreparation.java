@@ -18,7 +18,8 @@ public interface PluginDependencyShutdownPreparation {
      * Implementations must be idempotent and retryable; partial success is
      * not undone. Do not retain the target context after successful completion
      * or enqueue and wait for another platform lifecycle operation. Called
-     * outside UI session locks, before target-owned preparation.
+     * on a shutdown worker outside UI session locks, before target-owned preparation.
+     * A coordinator wait timeout does not cancel the action.
      */
     void prepareForDependencyShutdown(ApplicationContext targetContext);
 }

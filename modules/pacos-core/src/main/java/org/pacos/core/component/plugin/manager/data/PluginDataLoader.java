@@ -172,8 +172,7 @@ public class PluginDataLoader {
                 .sorted(Map.Entry.comparingByKey())
                 .forEach(entry -> {
                     try {
-                        PluginShutdownTimeout.run("plugin shutdown preparation " + entry.getKey(),
-                                entry.getValue()::prepareForShutdown);
+                        entry.getValue().prepareForShutdown();
                     } catch (RuntimeException failure) {
                         failures.add(new IllegalStateException("Plugin shutdown preparation failed: " + entry.getKey(),
                                 failure));

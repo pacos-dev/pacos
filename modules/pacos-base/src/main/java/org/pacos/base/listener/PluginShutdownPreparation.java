@@ -11,8 +11,9 @@ public interface PluginShutdownPreparation {
 
     /**
      * Close admission of new resource operations, drain admitted work and verify
-     * that owned resources have stopped. Runs synchronously on the lifecycle
-     * worker, outside UI session locks. Implementations must be idempotent and
+     * that owned resources have stopped. Runs on a shutdown worker, outside UI
+     * session locks. The lifecycle coordinator waits for its result; a timeout
+     * does not cancel the action or permit an overlapping retry. Implementations must be idempotent and
      * retryable, including after partial success. On failure throw an exception;
      * the platform retains the context for a later stop attempt, not a restart.
      * Do not assume that another preparation succeeded or runs in a fixed order.

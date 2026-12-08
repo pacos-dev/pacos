@@ -155,7 +155,7 @@ public class PluginLifecycle {
                 }
                 return;
             }
-            prepareForUnload(plugin, data);
+            closeWindowsForUnload(plugin, data);
             progress = new PluginUnloadProgress(data);
             pendingUnloads.put(plugin, progress);
         } else {
@@ -163,7 +163,8 @@ public class PluginLifecycle {
         }
         try {
             PluginDataLoader data = progress.data();
-            progress.finish(() -> extensionRegistry.unregister(data),
+            progress.finish(() -> prepareResources(data),
+                    () -> extensionRegistry.unregister(data),
                     () -> getPluginResource().remove(plugin),
                     () -> swaggerUIConfigReload.removeConfiguration(plugin));
             pendingUnloads.remove(plugin, progress);
@@ -259,12 +260,11 @@ public class PluginLifecycle {
     }
 
     /**
-     * First drains managed windows, then invokes resource owners before any
-     * irreversible unregister/close. Once resource preparation is attempted,
-     * partial success cannot be rolled back: retain context and keep admission
-     * closed on failure. Window-only failure before preparation remains reversible.
+     * Drains managed windows before retaining the teardown cursor. A window-only
+     * failure before resource preparation remains reversible. After this step,
+     * admission stays closed until teardown succeeds, including across retries.
      */
-    private void prepareForUnload(PluginDTO plugin, PluginDataLoader data) {
+    private void closeWindowsForUnload(PluginDTO plugin, PluginDataLoader data) {
         PluginStatusEnum previous = pluginState.getState(plugin);
         changePluginStatus(plugin, PluginStatusEnum.SHUTDOWN);
         data.beginWindowShutdown();
@@ -279,13 +279,11 @@ public class PluginLifecycle {
             }
             throw failure;
         }
-        try {
-            getPluginResource().prepareDependentsForShutdown(data);
-            data.prepareForShutdown();
-        } catch (RuntimeException failure) {
-            markPreparationFailed(plugin, failure);
-            throw failure;
-        }
+    }
+
+    private void prepareResources(PluginDataLoader data) {
+        getPluginResource().prepareDependentsForShutdown(data);
+        data.prepareForShutdown();
     }
 
     private void markPreparationFailed(PluginDTO plugin, Exception failure) {
@@ -334,6 +332,7 @@ public class PluginLifecycle {
     private static final class UnregisteredRuntime {
         private final ConfigurableApplicationContext context;
         private final PluginJar jar;
+        private final PluginShutdownTimeout shutdown = new PluginShutdownTimeout();
         private boolean prepared;
         private boolean contextClosed;
 
@@ -344,14 +343,15 @@ public class PluginLifecycle {
 
         private void finish() {
             if (!prepared) {
-                PluginDataLoader.prepareContextForShutdown(context);
+                shutdown.run("retained plugin shutdown preparation",
+                        () -> PluginDataLoader.prepareContextForShutdown(context));
                 prepared = true;
             }
             if (!contextClosed) {
-                PluginShutdownTimeout.run("retained plugin context close", context::close);
+                shutdown.run("retained plugin context close", context::close);
                 contextClosed = true;
             }
-            PluginShutdownTimeout.run("retained plugin classloader close", jar::closeClassLoader);
+            shutdown.run("retained plugin classloader close", jar::closeClassLoader);
         }
     }
 
