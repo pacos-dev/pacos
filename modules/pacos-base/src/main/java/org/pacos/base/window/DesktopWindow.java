@@ -100,6 +100,7 @@ public abstract class DesktopWindow extends Dialog {
 
         String title = moduleConfig.title();
         DialogJS.enableResizingOnHeaderDblClick(this);
+        DialogJS.constrainToWorkspace(this);
 
 
         addAttachListener(event -> moduleConfig.stylesheets()

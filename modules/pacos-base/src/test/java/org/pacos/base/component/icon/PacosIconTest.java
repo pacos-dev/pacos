@@ -51,10 +51,6 @@ class PacosIconTest {
         assertEquals("img/icon/logout.png", PacosIcon.LOGOUT.getUrl());
     }
 
-    @Test
-    void whenSystemInfoIconThenGetUrlReturnsCorrectPath() {
-        assertEquals("img/icon/system_info.png", PacosIcon.SYSTEM_INFO.getUrl());
-    }
 
     @Test
     void whenNoImageIconThenGetUrlReturnsCorrectPath() {

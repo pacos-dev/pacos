@@ -19,7 +19,7 @@
 
 .osx-dock {
     user-select: none;
-    padding-left: 4px;
+    padding-left: 3px;
 }
 
 .osx-dock li {
@@ -33,12 +33,12 @@
 }
 
 .osx-dock li p img {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
 }
 
 .osx-dock li:hover p {
-    transform: scale(1.15);
+    transform: scale(1.10);
 }
 
 .osx-dock.draggable li:hover {
@@ -53,6 +53,7 @@
 
 .osx-dock .active div.flara {
     background: var(--pacos-dock-indicator-color);
+    box-shadow: 1px 1px 5px var(--pacos-green-line-color);
     width: 4px;
     height: 4px;
     display: block;

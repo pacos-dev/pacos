@@ -74,4 +74,9 @@ public final class DialogJS {
     public static void cleanUpWindowOnFront(Dialog dialog) {
         dialog.getElement().executeJs("window.cleanupWindowOnFront($0)", dialog);
     }
+
+    public static void constrainToWorkspace(Dialog dialog) {
+        dialog.addAttachListener(e ->
+                dialog.getElement().executeJs("window.constrainDialogToWorkspace($0)", dialog));
+    }
 }
