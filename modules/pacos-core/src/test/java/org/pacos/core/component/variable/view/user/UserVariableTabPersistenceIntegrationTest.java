@@ -2,6 +2,7 @@ package org.pacos.core.component.variable.view.user;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import com.vaadin.flow.internal.CurrentInstance;
@@ -21,6 +22,7 @@ import org.pacos.base.utils.ObjectMapperUtils;
 import org.pacos.core.component.user.domain.User;
 import org.pacos.core.component.user.repository.UserRepository;
 import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
+import org.pacos.core.component.variable.dto.UserVariableDTO;
 import org.pacos.core.component.variable.proxy.UserVariableCollectionProxy;
 import org.pacos.core.component.variable.proxy.UserVariableProxy;
 import org.pacos.core.component.variable.system.user.UserVariableEvent;
@@ -29,7 +31,13 @@ import org.pacos.core.component.variable.view.PanelVariable;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 @Transactional(value = "coreTransactionManager", propagation = Propagation.NOT_SUPPORTED)
 class UserVariableTabPersistenceIntegrationTest extends IntegrationTestContext {
@@ -136,9 +144,42 @@ class UserVariableTabPersistenceIntegrationTest extends IntegrationTestContext {
         }
     }
 
+    @Test
+    void whenRestoreSeveralCollectionsThenLoadTheirRowsInOneBatch() {
+        UserVariableDTO row = new UserVariableDTO();
+        row.setCollectionId(first.getId());
+        row.setName("example");
+        row.setInitialValue("initial");
+        row.setCurrentValue("current");
+        variables.saveVariable(row);
+
+        var original = openWorkspace();
+        openCollection(first);
+        openCollection(second);
+        original.dispose();
+
+        UserVariableProxy tracked = spy(variables);
+        var restored = openWorkspace(tracked);
+        try {
+            verify(tracked).loadVariablesForCollections(eq(owner.getId()),
+                    argThat(ids -> Set.copyOf(ids).equals(Set.of(first.getId(), second.getId()))));
+            verify(tracked, never()).loadVariables(any());
+            var document = (UserVariableDocument) restored.getTabSheet().find(UserVariableDocumentKey.of(first))
+                    .orElseThrow();
+            assertEquals("current", document.form().getVariables().getFirst().getCurrentValue());
+            assertEquals(2, restored.getTabSheet().keys().size());
+        } finally {
+            restored.dispose();
+        }
+    }
+
     private UserVariableTabSheet openWorkspace() {
+        return openWorkspace(variables);
+    }
+
+    private UserVariableTabSheet openWorkspace(UserVariableProxy variableProxy) {
         var uiSystem = VaadinMock.mockSystem(owner);
-        system = new UserVariableSystem(mock(PanelVariable.class), uiSystem, collections, variables);
+        system = new UserVariableSystem(mock(PanelVariable.class), uiSystem, collections, variableProxy);
         new UserVariableCollectionGrid(system);
         return new UserVariableTabSheet(system, store);
     }

@@ -14,6 +14,7 @@ import org.pacos.base.component.tab.TabSheetStateKey;
 import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.session.UserDTO;
 import org.pacos.base.session.UserSession;
+import org.pacos.core.component.tabsheet.repository.TabSheetPreferenceRepository;
 import org.pacos.core.component.user.domain.User;
 import org.pacos.core.component.user.repository.UserRepository;
 
@@ -39,6 +40,8 @@ class TabSheetStateServiceIntegrationTest extends IntegrationTestContext {
     private TabSheetStateStore store;
     @Autowired
     private UserRepository users;
+    @Autowired
+    private TabSheetPreferenceRepository preferences;
     private VaadinSession vaadin;
     private MockedStatic<VaadinSession> vaadinStatic;
     private UserDTO first;
@@ -121,9 +124,14 @@ class TabSheetStateServiceIntegrationTest extends IntegrationTestContext {
     @Test
     void whenResetWithCurrentRevisionThenRemoveState() {
         String revision = store.save(KEY, 1, OPEN, null);
+        assertTrue(preferences.findByUserIdAndPluginIdAndTabSheetIdAndStateScope(
+                UserDTO.GUEST_ID, KEY.pluginId(), KEY.tabSheetId(), "").isEmpty());
+        assertTrue(store.load(KEY).isEmpty());
+
         store.reset(KEY, revision);
 
-        assertTrue(store.load(KEY).isEmpty());
+        assertTrue(preferences.findByUserIdAndPluginIdAndTabSheetIdAndStateScope(
+                UserDTO.GUEST_ID, KEY.pluginId(), KEY.tabSheetId(), "").isEmpty());
     }
 
     @Test

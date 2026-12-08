@@ -28,6 +28,7 @@ import org.pacos.core.component.user.domain.User;
 import org.pacos.core.component.user.repository.UserRepository;
 import org.pacos.core.component.workbench.domain.WorkbenchPreference;
 import org.pacos.core.component.workbench.repository.WorkbenchPreferenceRepository;
+import org.pacos.core.component.workbench.repository.WorkbenchViewPreferenceRepository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -45,6 +46,8 @@ class WorkbenchPreferenceServiceIntegrationTest extends IntegrationTestContext {
     private WorkbenchStateStore store;
     @Autowired
     private WorkbenchPreferenceRepository repository;
+    @Autowired
+    private WorkbenchViewPreferenceRepository viewRepository;
     @Autowired
     private UserRepository users;
 
@@ -183,11 +186,29 @@ class WorkbenchPreferenceServiceIntegrationTest extends IntegrationTestContext {
         String revision = store.save(key, original, null);
         assertFalse(revision.isBlank());
         assertTrue(store.load(key).isEmpty());
+        assertTrue(repository.findByUserIdAndPluginIdAndWorkbenchIdAndWorkspaceId(
+                UserDTO.GUEST_ID, key.pluginId(), key.workbenchId(), "").isEmpty());
 
         store.reset(key, revision);
 
         assertTrue(repository.findByUserIdAndPluginIdAndWorkbenchIdAndWorkspaceId(
                 UserDTO.GUEST_ID, key.pluginId(), key.workbenchId(), "").isEmpty());
+    }
+
+    @Test
+    void whenGuestUsesViewPreferencesThenDoNotStoreSharedState() {
+        var view = new WorkbenchViewStateKey(key, "editor", null);
+        switchUser(new UserDTO("guest"));
+        String revision = store.saveView(view, 1, "{}", null);
+
+        assertTrue(store.loadView(view).isEmpty());
+        assertTrue(viewRepository.findByUserIdAndPluginIdAndWorkbenchIdAndWorkspaceIdAndViewIdAndViewScope(
+                UserDTO.GUEST_ID, key.pluginId(), key.workbenchId(), "", view.viewId(), "").isEmpty());
+
+        store.resetView(view, revision);
+
+        assertTrue(viewRepository.findByUserIdAndPluginIdAndWorkbenchIdAndWorkspaceIdAndViewIdAndViewScope(
+                UserDTO.GUEST_ID, key.pluginId(), key.workbenchId(), "", view.viewId(), "").isEmpty());
     }
 
     @Test
