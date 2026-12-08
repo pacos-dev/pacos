@@ -7,6 +7,9 @@ import java.util.Set;
 
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginListener;
+import org.pacos.base.listener.PluginShutdownPreparation;
+import java.util.ArrayList;
+import java.util.List;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.PluginRequestHandler;
 import org.pacos.core.component.plugin.service.PluginResourceReader;
@@ -151,6 +154,35 @@ public class PluginDataLoader {
 
     public Set<PluginListener> getPluginListeners() {
         return pluginListeners;
+    }
+
+    /**
+     * Explicit pre-unload boundary; runs before extension unregister or context
+     * closure. Discover only local beans, attempt all hooks and report every
+     * failure. Repeated calls intentionally reverify all resource owners.
+     */
+    public void prepareForShutdown() {
+        prepareContextForShutdown(context);
+    }
+
+    /** Also used for a refreshed context whose runtime registration failed. */
+    public static void prepareContextForShutdown(ApplicationContext context) {
+        List<RuntimeException> failures = new ArrayList<>();
+        context.getBeansOfType(PluginShutdownPreparation.class).entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .forEach(entry -> {
+                    try {
+                        entry.getValue().prepareForShutdown();
+                    } catch (RuntimeException failure) {
+                        failures.add(new IllegalStateException("Plugin shutdown preparation failed: " + entry.getKey(),
+                                failure));
+                    }
+                });
+        if (!failures.isEmpty()) {
+            var failure = new IllegalStateException("Plugin resources could not be released");
+            failures.forEach(failure::addSuppressed);
+            throw failure;
+        }
     }
 
     public void close() {

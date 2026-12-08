@@ -139,8 +139,12 @@ public class PluginUpdateService {
                 throw new IllegalStateException("Updated plugin could not be started: " + newPlugin);
             }
         } catch (RuntimeException exception) {
-            cleanupFailedUpdate(newPlugin, exception);
-            restoreOldPlugins(previousStates, exception);
+            if (cleanupFailedUpdate(newPlugin, exception)) {
+                restoreOldPlugins(previousStates, exception);
+            } else {
+                LOG.error("Replacement runtime retained after failed cleanup; refusing to restart old versions: {}",
+                        newPlugin.toArtifact());
+            }
             throw exception;
         }
     }
@@ -154,17 +158,20 @@ public class PluginUpdateService {
         }
     }
 
-    private void cleanupFailedUpdate(PluginDTO newPlugin, RuntimeException originalFailure) {
+    private boolean cleanupFailedUpdate(PluginDTO newPlugin, RuntimeException originalFailure) {
         try {
             pluginManager.removePlugin(newPlugin);
         } catch (RuntimeException cleanupException) {
             originalFailure.addSuppressed(cleanupException);
+            // Do not delete the archive/catalog of a context that refused unload.
+            return false;
         }
         try {
             pluginService.removePluginVersion(newPlugin);
         } catch (RuntimeException cleanupException) {
             originalFailure.addSuppressed(cleanupException);
         }
+        return true;
     }
 
     private void removeOldVersions(List<PluginDTO> oldPlugins) {
@@ -192,6 +199,9 @@ public class PluginUpdateService {
             return;
         }
         try {
+            if (pluginState.getState(plugin) == PluginStatusEnum.STOP_FAILED) {
+                return;
+            }
             if (pluginState.getState(plugin) == null) {
                 pluginManager.addPlugin(plugin);
             }
@@ -210,6 +220,9 @@ public class PluginUpdateService {
 
     private void restartPlugin(PluginSnapshot snapshot, RuntimeException originalFailure) {
         try {
+            if (pluginState.getState(snapshot.plugin()) == PluginStatusEnum.STOP_FAILED) {
+                return;
+            }
             if (pluginState.getState(snapshot.plugin()) == null) {
                 throw new IllegalStateException(
                         "Plugin was not registered during rollback: " + snapshot.plugin());
