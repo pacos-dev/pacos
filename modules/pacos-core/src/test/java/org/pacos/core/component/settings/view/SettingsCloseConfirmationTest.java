@@ -66,7 +66,7 @@ class SettingsCloseConfirmationTest {
 
         assertEquals("Unsaved changes", config.title());
         assertTrue(config.isWarning());
-        assertEquals("There are unsaved changes in multiple settings pages. Save all changes before closing?",
+        assertEquals("There are unsaved changes in settings. Save all changes before closing?",
                 message());
         assertFalse(save().isEnabled());
         assertTrue(discard().isEnabled());

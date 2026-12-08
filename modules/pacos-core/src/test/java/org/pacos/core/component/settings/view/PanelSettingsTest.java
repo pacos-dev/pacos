@@ -6,12 +6,11 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.data.provider.hierarchy.HierarchicalQuery;
 import com.vaadin.flow.shared.Registration;
 import java.util.HashMap;
-import java.util.Map;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
-import org.pacos.base.component.setting.SettingsCloseDecision;
-import java.util.concurrent.CompletableFuture;
 
 import org.config.PluginManagerMock;
 import org.config.VaadinMock;
@@ -20,6 +19,7 @@ import org.mockito.Mockito;
 import org.pacos.base.component.NoContent;
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.component.setting.SettingTab;
+import org.pacos.base.component.setting.SettingsCloseDecision;
 import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.settings.view.config.SettingsConfig;
@@ -37,8 +37,8 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class PanelSettingsTest {
@@ -294,6 +294,54 @@ class PanelSettingsTest {
         verify(first, never()).requestPageClose();
         verify(second, never()).requestPageClose();
         verify(panel).shutDown();
+    }
+
+    @Test
+    void whenSingleDirtySharedPageThenAllowDiscardFromCentralConfirmation() {
+        var page = page();
+        var panel = panelWithPages(Map.of("First", page));
+        configureDirtyPage(page);
+        doReturn(CompletableFuture.completedFuture(SettingsCloseDecision.DISCARD))
+                .when(panel).confirmSettingsClose(any());
+
+        requestClose(panel);
+
+        verify(panel).confirmSettingsClose(List.of(page));
+        verify(page).requestPageClose(SettingsCloseDecision.DISCARD);
+        verify(page, never()).requestPageClose();
+        verify(panel).shutDown();
+    }
+
+    @Test
+    void whenSingleDirtySharedPageThenAllowSaveFromCentralConfirmation() {
+        var page = page();
+        var panel = panelWithPages(Map.of("First", page));
+        configureDirtyPage(page);
+        doReturn(CompletableFuture.completedFuture(SettingsCloseDecision.SAVE))
+                .when(panel).confirmSettingsClose(any());
+
+        requestClose(panel);
+
+        verify(panel).confirmSettingsClose(List.of(page));
+        verify(page).requestPageClose(SettingsCloseDecision.SAVE);
+        verify(page, never()).requestPageClose();
+        verify(panel).shutDown();
+    }
+
+    @Test
+    void whenSingleDirtySharedConfirmationCancelledThenKeepWindowOpen() {
+        var page = page();
+        var panel = panelWithPages(Map.of("First", page));
+        configureDirtyPage(page);
+        doReturn(CompletableFuture.completedFuture(SettingsCloseDecision.CANCEL))
+                .when(panel).confirmSettingsClose(any());
+
+        requestClose(panel);
+
+        verify(panel).confirmSettingsClose(List.of(page));
+        verify(page, never()).requestPageClose(any(SettingsCloseDecision.class));
+        verify(page, never()).requestPageClose();
+        verify(panel, never()).shutDown();
     }
 
     @Test

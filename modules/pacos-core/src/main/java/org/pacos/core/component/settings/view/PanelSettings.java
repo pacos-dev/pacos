@@ -1,7 +1,8 @@
 package org.pacos.core.component.settings.view;
 
-import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.orderedlayout.Scroller;
 import com.vaadin.flow.component.splitlayout.SplitLayout;
 import com.vaadin.flow.component.treegrid.TreeGrid;
@@ -12,11 +13,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
-import com.vaadin.flow.component.UI;
+import java.util.stream.Collectors;
 
 import org.pacos.base.component.NoContent;
 import org.pacos.base.component.setting.SettingPageLayout;
@@ -55,7 +55,7 @@ public class PanelSettings extends DesktopWindow {
 
     public PanelSettings(SettingsConfig moduleConfig) {
         super(moduleConfig);
-        setSize(1100, 600);
+        setSize(1130, 600);
         this.userSession = UserSession.getCurrent();
         this.menuGrid = new MenuGrid(loadAllowedSettingTabs(), Runnable::run, this::highlightSearchContent);
 
@@ -100,7 +100,7 @@ public class PanelSettings extends DesktopWindow {
 
     private CompletionStage<Boolean> resolveCloseDecision(List<SettingPageLayout> pages,
             List<SettingPageLayout> dirty, Executor executor) {
-        if (dirty.size() > 1 && dirty.stream().allMatch(SettingPageLayout::supportsSharedCloseDecision)) {
+        if (!dirty.isEmpty() && dirty.stream().allMatch(SettingPageLayout::supportsSharedCloseDecision)) {
             return confirmSettingsClose(dirty).thenComposeAsync(choice -> {
                 if (choice == null || choice == SettingsCloseDecision.CANCEL) {
                     return CompletableFuture.completedFuture(false);
