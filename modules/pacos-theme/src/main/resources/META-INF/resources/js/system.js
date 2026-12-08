@@ -68,7 +68,7 @@ window.constrainDialogToWorkspace = function (dialog) {
     }
     if (panel.__workspaceConstraintInstalled) return;
 
-    const workspace = {left: 38, top: 19, right: 0, bottom: 2};
+    const workspace = {left: 38, top: 20, right: 0, bottom: 2};
 
     const constrain = () => {
         if (!panel.isConnected || dialog.hasAttribute('theme')
