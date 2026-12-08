@@ -3,6 +3,9 @@ package org.pacos.core.component.plugin.manager.data;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Map;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.Set;
 
 import com.vaadin.flow.server.RequestHandler;
@@ -11,9 +14,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginListener;
+import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.base.window.config.WindowConfig;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import org.vaadin.addons.variablefield.provider.VariableProvider;
@@ -21,7 +26,10 @@ import org.vaadin.addons.variablefield.provider.VariableProvider;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -85,6 +93,54 @@ class PluginDataLoaderTest {
         pluginData.addRequestHandlerRegistration(registration);
 
         assertEquals(Set.of(registration), pluginData.getRequestHandlerRegistration());
+    }
+
+    @Test
+    void whenPrepareHooksFailThenAttemptAllHooksAndAggregateFailuresForRetry() {
+        var calls = new ArrayList<String>();
+        var firstFailure = new IllegalStateException("First failed");
+        var secondFailure = new IllegalStateException("Second failed");
+        PluginShutdownPreparation first = () -> {
+            calls.add("first");
+            throw firstFailure;
+        };
+        PluginShutdownPreparation second = () -> {
+            calls.add("second");
+            throw secondFailure;
+        };
+        PluginShutdownPreparation third = () -> calls.add("third");
+        when(context.getBeansOfType(PluginShutdownPreparation.class))
+                .thenReturn(Map.of("a", first, "b", second, "c", third));
+
+        var failure = assertThrows(IllegalStateException.class, pluginData::prepareForShutdown);
+
+        assertEquals(List.of("first", "second", "third"), calls);
+        assertEquals(2, failure.getSuppressed().length);
+        assertSame(firstFailure, failure.getSuppressed()[0].getCause());
+        assertSame(secondFailure, failure.getSuppressed()[1].getCause());
+        verify(pluginJar, never()).closeClassLoader();
+
+        calls.clear();
+        assertThrows(IllegalStateException.class, pluginData::prepareForShutdown);
+        assertEquals(List.of("first", "second", "third"), calls);
+    }
+
+    @Test
+    void whenPluginContextHasParentHookThenInvokeOnlyLocalHook() {
+        var parentHook = mock(PluginShutdownPreparation.class);
+        var localHook = mock(PluginShutdownPreparation.class);
+        try (var parent = new GenericApplicationContext(); var child = new GenericApplicationContext()) {
+            parent.registerBean("parentHook", PluginShutdownPreparation.class, () -> parentHook);
+            parent.refresh();
+            child.setParent(parent);
+            child.registerBean("localHook", PluginShutdownPreparation.class, () -> localHook);
+            child.refresh();
+
+            new PluginDataLoader(child).prepareForShutdown();
+
+            verify(localHook).prepareForShutdown();
+            verify(parentHook, never()).prepareForShutdown();
+        }
     }
 
     @Test

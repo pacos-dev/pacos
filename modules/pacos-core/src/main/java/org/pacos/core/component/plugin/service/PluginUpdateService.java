@@ -142,6 +142,7 @@ public class PluginUpdateService {
             if (cleanupFailedUpdate(newPlugin, exception)) {
                 restoreOldPlugins(previousStates, exception);
             } else {
+                previousStates.forEach(snapshot -> restorePluginRegistration(snapshot, exception));
                 LOG.error("Replacement runtime retained after failed cleanup; refusing to restart old versions: {}",
                         newPlugin.toArtifact());
             }

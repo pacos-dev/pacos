@@ -1,15 +1,15 @@
 package org.pacos.core.component.plugin.manager.data;
 
 import java.net.MalformedURLException;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginListener;
 import org.pacos.base.listener.PluginShutdownPreparation;
-import java.util.ArrayList;
-import java.util.List;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.PluginRequestHandler;
 import org.pacos.core.component.plugin.service.PluginResourceReader;

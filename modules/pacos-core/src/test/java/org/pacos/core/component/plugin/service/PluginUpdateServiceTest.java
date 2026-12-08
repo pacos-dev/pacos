@@ -17,8 +17,10 @@ import org.pacos.core.component.plugin.service.data.PluginsToUpdate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -352,16 +354,14 @@ class PluginUpdateServiceTest {
     }
 
     @Test
-    void whenFailedUpdateCleanupThrowsThenUpdateIsStillReportedAsFailed() {
+    void whenFailedUpdateCleanupThrowsThenDoNotDeleteReplacementArchive() {
         PluginDTO plugin = createPlugin();
         PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), AppRepository.pluginRepo());
         when(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()))
                 .thenReturn(List.of());
         when(pluginManager.startPlugin(plugin)).thenReturn(CompletableFuture.completedFuture(false));
-        org.mockito.Mockito.doThrow(new IllegalStateException("runtime cleanup failed"))
+        doThrow(new IllegalStateException("runtime cleanup failed"))
                 .when(pluginManager).removePlugin(plugin);
-        org.mockito.Mockito.doThrow(new IllegalStateException("database cleanup failed"))
-                .when(pluginService).removePluginVersion(plugin);
 
         try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
             download.when(() -> PluginDownloadService.downloadPlugin(request.repository(), plugin.toArtifact(), plugin))
@@ -372,8 +372,58 @@ class PluginUpdateServiceTest {
             assertTrue(result.updated().isEmpty());
             assertEquals(List.of(plugin), result.failed());
             verify(pluginManager).removePlugin(plugin);
-            verify(pluginService).removePluginVersion(plugin);
+            verify(pluginService, never()).removePluginVersion(plugin);
         }
+    }
+
+    @Test
+    void whenOldVersionPreparationFailsThenPreserveStateAndDoNotRestartOrReplace() {
+        PluginDTO oldPlugin = createPlugin();
+        oldPlugin.setVersion("0.9");
+        PluginDTO replacement = createPlugin();
+        pluginState.addPlugin(oldPlugin);
+        pluginState.setState(oldPlugin, PluginStatusEnum.ON);
+        when(pluginManager.stopPlugin(oldPlugin)).thenAnswer(invocation -> {
+            pluginState.setState(oldPlugin, PluginStatusEnum.STOP_FAILED);
+            return CompletableFuture.completedFuture(false);
+        });
+
+        var previous = List.of(oldPlugin);
+        assertThrows(IllegalStateException.class,
+                () -> updatePluginService.replacePlugin(replacement, previous));
+
+        assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(oldPlugin));
+        verify(pluginManager, never()).startPlugin(oldPlugin);
+        verify(pluginManager, never()).removePlugin(oldPlugin);
+        verify(pluginInstallService, never()).savePluginForUpdate(replacement);
+        verify(pluginService, never()).removePluginVersion(oldPlugin);
+    }
+
+    @Test
+    void whenReplacementCannotUnloadThenPreserveItsArchiveAndDoNotRestartOldVersion() {
+        PluginDTO oldPlugin = createPlugin();
+        oldPlugin.setVersion("0.9");
+        PluginDTO replacement = createPlugin();
+        pluginState.addPlugin(oldPlugin);
+        pluginState.setState(oldPlugin, PluginStatusEnum.ON);
+        when(pluginManager.stopPlugin(oldPlugin)).thenAnswer(invocation -> {
+            pluginState.setState(oldPlugin, PluginStatusEnum.OFF);
+            return CompletableFuture.completedFuture(true);
+        });
+        when(pluginManager.startPlugin(replacement)).thenAnswer(invocation -> {
+            pluginState.setState(replacement, PluginStatusEnum.STOP_FAILED);
+            return CompletableFuture.completedFuture(false);
+        });
+        doThrow(new IllegalStateException("Runtime retained")).when(pluginManager).removePlugin(replacement);
+
+        var previous = List.of(oldPlugin);
+        assertThrows(IllegalStateException.class,
+                () -> updatePluginService.replacePlugin(replacement, previous));
+
+        assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(replacement));
+        verify(pluginManager, never()).startPlugin(oldPlugin);
+        verify(pluginService, never()).removePluginVersion(replacement);
+        verify(pluginService, never()).removePluginVersion(oldPlugin);
     }
 
     private PluginDTO createPlugin() {

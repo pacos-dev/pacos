@@ -22,7 +22,7 @@ class PluginStatusEnumTest {
     @EnumSource(PluginStatusEnum.class)
     void whenStatusIsOnInitializationOrShutdownThenCanStopShouldReturnTrue(PluginStatusEnum status) {
         if (status == PluginStatusEnum.ON || status == PluginStatusEnum.INITIALIZATION
-                || status == PluginStatusEnum.SHUTDOWN) {
+                || status == PluginStatusEnum.SHUTDOWN || status == PluginStatusEnum.STOP_FAILED) {
             assertTrue(status.canStop());
         } else {
             assertFalse(status.canStop());
@@ -33,7 +33,7 @@ class PluginStatusEnumTest {
     @EnumSource(PluginStatusEnum.class)
     void whenStatusAllowsStartOrStopThenCanProcessShouldReturnTrue(PluginStatusEnum status) {
         if (status == PluginStatusEnum.ON || status == PluginStatusEnum.OFF || status == PluginStatusEnum.ERROR
-                || status == PluginStatusEnum.FILE_MISSING) {
+                || status == PluginStatusEnum.FILE_MISSING || status == PluginStatusEnum.STOP_FAILED) {
             assertTrue(status.canProcess());
         } else {
             assertFalse(status.canProcess());

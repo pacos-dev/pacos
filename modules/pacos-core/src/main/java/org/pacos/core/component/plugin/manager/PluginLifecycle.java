@@ -2,6 +2,7 @@ package org.pacos.core.component.plugin.manager;
 
 import java.net.MalformedURLException;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -110,7 +111,7 @@ public class PluginLifecycle {
     }
 
     private CompletableFuture<Boolean> withLifecycleLock(PluginDTO plugin,
-                                                         java.util.function.Supplier<CompletableFuture<Boolean>> operation) {
+                                                         Supplier<CompletableFuture<Boolean>> operation) {
         return lifecycleLock.execute(plugin, operation);
     }
 
@@ -126,7 +127,10 @@ public class PluginLifecycle {
             try {
                 cleanupRetainedStartupContext(plugin);
             } catch (RuntimeException failure) {
-                markPreparationFailed(plugin, failure);
+                if (pluginState.getState(plugin) != PluginStatusEnum.STOP_FAILED) {
+                    LOG.error("Failed to close previously unregistered plugin context: {}", plugin, failure);
+                    changePluginStatus(plugin, PluginStatusEnum.ERROR);
+                }
                 return CompletableFuture.completedFuture(false);
             }
             changePluginStatus(plugin, PluginStatusEnum.OFF);
@@ -162,7 +166,10 @@ public class PluginLifecycle {
         PluginJar jarPath = null;
         PluginDataLoader pluginData = null;
         try {
-            if (pluginState.getState(plugin) == PluginStatusEnum.STOP_FAILED) {
+            if (pluginState.getState(plugin) == PluginStatusEnum.STOP_FAILED
+                    || pluginState.getPlugins().stream()
+                    .anyMatch(candidate -> pluginState.getState(candidate) == PluginStatusEnum.STOP_FAILED
+                            && plugin.equalsWithoutVersion(candidate))) {
                 LOG.warn("Cannot start plugin while shutdown resources are retained: {}", plugin);
                 return CompletableFuture.completedFuture(false);
             }
