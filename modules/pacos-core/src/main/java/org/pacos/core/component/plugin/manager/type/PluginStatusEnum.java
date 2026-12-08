@@ -10,7 +10,7 @@ public enum PluginStatusEnum {
     SHUTDOWN,
     /** The installed entry is intact and its archive can be restored before retrying startup. */
     FILE_MISSING,
-    /** Resource preparation failed; retained context may only be stopped again. */
+    /** Shutdown did not complete; retained teardown state may only be stopped again. */
     STOP_FAILED;
 
     public boolean canRun() {

@@ -84,6 +84,9 @@ public class PluginLifecycle {
     @Async("pluginContextExecutor")
     public CompletableFuture<Void> executeArtifactOperation(PluginDTO plugin, Runnable operation) {
         lifecycleLock.execute(plugin, () -> {
+            if (platformClosing) {
+                throw new IllegalStateException("Platform shutdown has closed artifact operation admission");
+            }
             operation.run();
             return null;
         });
@@ -177,6 +180,12 @@ public class PluginLifecycle {
             }
             LOG.info("Initializing plugin {}", plugin.getName());
             changePluginStatus(plugin, PluginStatusEnum.INITIALIZATION);
+            // Publish admission before the second shutdown check. A closing
+            // platform either sees the admitted artifact or this call backs out.
+            if (platformClosing) {
+                changePluginStatus(plugin, PluginStatusEnum.OFF);
+                return CompletableFuture.completedFuture(false);
+            }
             jarPath = new PluginJar(plugin);
             if (!jarPath.exists()) {
                 boolean missing = jarPath.isMissing();
@@ -255,6 +264,7 @@ public class PluginLifecycle {
             throw failure;
         }
         try {
+            pluginResource.prepareDependentsForShutdown(data);
             data.prepareForShutdown();
         } catch (RuntimeException failure) {
             markPreparationFailed(plugin, failure);
@@ -263,8 +273,10 @@ public class PluginLifecycle {
     }
 
     private void markPreparationFailed(PluginDTO plugin, RuntimeException failure) {
-        LOG.error("Plugin shutdown preparation failed; runtime retained for retry: {}", plugin, failure);
-        changePluginStatus(plugin, PluginStatusEnum.STOP_FAILED);
+        LOG.error("Plugin shutdown failed; retained teardown state for retry: {}", plugin.toArtifact(), failure);
+        if (pluginState.getState(plugin) != PluginStatusEnum.STOP_FAILED) {
+            changePluginStatus(plugin, PluginStatusEnum.STOP_FAILED);
+        }
     }
 
     private void cleanupRetainedStartupContext(PluginDTO plugin) {

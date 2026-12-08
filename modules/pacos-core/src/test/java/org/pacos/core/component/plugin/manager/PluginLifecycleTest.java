@@ -670,6 +670,33 @@ class PluginLifecycleTest {
     }
 
     @Test
+    void whenDependentPluginVetoesShutdownThenDoNotStopTargetResourcesUntilRetry() {
+        PluginDTO plugin = createPlugin("1.0");
+        pluginState.addPlugin(plugin);
+        pluginState.setState(plugin, PluginStatusEnum.ON);
+        PluginDataLoader data = mockPluginResources(plugin);
+        PluginExtensionRegistry registry = mockExtensionRegistry();
+        doThrow(new IllegalStateException("Dependent still active")).doNothing()
+                .when(pluginResource).prepareDependentsForShutdown(data);
+
+        assertFalse(lifecycle.stopPlugin(plugin).join());
+
+        assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
+        verify(data, never()).prepareForShutdown();
+        verify(data, never()).close();
+        verify(registry, never()).unregister(data);
+
+        assertTrue(lifecycle.stopPlugin(plugin).join());
+
+        var order = inOrder(pluginResource, data, registry);
+        order.verify(pluginResource, times(2)).prepareDependentsForShutdown(data);
+        order.verify(data).prepareForShutdown();
+        order.verify(registry).unregister(data);
+        order.verify(data).close();
+        assertEquals(PluginStatusEnum.OFF, pluginState.getState(plugin));
+    }
+
+    @Test
     void whenUninstallPreparationFailsThenKeepCatalogAndResourcesUntilRetry() {
         PluginDTO plugin = createPlugin("1.0");
         pluginState.addPlugin(plugin);
