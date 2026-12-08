@@ -1,26 +1,31 @@
 package org.pacos.base.camunda;
 
 /**
- * Plugin SPI for releasing resources owned by a completed automation execution.
+ * Plugin SPI for releasing resources owned by an automation execution.
  * Implementations are discovered in the owning plugin's application context.
- * The engine calls them after committed process termination, independently of
- * UI sessions and BPMN block configuration.
- *
- * <p>Implementations must be idempotent and thread-safe, stop only resources
- * belonging to the supplied process instance, and report cleanup failures.
- * The engine must coordinate outstanding delegate work before dispatching and
- * unregister implementations before closing their plugin context.</p>
+ * The engine calls them independently of UI sessions and BPMN configuration.
+ * Implementations must be idempotent and thread-safe and report cleanup failures.
+ * The engine coordinates outstanding work and unregisters implementations before
+ * closing their plugin context.
  */
 @FunctionalInterface
 public interface AutomationExecutionListener {
 
     /**
-     * Releases resources for a terminal process instance, including normal
+     * Releases resources for a committed terminal process instance, including
      * completion, cancellation and fatal failure resulting in committed deletion.
      *
      * @param processInstanceId actual engine instance identifier, not a business
-     *                          key, process definition ID or shared variable scope
-     * @throws RuntimeException when cleanup fails and should be retried
+     *                          key, definition ID or shared variable scope
      */
     void executionTerminated(String processInstanceId);
+
+    /**
+     * Compensates an individual external resource registered before creation in
+     * an engine transaction that rolled back. Ignore resource types not owned
+     * by this implementation; verify both process and unique resource identity.
+     * Never compensate other resources created in successful transactions.
+     */
+    default void resourceRolledBack(String processInstanceId, String resourceType, String resourceId) {
+    }
 }
