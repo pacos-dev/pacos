@@ -137,10 +137,9 @@ public final class PacosEditorTabSheet<K> extends Div {
      */
     public <T> CompletionStage<Boolean> enablePersistence(TabSheetStateStore store,
             TabSheetStateKey key, int schemaVersion, Class<T> dataType,
-            Function<EditorDocument<K>, Optional<T>> capture,
+            BiFunction<K, EditorDocument<K>, Optional<T>> capture,
             BiFunction<String, T, Optional<EditorDocument<K>>> resolver) {
-        return enablePersistence(store, key, schemaVersion, dataType, ignored -> {},
-                (currentKey, document) -> capture.apply(document), resolver);
+        return enablePersistence(store, key, schemaVersion, dataType, ignored -> {}, capture, resolver);
     }
 
     /**

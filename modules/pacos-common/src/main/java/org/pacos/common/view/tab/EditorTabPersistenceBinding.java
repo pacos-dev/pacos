@@ -13,6 +13,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 
+import com.vaadin.flow.server.VaadinSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.ObjectMapper;
@@ -25,6 +26,7 @@ import org.pacos.base.component.tab.TabSheetStateSnapshot;
 import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.component.tab.TabState;
 import org.pacos.base.component.tab.document.EditorDocument;
+import org.pacos.base.session.UserSession;
 
 /** UI-owned persistence binding; never retains plugin types in a host singleton. */
 final class EditorTabPersistenceBinding<K, T> {
@@ -39,6 +41,7 @@ final class EditorTabPersistenceBinding<K, T> {
     private final Consumer<List<T>> prepareRestore;
     private final BiFunction<K, EditorDocument<K>, Optional<T>> capture;
     private final BiFunction<String, T, Optional<EditorDocument<K>>> resolver;
+    private final UserSession ownerSession;
     private final Map<K, String> tabIds = new HashMap<>();
     private final ObjectMapper mapper = JsonMapper.builder()
             .typeFactory(TypeFactory.createDefaultInstance()).build();
@@ -65,9 +68,15 @@ final class EditorTabPersistenceBinding<K, T> {
         this.prepareRestore = Objects.requireNonNull(prepareRestore, "prepareRestore");
         this.capture = Objects.requireNonNull(capture, "capture");
         this.resolver = Objects.requireNonNull(resolver, "resolver");
+        ownerSession = currentSession();
     }
 
     CompletionStage<Boolean> restore() {
+        if (ownerSession != null && ownerSession.getUser() != null
+                && ownerSession.getUser().isGuestSession()) {
+            suspended = true;
+            return CompletableFuture.completedFuture(true);
+        }
         try {
             Optional<TabSheetStateSnapshot> stored = store.load(key);
             if (stored.isEmpty()) {
@@ -102,7 +111,7 @@ final class EditorTabPersistenceBinding<K, T> {
     }
 
     void checkpoint() {
-        if (!ready || suspended || finished) {
+        if (!ready || suspended || finished || !sameOwner()) {
             return;
         }
         try {
@@ -117,6 +126,15 @@ final class EditorTabPersistenceBinding<K, T> {
         } catch (RuntimeException exception) {
             LOG.warn("Could not persist tab sheet state for {}", key, exception);
         }
+    }
+
+    private boolean sameOwner() {
+        return ownerSession == null || ownerSession == currentSession();
+    }
+
+    private static UserSession currentSession() {
+        VaadinSession session = VaadinSession.getCurrent();
+        return session == null ? null : session.getAttribute(UserSession.class);
     }
 
     private TabSheetState<T> captureState() {

@@ -124,14 +124,9 @@ class TabSheetStateServiceIntegrationTest extends IntegrationTestContext {
     @Test
     void whenResetWithCurrentRevisionThenRemoveState() {
         String revision = store.save(KEY, 1, OPEN, null);
-        assertTrue(preferences.findByUserIdAndPluginIdAndTabSheetIdAndStateScope(
-                UserDTO.GUEST_ID, KEY.pluginId(), KEY.tabSheetId(), "").isEmpty());
-        assertTrue(store.load(KEY).isEmpty());
-
         store.reset(KEY, revision);
 
-        assertTrue(preferences.findByUserIdAndPluginIdAndTabSheetIdAndStateScope(
-                UserDTO.GUEST_ID, KEY.pluginId(), KEY.tabSheetId(), "").isEmpty());
+        assertTrue(store.load(KEY).isEmpty());
     }
 
     @Test
@@ -153,9 +148,14 @@ class TabSheetStateServiceIntegrationTest extends IntegrationTestContext {
     void whenGuestSavesThenDoNotPersist() {
         switchUser(new UserDTO("guest"));
         String revision = store.save(KEY, 1, OPEN, null);
+        assertTrue(preferences.findByUserIdAndPluginIdAndTabSheetIdAndStateScope(
+                UserDTO.GUEST_ID, KEY.pluginId(), KEY.tabSheetId(), "").isEmpty());
+        assertTrue(store.load(KEY).isEmpty());
+
         store.reset(KEY, revision);
 
-        assertTrue(store.load(KEY).isEmpty());
+        assertTrue(preferences.findByUserIdAndPluginIdAndTabSheetIdAndStateScope(
+                UserDTO.GUEST_ID, KEY.pluginId(), KEY.tabSheetId(), "").isEmpty());
     }
 
     @Test

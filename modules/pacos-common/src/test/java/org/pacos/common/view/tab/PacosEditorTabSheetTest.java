@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.tabs.TabSheet;
+import com.vaadin.flow.server.VaadinSession;
 import com.vaadin.flow.shared.Registration;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -19,6 +20,8 @@ import org.pacos.base.component.tab.TabSheetStateKey;
 import org.pacos.base.component.tab.TabSheetStateSnapshot;
 import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.utils.ObjectMapperUtils;
+import org.pacos.base.session.UserDTO;
+import org.pacos.base.session.UserSession;
 import org.pacos.base.component.tab.document.BatchResult;
 import org.pacos.base.component.tab.document.CloseContext;
 import org.pacos.base.component.tab.document.CloseDecision;
@@ -40,6 +43,8 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -898,7 +903,7 @@ class PacosEditorTabSheetTest {
         var key = new TabSheetStateKey("test", "editor");
         when(store.load(key)).thenReturn(Optional.empty());
         when(store.save(eq(key), eq(1), anyString(), isNull())).thenReturn("revision");
-        sheet.enablePersistence(store, key, 1, String.class, doc -> Optional.of(doc.key()),
+        sheet.enablePersistence(store, key, 1, String.class, (current, doc) -> Optional.of(current),
                 (id, value) -> Optional.of(document(value, false))).toCompletableFuture().join();
         sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
         sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
@@ -922,7 +927,7 @@ class PacosEditorTabSheetTest {
         var store = mock(TabSheetStateStore.class);
         var key = new TabSheetStateKey("test", "editor");
         when(store.load(key)).thenReturn(Optional.empty());
-        sheet.enablePersistence(store, key, 1, String.class, doc -> Optional.of(doc.key()),
+        sheet.enablePersistence(store, key, 1, String.class, (current, doc) -> Optional.of(current),
                 (id, value) -> Optional.of(document(value, false))).toCompletableFuture().join();
         sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
 
@@ -946,7 +951,7 @@ class PacosEditorTabSheetTest {
                 """;
         when(store.load(key)).thenReturn(Optional.of(new TabSheetStateSnapshot("revision", 1, json)));
 
-        assertTrue(sheet.enablePersistence(store, key, 1, String.class, doc -> Optional.of("/logs"),
+        assertTrue(sheet.enablePersistence(store, key, 1, String.class, (current, doc) -> Optional.of("/logs"),
                 (id, value) -> Optional.of(document(id, false))).toCompletableFuture().join());
         sheet.checkpointState();
 
@@ -962,7 +967,7 @@ class PacosEditorTabSheetTest {
         var key = new TabSheetStateKey("test", "editor");
         when(store.load(key)).thenReturn(Optional.of(new TabSheetStateSnapshot("revision", 2, "{}")));
 
-        assertFalse(sheet.enablePersistence(store, key, 1, String.class, doc -> Optional.of(doc.key()),
+        assertFalse(sheet.enablePersistence(store, key, 1, String.class, (current, doc) -> Optional.of(current),
                 (id, value) -> Optional.of(document(value, false))).toCompletableFuture().join());
         sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
         sheet.dispose();
@@ -982,7 +987,7 @@ class PacosEditorTabSheetTest {
         var failing = document("one", false);
         when(failing.preOpen()).thenReturn(CompletableFuture.failedFuture(new IllegalStateException("unavailable")));
 
-        assertFalse(sheet.enablePersistence(store, key, 1, String.class, doc -> Optional.of(doc.key()),
+        assertFalse(sheet.enablePersistence(store, key, 1, String.class, (current, doc) -> Optional.of(current),
                 (id, value) -> Optional.of(failing)).toCompletableFuture().join());
         sheet.dispose();
 
@@ -1007,6 +1012,48 @@ class PacosEditorTabSheetTest {
         verify(store).save(eq(key), eq(1), json.capture(), isNull());
         assertEquals("new", ObjectMapperUtils.getMapper().readTree(json.getValue())
                 .get("tabs").get(0).get("data").asText());
+    }
+
+    @Test
+    void whenGuestEnablesPersistenceThenUseOnlyInMemoryTabs() {
+        var session = mock(VaadinSession.class);
+        when(session.getAttribute(UserSession.class)).thenReturn(new UserSession(new UserDTO("guest")));
+        try (var sessions = mockStatic(VaadinSession.class)) {
+            sessions.when(VaadinSession::getCurrent).thenReturn(session);
+            var sheet = sheet();
+            var store = mock(TabSheetStateStore.class);
+            var key = new TabSheetStateKey("test", "editor");
+
+            assertTrue(sheet.enablePersistence(store, key, 1, String.class, (current, doc) -> Optional.of(current),
+                    (id, value) -> Optional.of(document(value, false))).toCompletableFuture().join());
+            sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+            assertEquals(List.of("one"), sheet.keys());
+            sheet.checkpointState();
+            sheet.dispose();
+
+            verifyNoInteractions(store);
+        }
+    }
+
+    @Test
+    void whenOwnerSessionChangesThenOldWorkspaceCannotWriteForNewOwner() {
+        var session = mock(VaadinSession.class);
+        when(session.getAttribute(UserSession.class)).thenReturn(new UserSession(new UserDTO(5, "first", null)));
+        try (var sessions = mockStatic(VaadinSession.class)) {
+            sessions.when(VaadinSession::getCurrent).thenReturn(session);
+            var sheet = sheet();
+            var store = mock(TabSheetStateStore.class);
+            var key = new TabSheetStateKey("test", "editor");
+            when(store.load(key)).thenReturn(Optional.empty());
+            sheet.enablePersistence(store, key, 1, String.class, (current, doc) -> Optional.of(current),
+                    (id, value) -> Optional.of(document(value, false))).toCompletableFuture().join();
+            sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+
+            when(session.getAttribute(UserSession.class)).thenReturn(new UserSession(new UserDTO(6, "second", null)));
+            sheet.dispose();
+
+            verify(store, never()).save(any(), eq(1), anyString(), any());
+        }
     }
 
     private TabSheet nativeSheet(PacosEditorTabSheet<String> sheet) {

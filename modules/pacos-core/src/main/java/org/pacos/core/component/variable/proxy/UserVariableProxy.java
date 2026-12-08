@@ -2,10 +2,10 @@ package org.pacos.core.component.variable.proxy;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Map;
-import java.util.stream.Collectors;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import lombok.AllArgsConstructor;
 import org.pacos.base.exception.PacosException;
