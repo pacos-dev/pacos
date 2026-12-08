@@ -916,7 +916,7 @@ class PacosEditorTabSheetTest {
         verify(store).save(eq(key), eq(1), json.capture(), isNull());
         var state = ObjectMapperUtils.getMapper().readTree(json.getValue());
         assertEquals(2, state.get("tabs").size());
-        assertEquals("one", state.get("tabs").get(0).get("data").asText());
+        assertEquals("one", state.get("tabs").get(0).get("data").stringValue());
         assertEquals(state.get("tabs").get(0).get("tabId"), state.get("selectedTabId"));
         assertTrue(sheet.keys().isEmpty());
     }
@@ -1011,7 +1011,7 @@ class PacosEditorTabSheetTest {
         var json = ArgumentCaptor.forClass(String.class);
         verify(store).save(eq(key), eq(1), json.capture(), isNull());
         assertEquals("new", ObjectMapperUtils.getMapper().readTree(json.getValue())
-                .get("tabs").get(0).get("data").asText());
+                .get("tabs").get(0).get("data").stringValue());
     }
 
     @Test

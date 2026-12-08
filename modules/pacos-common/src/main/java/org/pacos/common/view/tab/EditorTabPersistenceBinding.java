@@ -54,9 +54,7 @@ final class EditorTabPersistenceBinding<K, T> {
 
     EditorTabPersistenceBinding(PacosEditorTabSheet<K> sheet, TabSheetStateStore store,
             TabSheetStateKey key, int schemaVersion, Class<T> dataType,
-            Consumer<List<T>> prepareRestore,
-            BiFunction<K, EditorDocument<K>, Optional<T>> capture,
-            BiFunction<String, T, Optional<EditorDocument<K>>> resolver) {
+            Callbacks<K, T> callbacks) {
         this.sheet = Objects.requireNonNull(sheet, "sheet");
         this.store = Objects.requireNonNull(store, "store");
         this.key = Objects.requireNonNull(key, "key");
@@ -65,10 +63,23 @@ final class EditorTabPersistenceBinding<K, T> {
         }
         this.schemaVersion = schemaVersion;
         this.dataType = Objects.requireNonNull(dataType, "dataType");
-        this.prepareRestore = Objects.requireNonNull(prepareRestore, "prepareRestore");
-        this.capture = Objects.requireNonNull(capture, "capture");
-        this.resolver = Objects.requireNonNull(resolver, "resolver");
+        Objects.requireNonNull(callbacks, "callbacks");
+        this.prepareRestore = callbacks.prepareRestore();
+        this.capture = callbacks.capture();
+        this.resolver = callbacks.resolver();
         ownerSession = currentSession();
+    }
+
+    record Callbacks<K, T>(
+            Consumer<List<T>> prepareRestore,
+            BiFunction<K, EditorDocument<K>, Optional<T>> capture,
+            BiFunction<String, T, Optional<EditorDocument<K>>> resolver) {
+
+        Callbacks {
+            Objects.requireNonNull(prepareRestore, "prepareRestore");
+            Objects.requireNonNull(capture, "capture");
+            Objects.requireNonNull(resolver, "resolver");
+        }
     }
 
     CompletionStage<Boolean> restore() {

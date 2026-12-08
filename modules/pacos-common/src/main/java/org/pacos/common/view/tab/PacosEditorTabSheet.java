@@ -155,7 +155,8 @@ public final class PacosEditorTabSheet<K> extends Div {
             throw new IllegalStateException("Configure persistence once on an empty workspace");
         }
         EditorTabPersistenceBinding<K, T> binding = new EditorTabPersistenceBinding<>(
-                this, store, key, schemaVersion, dataType, prepareRestore, capture, resolver);
+                this, store, key, schemaVersion, dataType,
+                new EditorTabPersistenceBinding.Callbacks<>(prepareRestore, capture, resolver));
         persistence = binding;
         persistenceDetach = addDetachListener(event -> checkpointState());
         return binding.restore();

@@ -84,7 +84,7 @@ public class UserVariableTabSheet extends Div {
             UserVariableTabRestorer restorer = new UserVariableTabRestorer(system, grid);
             tabs.enablePersistence(stateStore, new TabSheetStateKey("pacos-core", "user-variables"),
                     1, UserVariableDocumentKey.class, restorer::prepare,
-                    (key, document) -> Optional.of(key), restorer::resolve)
+                    (key, document) -> Optional.of(key), (tabId, key) -> restorer.resolve(key))
                     .whenComplete((restored, error) -> restorer.clear());
         }
     }

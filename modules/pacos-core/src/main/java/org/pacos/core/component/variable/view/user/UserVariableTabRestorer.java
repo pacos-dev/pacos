@@ -34,7 +34,7 @@ final class UserVariableTabRestorer {
         }
     }
 
-    Optional<EditorDocument<UserVariableDocumentKey>> resolve(String tabId, UserVariableDocumentKey key) {
+    Optional<EditorDocument<UserVariableDocumentKey>> resolve(UserVariableDocumentKey key) {
         return Optional.ofNullable(collections.remove(key))
                 .map(collection -> new UserVariableDocument(system, collection,
                         collection.getId() == null ? List.of() : rows.getOrDefault(collection.getId(), List.of())));

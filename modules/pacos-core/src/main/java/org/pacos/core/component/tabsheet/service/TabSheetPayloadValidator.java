@@ -34,7 +34,7 @@ final class TabSheetPayloadValidator {
         JsonNode tabs = root.get("tabs");
         JsonNode selected = root.get("selectedTabId");
         if (tabs == null || !tabs.isArray() || tabs.size() > TabSheetState.MAX_TABS
-                || selected == null || (!selected.isNull() && !selected.isTextual())) {
+                || selected == null || (!selected.isNull() && !selected.isString())) {
             throw new IllegalArgumentException("Invalid tab sheet envelope");
         }
         List<TabState<JsonNode>> entries = new ArrayList<>();
@@ -44,11 +44,11 @@ final class TabSheetPayloadValidator {
             }
             JsonNode id = tab.get("tabId");
             JsonNode data = tab.get("data");
-            if (id == null || !id.isTextual() || data == null || data.isNull()) {
+            if (id == null || !id.isString() || data == null || data.isNull()) {
                 throw new IllegalArgumentException("Invalid tab entry");
             }
-            entries.add(new TabState<>(id.asText(), data));
+            entries.add(new TabState<>(id.stringValue(), data));
         }
-        new TabSheetState<>(entries, selected.isNull() ? null : selected.asText());
+        new TabSheetState<>(entries, selected.isNull() ? null : selected.stringValue());
     }
 }
