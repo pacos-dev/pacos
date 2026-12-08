@@ -207,7 +207,8 @@ public class PluginUpdateService {
                 pluginManager.addPlugin(plugin);
             }
             if (!wasRunning(snapshot)) {
-                pluginState.setState(plugin, previousState);
+                pluginState.setState(plugin, previousState == PluginStatusEnum.STOP_FAILED
+                        ? PluginStatusEnum.OFF : previousState);
             }
         } catch (RuntimeException restoreFailure) {
             originalFailure.addSuppressed(restoreFailure);

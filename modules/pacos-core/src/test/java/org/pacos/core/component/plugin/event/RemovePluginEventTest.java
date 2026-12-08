@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 class RemovePluginEventTest {
@@ -54,6 +55,21 @@ class RemovePluginEventTest {
             future.join();
             verify(proxy.getPluginService()).removePlugin(pluginDTO);
             assertTrue(result);
+    }
+
+    @Test
+    void whenPluginStopIsVetoedThenDoNotRemoveCatalogOrArchive() {
+        VaadinMock.mockSystem();
+        PluginProxy proxy = ProxyMock.pluginProxyMock();
+        PluginDTO plugin = Mockito.mock(PluginDTO.class);
+        OnRemoveFinishEvent event = Mockito.mock(OnRemoveFinishEvent.class);
+        when(proxy.getPluginManager().stopPlugin(plugin)).thenReturn(CompletableFuture.completedFuture(false));
+
+        assertTrue(RemovePluginEvent.onConfirmEvent(proxy, plugin, event));
+
+        verify(proxy.getPluginManager(), never()).removePlugin(plugin);
+        verify(proxy.getPluginService(), never()).removePluginVersion(plugin);
+        verify(event, never()).finish();
     }
 
     @Test

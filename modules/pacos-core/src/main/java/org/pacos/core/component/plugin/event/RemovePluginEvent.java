@@ -48,7 +48,7 @@ public final class RemovePluginEvent {
                     return;
                 }
                 pluginProxy.getPluginManager().removePlugin(pluginDTO);
-                pluginProxy.getPluginService().removePlugin(pluginDTO);
+                pluginProxy.getPluginService().removePluginVersion(pluginDTO);
                 confirmEvent.finish();
             }).exceptionally(exception -> {
                 notifyError(ui, unwrap(exception));

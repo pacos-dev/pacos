@@ -18,6 +18,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
@@ -29,7 +31,8 @@ public class PluginLifecycle {
 
     private static final Logger LOG = LoggerFactory.getLogger(PluginLifecycle.class);
 
-    private PluginResource pluginResource;
+    private volatile PluginResource pluginResource;
+    private volatile boolean platformClosing;
     private final ApplicationContext coreContext;
     private final PluginRuntimeFactory runtimeFactory;
     private final SwaggerUIConfigReload swaggerUIConfigReload;
@@ -166,11 +169,11 @@ public class PluginLifecycle {
         PluginJar jarPath = null;
         PluginDataLoader pluginData = null;
         try {
-            if (pluginState.getState(plugin) == PluginStatusEnum.STOP_FAILED
+            if (platformClosing || pluginState.getState(plugin) == PluginStatusEnum.STOP_FAILED
                     || pluginState.getPlugins().stream()
-                    .anyMatch(candidate -> pluginState.getState(candidate) == PluginStatusEnum.STOP_FAILED
-                            && plugin.equalsWithoutVersion(candidate))) {
-                LOG.warn("Cannot start plugin while shutdown resources are retained: {}", plugin);
+                    .filter(candidate -> !plugin.equals(candidate) && plugin.equalsWithoutVersion(candidate))
+                    .anyMatch(pluginState::canStop)) {
+                LOG.warn("Cannot start plugin while platform closes or another runtime is retained: {}", plugin);
                 return CompletableFuture.completedFuture(false);
             }
             if (!pluginState.canRun(plugin)) {
@@ -293,6 +296,32 @@ public class PluginLifecycle {
         } finally {
             retained.jar().closeClassLoader();
             retainedStartupContexts.remove(plugin, retained);
+        }
+    }
+
+    /**
+     * Best-effort application shutdown. Child context close events bubble to the
+     * parent, so act only on the owning core context. Unlike an interactive
+     * unload, JVM/application shutdown itself cannot be vetoed by this callback.
+     */
+    @EventListener
+    public void onPlatformClosing(ContextClosedEvent event) {
+        if (event.getApplicationContext() != coreContext) {
+            return;
+        }
+        platformClosing = true;
+        if (pluginResource == null) {
+            return;
+        }
+        for (PluginDTO plugin : pluginState.getPlugins()) {
+            try {
+                boolean stopped = lifecycleLock.execute(plugin, () -> stopPluginLocked(plugin).join());
+                if (!stopped) {
+                    LOG.error("Plugin resources remain during platform shutdown: {}", plugin);
+                }
+            } catch (RuntimeException failure) {
+                LOG.error("Plugin shutdown failed during platform close: {}", plugin, failure);
+            }
         }
     }
 

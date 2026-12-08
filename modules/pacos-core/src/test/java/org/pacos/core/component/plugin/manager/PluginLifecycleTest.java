@@ -46,6 +46,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
@@ -838,6 +839,47 @@ class PluginLifecycleTest {
                 assertEquals(port, rebound.getLocalPort());
             }
         }
+    }
+
+    @Test
+    void whenPlatformClosesThenPrepareEveryRunningPluginAndRejectNewStarts() {
+        PluginDTO first = createPlugin("1.0");
+        PluginDTO other = createPlugin("1.0");
+        other.setArtifactName("other");
+        pluginState.addPlugin(first);
+        pluginState.addPlugin(other);
+        pluginState.setState(first, PluginStatusEnum.ON);
+        pluginState.setState(other, PluginStatusEnum.ON);
+        PluginDataLoader failed = mockPluginResources(first);
+        PluginDataLoader successful = mock(PluginDataLoader.class);
+        when(pluginResource.get(other)).thenReturn(successful);
+        mockExtensionRegistry();
+        doThrow(new IllegalStateException("Port still bound")).when(failed).prepareForShutdown();
+        var event = new ContextClosedEvent(applicationContext);
+
+        lifecycle.onPlatformClosing(event);
+
+        assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(first));
+        assertEquals(PluginStatusEnum.OFF, pluginState.getState(other));
+        verify(failed, never()).close();
+        verify(successful).close();
+        assertFalse(lifecycle.startPlugin(other).join());
+    }
+
+    @Test
+    void whenChildContextClosesThenDoNotClosePlatformAdmission() {
+        PluginDTO plugin = createPlugin("1.0");
+        pluginState.addPlugin(plugin);
+        pluginState.setState(plugin, PluginStatusEnum.ON);
+        PluginDataLoader data = mockPluginResources(plugin);
+        var child = mock(ApplicationContext.class);
+        var event = new ContextClosedEvent(child);
+
+        lifecycle.onPlatformClosing(event);
+
+        verify(data, never()).prepareForShutdown();
+        assertEquals(PluginStatusEnum.ON, pluginState.getState(plugin));
+        assertTrue(lifecycle.startPlugin(plugin).join());
     }
 
     private static void bindAndClose(int port, InetAddress address) throws IOException {
