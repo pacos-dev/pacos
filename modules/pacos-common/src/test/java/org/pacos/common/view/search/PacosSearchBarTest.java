@@ -1,12 +1,13 @@
 package org.pacos.common.view.search;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.component.textfield.TextFieldVariant;
+import java.util.ArrayList;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.pacos.base.component.search.FieldMatch;
 import org.pacos.base.component.search.SearchField;
@@ -34,6 +35,13 @@ class PacosSearchBarTest {
         assertFalse(suffix.isVisible());
         assertTrue(field.isClearButtonVisible());
         assertEquals(250, field.getValueChangeTimeout());
+    }
+
+    @Test
+    void whenFieldThemeVariantAddedThenApplyItToSearchField() {
+        bar.addFieldThemeVariant(TextFieldVariant.LUMO_SMALL);
+
+        assertTrue(field.getThemeNames().contains(TextFieldVariant.LUMO_SMALL.getVariantName()));
     }
 
     @Test
