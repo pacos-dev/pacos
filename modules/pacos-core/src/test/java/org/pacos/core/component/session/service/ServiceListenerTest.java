@@ -22,6 +22,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 
 import org.config.VaadinMock;
 import org.junit.jupiter.api.AfterEach;
@@ -39,6 +40,7 @@ import org.pacos.config.repository.data.AppRepository;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.PluginLifecycle;
 import org.pacos.core.component.plugin.manager.PluginManager;
+import org.pacos.core.component.plugin.manager.PluginManager.ArtifactOperations;
 import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.plugin.manager.PluginState;
 import org.pacos.core.component.plugin.manager.SwaggerUIConfigReload;
@@ -302,12 +304,16 @@ class ServiceListenerTest {
         var lifecycle = new PluginLifecycle(mock(SwaggerUIConfigReload.class), mock(ApplicationContext.class), state);
         ReflectionTestUtils.setField(lifecycle, "pluginResource", mock(PluginResource.class));
         PluginManager manager = mock(PluginManager.class);
-        when(manager.stopPlugin(installed)).thenAnswer(invocation ->
-                CompletableFuture.supplyAsync(() -> lifecycle.stopPlugin(installed).join(), lifecycleExecutor));
-        doAnswer(invocation -> state.removePlugin(installed)).when(manager).removePlugin(installed);
-        when(manager.startPlugin(candidate)).thenAnswer(invocation -> {
+        ArtifactOperations operations = mock(ArtifactOperations.class);
+        when(operations.stop(installed)).thenAnswer(invocation -> lifecycle.stopPlugin(installed).join());
+        doAnswer(invocation -> state.removePlugin(installed)).when(operations).remove(installed);
+        when(operations.start(candidate)).thenAnswer(invocation -> {
             state.setState(candidate, PluginStatusEnum.ON);
-            return CompletableFuture.completedFuture(true);
+            return true;
+        });
+        when(manager.executeArtifactOperation(any(PluginDTO.class), any())).thenAnswer(invocation -> {
+            Consumer<ArtifactOperations> action = invocation.getArgument(1);
+            return CompletableFuture.runAsync(() -> action.accept(operations), lifecycleExecutor);
         });
 
         PluginService plugins = mock(PluginService.class);

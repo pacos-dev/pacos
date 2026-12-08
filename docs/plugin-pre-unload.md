@@ -43,16 +43,16 @@ cleanup in their own initialization error paths.
 - The platform hooks are contracts, not a way to forcibly stop arbitrary
   threads or prove that a legacy plugin has released external resources.
   Implementations must close their own resource admission, drain and verify.
-- New REST/settings discovery is hidden once window admission closes. Already
-  acquired framework objects and in-flight REST/variable/UI calls are not
-  automatically drained by filtering discovery; consumers must coordinate
-  their lifetimes. Automata must adopt the dependency SPI for delegated calls
-  and foreign forms, and Mock Server must adopt the owned-resource SPI.
-- Direct catalog/file service methods have inactive-state guards but do not
-  constitute an artifact reservation on their own. Production update and
-  uninstall use the scoped worker; audit remaining upload/download staging and
-  direct catalog callers before claiming all archive mutations are serialized.
-  Database and filesystem operations are not one atomic transaction.
+- New REST/settings discovery is hidden once window admission closes. Existing
+  REST request dispatch and asynchronous VariableProvider removal are deliberately
+  unchanged in this issue. The protocol is intended to retain resources that
+  cannot be released, not to guarantee that every transient invocation succeeds
+  during unload. It does not assert immediate garbage collection of all references.
+- Automata can adopt the dependency SPI for delegated work; Mock Server must adopt
+  the owned-resource SPI to verify external listener termination.
+- Catalog/file service methods retain inactive-state guards. Production update
+  and uninstall use the scoped worker. Upload/download staging and filesystem/DB
+  atomicity are outside this issue's agreed scope.
 - Platform context close is best-effort; it cannot veto JVM termination.
   Keep destruction callbacks as fallback.
 - Real Mock Server HTTP/HTTPS start, failed stop, retry, uninstall, reinstall
