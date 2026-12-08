@@ -31,6 +31,7 @@ public class PluginDataLoader {
     private static final Logger LOG = LoggerFactory.getLogger(PluginDataLoader.class);
     private final ApplicationContext context;
     private volatile boolean windowsClosing;
+    private boolean contextClosed;
 
     private final Set<WindowConfig> windowConfigSet;
     private final Set<SettingTab> settingsTab;
@@ -185,23 +186,25 @@ public class PluginDataLoader {
         }
     }
 
+    /**
+     * Closes the context before the classloader. On failure retain the runtime
+     * and resume at the failed step; never close the archive while the context
+     * may still be executing plugin code.
+     */
     public void close() {
         beginWindowShutdown();
-        try {
-            if (context() instanceof ConfigurableApplicationContext configurableContext) {
+        if (!contextClosed) {
+            if (context instanceof ConfigurableApplicationContext configurableContext) {
                 long closeStartedAt = System.nanoTime();
                 LOG.info("Closing plugin application context for {}", pluginJar);
-                try {
-                    configurableContext.close();
-                } finally {
-                    LOG.info("Finished closing plugin application context for {} in {} ms",
-                            pluginJar, (System.nanoTime() - closeStartedAt) / 1_000_000);
-                }
+                configurableContext.close();
+                LOG.info("Finished closing plugin application context for {} in {} ms",
+                        pluginJar, (System.nanoTime() - closeStartedAt) / 1_000_000);
             }
-        } finally {
-            if (pluginJar != null) {
-                pluginJar.closeClassLoader();
-            }
+            contextClosed = true;
+        }
+        if (pluginJar != null) {
+            pluginJar.closeClassLoader();
         }
     }
 }

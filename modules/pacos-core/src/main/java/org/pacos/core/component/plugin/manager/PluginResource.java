@@ -105,7 +105,7 @@ public class PluginResource {
     }
 
     public static Set<SettingTab> loadAvailableSettingTabs(UserSession session) {
-        return getAllData().stream().map(PluginDataLoader::getSettingsTab)
+        return getAllData().stream().filter(data -> !data.isWindowShutdown()).map(PluginDataLoader::getSettingsTab)
                 .flatMap(Set::stream)
                 .filter(settingTab -> {
                     try {
@@ -125,7 +125,7 @@ public class PluginResource {
     }
 
     public static Set<VariableProvider> getAllVariableProvider() {
-        return getAllData().stream().map(PluginDataLoader::getVariableProviders)
+        return getAllData().stream().filter(data -> !data.isWindowShutdown()).map(PluginDataLoader::getVariableProviders)
                 .flatMap(Set::stream).collect(Collectors.toSet());
     }
 
@@ -175,6 +175,7 @@ public class PluginResource {
         return pluginResource.pluginDataMap.entrySet()
                 .stream()
                 .filter(e -> e.getKey().getArtifactName().equals(pluginName))
+                .filter(e -> !e.getValue().isWindowShutdown())
                 .map(e -> e.getValue().getRequestMapping())
                 .findFirst();
     }

@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -153,14 +154,29 @@ class PluginDataLoaderTest {
     }
 
     @Test
-    void whenContextCloseThrowsThenPluginJarIsStillClosed() {
+    void whenContextCloseThrowsThenPluginJarIsRetainedForRetry() {
         ConfigurableApplicationContext configurableContext = mock(ConfigurableApplicationContext.class);
-        doThrow(new IllegalStateException()).when(configurableContext).close();
+        doThrow(new IllegalStateException()).doNothing().when(configurableContext).close();
         PluginDataLoader pluginDataWithConfigurableContext = new PluginDataLoader(configurableContext, pluginJar);
 
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, pluginDataWithConfigurableContext::close);
+        assertThrows(IllegalStateException.class, pluginDataWithConfigurableContext::close);
 
+        verify(pluginJar, never()).closeClassLoader();
+        pluginDataWithConfigurableContext.close();
         verify(pluginJar).closeClassLoader();
+    }
+
+    @Test
+    void whenClassloaderCloseFailsThenRetryWithoutClosingContextAgain() {
+        ConfigurableApplicationContext configurableContext = mock(ConfigurableApplicationContext.class);
+        var runtime = new PluginDataLoader(configurableContext, pluginJar);
+        doThrow(new IllegalStateException()).doNothing().when(pluginJar).closeClassLoader();
+
+        assertThrows(IllegalStateException.class, runtime::close);
+        runtime.close();
+
+        verify(configurableContext).close();
+        verify(pluginJar, times(2)).closeClassLoader();
     }
 
     @Test
