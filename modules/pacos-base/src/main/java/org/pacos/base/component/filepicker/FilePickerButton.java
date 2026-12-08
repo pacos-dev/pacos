@@ -1,11 +1,10 @@
 package org.pacos.base.component.filepicker;
 
-import java.nio.file.Path;
-import java.util.List;
-
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.icon.VaadinIcon;
+import java.nio.file.Path;
+import java.util.List;
 
 import org.pacos.base.file.FileInfo;
 import org.pacos.theme.PacosButtonVariant;
@@ -20,14 +19,15 @@ class FilePickerButton extends Button {
     private transient Path selectedFile;
     private FilePickerDialog filePickerDialog;
     private boolean showOnlyDirs;
+    private boolean accessRestricted = true;
 
     FilePickerButton(FileChangeListener<FileInfo> fileListener) {
-        this(fileListener, RootDirsLoader.getRootDirLocation(null));
+        this(fileListener, null);
     }
 
     FilePickerButton(FileChangeListener<FileInfo> fileListener, List<FileInfo> rootDirs) {
         this.fileListener = fileListener;
-        this.startPoint = RootDirsLoader.getRootDirLocation(rootDirs);
+        this.startPoint = rootDirs;
         setIcon(VaadinIcon.FILE_TREE.create());
         addClickListener(e -> openDialog());
         addThemeVariants(ButtonVariant.SMALL, ButtonVariant.LUMO_ICON, ButtonVariant.LUMO_TERTIARY);
@@ -38,7 +38,10 @@ class FilePickerButton extends Button {
 
     void openDialog() {
         if (filePickerDialog == null) {
-            filePickerDialog = new FilePickerDialog(startPoint, showOnlyDirs,null);
+            List<FileInfo> roots = accessRestricted
+                    ? RootDirsLoader.getRootDirLocation(startPoint)
+                    : RootDirsLoader.getUnrestrictedRootDirLocation(startPoint);
+            filePickerDialog = new FilePickerDialog(roots, showOnlyDirs, null, accessRestricted);
             filePickerDialog.addValueChangeListener(fileListener);
             filePickerDialog.addValueChangeListener(e -> setSelectedFile(e.getFile().toPath()));
         }
@@ -51,6 +54,10 @@ class FilePickerButton extends Button {
      */
     void showOnlyDirs(boolean showOnlyDirs) {
         this.showOnlyDirs = showOnlyDirs;
+    }
+
+    void setAccessRestricted(boolean accessRestricted) {
+        this.accessRestricted = accessRestricted;
     }
 
     void setSelectedFile(Path path) {

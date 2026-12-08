@@ -1,8 +1,8 @@
 package org.pacos.core.component.security;
 
-import org.pacos.base.security.Permission;
-
 import lombok.Getter;
+
+import org.pacos.base.security.Permission;
 
 @Getter
 public enum SystemPermissions implements Permission {
@@ -48,6 +48,8 @@ public enum SystemPermissions implements Permission {
             "Allow managing guest mode and registration panel availability"),
     SYSTEM_BACKGROUND_CONFIGURATION("system.background", "Configure background",
             PermissionCategory.SYSTEM.getName(), "Change desktop background"),
+    FILE_PICKER_CONFIGURATION("system.file-picker.configuration", "Configure file-picker directories",
+            PermissionCategory.SYSTEM.getName(), "Assign file-picker directories to roles"),
     SYSTEM_ACCESS_TAB_VISIBLE("setting.tab.system-access.visible",
             "Settings system access tab visible",
             PermissionCategory.SETTINGS.getName(),

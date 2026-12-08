@@ -5,12 +5,14 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.pacos.base.component.NoContent;
 import org.pacos.base.exception.PacosException;
 import org.pacos.base.file.FileInfo;
 import org.pacos.base.mock.VaadinMock;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 class FilePickerDialogTest {
@@ -26,7 +28,8 @@ class FilePickerDialogTest {
     @Test
     void whenRootDirsGivenThenNoException() {
         VaadinMock.mockSystem();
-        assertDoesNotThrow(() -> new FilePickerDialog(List.of(), true,null));
+        FilePickerDialog dialog = assertDoesNotThrow(() -> new FilePickerDialog(List.of(), true, null));
+        assertTrue(dialog.getChildren().anyMatch(NoContent.class::isInstance));
     }
 
     @Test
