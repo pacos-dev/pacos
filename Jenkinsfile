@@ -120,7 +120,6 @@ pipeline {
                     mvn -T 2 -U clean verify \
                     -DworkingDir=./pacos \
                     -Dlogback.configurationFile=src/test/resources/logback-test.xml \
-                    -Pproduction \
                     -Pcoverage-create-reports \
                     -Dpacos.e2e.skip=true \
                     -Djunit.jupiter.execution.parallel.enabled=true \
