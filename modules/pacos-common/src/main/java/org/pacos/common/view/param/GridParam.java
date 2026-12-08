@@ -5,7 +5,6 @@ import com.vaadin.flow.component.Focusable;
 import com.vaadin.flow.component.Text;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridVariant;
 import com.vaadin.flow.component.html.Span;
@@ -146,19 +145,6 @@ public class GridParam extends Grid<Param> {
             return placeholder;
         }
         return new Text(value);
-    }
-
-    private void buildCheckBoxColumn(Checkbox checkBox, Param param) {
-        if (isLast(param)) {
-            checkBox.setVisible(false);
-        }
-        checkBox.setValue(param.isEnabled());
-        checkBox.addValueChangeListener(e -> changeEnabled(e.getValue(), param));
-    }
-
-    private void changeEnabled(boolean value, Param param) {
-        param.setEnabled(value);
-        listeners.forEach(e -> e.valueEvent(param));
     }
 
     void buildDeletionButton(Button button, Param param) {

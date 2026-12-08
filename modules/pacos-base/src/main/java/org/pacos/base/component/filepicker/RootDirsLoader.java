@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.pacos.base.file.FileInfo;
 import org.pacos.base.session.UserSession;
@@ -17,38 +18,27 @@ import org.pacos.base.session.UserSession;
 public final class RootDirsLoader {
 
     private static final int ROOT_ROLE = 2;
-    private static volatile List<FilePickerRoot> configuredRoots = List.of();
+    private static final AtomicReference<List<FilePickerRoot>> CONFIGURED_ROOTS = new AtomicReference<>(List.of());
 
     private RootDirsLoader() {
     }
 
     static List<FileInfo> getRootDirLocation(List<FileInfo> filePath) {
-        List<FileInfo> results = new ArrayList<>();
-
         if (filePath != null) {
-            results = filePath.stream()
+            return collapseNestedRoots(filePath.stream()
                     .filter(Objects::nonNull)
                     .filter(fp -> fp.getFile().exists())
-                    .filter(fp -> configuredRoots.isEmpty() || isAllowed(fp.getFile().toPath()))
-                    .toList();
-        } else {
-            if (configuredRoots.isEmpty()) {
-                File[] rootFiles = File.listRoots();
-                for (File file : rootFiles) {
-                    if (file.exists()) {
-                        results.add(FileInfo.of(file));
-                    }
-                }
-                return collapseNestedRoots(results);
-            }
-            for (FilePickerRoot root : effectiveRoots()) {
-                File file = root.normalizedPath().toFile();
-                if (file.exists() && isAllowed(root.normalizedPath())) {
-                    results.add(FileInfo.of(file));
-                }
-            }
+                    .filter(fp -> CONFIGURED_ROOTS.get().isEmpty() || isAllowed(fp.getFile().toPath()))
+                    .toList());
         }
-        return collapseNestedRoots(results);
+        if (CONFIGURED_ROOTS.get().isEmpty()) {
+            return getUnrestrictedRootDirLocation(null);
+        }
+        return collapseNestedRoots(effectiveRoots().stream()
+                .filter(root -> root.normalizedPath().toFile().exists())
+                .filter(root -> isAllowed(root.normalizedPath()))
+                .map(root -> FileInfo.of(root.normalizedPath().toFile()))
+                .toList());
     }
 
     static List<FileInfo> getUnrestrictedRootDirLocation(List<FileInfo> filePath) {
@@ -93,11 +83,11 @@ public final class RootDirsLoader {
 
     /** Replaces the process-wide policy. Called by the core configuration service. */
     public static void configure(List<FilePickerRoot> roots) {
-        configuredRoots = roots == null ? List.of() : roots.stream().filter(Objects::nonNull).toList();
+        CONFIGURED_ROOTS.set(roots == null ? List.of() : roots.stream().filter(Objects::nonNull).toList());
     }
 
     public static List<FilePickerRoot> getConfiguredRoots() {
-        return configuredRoots;
+        return CONFIGURED_ROOTS.get();
     }
 
     /** Returns current system roots together with configured custom roots. */
@@ -106,12 +96,12 @@ public final class RootDirsLoader {
         Map<Path, FilePickerRoot> roots = new LinkedHashMap<>();
         for (File root : File.listRoots()) {
             Path path = root.toPath().toAbsolutePath().normalize();
-            roots.put(path, configuredRoots.stream()
+            roots.put(path, CONFIGURED_ROOTS.get().stream()
                     .filter(rule -> rule.normalizedPath().equals(path))
                     .findFirst()
                     .orElse(new FilePickerRoot(path.toString(), FilePickerAccess.PERMIT_ALL)));
         }
-        configuredRoots.forEach(rule -> roots.putIfAbsent(rule.normalizedPath(), rule));
+        CONFIGURED_ROOTS.get().forEach(rule -> roots.putIfAbsent(rule.normalizedPath(), rule));
         return roots.values().stream()
                 .filter(rule -> rule.normalizedPath().toFile().exists())
                 .filter(rule -> rule.isPermittedFor(user.roles(), user.admin()))
@@ -120,7 +110,7 @@ public final class RootDirsLoader {
     }
 
     public static boolean isAllowed(Path path) {
-        if (configuredRoots.isEmpty()) {
+        if (CONFIGURED_ROOTS.get().isEmpty()) {
             return true;
         }
         if (path == null) {
@@ -128,13 +118,13 @@ public final class RootDirsLoader {
         }
         Path candidate = resolveExistingPath(path);
         UserContext user = currentUser();
-        return configuredRoots.stream()
+        return CONFIGURED_ROOTS.get().stream()
                 .filter(rule -> rule.isPermittedFor(user.roles(), user.admin()))
                 .anyMatch(rule -> isWithin(candidate, resolveExistingPath(rule.normalizedPath())));
     }
 
     private static List<FilePickerRoot> effectiveRoots() {
-        if (configuredRoots.isEmpty()) {
+        if (CONFIGURED_ROOTS.get().isEmpty()) {
             File[] roots = File.listRoots();
             List<FilePickerRoot> result = new ArrayList<>();
             for (File root : roots) {

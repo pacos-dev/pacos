@@ -131,12 +131,27 @@ class RootDirsLoaderTest {
     }
 
     @Test
-    void whenCustomRootIsConfiguredThenSystemRootIsNotUsedAsExplorerStart() throws Exception {
+    void whenCustomRootIsConfiguredThenSystemRootIsNotUsedAsExplorerStart() {
         Path configured = tempDir.resolve("configured");
         assertTrue(configured.toFile().mkdirs());
         RootDirsLoader.configure(List.of(new FilePickerRoot(configured.toString(), FilePickerAccess.PERMIT_ALL)));
 
         assertEquals(List.of(configured.toAbsolutePath().normalize()),
                 RootDirsLoader.getCurrentRoots().stream().map(FilePickerRoot::normalizedPath).toList());
+    }
+    @Test
+    void whenConfiguredRootsAreRequestedThenOnlyAllowedExistingRootsAreReturned() {
+        Path allowed = tempDir.resolve("allowed");
+        Path denied = tempDir.resolve("denied");
+        assertTrue(allowed.toFile().mkdirs());
+        assertTrue(denied.toFile().mkdirs());
+        RootDirsLoader.configure(List.of(
+                new FilePickerRoot(allowed.toString(), FilePickerAccess.PERMIT_ALL),
+                new FilePickerRoot(denied.toString(), Set.of(99)),
+                new FilePickerRoot(tempDir.resolve("missing").toString(), FilePickerAccess.PERMIT_ALL)));
+
+        assertEquals(List.of(FileInfo.of(allowed.toFile())), RootDirsLoader.getRootDirLocation(null));
+        assertEquals(List.of(FileInfo.of(allowed.toFile())), RootDirsLoader.getRootDirLocation(
+                List.of(FileInfo.of(allowed.toFile()), FileInfo.of(denied.toFile()))));
     }
 }

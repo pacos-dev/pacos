@@ -23,7 +23,7 @@ public final class WorkbenchLayoutModel {
 
     private final WorkbenchDefinition definition;
     private final Map<String, WorkbenchViewDefinition> views;
-    private final Set<WorkbenchPosition> positions;
+    private final Set<WorkbenchPosition> topologyPositions;
 
     /**
      * Creates a pure transition model for the supplied layout definition.
@@ -32,7 +32,7 @@ public final class WorkbenchLayoutModel {
      */
     public WorkbenchLayoutModel(WorkbenchDefinition definition) {
         this.definition = Objects.requireNonNull(definition, "definition");
-        positions = definition.topology().positions();
+        topologyPositions = definition.topology().positions();
         Map<String, WorkbenchViewDefinition> byId = new LinkedHashMap<>();
         definition.views().forEach(view -> byId.put(view.id(), view));
         views = Map.copyOf(byId);
@@ -235,7 +235,7 @@ public final class WorkbenchLayoutModel {
     }
 
     private Set<WorkbenchPosition> allowedPositions(WorkbenchViewDefinition view) {
-        return view.allowedPositions().isEmpty() ? positions : view.allowedPositions();
+        return view.allowedPositions().isEmpty() ? topologyPositions : view.allowedPositions();
     }
 
     private static int ordersAt(Map<String, WorkbenchPosition> positions, WorkbenchPosition position) {
