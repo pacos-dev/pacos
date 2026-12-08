@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import java.net.URLClassLoader;
 
 import org.junit.jupiter.api.Test;
+import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.core.component.credential.service.CredentialVaultService;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
@@ -29,6 +30,7 @@ class PluginRuntimeFactoryTest {
         ApplicationContext coreContext = mock(ApplicationContext.class);
         when(coreContext.getBeanNamesForType(CredentialVaultService.class)).thenReturn(new String[0]);
         when(coreContext.getBeanNamesForType(WorkbenchStateStore.class)).thenReturn(new String[0]);
+        when(coreContext.getBeanNamesForType(TabSheetStateStore.class)).thenReturn(new String[0]);
         PluginJar pluginJar = mock(PluginJar.class);
         URLClassLoader classLoader = mock(URLClassLoader.class);
         when(pluginJar.getPluginClassLoader()).thenReturn(classLoader);
@@ -57,6 +59,7 @@ class PluginRuntimeFactoryTest {
         ApplicationContext coreContext = mock(ApplicationContext.class);
         when(coreContext.getBeanNamesForType(CredentialVaultService.class)).thenReturn(new String[0]);
         when(coreContext.getBeanNamesForType(WorkbenchStateStore.class)).thenReturn(new String[0]);
+        when(coreContext.getBeanNamesForType(TabSheetStateStore.class)).thenReturn(new String[0]);
         PluginJar pluginJar = mock(PluginJar.class);
         when(pluginJar.getPluginClassLoader()).thenReturn(mock(URLClassLoader.class));
         PluginRuntimeFactory factory = new PluginRuntimeFactory(coreContext);

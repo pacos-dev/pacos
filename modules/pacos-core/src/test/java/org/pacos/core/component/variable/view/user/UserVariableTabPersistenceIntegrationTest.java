@@ -54,6 +54,8 @@ class UserVariableTabPersistenceIntegrationTest extends IntegrationTestContext {
     private UserVariableProxy variables;
 
     private final List<UserVariableCollectionDTO> createdCollections = new ArrayList<>();
+    private final List<Integer> createdUsers = new ArrayList<>();
+    private final List<UserVariableTabSheet> openedWorkspaces = new ArrayList<>();
     private UserDTO owner;
     private UserVariableCollectionDTO first;
     private UserVariableCollectionDTO second;
@@ -72,12 +74,13 @@ class UserVariableTabPersistenceIntegrationTest extends IntegrationTestContext {
     @AfterEach
     void release() {
         try {
+            openedWorkspaces.forEach(UserVariableTabSheet::dispose);
             if (owner != null) {
                 VaadinMock.mockSystem(owner);
                 store.load(KEY).ifPresent(snapshot -> store.reset(KEY, snapshot.revision()));
                 createdCollections.forEach(collections::removeCollection);
-                users.deleteById(owner.getId());
             }
+            createdUsers.forEach(users::deleteById);
         } finally {
             CurrentInstance.clearAll();
         }
@@ -181,7 +184,9 @@ class UserVariableTabPersistenceIntegrationTest extends IntegrationTestContext {
         var uiSystem = VaadinMock.mockSystem(owner);
         system = new UserVariableSystem(mock(PanelVariable.class), uiSystem, collections, variableProxy);
         new UserVariableCollectionGrid(system);
-        return new UserVariableTabSheet(system, store);
+        UserVariableTabSheet workspace = new UserVariableTabSheet(system, store);
+        openedWorkspaces.add(workspace);
+        return workspace;
     }
 
     private void openCollection(UserVariableCollectionDTO collection) {
@@ -193,8 +198,8 @@ class UserVariableTabPersistenceIntegrationTest extends IntegrationTestContext {
         user.setLogin("tabsheet-variables-" + UUID.randomUUID());
         user.setPasswordHash("test");
         user = users.saveAndFlush(user);
-        if (user.getId() == UserDTO.GUEST_ID) {
-            users.deleteById(user.getId());
+        createdUsers.add(user.getId());
+        if (user.getId() == UserDTO.GUEST_ID || user.getId() == UserDTO.ADMIN_ID) {
             return createOwner();
         }
         return new UserDTO(user.getId(), user.getLogin(), null);

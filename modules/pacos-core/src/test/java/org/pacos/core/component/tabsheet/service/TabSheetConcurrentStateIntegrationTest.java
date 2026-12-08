@@ -10,6 +10,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
+import com.vaadin.flow.internal.CurrentInstance;
 import com.vaadin.flow.server.VaadinSession;
 import org.config.IntegrationTestContext;
 import org.junit.jupiter.api.AfterEach;
@@ -33,7 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 @Transactional(value = "coreTransactionManager", propagation = Propagation.NOT_SUPPORTED)
@@ -149,7 +149,7 @@ class TabSheetConcurrentStateIntegrationTest extends IntegrationTestContext {
         user.setPasswordHash("test");
         user = users.saveAndFlush(user);
         createdUsers.add(user.getId());
-        if (user.getId() == UserDTO.GUEST_ID) {
+        if (user.getId() == UserDTO.GUEST_ID || user.getId() == UserDTO.ADMIN_ID) {
             return createOwner();
         }
         return new UserDTO(user.getId(), user.getLogin(), null);
@@ -158,9 +158,11 @@ class TabSheetConcurrentStateIntegrationTest extends IntegrationTestContext {
     private static <T> T withSession(UserDTO owner, Supplier<T> operation) {
         VaadinSession vaadin = mock(VaadinSession.class);
         when(vaadin.getAttribute(UserSession.class)).thenReturn(new UserSession(owner));
-        try (var sessions = mockStatic(VaadinSession.class)) {
-            sessions.when(VaadinSession::getCurrent).thenReturn(vaadin);
+        CurrentInstance.set(VaadinSession.class, vaadin);
+        try {
             return operation.get();
+        } finally {
+            CurrentInstance.clearAll();
         }
     }
 

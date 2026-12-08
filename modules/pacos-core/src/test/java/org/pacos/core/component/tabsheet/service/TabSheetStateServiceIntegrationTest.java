@@ -1,14 +1,19 @@
 package org.pacos.core.component.tabsheet.service;
 
+import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
+import java.util.List;
+import java.util.UUID;
 
+import com.vaadin.flow.internal.CurrentInstance;
 import com.vaadin.flow.server.VaadinSession;
 import org.config.IntegrationTestContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import org.pacos.base.component.tab.TabSheetStateKey;
 import org.pacos.base.component.tab.TabSheetStateStore;
@@ -23,9 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+@Transactional(value = "coreTransactionManager", propagation = Propagation.NOT_SUPPORTED)
 class TabSheetStateServiceIntegrationTest extends IntegrationTestContext {
 
     private static final String OPEN = """
@@ -42,33 +47,35 @@ class TabSheetStateServiceIntegrationTest extends IntegrationTestContext {
     private UserRepository users;
     @Autowired
     private TabSheetPreferenceRepository preferences;
+    private final List<Integer> createdUsers = new ArrayList<>();
     private VaadinSession vaadin;
-    private MockedStatic<VaadinSession> vaadinStatic;
     private UserDTO first;
     private UserDTO second;
 
     @BeforeEach
     void prepare() {
+        CurrentInstance.clearAll();
         first = createUser("tabsheet-first");
         second = createUser("tabsheet-second");
-        vaadin = mock(VaadinSession.class);
-        vaadinStatic = mockStatic(VaadinSession.class);
-        vaadinStatic.when(VaadinSession::getCurrent).thenReturn(vaadin);
         switchUser(first);
     }
 
     @AfterEach
     void release() {
-        if (vaadinStatic != null) {
-            vaadinStatic.close();
+        CurrentInstance.clearAll();
+        for (int userId : createdUsers) {
+            for (TabSheetStateKey key : List.of(KEY, new TabSheetStateKey("explorer", "files", "other"),
+                    new TabSheetStateKey("glogg", "files"))) {
+                preferences.findByUserIdAndPluginIdAndTabSheetIdAndStateScope(userId, key.pluginId(),
+                        key.tabSheetId(), key.scope() == null ? "" : key.scope()).ifPresent(preferences::delete);
+            }
+            users.deleteById(userId);
         }
     }
 
     @Test
     void whenSaveAndLoadInNewSessionThenPreserveOrderedSnapshot() {
         String revision = store.save(KEY, 1, OPEN, null);
-        vaadin = mock(VaadinSession.class);
-        vaadinStatic.when(VaadinSession::getCurrent).thenReturn(vaadin);
         switchUser(first);
         var snapshot = store.load(KEY).orElseThrow();
 
@@ -160,7 +167,7 @@ class TabSheetStateServiceIntegrationTest extends IntegrationTestContext {
 
     @Test
     void whenNoSessionThenRejectAccess() {
-        vaadinStatic.when(VaadinSession::getCurrent).thenReturn(null);
+        CurrentInstance.clearAll();
 
         assertThrows(IllegalStateException.class, () -> store.load(KEY));
     }
@@ -176,16 +183,19 @@ class TabSheetStateServiceIntegrationTest extends IntegrationTestContext {
 
     private UserDTO createUser(String login) {
         User user = new User();
-        user.setLogin(login);
+        user.setLogin(login + "-" + UUID.randomUUID());
         user.setPasswordHash("test");
         user = users.saveAndFlush(user);
-        if (user.getId() == UserDTO.GUEST_ID) {
+        createdUsers.add(user.getId());
+        if (user.getId() == UserDTO.GUEST_ID || user.getId() == UserDTO.ADMIN_ID) {
             return createUser(login + "-authenticated");
         }
         return new UserDTO(user.getId(), user.getLogin(), null);
     }
 
     private void switchUser(UserDTO user) {
+        vaadin = mock(VaadinSession.class);
         when(vaadin.getAttribute(UserSession.class)).thenReturn(new UserSession(user));
+        CurrentInstance.set(VaadinSession.class, vaadin);
     }
 }
