@@ -1,6 +1,7 @@
 package org.pacos.core.component.plugin.manager.data;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -54,8 +55,7 @@ public class PluginJar {
                 LOG.info("Closed URLClassLoader for jar {} in {} ms",
                         path.toAbsolutePath(), (System.nanoTime() - closeStartedAt) / 1_000_000);
             } catch (IOException e) {
-                LOG.error("Unable to close URLClassLoader for jar {} after {} ms",
-                        path.toAbsolutePath(), (System.nanoTime() - closeStartedAt) / 1_000_000, e);
+                throw new UncheckedIOException("Unable to close plugin classloader: " + path, e);
             }
         }
     }

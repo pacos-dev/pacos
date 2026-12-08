@@ -5,6 +5,9 @@ import com.vaadin.flow.shared.Registration;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.BindException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -12,6 +15,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,10 +28,12 @@ import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.stubbing.Answer;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.listener.PluginListener;
+import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.credential.service.CredentialVaultService;
 import org.pacos.core.component.plugin.dto.PluginDTO;
@@ -37,6 +47,8 @@ import org.pacos.core.component.session.service.ServiceListener;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
@@ -53,6 +65,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
@@ -100,7 +114,7 @@ class PluginLifecycleTest {
     }
 
     @Test
-    void whenCallRemovePluginAndResourceRemovalFailsThenCloseContextAndRemoveStateBeforeRethrowing() {
+    void whenCallRemovePluginAndResourceRemovalFailsThenKeepContextAndCatalog() {
         PluginDTO pluginDTO = createPlugin("1.31");
         pluginState.addPlugin(pluginDTO);
         pluginState.setState(pluginDTO, PluginStatusEnum.ON);
@@ -116,8 +130,8 @@ class PluginLifecycleTest {
         assertSame(failure, assertThrows(RuntimeException.class,
                 () -> lifecycle.removePlugin(pluginDTO, removeFromCatalog)));
 
-        verify(pluginData).close();
-        assertNull(pluginState.getState(pluginDTO));
+        verify(pluginData, never()).close();
+        assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(pluginDTO));
     }
 
     @Test
@@ -208,12 +222,12 @@ class PluginLifecycleTest {
     }
 
     @Test
-    void whenCallStopPluginAndContextCloseFailsThenSetStatusOffAndReturnFalse() throws Exception {
+    void whenCallStopPluginAndContextCloseFailsThenRetainRuntimeUntilRetry() throws Exception {
         PluginDTO pluginDTO = createPlugin("1.8");
         pluginState.addPlugin(pluginDTO);
         ConfigurableApplicationContext pluginContext = mock(ConfigurableApplicationContext.class);
         stubEmptyPluginContext(pluginContext);
-        doThrow(new IllegalStateException()).when(pluginContext).close();
+        doThrow(new IllegalStateException()).doNothing().when(pluginContext).close();
         PluginJar pluginJar = mock(PluginJar.class);
         when(pluginJar.getLibPath()).thenReturn(Path.of("/"));
         pluginResource.add(pluginDTO, pluginContext, pluginJar);
@@ -222,14 +236,21 @@ class PluginLifecycleTest {
         CompletableFuture<Boolean> result = lifecycle.stopPlugin(pluginDTO);
 
         assertFalse(result.get());
-        assertEquals(PluginStatusEnum.OFF, pluginState.getState(pluginDTO));
+        assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(pluginDTO));
         assertNull(pluginResource.get(pluginDTO));
+        verify(pluginJar, never()).closeClassLoader();
+        assertFalse(lifecycle.startPlugin(pluginDTO).join());
+
+        assertTrue(lifecycle.stopPlugin(pluginDTO).join());
+
+        verify(pluginContext, times(2)).close();
         verify(pluginJar).closeClassLoader();
         verify(swaggerUIConfigReload).removeConfiguration(pluginDTO);
+        assertEquals(PluginStatusEnum.OFF, pluginState.getState(pluginDTO));
     }
 
     @Test
-    void whenCallStopPluginAndHandlerRegistrationRemovalFailsThenContinueCleanupAndReturnFalse() throws Exception {
+    void whenCallStopPluginAndHandlerRegistrationRemovalFailsThenKeepRuntime() throws Exception {
         PluginDTO pluginDTO = createPlugin("1.81");
         pluginState.addPlugin(pluginDTO);
         ConfigurableApplicationContext pluginContext = mock(ConfigurableApplicationContext.class);
@@ -250,10 +271,10 @@ class PluginLifecycleTest {
         CompletableFuture<Boolean> result = lifecycle.stopPlugin(pluginDTO);
 
         assertFalse(result.get());
-        assertEquals(PluginStatusEnum.OFF, pluginState.getState(pluginDTO));
-        assertNull(pluginResource.get(pluginDTO));
-        verify(pluginContext).close();
-        verify(pluginJar).closeClassLoader();
+        assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(pluginDTO));
+        assertSame(pluginData, pluginResource.get(pluginDTO));
+        verify(pluginContext, never()).close();
+        verify(pluginJar, never()).closeClassLoader();
     }
 
     @Test
@@ -357,7 +378,7 @@ class PluginLifecycleTest {
             "false, false, true",
             "true, true, true"
     })
-    void whenCallRemovePluginAndCleanupFailsThenRemoveCatalogAndRethrowCombinedFailures(
+    void whenCallRemovePluginAndCleanupFailsThenRetainCatalogAndResumeFailedPhase(
             boolean unregisterFails, boolean removeFails, boolean closeFails) {
         PluginDTO plugin = createPlugin("1.0");
         pluginState.addPlugin(plugin);
@@ -381,13 +402,19 @@ class PluginLifecycleTest {
                 () -> lifecycle.removePlugin(plugin, removeFromCatalog));
 
         assertSame(unregisterFails ? unregisterFailure : removeFails ? removeFailure : closeFailure, failure);
-        assertArrayEquals(unregisterFails && removeFails && closeFails
-                ? new Throwable[] { removeFailure, closeFailure } : new Throwable[0], failure.getSuppressed());
-        var order = inOrder(registry, pluginResource, data, removeFromCatalog);
-        order.verify(registry).unregister(data);
-        order.verify(pluginResource).remove(plugin);
-        order.verify(data).close();
-        order.verify(removeFromCatalog).run();
+        assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
+        verify(removeFromCatalog, never()).run();
+        verify(registry).unregister(data);
+        verify(pluginResource, times(unregisterFails ? 0 : 1)).remove(plugin);
+        verify(data, times(unregisterFails || removeFails ? 0 : 1)).close();
+
+        doNothing().when(registry).unregister(data);
+        doNothing().when(pluginResource).remove(plugin);
+        doNothing().when(data).close();
+        lifecycle.removePlugin(plugin, removeFromCatalog);
+
+        verify(data).prepareForShutdown();
+        verify(removeFromCatalog).run();
         assertLifecycleLocksReleased();
     }
 
@@ -423,7 +450,7 @@ class PluginLifecycleTest {
             "false, false, false, true",
             "true, true, true, true"
     })
-    void whenCallStopPluginAndCleanupFailsThenFinishAllCleanupAndNotifyUninstallation(
+    void whenCallStopPluginAndCleanupFailsThenDoNotNotifyUninstallation(
             boolean notifyFails, boolean unregisterFails, boolean removeFails, boolean closeFails) {
         PluginDTO plugin = createPlugin("1.0");
         pluginState.addPlugin(plugin);
@@ -451,27 +478,26 @@ class PluginLifecycleTest {
             if (notifyFails) {
                 verify(registry, never()).unregister(data);
                 verify(data, never()).close();
-                assertEquals(PluginStatusEnum.ON, pluginState.getState(plugin));
+                assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
+                verify(data, never()).cancelWindowShutdown();
                 assertLifecycleLocksReleased();
                 return;
             }
-            order.verify(registry).unregister(data);
-            order.verify(pluginResource).remove(plugin);
-            order.verify(data).close();
-            order.verify(swaggerUIConfigReload).removeConfiguration(plugin);
-            assertEquals(PluginStatusEnum.OFF, pluginState.getState(plugin));
+            verify(registry).unregister(data);
+            verify(pluginResource, times(unregisterFails ? 0 : 1)).remove(plugin);
+            verify(data, times(unregisterFails || removeFails ? 0 : 1)).close();
+            verify(swaggerUIConfigReload, never()).removeConfiguration(plugin);
+            assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
             events.verify(() -> ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED,
-                    new PluginStatus(plugin, PluginStatusEnum.SHUTDOWN)));
-            events.verify(() -> ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED,
-                    new PluginStatus(plugin, PluginStatusEnum.OFF)));
-            events.verify(() -> ServiceListener.notifyAll(ModuleEvent.PLUGIN_UNINSTALLED, plugin));
+                    new PluginStatus(plugin, PluginStatusEnum.STOP_FAILED)));
+            events.verify(() -> ServiceListener.notifyAll(ModuleEvent.PLUGIN_UNINSTALLED, plugin), never());
         }
         assertLifecycleLocksReleased();
     }
 
     @ParameterizedTest
     @ValueSource(booleans = { true, false })
-    void whenCallStartPluginAndRegistrationFailsThenSuppressCleanupFailuresAndMarkError(boolean extensionFails) {
+    void whenCallStartPluginAndRegistrationFailsThenRetainFailedTeardown(boolean extensionFails) {
         PluginDTO plugin = createPlugin("1.0");
         pluginState.addPlugin(plugin);
         PluginDataLoader data = mockPluginResources(plugin);
@@ -495,17 +521,17 @@ class PluginLifecycleTest {
              var events = mockStatic(ServiceListener.class)) {
             assertFalse(lifecycle.startPlugin(plugin).join());
 
-            assertArrayEquals(new Throwable[] { unregisterFailure, removeFailure, closeFailure }, failure.getSuppressed());
-            assertEquals(PluginStatusEnum.ERROR, pluginState.getState(plugin));
+            assertArrayEquals(new Throwable[] { unregisterFailure }, failure.getSuppressed());
+            assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
             var order = inOrder(contexts.constructed().getFirst(), pluginResource, registry, data);
             order.verify(contexts.constructed().getFirst()).refresh();
             order.verify(pluginResource).add(plugin, contexts.constructed().getFirst(), jars.constructed().getFirst());
             order.verify(registry).register(data);
             order.verify(registry).unregister(data);
-            order.verify(pluginResource).remove(plugin);
-            order.verify(data).close();
+            verify(pluginResource, never()).remove(plugin);
+            verify(data, never()).close();
             events.verify(() -> ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED,
-                    new PluginStatus(plugin, PluginStatusEnum.ERROR)));
+                    new PluginStatus(plugin, PluginStatusEnum.STOP_FAILED)));
             events.verify(() -> ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALLED, plugin), never());
             verify(swaggerUIConfigReload, never()).removeConfiguration(plugin);
         }
@@ -514,7 +540,7 @@ class PluginLifecycleTest {
 
     @ParameterizedTest
     @ValueSource(booleans = { true, false })
-    void whenCallStartPluginAndResourceAdditionFailsThenCloseContextAndClassLoader(boolean closeFails) {
+    void whenCallStartPluginAndResourceAdditionFailsThenRetainRuntimeIfCloseFails(boolean closeFails) {
         PluginDTO plugin = createPlugin("1.0");
         pluginState.addPlugin(plugin);
         mockPluginResources(plugin);
@@ -534,9 +560,9 @@ class PluginLifecycleTest {
             var jar = jars.constructed().getFirst();
             var order = inOrder(context, jar);
             order.verify(context).close();
-            order.verify(jar, times(2)).closeClassLoader();
+            verify(jar, times(closeFails ? 0 : 2)).closeClassLoader();
             assertArrayEquals(closeFails ? new Throwable[] { closeFailure } : new Throwable[0], failure.getSuppressed());
-            assertEquals(PluginStatusEnum.ERROR, pluginState.getState(plugin));
+            assertEquals(closeFails ? PluginStatusEnum.STOP_FAILED : PluginStatusEnum.ERROR, pluginState.getState(plugin));
             verifyNoInteractions(swaggerUIConfigReload);
         }
         assertLifecycleLocksReleased();
@@ -608,6 +634,403 @@ class PluginLifecycleTest {
         verify(state).setState(plugin, PluginStatusEnum.ERROR);
         verifyNoInteractions(swaggerUIConfigReload);
         assertLifecycleLocksReleased();
+    }
+
+    @Test
+    void whenShutdownPreparationFailsThenKeepRuntimeAndRetryStopBeforeUnregister() {
+        PluginDTO plugin = createPlugin("1.0");
+        pluginState.addPlugin(plugin);
+        pluginState.setState(plugin, PluginStatusEnum.ON);
+        PluginDataLoader data = mockPluginResources(plugin);
+        PluginExtensionRegistry registry = mockExtensionRegistry();
+        doThrow(new IllegalStateException("Port still bound")).doNothing().when(data).prepareForShutdown();
+
+        try (var events = mockStatic(ServiceListener.class)) {
+            assertFalse(lifecycle.stopPlugin(plugin).join());
+            assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
+            assertTrue(pluginState.getPlugins().contains(plugin));
+            assertFalse(lifecycle.startPlugin(plugin).join());
+            verify(data, never()).cancelWindowShutdown();
+            verify(registry, never()).unregister(data);
+            verify(pluginResource, never()).remove(plugin);
+            verify(data, never()).close();
+            verifyNoInteractions(swaggerUIConfigReload);
+            events.verify(() -> ServiceListener.notifyAll(ModuleEvent.PLUGIN_UNINSTALLED, plugin), never());
+
+            assertTrue(lifecycle.stopPlugin(plugin).join());
+            var order = inOrder(registry, data, pluginResource);
+            order.verify(registry).notifyWindowsRemoved(data);
+            order.verify(data, times(2)).prepareForShutdown();
+            verify(registry).notifyWindowsRemoved(data);
+            order.verify(registry).unregister(data);
+            order.verify(pluginResource).remove(plugin);
+            order.verify(data).close();
+            assertEquals(PluginStatusEnum.OFF, pluginState.getState(plugin));
+            events.verify(() -> ServiceListener.notifyAll(ModuleEvent.PLUGIN_UNINSTALLED, plugin));
+        }
+        assertLifecycleLocksReleased();
+    }
+
+    @Test
+    void whenDependentPluginVetoesShutdownThenDoNotStopTargetResourcesUntilRetry() {
+        PluginDTO plugin = createPlugin("1.0");
+        pluginState.addPlugin(plugin);
+        pluginState.setState(plugin, PluginStatusEnum.ON);
+        PluginDataLoader data = mockPluginResources(plugin);
+        PluginExtensionRegistry registry = mockExtensionRegistry();
+        doThrow(new IllegalStateException("Dependent still active")).doNothing()
+                .when(pluginResource).prepareDependentsForShutdown(data);
+
+        assertFalse(lifecycle.stopPlugin(plugin).join());
+
+        assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
+        verify(data, never()).prepareForShutdown();
+        verify(data, never()).close();
+        verify(registry, never()).unregister(data);
+
+        assertTrue(lifecycle.stopPlugin(plugin).join());
+
+        var order = inOrder(pluginResource, data, registry);
+        order.verify(pluginResource, times(2)).prepareDependentsForShutdown(data);
+        order.verify(data).prepareForShutdown();
+        order.verify(registry).unregister(data);
+        order.verify(data).close();
+        assertEquals(PluginStatusEnum.OFF, pluginState.getState(plugin));
+    }
+
+    @Test
+    void whenUninstallPreparationFailsThenKeepCatalogAndResourcesUntilRetry() {
+        PluginDTO plugin = createPlugin("1.0");
+        pluginState.addPlugin(plugin);
+        pluginState.setState(plugin, PluginStatusEnum.ON);
+        PluginDataLoader data = mockPluginResources(plugin);
+        PluginExtensionRegistry registry = mockExtensionRegistry();
+        Runnable removeFromCatalog = mock(Runnable.class);
+        var failure = new IllegalStateException("Resource shutdown failed");
+        doThrow(failure).doNothing().when(data).prepareForShutdown();
+
+        assertSame(failure, assertThrows(IllegalStateException.class,
+                () -> lifecycle.removePlugin(plugin, removeFromCatalog)));
+
+        assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
+        verify(removeFromCatalog, never()).run();
+        verify(registry, never()).unregister(data);
+        verify(pluginResource, never()).remove(plugin);
+        verify(data, never()).close();
+
+        lifecycle.removePlugin(plugin, removeFromCatalog);
+
+        var order = inOrder(data, registry, pluginResource, removeFromCatalog);
+        order.verify(data, times(2)).prepareForShutdown();
+        order.verify(registry).unregister(data);
+        order.verify(pluginResource).remove(plugin);
+        order.verify(data).close();
+        order.verify(removeFromCatalog).run();
+        assertLifecycleLocksReleased();
+    }
+
+    @Test
+    void whenStartupRegistrationFailsAndPreparationFailsThenRetainContextAndBlockStart() {
+        PluginDTO plugin = createPlugin("1.0");
+        pluginState.addPlugin(plugin);
+        PluginDataLoader data = mockPluginResources(plugin);
+        PluginExtensionRegistry registry = mockExtensionRegistry();
+        when(pluginResource.add(eq(plugin), any(ApplicationContext.class), any(PluginJar.class))).thenReturn(data);
+        doThrow(new IllegalStateException("Registration failed")).when(registry).register(data);
+        doThrow(new IllegalStateException("Resource retained")).doNothing().when(data).prepareForShutdown();
+
+        try (var jars = mockConstruction(PluginJar.class, (jar, context) -> when(jar.exists()).thenReturn(true));
+             var contexts = mockConstruction(AnnotationConfigApplicationContext.class)) {
+            assertFalse(lifecycle.startPlugin(plugin).join());
+            assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
+            assertFalse(lifecycle.startPlugin(plugin).join());
+            assertEquals(1, contexts.constructed().size());
+            verify(registry, never()).unregister(data);
+            verify(pluginResource, never()).remove(plugin);
+            verify(data, never()).close();
+            verify(jars.constructed().getFirst(), never()).closeClassLoader();
+
+            assertTrue(lifecycle.stopPlugin(plugin).join());
+            verify(data).close();
+            assertEquals(PluginStatusEnum.OFF, pluginState.getState(plugin));
+        }
+        assertLifecycleLocksReleased();
+    }
+
+    @Test
+    void whenRefreshedContextCannotRegisterAndPreparationFailsThenRetainRawContextUntilStop() {
+        PluginDTO plugin = createPlugin("1.0");
+        pluginState.addPlugin(plugin);
+        pluginResource = mock(PluginResource.class);
+        ReflectionTestUtils.setField(lifecycle, "pluginResource", pluginResource);
+        when(pluginResource.add(eq(plugin), any(ApplicationContext.class), any(PluginJar.class)))
+                .thenThrow(new IllegalStateException("Registration failed"));
+        var hook = mock(PluginShutdownPreparation.class);
+        doThrow(new IllegalStateException("Resource retained")).doNothing().when(hook).prepareForShutdown();
+
+        try (var jars = mockConstruction(PluginJar.class, (jar, context) -> when(jar.exists()).thenReturn(true));
+             var contexts = mockConstruction(AnnotationConfigApplicationContext.class, (context, construction) ->
+                     when(context.getBeansOfType(PluginShutdownPreparation.class)).thenReturn(Map.of("hook", hook)))) {
+            assertFalse(lifecycle.startPlugin(plugin).join());
+            assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
+            var context = contexts.constructed().getFirst();
+            var jar = jars.constructed().getFirst();
+            verify(context, never()).close();
+            verify(jar, never()).closeClassLoader();
+            assertFalse(lifecycle.startPlugin(plugin).join());
+
+            assertTrue(lifecycle.stopPlugin(plugin).join());
+
+            var order = inOrder(hook, context, jar);
+            order.verify(hook, times(2)).prepareForShutdown();
+            order.verify(context).close();
+            order.verify(jar).closeClassLoader();
+            assertEquals(PluginStatusEnum.OFF, pluginState.getState(plugin));
+        }
+        assertLifecycleLocksReleased();
+    }
+
+    @Test
+    void whenStopPreparationIsRunningThenConcurrentStartWaitsAndCannotReplaceRetainedContext() throws Exception {
+        PluginDTO plugin = createPlugin("1.0");
+        pluginState.addPlugin(plugin);
+        pluginState.setState(plugin, PluginStatusEnum.ON);
+        PluginDataLoader data = mockPluginResources(plugin);
+        mockExtensionRegistry();
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            entered.countDown();
+            if (!release.await(5, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Test timed out");
+            }
+            throw new IllegalStateException("Retained resource");
+        }).when(data).prepareForShutdown();
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var stopping = executor.submit(() -> lifecycle.stopPlugin(plugin).join());
+            try {
+                assertTrue(entered.await(5, TimeUnit.SECONDS));
+                var starting = executor.submit(() -> lifecycle.startPlugin(plugin).join());
+                assertFalse(starting.isDone());
+                release.countDown();
+                assertFalse(stopping.get(5, TimeUnit.SECONDS));
+                assertFalse(starting.get(5, TimeUnit.SECONDS));
+            } finally {
+                release.countDown();
+            }
+        }
+        assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
+        verify(data, never()).close();
+        assertLifecycleLocksReleased();
+    }
+
+    @Test
+    void whenOtherVersionHasRetainedResourcesThenRejectStartup() {
+        PluginDTO previous = createPlugin("1.0");
+        PluginDTO replacement = createPlugin("2.0");
+        pluginState.addPlugin(previous);
+        pluginState.addPlugin(replacement);
+        pluginState.setState(previous, PluginStatusEnum.STOP_FAILED);
+
+        assertFalse(lifecycle.startPlugin(replacement).join());
+
+        assertEquals(PluginStatusEnum.OFF, pluginState.getState(replacement));
+        verifyNoInteractions(swaggerUIConfigReload);
+        assertLifecycleLocksReleased();
+    }
+
+    @Test
+    void whenRealResourcePreparationFailsThenKeepPortAndContextUntilSuccessfulRetry() throws Exception {
+        PluginDTO plugin = createPlugin("1.0");
+        pluginState.addPlugin(plugin);
+        pluginState.setState(plugin, PluginStatusEnum.ON);
+        InetAddress loopback = InetAddress.getLoopbackAddress();
+        try (var socket = new ServerSocket(0, 1, loopback);
+             var context = new GenericApplicationContext()) {
+            int port = socket.getLocalPort();
+            var fail = new AtomicBoolean(true);
+            context.registerBean(PluginShutdownPreparation.class, () -> () -> {
+                if (fail.get()) {
+                    throw new IllegalStateException("Listener failed to stop");
+                }
+                try {
+                    socket.close();
+                } catch (IOException error) {
+                    throw new IllegalStateException(error);
+                }
+            });
+            context.refresh();
+            var data = new PluginDataLoader(context);
+            pluginResource = mock(PluginResource.class);
+            ReflectionTestUtils.setField(lifecycle, "pluginResource", pluginResource);
+            when(pluginResource.get(plugin)).thenReturn(data);
+            mockExtensionRegistry();
+
+            assertFalse(lifecycle.stopPlugin(plugin).join());
+            assertTrue(context.isActive());
+            assertTrue(data.isWindowShutdown());
+            assertThrows(BindException.class, () -> bindAndClose(port, loopback));
+
+            fail.set(false);
+            assertTrue(lifecycle.stopPlugin(plugin).join());
+
+            assertFalse(context.isActive());
+            try (var rebound = new ServerSocket(port, 1, loopback)) {
+                assertEquals(port, rebound.getLocalPort());
+            }
+        }
+    }
+
+    @Test
+    void whenPlatformClosesThenPrepareEveryRunningPluginAndRejectNewStarts() {
+        PluginDTO first = createPlugin("1.0");
+        PluginDTO other = createPlugin("1.0");
+        other.setArtifactName("other");
+        pluginState.addPlugin(first);
+        pluginState.addPlugin(other);
+        pluginState.setState(first, PluginStatusEnum.ON);
+        pluginState.setState(other, PluginStatusEnum.ON);
+        PluginDataLoader failed = mockPluginResources(first);
+        PluginDataLoader successful = mock(PluginDataLoader.class);
+        when(pluginResource.get(other)).thenReturn(successful);
+        mockExtensionRegistry();
+        doThrow(new IllegalStateException("Port still bound")).when(failed).prepareForShutdown();
+        var event = new ContextClosedEvent(applicationContext);
+
+        lifecycle.onPlatformClosing(event);
+
+        assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(first));
+        assertEquals(PluginStatusEnum.OFF, pluginState.getState(other));
+        verify(failed, never()).close();
+        verify(successful).close();
+        assertFalse(lifecycle.startPlugin(other).join());
+    }
+
+    @Test
+    void whenChildContextClosesThenDoNotClosePlatformAdmission() {
+        PluginDTO plugin = createPlugin("1.0");
+        pluginState.addPlugin(plugin);
+        pluginState.setState(plugin, PluginStatusEnum.ON);
+        PluginDataLoader data = mockPluginResources(plugin);
+        var child = mock(ApplicationContext.class);
+        var event = new ContextClosedEvent(child);
+
+        lifecycle.onPlatformClosing(event);
+
+        verify(data, never()).prepareForShutdown();
+        assertEquals(PluginStatusEnum.ON, pluginState.getState(plugin));
+        assertTrue(lifecycle.startPlugin(plugin).join());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"windows", "preparation", "context"})
+    void whenTeardownPhaseTimesOutThenRetainRuntimeAndResumeSameAction(String phase) throws Exception {
+        boolean windows = "windows".equals(phase);
+        boolean preparation = "preparation".equals(phase);
+        PluginDTO plugin = createPlugin("1.0");
+        pluginState.addPlugin(plugin);
+        pluginState.setState(plugin, PluginStatusEnum.ON);
+        PluginDataLoader data = mockPluginResources(plugin);
+        PluginExtensionRegistry registry = mockExtensionRegistry();
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var interrupted = new AtomicBoolean();
+        var executions = new AtomicInteger();
+        var timeoutProperty = "pacos.plugin.shutdown-timeout-ms";
+        String previousTimeout = System.getProperty(timeoutProperty);
+        Answer<Void> blocked = invocation -> {
+            executions.incrementAndGet();
+            entered.countDown();
+            try {
+                if (!release.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Test did not release shutdown");
+                }
+            } catch (InterruptedException failure) {
+                interrupted.set(true);
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(failure);
+            }
+            return null;
+        };
+        if (windows) {
+            doAnswer(blocked).when(registry).notifyWindowsRemoved(data);
+        } else if (preparation) {
+            doAnswer(blocked).when(data).prepareForShutdown();
+        } else {
+            doAnswer(blocked).when(data).close();
+        }
+
+        try {
+            System.setProperty(timeoutProperty, "500");
+            assertFalse(lifecycle.stopPlugin(plugin).join());
+            assertTrue(entered.await(5, TimeUnit.SECONDS));
+            assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
+            assertFalse(lifecycle.startPlugin(plugin).join());
+
+            assertFalse(lifecycle.stopPlugin(plugin).join());
+            assertEquals(1, executions.get());
+            assertFalse(interrupted.get());
+            assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
+            verify(data, times(windows ? 0 : 1)).prepareForShutdown();
+            verify(registry, times(windows || preparation ? 0 : 1)).unregister(data);
+            verify(pluginResource, times(windows || preparation ? 0 : 1)).remove(plugin);
+            verify(data, never()).cancelWindowShutdown();
+            verify(swaggerUIConfigReload, never()).removeConfiguration(plugin);
+
+            release.countDown();
+            System.setProperty(timeoutProperty, "5000");
+            assertTrue(lifecycle.stopPlugin(plugin).join());
+
+            assertEquals(PluginStatusEnum.OFF, pluginState.getState(plugin));
+            assertEquals(1, executions.get());
+            assertFalse(interrupted.get());
+            verify(data).prepareForShutdown();
+            verify(data).close();
+            verify(registry).notifyWindowsRemoved(data);
+            verify(registry).unregister(data);
+            verify(pluginResource).remove(plugin);
+            verify(swaggerUIConfigReload).removeConfiguration(plugin);
+            assertLifecycleLocksReleased();
+        } finally {
+            release.countDown();
+            if (previousTimeout == null) {
+                System.clearProperty(timeoutProperty);
+            } else {
+                System.setProperty(timeoutProperty, previousTimeout);
+            }
+        }
+    }
+
+    @Test
+    void whenWindowShutdownFailsThenRetryWithoutReopeningAdmission() {
+        PluginDTO plugin = createPlugin("1.0");
+        pluginState.addPlugin(plugin);
+        pluginState.setState(plugin, PluginStatusEnum.ON);
+        PluginDataLoader data = mockPluginResources(plugin);
+        PluginExtensionRegistry registry = mockExtensionRegistry();
+        doThrow(new IllegalStateException("Window remains open")).doNothing()
+                .when(registry).notifyWindowsRemoved(data);
+
+        assertFalse(lifecycle.stopPlugin(plugin).join());
+        assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
+        assertFalse(lifecycle.startPlugin(plugin).join());
+        verify(data, never()).cancelWindowShutdown();
+        verify(data, never()).prepareForShutdown();
+        verify(data, never()).close();
+
+        assertTrue(lifecycle.stopPlugin(plugin).join());
+
+        verify(registry, times(2)).notifyWindowsRemoved(data);
+        verify(data).prepareForShutdown();
+        verify(data).close();
+        assertEquals(PluginStatusEnum.OFF, pluginState.getState(plugin));
+    }
+
+    private static void bindAndClose(int port, InetAddress address) throws IOException {
+        try (var socket = new ServerSocket(port, 1, address)) {
+            assertTrue(socket.isBound());
+        }
     }
 
     private PluginDataLoader mockPluginResources(PluginDTO plugin) {

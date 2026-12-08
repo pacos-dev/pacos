@@ -16,12 +16,16 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 
 import org.config.VaadinMock;
 import org.junit.jupiter.api.AfterEach;
@@ -37,8 +41,10 @@ import org.pacos.base.window.config.WindowConfig;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.config.repository.data.AppRepository;
 import org.pacos.core.component.plugin.dto.PluginDTO;
+import org.pacos.core.component.variable.view.config.VariableManagerImpl;
 import org.pacos.core.component.plugin.manager.PluginLifecycle;
 import org.pacos.core.component.plugin.manager.PluginManager;
+import org.pacos.core.component.plugin.manager.PluginManager.ArtifactOperations;
 import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.plugin.manager.PluginState;
 import org.pacos.core.component.plugin.manager.SwaggerUIConfigReload;
@@ -57,10 +63,12 @@ import org.pacos.core.system.service.SystemUpdateService;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.vaadin.addons.variablefield.provider.VariableProvider;
+import org.vaadin.addons.variablefield.data.Scope;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -193,12 +201,11 @@ class ServiceListenerTest {
 
         VariableProvider variableProvider = mock(VariableProvider.class);
         Set<VariableProvider> providerSet = Set.of(variableProvider);
-        //when
         ServiceListener.removeVariableProviders(providerSet);
         drainSessionQueue(session);
-        VaadinMock.executeAllUiCommands();
-        //then
+
         verify(UISystem.getCurrent().getVariableManager()).removeProvider(variableProvider);
+        verify(UI.getCurrent(), never()).access(any());
     }
 
     @Test
@@ -218,17 +225,122 @@ class ServiceListenerTest {
     }
 
     @Test
-    void whenSchedulingVariableProviderRemovalFailsThenContinueWithNextNotification() {
+    void whenRemovingProvidersThenIncludeDetachedAndInvisibleUiWithoutPushing() {
         VaadinSession session = VaadinSession.getCurrent();
-        UI ui = UI.getCurrent();
-        ServiceListener.sessionInitListener();
-        doThrow(new IllegalStateException("UI access failed")).when(ui).access(any());
+        UserSession user = mock(UserSession.class);
+        when(session.getAttribute(UserSession.class)).thenReturn(user);
+        UI visible = mock(UI.class);
+        UI invisible = mock(UI.class);
+        UI detached = mock(UI.class);
+        when(visible.getSession()).thenReturn(session);
+        when(visible.isAttached()).thenReturn(true);
+        when(visible.isVisible()).thenReturn(true);
+        when(invisible.getSession()).thenReturn(session);
+        when(invisible.isAttached()).thenReturn(true);
+        UISystem visibleSystem = mock(UISystem.class);
+        UISystem invisibleSystem = mock(UISystem.class);
+        UISystem detachedSystem = mock(UISystem.class);
+        VariableManager visibleManager = mock(VariableManager.class);
+        VariableManager invisibleManager = mock(VariableManager.class);
+        VariableManager detachedManager = mock(VariableManager.class);
+        when(visibleSystem.getVariableManager()).thenReturn(visibleManager);
+        when(invisibleSystem.getVariableManager()).thenReturn(invisibleManager);
+        when(detachedSystem.getVariableManager()).thenReturn(detachedManager);
+        when(user.getUISystemEntries()).thenReturn(Map.of(
+                visible, visibleSystem, invisible, invisibleSystem, detached, detachedSystem));
+        VariableProvider provider = mock(VariableProvider.class);
+        UI previous = UI.getCurrent();
+        doAnswer(invocation -> {
+            assertSame(visible, UI.getCurrent());
+            return null;
+        }).when(visibleManager).removeProvider(provider);
+        doAnswer(invocation -> {
+            assertSame(invisible, UI.getCurrent());
+            return null;
+        }).when(invisibleManager).removeProvider(provider);
+        doAnswer(invocation -> {
+            assertNull(UI.getCurrent());
+            return null;
+        }).when(detachedManager).removeProvider(provider);
+        ServiceListener.addVaadinSession(session);
 
-        ServiceListener.removeVariableProviders(Set.of(mock(VariableProvider.class)));
-        ServiceListener.notifyAll(ModuleEvent.PLUGIN_UNINSTALLED, null);
+        ServiceListener.removeVariableProviders(Set.of(provider));
         drainSessionQueue(session);
 
-        verify(UISystem.getCurrent()).notify(ModuleEvent.PLUGIN_UNINSTALLED, null);
+        verify(visibleManager).removeProvider(provider);
+        verify(invisibleManager).removeProvider(provider);
+        verify(detachedManager).removeProvider(provider);
+        verify(visible).push();
+        verify(invisible, never()).push();
+        verify(detached, never()).push();
+        verify(visible, never()).access(any());
+        verify(invisible, never()).access(any());
+        verify(detached, never()).access(any());
+        assertSame(previous, UI.getCurrent());
+    }
+
+    @Test
+    void whenUiBelongsToAnotherSessionThenDoNotMutateItsVariableManager() {
+        VaadinSession session = VaadinSession.getCurrent();
+        UserSession user = mock(UserSession.class);
+        when(session.getAttribute(UserSession.class)).thenReturn(user);
+        UI foreignUi = mock(UI.class);
+        when(foreignUi.getSession()).thenReturn(mock(VaadinSession.class));
+        UISystem system = mock(UISystem.class);
+        VariableManager manager = mock(VariableManager.class);
+        when(system.getVariableManager()).thenReturn(manager);
+        when(user.getUISystemEntries()).thenReturn(Map.of(foreignUi, system));
+        VariableProvider provider = mock(VariableProvider.class);
+        ServiceListener.addVaadinSession(session);
+
+        ServiceListener.removeVariableProviders(Set.of(provider));
+        drainSessionQueue(session);
+
+        verify(manager, never()).removeProvider(provider);
+        verify(foreignUi, never()).push();
+    }
+
+    @Test
+    void whenProviderRemovalFailsThenContinueWithOtherProvidersAndUis() {
+        VaadinSession session = VaadinSession.getCurrent();
+        UserSession user = mock(UserSession.class);
+        when(session.getAttribute(UserSession.class)).thenReturn(user);
+        UI first = mock(UI.class);
+        UI second = mock(UI.class);
+        UISystem firstSystem = mock(UISystem.class);
+        UISystem secondSystem = mock(UISystem.class);
+        VariableManager firstManager = mock(VariableManager.class);
+        VariableManager secondManager = mock(VariableManager.class);
+        when(firstSystem.getVariableManager()).thenReturn(firstManager);
+        when(secondSystem.getVariableManager()).thenReturn(secondManager);
+        when(user.getUISystemEntries()).thenReturn(Map.of(first, firstSystem, second, secondSystem));
+        VariableProvider failed = mock(VariableProvider.class);
+        VariableProvider other = mock(VariableProvider.class);
+        doThrow(new IllegalStateException("Provider cache cleanup failed")).when(firstManager).removeProvider(failed);
+        ServiceListener.addVaadinSession(session);
+
+        ServiceListener.removeVariableProviders(Set.of(failed, other));
+        drainSessionQueue(session);
+
+        verify(firstManager).removeProvider(other);
+        verify(secondManager).removeProvider(failed);
+        verify(secondManager).removeProvider(other);
+    }
+
+    @Test
+    void whenDetachedVariableModalRemovesProviderThenProviderIsNoLongerCalled() {
+        VariableProvider provider = mock(VariableProvider.class);
+        Scope scope = new Scope("plugin", 1, 'P', "gray");
+        when(provider.isScopeSupported(scope.getScopeName())).thenReturn(true);
+        when(provider.loadVariables(scope)).thenReturn(List.of());
+        var manager = new VariableManagerImpl(Set.of(provider));
+        manager.updateVariablesForScope(scope, true);
+        verify(provider).loadVariables(scope);
+
+        manager.removeProvider(provider);
+        manager.updateVariablesForScope(scope, true);
+
+        verify(provider).loadVariables(scope);
     }
 
     @Test
@@ -302,12 +414,16 @@ class ServiceListenerTest {
         var lifecycle = new PluginLifecycle(mock(SwaggerUIConfigReload.class), mock(ApplicationContext.class), state);
         ReflectionTestUtils.setField(lifecycle, "pluginResource", mock(PluginResource.class));
         PluginManager manager = mock(PluginManager.class);
-        when(manager.stopPlugin(installed)).thenAnswer(invocation ->
-                CompletableFuture.supplyAsync(() -> lifecycle.stopPlugin(installed).join(), lifecycleExecutor));
-        doAnswer(invocation -> state.removePlugin(installed)).when(manager).removePlugin(installed);
-        when(manager.startPlugin(candidate)).thenAnswer(invocation -> {
+        ArtifactOperations operations = mock(ArtifactOperations.class);
+        when(operations.stop(installed)).thenAnswer(invocation -> lifecycle.stopPlugin(installed).join());
+        doAnswer(invocation -> state.removePlugin(installed)).when(operations).remove(installed);
+        when(operations.start(candidate)).thenAnswer(invocation -> {
             state.setState(candidate, PluginStatusEnum.ON);
-            return CompletableFuture.completedFuture(true);
+            return true;
+        });
+        when(manager.executeArtifactOperation(any(PluginDTO.class), any())).thenAnswer(invocation -> {
+            Consumer<ArtifactOperations> action = invocation.getArgument(1);
+            return CompletableFuture.runAsync(() -> action.accept(operations), lifecycleExecutor);
         });
 
         PluginService plugins = mock(PluginService.class);
@@ -438,14 +554,114 @@ class ServiceListenerTest {
         try (var worker = Executors.newSingleThreadExecutor()) {
             var result = worker.submit(() -> ServiceListener.closePluginWindows(Set.of(config)));
 
-            assertTrue(scheduled.await(5, TimeUnit.SECONDS));
-            assertFalse(result.isDone());
-            verify(manager, never()).closeAllInstances(config);
-
-            drainSessionQueue(session);
+            try {
+                assertTrue(scheduled.await(5, TimeUnit.SECONDS));
+                assertFalse(result.isDone());
+                verify(manager, never()).closeAllInstances(config);
+            } finally {
+                drainSessionQueue(session);
+            }
             result.get(5, TimeUnit.SECONDS);
 
             verify(manager).closeAllInstances(config);
         }
     }
+
+    @Test
+    void whenWindowShutdownWaiterIsInterruptedThenAwaitActualSessionCleanup() throws Exception {
+        VaadinSession session = VaadinSession.getCurrent();
+        UserSession user = mock(UserSession.class);
+        UI ui = mock(UI.class);
+        UISystem system = mock(UISystem.class);
+        WindowManager manager = mock(WindowManager.class);
+        WindowConfig config = mock(WindowConfig.class);
+        when(session.getAttribute(UserSession.class)).thenReturn(user);
+        when(user.getUISystemEntries()).thenReturn(Map.of(ui, system));
+        when(system.getWindowManager()).thenReturn(manager);
+        when(manager.getAllInitializedWindows()).thenReturn(List.of());
+        var scheduled = new CountDownLatch(1);
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var waiter = new AtomicReference<Thread>();
+        when(session.getService().getExecutor()).thenReturn((Executor) command -> scheduled.countDown());
+        doAnswer(invocation -> {
+            started.countDown();
+            if (!release.await(5, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Test did not release window shutdown");
+            }
+            return null;
+        }).when(manager).closeAllInstances(config);
+        ServiceListener.addVaadinSession(session);
+
+        try (var worker = Executors.newSingleThreadExecutor();
+             var sessionWorker = Executors.newSingleThreadExecutor()) {
+            var result = worker.submit(() -> {
+                waiter.set(Thread.currentThread());
+                ServiceListener.closePluginWindows(Set.of(config));
+            });
+            try {
+                assertTrue(scheduled.await(5, TimeUnit.SECONDS));
+                var cleanup = sessionWorker.submit(() -> drainSessionQueue(session));
+                assertTrue(started.await(5, TimeUnit.SECONDS));
+                waiter.get().interrupt();
+                assertFalse(result.isDone());
+                release.countDown();
+                cleanup.get(5, TimeUnit.SECONDS);
+                result.get(5, TimeUnit.SECONDS);
+                verify(manager).closeAllInstances(config);
+            } finally {
+                release.countDown();
+                drainSessionQueue(session);
+            }
+        }
+    }
+
+    @Test
+    void whenWindowCleanupTerminatesAbnormallyThenFailAcknowledgement() throws InterruptedException {
+        VaadinSession session = VaadinSession.getCurrent();
+        UserSession user = mock(UserSession.class);
+        UI ui = mock(UI.class);
+        UISystem system = mock(UISystem.class);
+        WindowManager manager = mock(WindowManager.class);
+        WindowConfig config = mock(WindowConfig.class);
+        when(session.getAttribute(UserSession.class)).thenReturn(user);
+        when(user.getUISystemEntries()).thenReturn(Map.of(ui, system));
+        when(system.getWindowManager()).thenReturn(manager);
+        doThrow(new AssertionError("Window cleanup failed")).when(manager).closeAllInstances(config);
+        var scheduled = new CountDownLatch(1);
+        when(session.getService().getExecutor()).thenReturn((Executor) command -> scheduled.countDown());
+        ServiceListener.addVaadinSession(session);
+
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            var result = worker.submit(() -> ServiceListener.closePluginWindows(Set.of(config)));
+            try {
+                assertTrue(scheduled.await(5, TimeUnit.SECONDS));
+            } finally {
+                drainSessionQueue(session);
+            }
+
+            var failure = assertThrows(ExecutionException.class, () -> result.get(5, TimeUnit.SECONDS));
+
+            assertEquals("Session window cleanup terminated without acknowledgement",
+                    failure.getCause().getCause().getMessage());
+            verify(manager).closeAllInstances(config);
+        }
+    }
+
+    @Test
+    void whenSessionWakeupIsRejectedBeforeDequeueThenRemovePendingWindowCleanup() {
+        VaadinSession session = VaadinSession.getCurrent();
+        when(session.getService().getExecutor()).thenReturn((Executor) command -> {
+            throw new RejectedExecutionException("Session executor unavailable");
+        });
+        ServiceListener.addVaadinSession(session);
+        WindowConfig config = mock(WindowConfig.class);
+
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            var result = worker.submit(() -> ServiceListener.closePluginWindows(Set.of(config)));
+            assertThrows(ExecutionException.class, () -> result.get(5, TimeUnit.SECONDS));
+            assertTrue(session.getPendingAccessQueue().isEmpty());
+        }
+    }
 }
+

@@ -1,12 +1,16 @@
 package org.pacos.core.component.plugin.manager.data;
 
+import com.vaadin.flow.server.RequestHandler;
 import java.net.MalformedURLException;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginListener;
+import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.PluginRequestHandler;
 import org.pacos.core.component.plugin.service.PluginResourceReader;
@@ -18,8 +22,6 @@ import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMappi
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import org.vaadin.addons.variablefield.provider.VariableProvider;
 
-import com.vaadin.flow.server.RequestHandler;
-
 /**
  * This class contains objects connected with the plugin context
  */
@@ -28,6 +30,7 @@ public class PluginDataLoader {
     private static final Logger LOG = LoggerFactory.getLogger(PluginDataLoader.class);
     private final ApplicationContext context;
     private volatile boolean windowsClosing;
+    private boolean contextClosed;
 
     private final Set<WindowConfig> windowConfigSet;
     private final Set<SettingTab> settingsTab;
@@ -153,23 +156,54 @@ public class PluginDataLoader {
         return pluginListeners;
     }
 
+    /**
+     * Explicit pre-unload boundary; runs before extension unregister or context
+     * closure. Discover only local beans, attempt all hooks and report every
+     * failure. Repeated calls intentionally reverify all resource owners.
+     */
+    public void prepareForShutdown() {
+        prepareContextForShutdown(context);
+    }
+
+    /** Also used for a refreshed context whose runtime registration failed. */
+    public static void prepareContextForShutdown(ApplicationContext context) {
+        List<RuntimeException> failures = new ArrayList<>();
+        context.getBeansOfType(PluginShutdownPreparation.class).entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .forEach(entry -> {
+                    try {
+                        entry.getValue().prepareForShutdown();
+                    } catch (RuntimeException failure) {
+                        failures.add(new IllegalStateException("Plugin shutdown preparation failed: " + entry.getKey(),
+                                failure));
+                    }
+                });
+        if (!failures.isEmpty()) {
+            var failure = new IllegalStateException("Plugin resources could not be released");
+            failures.forEach(failure::addSuppressed);
+            throw failure;
+        }
+    }
+
+    /**
+     * Closes the context before the classloader. On failure retain the runtime
+     * and resume at the failed step; never close the archive while the context
+     * may still be executing plugin code.
+     */
     public void close() {
         beginWindowShutdown();
-        try {
-            if (context() instanceof ConfigurableApplicationContext configurableContext) {
+        if (!contextClosed) {
+            if (context instanceof ConfigurableApplicationContext configurableContext) {
                 long closeStartedAt = System.nanoTime();
                 LOG.info("Closing plugin application context for {}", pluginJar);
-                try {
-                    configurableContext.close();
-                } finally {
-                    LOG.info("Finished closing plugin application context for {} in {} ms",
-                            pluginJar, (System.nanoTime() - closeStartedAt) / 1_000_000);
-                }
+                configurableContext.close();
+                LOG.info("Finished closing plugin application context for {} in {} ms",
+                        pluginJar, (System.nanoTime() - closeStartedAt) / 1_000_000);
             }
-        } finally {
-            if (pluginJar != null) {
-                pluginJar.closeClassLoader();
-            }
+            contextClosed = true;
+        }
+        if (pluginJar != null) {
+            pluginJar.closeClassLoader();
         }
     }
 }

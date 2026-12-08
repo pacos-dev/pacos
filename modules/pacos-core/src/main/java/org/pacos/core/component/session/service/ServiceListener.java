@@ -16,9 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeoutException;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.function.Consumer;
@@ -71,8 +69,11 @@ public class ServiceListener implements VaadinServiceInitListener {
 
     /**
      * Closes every matching window under its session lock before plugin context shutdown.
-     * Called by the plugin lifecycle worker, never waiting on other sessions from a UI
-     * request. A timeout is a failed stop, not permission to unload live components.
+     * During plugin unload, runs on a daemon shutdown worker managed by
+     * PluginShutdownTimeout, not on the lifecycle coordinator. Window changes
+     * execute under their owning Vaadin session locks. The lifecycle cursor
+     * bounds its wait; this method does not abandon queued or running cleanup.
+     * Never wait on other sessions from a UI request.
      */
     public static void closePluginWindows(Set<WindowConfig> configurations) {
         if (configurations.isEmpty()) {
@@ -93,38 +94,37 @@ public class ServiceListener implements VaadinServiceInitListener {
             completions.add(schedulePluginWindowClose(session, configurations));
         }
         try {
-            CompletableFuture.allOf(completions.toArray(CompletableFuture[]::new))
-                    .get(10, TimeUnit.SECONDS);
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Plugin window shutdown interrupted", exception);
-        } catch (ExecutionException | TimeoutException exception) {
-            throw new IllegalStateException("Plugin windows did not close before context shutdown", exception);
-        } finally {
-            completions.forEach(completion -> completion.cancel(false));
+            CompletableFuture.allOf(completions.toArray(CompletableFuture[]::new)).join();
+        } catch (CompletionException exception) {
+            throw new IllegalStateException("Plugin windows did not close before context shutdown", exception.getCause());
         }
     }
 
     /**
      * Queues cleanup under the target session lock and exposes its completion to the
-     * lifecycle worker. Cancellation removes pending work that has not started yet.
+     * shutdown worker. If scheduling fails, acknowledge failure only when the
+     * queued task was removed before execution; otherwise await its actual result.
      */
     private static CompletableFuture<Void> schedulePluginWindowClose(
             VaadinSession session, Set<WindowConfig> configurations) {
         CompletableFuture<Void> completion = new CompletableFuture<>();
+        FutureAccess access = new FutureAccess(session,
+                () -> completePluginWindowClose(session, configurations, completion));
         try {
-            FutureAccess access = new FutureAccess(session,
-                    () -> completePluginWindowClose(session, configurations, completion));
             session.getPendingAccessQueue().add(access);
-            completion.whenComplete((unused, failure) -> {
-                if (failure != null) {
-                    session.getPendingAccessQueue().remove(access);
-                }
-            });
+        } catch (RuntimeException exception) {
+            completion.completeExceptionally(exception);
+            return completion;
+        }
+        try {
             VaadinService service = session.getService();
             service.getExecutor().execute(() -> service.ensureAccessQueuePurged(session));
         } catch (RuntimeException exception) {
-            completion.completeExceptionally(exception);
+            if (session.getPendingAccessQueue().remove(access)) {
+                completion.completeExceptionally(exception);
+            } else {
+                LOG.warn("Could not wake session for plugin window shutdown; awaiting dequeued task", exception);
+            }
         }
         return completion;
     }
@@ -132,9 +132,6 @@ public class ServiceListener implements VaadinServiceInitListener {
     /** Completes the acknowledgement only after the session's managed windows are closed. */
     private static void completePluginWindowClose(VaadinSession session,
             Set<WindowConfig> configurations, CompletableFuture<Void> completion) {
-        if (completion.isDone()) {
-            return;
-        }
         try {
             if (allSessions.contains(session)) {
                 closePluginWindowsInSession(session, configurations);
@@ -142,6 +139,11 @@ public class ServiceListener implements VaadinServiceInitListener {
             completion.complete(null);
         } catch (RuntimeException exception) {
             completion.completeExceptionally(exception);
+        } finally {
+            if (!completion.isDone()) {
+                completion.completeExceptionally(new IllegalStateException(
+                        "Session window cleanup terminated without acknowledgement"));
+            }
         }
     }
 
@@ -225,52 +227,68 @@ public class ServiceListener implements VaadinServiceInitListener {
         });
     }
 
+    /**
+     * Releases providers from every retained desktop, including invisible and
+     * temporarily detached UIs. The session queue already owns the session lock;
+     * UI.access would reject detached UIs and unnecessarily defer the cleanup.
+     */
     public static void removeVariableProviders(Set<VariableProvider> variableProviders) {
         if (variableProviders.isEmpty()) {
             return;
         }
-        enqueueForSessions("schedule variable provider removal", session -> {
+        enqueueForSessions("remove variable providers", session -> {
             UserSession userSession = session.getAttribute(UserSession.class);
             if (userSession == null) {
                 return;
             }
 
-            userSession.getUIs().forEach(ui -> {
-                try {
-                    ui.access(() -> removeVariableProvidersFromUi(ui, userSession, variableProviders));
-                } catch (RuntimeException exception) {
-                    LOG.error("Failed to schedule variable provider removal for UI {}", ui, exception);
-                }
-            });
+            userSession.getUISystemEntries().forEach((ui, system) ->
+                    removeVariableProvidersFromUi(session, ui, system, variableProviders));
         });
     }
 
-    private static void removeVariableProvidersFromUi(UI ui, UserSession userSession,
+    private static void removeVariableProvidersFromUi(VaadinSession session, UI ui, UISystem system,
             Set<VariableProvider> variableProviders) {
+        UI previous = UI.getCurrent();
         try {
-            UISystem uiSystem = userSession.getUISystem(ui);
-            if (uiSystem == null) {
+            VaadinSession owner = ui.getSession();
+            if (owner != null && owner != session) {
+                LOG.warn("Skipping variable provider cleanup for UI belonging to another session");
                 return;
             }
 
-            VariableManager variableManager = uiSystem.getVariableManager();
+            boolean attached = owner == session && ui.isAttached();
+            UI.setCurrent(attached ? ui : null);
+            VariableManager variableManager = system.getVariableManager();
             if (variableManager != null) {
-                variableProviders.forEach(variableProvider -> {
-                    try {
-                        variableManager.removeProvider(variableProvider);
-                    } catch (RuntimeException exception) {
-                        LOG.error("Failed to remove variable provider from a UI", exception);
-                    }
-                });
+                variableProviders.forEach(provider -> removeVariableProvider(variableManager, provider));
+            }
+
+            // A detached desktop may be restored later. Its server-side manager
+            // still needs cleanup, but pushing to a missing client is unnecessary.
+            if (attached && ui.isVisible()) {
+                pushAfterProviderRemoval(ui);
             }
         } catch (RuntimeException exception) {
             LOG.error("Failed to remove variable providers from UI {}", ui, exception);
         } finally {
-            try {
-                ui.push();
-            } catch (RuntimeException exception) {
-                LOG.error("Failed to push UI {} after variable provider removal", ui, exception);
-            }
+            UI.setCurrent(previous);
+        }
+    }
+
+    private static void removeVariableProvider(VariableManager manager, VariableProvider provider) {
+        try {
+            manager.removeProvider(provider);
+        } catch (RuntimeException exception) {
+            LOG.error("Failed to remove variable provider from a UI", exception);
+        }
+    }
+
+    private static void pushAfterProviderRemoval(UI ui) {
+        try {
+            ui.push();
+        } catch (RuntimeException exception) {
+            LOG.debug("Could not push UI after variable provider removal", exception);
         }
     }
 

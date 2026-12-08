@@ -14,6 +14,7 @@ import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.pacos.base.listener.PluginListener;
+import org.pacos.base.listener.PluginDependencyShutdownPreparation;
 import org.pacos.core.component.plugin.manager.data.RequestMapping;
 import org.springframework.context.ApplicationContext;
 import org.vaadin.addons.variablefield.provider.VariableProvider;
@@ -23,9 +24,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 class PluginResourceTest {
@@ -117,6 +121,57 @@ class PluginResourceTest {
         verify(listener).pluginRemoved(pluginContext);
     }
 
+
+    @Test
+    void whenDependencyPreparationFailsThenAttemptOtherConsumersAndPreserveTarget() {
+        PluginDTO plugin = mock(PluginDTO.class);
+        ApplicationContext target = mock(ApplicationContext.class);
+        PluginJar jar = mock(PluginJar.class);
+        when(jar.getLibPath()).thenReturn(Path.of("/"));
+        var failure = new IllegalStateException("Delegate still executing");
+        var first = mock(PluginDependencyShutdownPreparation.class);
+        var second = mock(PluginDependencyShutdownPreparation.class);
+        var self = mock(PluginDependencyShutdownPreparation.class);
+        doThrow(failure).when(first).prepareForDependencyShutdown(target);
+        when(coreContext.getBeansOfType(PluginDependencyShutdownPreparation.class))
+                .thenReturn(Map.of("a", first, "b", second));
+        when(target.getBeansOfType(PluginDependencyShutdownPreparation.class))
+                .thenReturn(Map.of("self", self));
+        var data = pluginResource.add(plugin, target, jar);
+
+        var thrown = assertThrows(IllegalStateException.class,
+                () -> pluginResource.prepareDependentsForShutdown(data));
+
+        assertSame(failure, thrown.getSuppressed()[0].getCause());
+        verify(first).prepareForDependencyShutdown(target);
+        verify(second).prepareForDependencyShutdown(target);
+        verify(self, never()).prepareForDependencyShutdown(target);
+        assertSame(data, pluginResource.get(plugin));
+    }
+
+    @Test
+    void whenShutdownAdmissionIsClosedThenHideRestAndSettingsDiscoveryUntilCancelled() {
+        PluginDTO plugin = mock(PluginDTO.class);
+        when(plugin.getArtifactName()).thenReturn("test-plugin");
+        ApplicationContext context = mock(ApplicationContext.class);
+        PluginJar jar = mock(PluginJar.class);
+        SettingTab setting = mock(SettingTab.class);
+        UserSession session = mock(UserSession.class);
+        when(jar.getLibPath()).thenReturn(Path.of("/"));
+        when(context.getBeansOfType(SettingTab.class)).thenReturn(Map.of("settings", setting));
+        when(setting.shouldBeDisplayed(session)).thenReturn(true);
+        var data = pluginResource.add(plugin, context, jar);
+        assertTrue(PluginResource.loadAvailableSettingTabs(session).contains(setting));
+
+        data.beginWindowShutdown();
+
+        assertFalse(PluginResource.loadAvailableSettingTabs(session).contains(setting));
+        assertTrue(PluginResource.loadRequestMappingForPluginName("test-plugin").isEmpty());
+
+        data.cancelWindowShutdown();
+        assertTrue(PluginResource.loadAvailableSettingTabs(session).contains(setting));
+        assertTrue(PluginResource.loadRequestMappingForPluginName("test-plugin").isPresent());
+    }
 
     @Test
     void whenLoadAvailableSettingTabsThenReturnsSet() {

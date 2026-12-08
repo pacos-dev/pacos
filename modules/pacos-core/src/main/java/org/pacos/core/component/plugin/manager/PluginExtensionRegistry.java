@@ -31,9 +31,10 @@ public class PluginExtensionRegistry {
 
     public void unregister(PluginDataLoader pluginData) {
         List<RuntimeException> failures = new ArrayList<>();
-        for (RequestHandlerRegistration handler : pluginData.getRequestHandlerRegistration()) {
+        for (RequestHandlerRegistration handler : List.copyOf(pluginData.getRequestHandlerRegistration())) {
             try {
                 handler.registration().remove();
+                pluginData.getRequestHandlerRegistration().remove(handler);
             } catch (RuntimeException e) {
                 failures.add(e);
             }

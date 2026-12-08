@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 
 import org.pacos.core.component.plugin.dto.PluginDTO;
 
+/** Serializes lifecycle changes across versions of the same installed artifact. */
 final class PluginLifecycleLock {
 
     private final ConcurrentMap<PluginKey, LockReference> locks = new ConcurrentHashMap<>();
@@ -43,9 +44,9 @@ final class PluginLifecycleLock {
         private int references;
     }
 
-    private record PluginKey(String groupId, String artifactName, String version) {
+    private record PluginKey(String groupId, String artifactName) {
         private static PluginKey from(PluginDTO plugin) {
-            return new PluginKey(plugin.getGroupId(), plugin.getArtifactName(), plugin.getVersion());
+            return new PluginKey(plugin.getGroupId(), plugin.getArtifactName());
         }
     }
 }

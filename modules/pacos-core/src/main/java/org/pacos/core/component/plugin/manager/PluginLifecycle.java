@@ -1,13 +1,17 @@
 package org.pacos.core.component.plugin.manager;
 
 import java.net.MalformedURLException;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
+import org.pacos.core.component.plugin.manager.data.PluginShutdownTimeout;
 import org.pacos.core.component.plugin.manager.data.PluginStatus;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.session.service.ServiceListener;
@@ -15,6 +19,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
@@ -27,6 +33,7 @@ public class PluginLifecycle {
     private static final Logger LOG = LoggerFactory.getLogger(PluginLifecycle.class);
 
     private PluginResource pluginResource;
+    private volatile boolean platformClosing;
     private final ApplicationContext coreContext;
     private final PluginRuntimeFactory runtimeFactory;
     private final SwaggerUIConfigReload swaggerUIConfigReload;
@@ -34,6 +41,8 @@ public class PluginLifecycle {
     private final PluginExtensionRegistry extensionRegistry = new PluginExtensionRegistry();
 
     private final PluginLifecycleLock lifecycleLock = new PluginLifecycleLock();
+    private final Map<PluginDTO, UnregisteredRuntime> retainedStartupContexts = new ConcurrentHashMap<>();
+    private final Map<PluginDTO, PluginUnloadProgress> pendingUnloads = new ConcurrentHashMap<>();
 
     public PluginLifecycle(SwaggerUIConfigReload swaggerUIConfigReload,
                            ApplicationContext coreContext, PluginState pluginState) {
@@ -44,7 +53,14 @@ public class PluginLifecycle {
     }
 
     void initializeResources() {
-        pluginResource = new PluginResource(coreContext);
+        PluginResource initialized = new PluginResource(coreContext);
+        synchronized (this) {
+            pluginResource = initialized;
+        }
+    }
+
+    private synchronized PluginResource getPluginResource() {
+        return pluginResource;
     }
 
     /**
@@ -57,47 +73,9 @@ public class PluginLifecycle {
         });
     }
 
-    private void removePluginLocked(PluginDTO pluginDTO, Runnable removeFromCatalog) {
-        PluginDataLoader pluginData = pluginResource == null ? null : pluginResource.get(pluginDTO);
-        RuntimeException cleanupFailure = null;
-
-        if (pluginData != null) {
-            pluginData.beginWindowShutdown();
-            try {
-                extensionRegistry.notifyWindowsRemoved(pluginData);
-            } catch (RuntimeException exception) {
-                pluginData.cancelWindowShutdown();
-                throw exception;
-            }
-            try {
-                extensionRegistry.unregister(pluginData);
-            } catch (RuntimeException exception) {
-                cleanupFailure = exception;
-            }
-            try {
-                pluginResource.remove(pluginDTO);
-            } catch (RuntimeException exception) {
-                cleanupFailure = combineFailures(cleanupFailure, exception);
-            }
-            try {
-                pluginData.close();
-            } catch (RuntimeException exception) {
-                cleanupFailure = combineFailures(cleanupFailure, exception);
-            }
-        }
-
+    private void removePluginLocked(PluginDTO plugin, Runnable removeFromCatalog) {
+        unloadRuntime(plugin);
         removeFromCatalog.run();
-        if (cleanupFailure != null) {
-            throw cleanupFailure;
-        }
-    }
-
-    private RuntimeException combineFailures(RuntimeException current, RuntimeException next) {
-        if (current == null) {
-            return next;
-        }
-        current.addSuppressed(next);
-        return current;
     }
 
     @Async("pluginContextExecutor")
@@ -110,8 +88,29 @@ public class PluginLifecycle {
         return withLifecycleLock(plugin, () -> startPluginLocked(plugin));
     }
 
+    /** Runs one complete artifact mutation on the lifecycle worker under its artifact reservation. */
+    @Async("pluginContextExecutor")
+    public CompletableFuture<Void> executeArtifactOperation(PluginDTO plugin, Runnable operation) {
+        lifecycleLock.execute(plugin, () -> {
+            if (platformClosing) {
+                throw new IllegalStateException("Platform shutdown has closed artifact operation admission");
+            }
+            operation.run();
+            return null;
+        });
+        return CompletableFuture.completedFuture(null);
+    }
+
+    boolean startInOperation(PluginDTO plugin) {
+        return startPluginLocked(plugin).join();
+    }
+
+    boolean stopInOperation(PluginDTO plugin) {
+        return stopPluginLocked(plugin).join();
+    }
+
     private CompletableFuture<Boolean> withLifecycleLock(PluginDTO plugin,
-                                                         java.util.function.Supplier<CompletableFuture<Boolean>> operation) {
+                                                         Supplier<CompletableFuture<Boolean>> operation) {
         return lifecycleLock.execute(plugin, operation);
     }
 
@@ -121,51 +120,79 @@ public class PluginLifecycle {
         }
 
         LOG.info("Stopping plugin {}", plugin);
-        PluginDataLoader pluginData = pluginResource.get(plugin);
-        changePluginStatus(plugin, PluginStatusEnum.SHUTDOWN);
-        if (pluginData == null) {
+        try {
+            unloadRuntime(plugin);
             changePluginStatus(plugin, PluginStatusEnum.OFF);
-            swaggerUIConfigReload.removeConfiguration(plugin);
+            ServiceListener.notifyAll(ModuleEvent.PLUGIN_UNINSTALLED, plugin);
+            LOG.info("Plugin {} stopped", plugin);
             return CompletableFuture.completedFuture(true);
-        }
-
-        pluginData.beginWindowShutdown();
-        boolean windowsClosed = safeExecution(() ->
-                extensionRegistry.notifyWindowsRemoved(pluginData),
-                e -> LOG.error("Failed to close windows before plugin shutdown: {}", plugin, e));
-        if (!windowsClosed) {
-            pluginData.cancelWindowShutdown();
-            changePluginStatus(plugin, PluginStatusEnum.ON);
+        } catch (RuntimeException failure) {
+            LOG.error("Plugin could not be stopped: {}", plugin, failure);
             return CompletableFuture.completedFuture(false);
         }
+    }
 
-        boolean stopped = true;
-        try {
-            stopped &= safeExecution(() -> extensionRegistry.unregister(pluginData),
-                    e -> LOG.error("Failed to unregister plugin extensions: {}", plugin, e));
-        } finally {
-            stopped &= safeExecution(() ->
-                    pluginResource.remove(plugin), e -> LOG.error("Failed to remove plugin resources: {}", plugin, e));
-            stopped &= safeExecution(pluginData::close,
-                    e -> LOG.error("Failed to close plugin context: {}", plugin, e));
-            changePluginStatus(plugin, PluginStatusEnum.OFF);
-            swaggerUIConfigReload.removeConfiguration(plugin);
-            ServiceListener.notifyAll(ModuleEvent.PLUGIN_UNINSTALLED, plugin);
+    /**
+     * Single unload path for stop, uninstall and failed startup. Retains the
+     * exact runtime and completed phases even after removing public discovery.
+     * A failed irreversible phase must never be treated as an inactive plugin.
+     */
+    private void unloadRuntime(PluginDTO plugin) {
+        PluginUnloadProgress progress = pendingUnloads.get(plugin);
+        if (progress == null) {
+            PluginResource resource = getPluginResource();
+            PluginDataLoader data = resource == null ? null : resource.get(plugin);
+            if (data == null) {
+                if (pluginState.canStop(plugin) || retainedStartupContexts.containsKey(plugin)) {
+                    changePluginStatus(plugin, PluginStatusEnum.SHUTDOWN);
+                    try {
+                        cleanupRetainedStartupContext(plugin);
+                        swaggerUIConfigReload.removeConfiguration(plugin);
+                    } catch (RuntimeException failure) {
+                        markPreparationFailed(plugin, failure);
+                        throw failure;
+                    }
+                }
+                return;
+            }
+            progress = new PluginUnloadProgress(data);
+            pendingUnloads.put(plugin, progress);
         }
-
-        LOG.info("Plugin {} stopped", plugin);
-        return CompletableFuture.completedFuture(stopped);
+        changePluginStatus(plugin, PluginStatusEnum.SHUTDOWN);
+        try {
+            PluginDataLoader data = progress.data();
+            data.beginWindowShutdown();
+            progress.finish(() -> extensionRegistry.notifyWindowsRemoved(data),
+                    () -> prepareResources(data),
+                    () -> extensionRegistry.unregister(data),
+                    () -> getPluginResource().remove(plugin),
+                    () -> swaggerUIConfigReload.removeConfiguration(plugin));
+            pendingUnloads.remove(plugin, progress);
+        } catch (RuntimeException failure) {
+            markPreparationFailed(plugin, failure);
+            throw failure;
+        }
     }
 
     private CompletableFuture<Boolean> startPluginLocked(PluginDTO plugin) {
         PluginJar jarPath = null;
         PluginDataLoader pluginData = null;
         try {
+            if (isStartBlocked(plugin)) {
+                LOG.warn("Cannot start plugin while platform closes or another runtime is retained: {}", plugin);
+                return CompletableFuture.completedFuture(false);
+            }
             if (!pluginState.canRun(plugin)) {
                 return CompletableFuture.completedFuture(true);
             }
             LOG.info("Initializing plugin {}", plugin.getName());
             changePluginStatus(plugin, PluginStatusEnum.INITIALIZATION);
+            // Publish admission before the second shutdown check. A closing
+            // platform either sees the admitted artifact or this call backs out.
+            if (platformClosing) {
+                changePluginStatus(plugin, PluginStatusEnum.OFF);
+                return CompletableFuture.completedFuture(false);
+            }
             jarPath = new PluginJar(plugin);
             if (!jarPath.exists()) {
                 boolean missing = jarPath.isMissing();
@@ -182,19 +209,36 @@ public class PluginLifecycle {
             ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALLED, plugin);
             LOG.info("Plugin {} started", plugin);
             return CompletableFuture.completedFuture(true);
-        } catch (Exception e) {
-            if (pluginData != null) {
-                PluginDataLoader initializedData = pluginData;
-                safeExecution(() -> extensionRegistry.unregister(initializedData), e::addSuppressed);
-                safeExecution(() -> pluginResource.remove(plugin), e::addSuppressed);
-                safeExecution(initializedData::close, e::addSuppressed);
-            } else if (jarPath != null) {
-                jarPath.closeClassLoader();
-            }
-            changePluginStatus(plugin, PluginStatusEnum.ERROR);
-            LOG.error(e.getMessage(), e);
+        } catch (Exception failure) {
+            handleStartupFailure(plugin, pluginData, jarPath, failure);
             return CompletableFuture.completedFuture(false);
         }
+    }
+
+    private boolean isStartBlocked(PluginDTO plugin) {
+        return platformClosing || pluginState.getState(plugin) == PluginStatusEnum.STOP_FAILED
+                || pluginState.getPlugins().stream()
+                .filter(candidate -> !plugin.equals(candidate) && plugin.equalsWithoutVersion(candidate))
+                .anyMatch(pluginState::canStop);
+    }
+
+    private void handleStartupFailure(PluginDTO plugin, PluginDataLoader data, PluginJar jar, Exception failure) {
+        if (data != null) {
+            try {
+                unloadRuntime(plugin);
+            } catch (RuntimeException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+                markPreparationFailed(plugin, failure);
+                return;
+            }
+        } else if (retainedStartupContexts.containsKey(plugin)) {
+            markPreparationFailed(plugin, failure);
+            return;
+        } else if (jar != null) {
+            safeExecution(jar::closeClassLoader, failure::addSuppressed);
+        }
+        changePluginStatus(plugin, PluginStatusEnum.ERROR);
+        LOG.error(failure.getMessage(), failure);
     }
 
     private PluginDataLoader initializePluginContext(PluginDTO plugin, PluginJar pluginJar)
@@ -202,14 +246,90 @@ public class PluginLifecycle {
         ConfigurableApplicationContext pluginContext =
                 runtimeFactory.createContext(pluginJar, plugin.getArtifactName());
         try {
-            return pluginResource.add(plugin, pluginContext, pluginJar);
+            return getPluginResource().add(plugin, pluginContext, pluginJar);
         } catch (RuntimeException e) {
+            var retained = new UnregisteredRuntime(pluginContext, pluginJar);
+            retainedStartupContexts.put(plugin, retained);
             try {
-                safeExecution(pluginContext::close, e::addSuppressed);
-            } finally {
-                pluginJar.closeClassLoader();
+                cleanupRetainedStartupContext(plugin);
+            } catch (RuntimeException cleanupFailure) {
+                e.addSuppressed(cleanupFailure);
             }
             throw e;
+        }
+    }
+
+    private void prepareResources(PluginDataLoader data) {
+        getPluginResource().prepareDependentsForShutdown(data);
+        data.prepareForShutdown();
+    }
+
+    private void markPreparationFailed(PluginDTO plugin, Exception failure) {
+        LOG.error("Plugin shutdown failed; retained teardown state for retry: {}", plugin.toArtifact(), failure);
+        if (pluginState.getState(plugin) != PluginStatusEnum.STOP_FAILED) {
+            changePluginStatus(plugin, PluginStatusEnum.STOP_FAILED);
+        }
+    }
+
+    private void cleanupRetainedStartupContext(PluginDTO plugin) {
+        UnregisteredRuntime retained = retainedStartupContexts.get(plugin);
+        if (retained == null) {
+            return;
+        }
+        retained.finish();
+        retainedStartupContexts.remove(plugin, retained);
+    }
+
+    /**
+     * Best-effort application shutdown. Child context close events bubble to the
+     * parent, so act only on the owning core context. Unlike an interactive
+     * unload, JVM/application shutdown itself cannot be vetoed by this callback.
+     */
+    @EventListener
+    public void onPlatformClosing(ContextClosedEvent event) {
+        if (event.getApplicationContext() != coreContext) {
+            return;
+        }
+        platformClosing = true;
+        if (getPluginResource() == null) {
+            return;
+        }
+        for (PluginDTO plugin : pluginState.getPlugins()) {
+            try {
+                boolean stopped = lifecycleLock.execute(plugin, () -> stopPluginLocked(plugin).join());
+                if (!stopped) {
+                    LOG.error("Plugin resources remain during platform shutdown: {}", plugin);
+                }
+            } catch (RuntimeException failure) {
+                LOG.error("Plugin shutdown failed during platform close: {}", plugin, failure);
+            }
+        }
+    }
+
+    /** Tracks teardown of a refreshed but not yet discoverable plugin context. */
+    private static final class UnregisteredRuntime {
+        private final ConfigurableApplicationContext context;
+        private final PluginJar jar;
+        private final PluginShutdownTimeout shutdown = new PluginShutdownTimeout();
+        private boolean prepared;
+        private boolean contextClosed;
+
+        private UnregisteredRuntime(ConfigurableApplicationContext context, PluginJar jar) {
+            this.context = context;
+            this.jar = jar;
+        }
+
+        private void finish() {
+            if (!prepared) {
+                shutdown.run("retained plugin shutdown preparation",
+                        () -> PluginDataLoader.prepareContextForShutdown(context));
+                prepared = true;
+            }
+            if (!contextClosed) {
+                shutdown.run("retained plugin context close", context::close);
+                contextClosed = true;
+            }
+            shutdown.run("retained plugin classloader close", jar::closeClassLoader);
         }
     }
 

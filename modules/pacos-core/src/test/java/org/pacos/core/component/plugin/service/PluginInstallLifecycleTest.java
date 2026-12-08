@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,7 @@ import org.pacos.config.repository.info.Plugin;
 import org.pacos.core.component.plugin.domain.AppPlugin;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.PluginManager;
+import org.pacos.core.component.plugin.manager.PluginManager.ArtifactOperations;
 import org.pacos.core.component.plugin.manager.PluginState;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.repository.PacosPluginRepository;
@@ -39,6 +41,7 @@ class PluginInstallLifecycleTest {
     private PluginService pluginService;
     private PluginState pluginState;
     private PluginManager pluginManager;
+    private ArtifactOperations operations;
     private PluginFileStorageService fileStorageService;
     private ApplicationEventPublisher eventPublisher;
     private PluginInstallService installService;
@@ -53,6 +56,12 @@ class PluginInstallLifecycleTest {
         pluginService = mock(PluginService.class);
         pluginState = new PluginState();
         pluginManager = mock(PluginManager.class);
+        operations = mock(ArtifactOperations.class);
+        when(pluginManager.executeArtifactOperation(any(PluginDTO.class), any())).thenAnswer(invocation -> {
+            Consumer<ArtifactOperations> action = invocation.getArgument(1);
+            action.accept(operations);
+            return CompletableFuture.completedFuture(null);
+        });
         fileStorageService = mock(PluginFileStorageService.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
         installServiceProxy = mock(PluginInstallService.class);
@@ -110,10 +119,10 @@ class PluginInstallLifecycleTest {
         PluginDTO requested = plugin();
         requested.setVersion("1.1");
         keepRunningPluginUntilUpdateStopsIt(installed);
-        when(pluginManager.startPlugin(requested)).thenAnswer(invocation -> {
+        when(operations.start(requested)).thenAnswer(invocation -> {
             assertEquals(Set.of(requested), pluginState.getPlugins());
             pluginState.setState(requested, PluginStatusEnum.ON);
-            return CompletableFuture.completedFuture(true);
+            return true;
         });
 
         try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
@@ -135,10 +144,10 @@ class PluginInstallLifecycleTest {
         PluginDTO requested = plugin();
         requested.setVersion("1.1");
         keepRunningPluginUntilUpdateStopsIt(installed);
-        when(pluginManager.startPlugin(requested)).thenReturn(CompletableFuture.completedFuture(false));
-        when(pluginManager.startPlugin(installed)).thenAnswer(invocation -> {
+        when(operations.start(requested)).thenReturn(false);
+        when(operations.start(installed)).thenAnswer(invocation -> {
             pluginState.setState(installed, PluginStatusEnum.ON);
-            return CompletableFuture.completedFuture(true);
+            return true;
         });
 
         try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
@@ -283,12 +292,12 @@ class PluginInstallLifecycleTest {
         pluginState.setState(installed, PluginStatusEnum.ON);
         when(pluginService.findByArtifactNameAndGroupId(installed.getArtifactName(), installed.getGroupId()))
                 .thenReturn(of(installed));
-        when(pluginManager.stopPlugin(installed)).thenAnswer(invocation -> {
+        when(operations.stop(installed)).thenAnswer(invocation -> {
             pluginState.setState(installed, PluginStatusEnum.OFF);
-            return CompletableFuture.completedFuture(true);
+            return true;
         });
         doAnswer(invocation -> pluginState.removePlugin(invocation.getArgument(0)))
-                .when(pluginManager).removePlugin(any(PluginDTO.class));
+                .when(operations).remove(any(PluginDTO.class));
         doAnswer(invocation -> {
             pluginState.addPlugin(invocation.getArgument(0));
             return null;

@@ -14,6 +14,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -21,6 +22,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -173,6 +175,61 @@ class PluginManagerTest {
 
         assertEquals(PluginStatusEnum.OFF, pluginState.getState(plugin));
         assertEquals(Set.of(plugin), pluginState.getPlugins());
+    }
+
+    @Test
+    void whenUninstallIsVetoedThenDoNotDeleteCatalogOrArchive() {
+        PluginDTO plugin = createPlugin("1.0");
+        manager.addPlugin(plugin);
+        when(pluginLifecycle.stopInOperation(plugin)).thenReturn(false);
+        when(pluginLifecycle.executeArtifactOperation(eq(plugin), any(Runnable.class))).thenAnswer(invocation -> {
+            invocation.getArgument(1, Runnable.class).run();
+            return CompletableFuture.completedFuture(null);
+        });
+
+        assertThrows(IllegalStateException.class, () -> manager.uninstallPlugin(plugin));
+
+        verify(pluginService, never()).removePluginVersion(plugin);
+        assertEquals(PluginStatusEnum.OFF, pluginState.getState(plugin));
+    }
+
+    @Test
+    void whenUninstallSucceedsThenDeletePersistentEntryBeforeRemovingMemoryCatalog() {
+        PluginDTO plugin = createPlugin("1.0");
+        manager.addPlugin(plugin);
+        when(pluginLifecycle.stopInOperation(plugin)).thenReturn(true);
+        when(pluginLifecycle.executeArtifactOperation(eq(plugin), any(Runnable.class))).thenAnswer(invocation -> {
+            invocation.getArgument(1, Runnable.class).run();
+            return CompletableFuture.completedFuture(null);
+        });
+        doAnswer(invocation -> {
+            invocation.getArgument(1, Runnable.class).run();
+            return null;
+        }).when(pluginLifecycle).removePlugin(eq(plugin), any(Runnable.class));
+
+        manager.uninstallPlugin(plugin).join();
+
+        var order = inOrder(pluginLifecycle, pluginService);
+        order.verify(pluginLifecycle).stopInOperation(plugin);
+        order.verify(pluginService).removePluginVersion(plugin);
+        order.verify(pluginLifecycle).removePlugin(eq(plugin), any(Runnable.class));
+        assertNull(pluginState.getState(plugin));
+    }
+
+    @Test
+    void whenScopedOperationEscapesCallbackThenRejectFurtherRuntimeAccess() {
+        PluginDTO plugin = createPlugin("1.0");
+        var retained = new AtomicReference<PluginManager.ArtifactOperations>();
+        when(pluginLifecycle.executeArtifactOperation(eq(plugin), any(Runnable.class))).thenAnswer(invocation -> {
+            invocation.getArgument(1, Runnable.class).run();
+            return CompletableFuture.completedFuture(null);
+        });
+
+        manager.executeArtifactOperation(plugin, retained::set).join();
+
+        var scoped = retained.get();
+        assertThrows(IllegalStateException.class, () -> scoped.start(plugin));
+        verify(pluginLifecycle, never()).startInOperation(plugin);
     }
 
     private PluginDTO createPlugin(String version) {

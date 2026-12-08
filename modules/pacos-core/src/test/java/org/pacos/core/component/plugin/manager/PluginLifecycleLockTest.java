@@ -57,7 +57,7 @@ class PluginLifecycleLockTest {
     }
 
     @Test
-    void whenCallExecuteForDifferentPluginVersionsThenRunOperationsConcurrently() throws Exception {
+    void whenCallExecuteForDifferentPluginVersionsThenSerializeOperations() throws Exception {
         PluginLifecycleLock lifecycleLock = new PluginLifecycleLock();
         CountDownLatch firstEntered = new CountDownLatch(1);
         CountDownLatch releaseFirst = new CountDownLatch(1);
@@ -77,15 +77,42 @@ class PluginLifecycleLockTest {
                 return "second";
             }));
 
+            assertFalse(secondEntered.await(100, TimeUnit.MILLISECONDS));
+            releaseFirst.countDown();
             assertTrue(secondEntered.await(5, TimeUnit.SECONDS));
             assertEquals("second", second.get(5, TimeUnit.SECONDS));
-            releaseFirst.countDown();
             assertEquals("first", first.get(5, TimeUnit.SECONDS));
             assertEquals(0, lifecycleLock.activeLockCount());
         } finally {
             releaseFirst.countDown();
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void whenDifferentArtifactsExecuteThenDoNotShareLifecycleLock() throws Exception {
+        var lock = new PluginLifecycleLock();
+        var first = createPlugin("1.0");
+        var second = createPlugin("1.0");
+        second.setArtifactName("independent");
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var pending = executor.submit(() -> lock.execute(first, () -> {
+                entered.countDown();
+                await(release);
+                return true;
+            }));
+            try {
+                assertTrue(entered.await(5, TimeUnit.SECONDS));
+                var other = executor.submit(() -> lock.execute(second, () -> true));
+                assertTrue(other.get(5, TimeUnit.SECONDS));
+            } finally {
+                release.countDown();
+            }
+            assertTrue(pending.get(5, TimeUnit.SECONDS));
+        }
+        assertEquals(0, lock.activeLockCount());
     }
 
     @Test

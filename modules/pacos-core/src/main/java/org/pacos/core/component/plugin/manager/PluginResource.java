@@ -1,7 +1,9 @@
 package org.pacos.core.component.plugin.manager;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -9,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import org.pacos.base.component.setting.SettingTab;
+import org.pacos.base.listener.PluginDependencyShutdownPreparation;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.window.FileOpenAllowed;
 import org.pacos.base.window.config.FileExtensionHandler;
@@ -44,6 +47,46 @@ public class PluginResource {
         return pluginDataMap.get(plugin);
     }
 
+    /**
+     * Prepares foreign consumers of the target's extensions before invoking
+     * target-owned cleanup. Only opt-in local SPI beans participate. Ordinary
+     * removal notifications retain their existing best-effort behavior.
+     */
+    public void prepareDependentsForShutdown(PluginDataLoader target) {
+        ApplicationContext targetContext = target.context();
+        List<ApplicationContext> consumers = new ArrayList<>();
+        consumers.add(coreData.context());
+        pluginDataMap.values().stream()
+                .filter(data -> data != target)
+                .map(PluginDataLoader::context)
+                .forEach(consumers::add);
+        List<RuntimeException> failures = new ArrayList<>();
+        for (ApplicationContext consumer : consumers) {
+            if (consumer == targetContext) {
+                continue;
+            }
+            try {
+                consumer.getBeansOfType(PluginDependencyShutdownPreparation.class).entrySet().stream()
+                        .sorted(Map.Entry.comparingByKey())
+                        .forEach(entry -> {
+                            try {
+                                entry.getValue().prepareForDependencyShutdown(targetContext);
+                            } catch (RuntimeException failure) {
+                                failures.add(new IllegalStateException(
+                                        "Dependency preparation failed: " + entry.getKey(), failure));
+                            }
+                        });
+            } catch (RuntimeException discoveryFailure) {
+                failures.add(discoveryFailure);
+            }
+        }
+        if (!failures.isEmpty()) {
+            var failure = new IllegalStateException("Plugin dependency shutdown preparation failed");
+            failures.forEach(failure::addSuppressed);
+            throw failure;
+        }
+    }
+
     public void remove(PluginDTO plugin) {
         PluginDataLoader removedPlugin = pluginDataMap.get(plugin);
         if (removedPlugin == null) {
@@ -76,7 +119,7 @@ public class PluginResource {
             PluginJar pluginJar) {
         PluginDataLoader pluginData = new PluginDataLoader(pluginContext, pluginJar);
         //Inform all already installed plugins about new plugin context
-        pluginDataMap.values().forEach(e -> e.getPluginListeners().forEach(l -> {
+        pluginDataMap.values().stream().filter(e -> !e.isWindowShutdown()).forEach(e -> e.getPluginListeners().forEach(l -> {
             try {
                 l.pluginInitialized(pluginContext);
             } catch (Exception ex) {
@@ -85,7 +128,7 @@ public class PluginResource {
         }));
         //Inform new plugin context about already installed plugins
         pluginData.getPluginListeners().forEach(l ->
-                pluginDataMap.values().forEach(installedPlugin -> {
+                pluginDataMap.values().stream().filter(data -> !data.isWindowShutdown()).forEach(installedPlugin -> {
                     try {
                         l.pluginInitialized(installedPlugin.context());
                     } catch (Exception ex) {
@@ -105,7 +148,7 @@ public class PluginResource {
     }
 
     public static Set<SettingTab> loadAvailableSettingTabs(UserSession session) {
-        return getAllData().stream().map(PluginDataLoader::getSettingsTab)
+        return getAllData().stream().filter(data -> !data.isWindowShutdown()).map(PluginDataLoader::getSettingsTab)
                 .flatMap(Set::stream)
                 .filter(settingTab -> {
                     try {
@@ -125,7 +168,7 @@ public class PluginResource {
     }
 
     public static Set<VariableProvider> getAllVariableProvider() {
-        return getAllData().stream().map(PluginDataLoader::getVariableProviders)
+        return getAllData().stream().filter(data -> !data.isWindowShutdown()).map(PluginDataLoader::getVariableProviders)
                 .flatMap(Set::stream).collect(Collectors.toSet());
     }
 
@@ -175,6 +218,7 @@ public class PluginResource {
         return pluginResource.pluginDataMap.entrySet()
                 .stream()
                 .filter(e -> e.getKey().getArtifactName().equals(pluginName))
+                .filter(e -> !e.getValue().isWindowShutdown())
                 .map(e -> e.getValue().getRequestMapping())
                 .findFirst();
     }

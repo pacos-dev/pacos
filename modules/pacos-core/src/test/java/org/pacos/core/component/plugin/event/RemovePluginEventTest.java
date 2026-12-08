@@ -7,7 +7,6 @@ import org.config.VaadinMock;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
-import org.pacos.base.exception.PacosException;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.window.ModalWindow;
 import org.pacos.base.window.config.impl.ModalWindowConfig;
@@ -17,8 +16,8 @@ import org.pacos.core.component.plugin.proxy.PluginProxy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 class RemovePluginEventTest {
@@ -39,39 +38,31 @@ class RemovePluginEventTest {
     }
 
     @Test
-    void whenPluginStoppedThenTriggerRemoveService() {
+    void whenUninstallSucceedsThenNotifyCompletion() {
         VaadinMock.mockSystem();
         PluginProxy proxy = ProxyMock.pluginProxyMock();
-        PluginDTO pluginDTO = Mockito.mock(PluginDTO.class);
-
+        PluginDTO plugin = Mockito.mock(PluginDTO.class);
         OnRemoveFinishEvent event = Mockito.mock(OnRemoveFinishEvent.class);
-        CompletableFuture<Boolean> future = CompletableFuture.completedFuture(true);
-        when(proxy.getPluginManager().stopPlugin(pluginDTO)).thenReturn(future);
-        when(proxy.getPluginState().canRun(pluginDTO)).thenReturn(true);
-            //when
-            boolean result = RemovePluginEvent.onConfirmEvent(proxy, pluginDTO, event);
-            //then
-            future.join();
-            verify(proxy.getPluginService()).removePlugin(pluginDTO);
-            assertTrue(result);
+        when(proxy.getPluginManager().uninstallPlugin(plugin)).thenReturn(CompletableFuture.completedFuture(null));
+
+        assertTrue(RemovePluginEvent.onConfirmEvent(proxy, plugin, event));
+
+        verify(proxy.getPluginManager()).uninstallPlugin(plugin);
+        verify(event).finish();
     }
 
     @Test
-    void whenPluginStoppedAndErrorWhileRemovingThenReturnTrue() {
+    void whenUninstallFailsThenDoNotNotifyCompletion() {
         VaadinMock.mockSystem();
         PluginProxy proxy = ProxyMock.pluginProxyMock();
-        PluginDTO pluginDTO = Mockito.mock(PluginDTO.class);
-
+        PluginDTO plugin = Mockito.mock(PluginDTO.class);
         OnRemoveFinishEvent event = Mockito.mock(OnRemoveFinishEvent.class);
-        doThrow(PacosException.class).when(proxy.getPluginService()).removePlugin(pluginDTO);
-        CompletableFuture<Boolean> future = CompletableFuture.completedFuture(true);
-        when(proxy.getPluginManager().stopPlugin(pluginDTO)).thenReturn(future);
+        when(proxy.getPluginManager().uninstallPlugin(plugin)).thenReturn(
+                CompletableFuture.failedFuture(new IllegalStateException("Stop vetoed")));
 
-        when(proxy.getPluginState().canRun(pluginDTO)).thenReturn(true);
-            //when
-            boolean result = RemovePluginEvent.onConfirmEvent(proxy, pluginDTO, event);
-            //then
-            verify(proxy.getPluginService()).removePlugin(pluginDTO);
-            assertTrue(result);
+        assertTrue(RemovePluginEvent.onConfirmEvent(proxy, plugin, event));
+
+        verify(event, never()).finish();
+        verify(proxy.getPluginService(), never()).removePluginVersion(plugin);
     }
 }

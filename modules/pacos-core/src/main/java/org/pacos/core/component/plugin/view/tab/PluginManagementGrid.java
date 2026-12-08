@@ -92,7 +92,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         MenuItem root = menu.addItem("Actions");
         var submenu = root.getSubMenu();
         MenuItem lifecycle = submenu.addItem(
-                actionLabel(status == PluginStatusEnum.ON ? PacosSvgIcon.POWER_OFF.create() : PacosSvgIcon.PLAY_CIRCLE.create(), getButtonText(status)), event -> {
+                actionLabel(status.canStop() ? PacosSvgIcon.POWER_OFF.create() : PacosSvgIcon.PLAY_CIRCLE.create(), getButtonText(status)), event -> {
                     PluginStatusEnum current = pluginProxy.getPluginState().getState(plugin);
                     if (current.canProcess() && UserSession.getCurrent().hasPermission(PluginPermissions.LIFECYCLE_PLUGIN)) {
                         event.getSource().setEnabled(false);
@@ -159,6 +159,8 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
             case OFF -> PacosSvgIcon.STOP.create(PacosColor.ERROR, "Plugin is disabled");
             case ERROR -> PacosSvgIcon.ERROR.create(PacosColor.ERROR, "An error occurred while starting the plugin");
             case FILE_MISSING -> PacosSvgIcon.WARNING.create(PacosColor.ERROR, "Plugin file missing");
+            case STOP_FAILED -> PacosSvgIcon.WARNING.create(PacosColor.ERROR,
+                    "Plugin shutdown failed. Resources retained. Retry stop; see server logs for details.");
             default -> new Spinner();
         };
     }
@@ -246,6 +248,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
             case ERROR -> "Error. Try again";
             case FILE_MISSING -> "Retry start";
             case SHUTDOWN -> "Stopping";
+            case STOP_FAILED -> "Retry stop";
             case INITIALIZATION -> "Initializing";
         };
     }

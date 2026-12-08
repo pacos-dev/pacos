@@ -4,12 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,12 +24,15 @@ import org.pacos.base.exception.PacosException;
 import org.pacos.config.property.WorkingDir;
 import org.pacos.core.component.plugin.domain.AppPlugin;
 import org.pacos.core.component.plugin.dto.PluginDTO;
+import org.pacos.core.component.plugin.manager.PluginState;
+import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.repository.PacosPluginRepository;
 
 class PluginServiceTest {
 
     private PacosPluginRepository repository;
     private PluginService pluginService;
+    private PluginState pluginState;
 
     @TempDir
     Path tempDir;
@@ -34,7 +40,8 @@ class PluginServiceTest {
     @BeforeEach
     void setUp() {
         repository = mock(PacosPluginRepository.class);
-        pluginService = new PluginService(repository);
+        pluginState = new PluginState();
+        pluginService = new PluginService(repository, pluginState);
     }
 
     @Test
@@ -119,6 +126,37 @@ class PluginServiceTest {
         assertEquals(1, pluginService.findEnabledPlugin().size());
         assertEquals(1, pluginService.findNotRemovedPlugin().size());
         assertEquals(1, pluginService.findByArtifactNameAndGroupId("plugin", "com.example").size());
+    }
+
+    @Test
+    void whenVersionHasRetainedRuntimeThenKeepItsDatabaseEntryAndJar() throws Exception {
+        PluginDTO dto = plugin("1.0");
+        pluginState.addPlugin(dto);
+        pluginState.setState(dto, PluginStatusEnum.STOP_FAILED);
+        Path jar = tempDir.resolve(dto.toArtifact().getJarPath());
+        Files.createDirectories(jar.getParent());
+        Files.writeString(jar, "archive");
+        try (var workingDir = mockStatic(WorkingDir.class)) {
+            workingDir.when(WorkingDir::getLibPath).thenReturn(tempDir);
+
+            assertThrows(IllegalStateException.class, () -> pluginService.removePluginVersion(dto));
+
+            assertTrue(Files.exists(jar));
+            verify(repository, never()).deleteAll(any());
+        }
+    }
+
+    @Test
+    void whenRemovingAllVersionsAndOneIsRetainedThenRejectWholeRemoval() {
+        var requested = plugin("1.0");
+        var retained = plugin("2.0");
+        pluginState.addPlugin(requested);
+        pluginState.addPlugin(retained);
+        pluginState.setState(retained, PluginStatusEnum.STOP_FAILED);
+
+        assertThrows(IllegalStateException.class, () -> pluginService.removePlugin(requested));
+
+        verify(repository, never()).deleteAll(any());
     }
 
     private static PluginDTO plugin(String version) {
