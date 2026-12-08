@@ -12,7 +12,7 @@ final class PluginUnloadProgress {
 
     private final PluginDataLoader data;
     private final PluginShutdownTimeout shutdown = new PluginShutdownTimeout();
-    private Phase phase = Phase.PREPARE;
+    private Phase phase = Phase.CLOSE_WINDOWS;
 
     PluginUnloadProgress(PluginDataLoader data) {
         this.data = data;
@@ -22,9 +22,14 @@ final class PluginUnloadProgress {
         return data;
     }
 
-    void finish(Runnable prepare, Runnable unregister, Runnable removeDiscovery, Runnable removeDocumentation) {
+    void finish(Runnable closeWindows, Runnable prepare, Runnable unregister, Runnable removeDiscovery,
+                Runnable removeDocumentation) {
         while (phase != Phase.COMPLETE) {
             switch (phase) {
+                case CLOSE_WINDOWS -> {
+                    shutdown.run("plugin window shutdown", closeWindows);
+                    phase = Phase.PREPARE;
+                }
                 case PREPARE -> {
                     shutdown.run("plugin shutdown preparation", prepare);
                     phase = Phase.UNREGISTER_EXTENSIONS;
@@ -51,6 +56,6 @@ final class PluginUnloadProgress {
     }
 
     private enum Phase {
-        PREPARE, UNREGISTER_EXTENSIONS, REMOVE_DISCOVERY, CLOSE_RUNTIME, REMOVE_DOCUMENTATION, COMPLETE
+        CLOSE_WINDOWS, PREPARE, UNREGISTER_EXTENSIONS, REMOVE_DISCOVERY, CLOSE_RUNTIME, REMOVE_DOCUMENTATION, COMPLETE
     }
 }

@@ -478,7 +478,8 @@ class PluginLifecycleTest {
             if (notifyFails) {
                 verify(registry, never()).unregister(data);
                 verify(data, never()).close();
-                assertEquals(PluginStatusEnum.ON, pluginState.getState(plugin));
+                assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
+                verify(data, never()).cancelWindowShutdown();
                 assertLifecycleLocksReleased();
                 return;
             }
@@ -923,8 +924,10 @@ class PluginLifecycleTest {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void whenTeardownPhaseTimesOutThenRetainRuntimeAndResumeSameAction(boolean preparation) throws Exception {
+    @ValueSource(strings = {"windows", "preparation", "context"})
+    void whenTeardownPhaseTimesOutThenRetainRuntimeAndResumeSameAction(String phase) throws Exception {
+        boolean windows = "windows".equals(phase);
+        boolean preparation = "preparation".equals(phase);
         PluginDTO plugin = createPlugin("1.0");
         pluginState.addPlugin(plugin);
         pluginState.setState(plugin, PluginStatusEnum.ON);
@@ -950,7 +953,9 @@ class PluginLifecycleTest {
             }
             return null;
         };
-        if (preparation) {
+        if (windows) {
+            doAnswer(blocked).when(registry).notifyWindowsRemoved(data);
+        } else if (preparation) {
             doAnswer(blocked).when(data).prepareForShutdown();
         } else {
             doAnswer(blocked).when(data).close();
@@ -967,8 +972,10 @@ class PluginLifecycleTest {
             assertEquals(1, executions.get());
             assertFalse(interrupted.get());
             assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
-            verify(registry, times(preparation ? 0 : 1)).unregister(data);
-            verify(pluginResource, times(preparation ? 0 : 1)).remove(plugin);
+            verify(data, times(windows ? 0 : 1)).prepareForShutdown();
+            verify(registry, times(windows || preparation ? 0 : 1)).unregister(data);
+            verify(pluginResource, times(windows || preparation ? 0 : 1)).remove(plugin);
+            verify(data, never()).cancelWindowShutdown();
             verify(swaggerUIConfigReload, never()).removeConfiguration(plugin);
 
             release.countDown();
@@ -993,6 +1000,31 @@ class PluginLifecycleTest {
                 System.setProperty(timeoutProperty, previousTimeout);
             }
         }
+    }
+
+    @Test
+    void whenWindowShutdownFailsThenRetryWithoutReopeningAdmission() {
+        PluginDTO plugin = createPlugin("1.0");
+        pluginState.addPlugin(plugin);
+        pluginState.setState(plugin, PluginStatusEnum.ON);
+        PluginDataLoader data = mockPluginResources(plugin);
+        PluginExtensionRegistry registry = mockExtensionRegistry();
+        doThrow(new IllegalStateException("Window remains open")).doNothing()
+                .when(registry).notifyWindowsRemoved(data);
+
+        assertFalse(lifecycle.stopPlugin(plugin).join());
+        assertEquals(PluginStatusEnum.STOP_FAILED, pluginState.getState(plugin));
+        assertFalse(lifecycle.startPlugin(plugin).join());
+        verify(data, never()).cancelWindowShutdown();
+        verify(data, never()).prepareForShutdown();
+        verify(data, never()).close();
+
+        assertTrue(lifecycle.stopPlugin(plugin).join());
+
+        verify(registry, times(2)).notifyWindowsRemoved(data);
+        verify(data).prepareForShutdown();
+        verify(data).close();
+        assertEquals(PluginStatusEnum.OFF, pluginState.getState(plugin));
     }
 
     private static void bindAndClose(int port, InetAddress address) throws IOException {

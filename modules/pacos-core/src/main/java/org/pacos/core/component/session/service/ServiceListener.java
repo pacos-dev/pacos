@@ -16,9 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeoutException;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.function.Consumer;
@@ -72,7 +70,8 @@ public class ServiceListener implements VaadinServiceInitListener {
     /**
      * Closes every matching window under its session lock before plugin context shutdown.
      * Called by the plugin lifecycle worker, never waiting on other sessions from a UI
-     * request. A timeout is a failed stop, not permission to unload live components.
+     * request. The lifecycle cursor bounds its wait for this action; this method
+     * does not abandon queued or running session cleanup live components.
      */
     public static void closePluginWindows(Set<WindowConfig> configurations) {
         if (configurations.isEmpty()) {
@@ -93,38 +92,37 @@ public class ServiceListener implements VaadinServiceInitListener {
             completions.add(schedulePluginWindowClose(session, configurations));
         }
         try {
-            CompletableFuture.allOf(completions.toArray(CompletableFuture[]::new))
-                    .get(10, TimeUnit.SECONDS);
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Plugin window shutdown interrupted", exception);
-        } catch (ExecutionException | TimeoutException exception) {
-            throw new IllegalStateException("Plugin windows did not close before context shutdown", exception);
-        } finally {
-            completions.forEach(completion -> completion.cancel(false));
+            CompletableFuture.allOf(completions.toArray(CompletableFuture[]::new)).join();
+        } catch (CompletionException exception) {
+            throw new IllegalStateException("Plugin windows did not close before context shutdown", exception.getCause());
         }
     }
 
     /**
      * Queues cleanup under the target session lock and exposes its completion to the
-     * lifecycle worker. Cancellation removes pending work that has not started yet.
+     * shutdown worker. If scheduling fails, acknowledge failure only when the
+     * queued task was removed before execution; otherwise await its actual result.
      */
     private static CompletableFuture<Void> schedulePluginWindowClose(
             VaadinSession session, Set<WindowConfig> configurations) {
         CompletableFuture<Void> completion = new CompletableFuture<>();
+        FutureAccess access = new FutureAccess(session,
+                () -> completePluginWindowClose(session, configurations, completion));
         try {
-            FutureAccess access = new FutureAccess(session,
-                    () -> completePluginWindowClose(session, configurations, completion));
             session.getPendingAccessQueue().add(access);
-            completion.whenComplete((unused, failure) -> {
-                if (failure != null) {
-                    session.getPendingAccessQueue().remove(access);
-                }
-            });
+        } catch (RuntimeException exception) {
+            completion.completeExceptionally(exception);
+            return completion;
+        }
+        try {
             VaadinService service = session.getService();
             service.getExecutor().execute(() -> service.ensureAccessQueuePurged(session));
         } catch (RuntimeException exception) {
-            completion.completeExceptionally(exception);
+            if (session.getPendingAccessQueue().remove(access)) {
+                completion.completeExceptionally(exception);
+            } else {
+                LOG.warn("Could not wake session for plugin window shutdown; awaiting dequeued task", exception);
+            }
         }
         return completion;
     }
@@ -132,9 +130,6 @@ public class ServiceListener implements VaadinServiceInitListener {
     /** Completes the acknowledgement only after the session's managed windows are closed. */
     private static void completePluginWindowClose(VaadinSession session,
             Set<WindowConfig> configurations, CompletableFuture<Void> completion) {
-        if (completion.isDone()) {
-            return;
-        }
         try {
             if (allSessions.contains(session)) {
                 closePluginWindowsInSession(session, configurations);
@@ -142,6 +137,9 @@ public class ServiceListener implements VaadinServiceInitListener {
             completion.complete(null);
         } catch (RuntimeException exception) {
             completion.completeExceptionally(exception);
+        } catch (Error error) {
+            completion.completeExceptionally(error);
+            throw error;
         }
     }
 

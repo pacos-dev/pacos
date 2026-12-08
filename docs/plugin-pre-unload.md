@@ -14,6 +14,9 @@ cannot be made observable by this protocol.
 The wait for each teardown phase is bounded by the JVM system property
 `pacos.plugin.shutdown-timeout-ms` (30 seconds by default). Dependency and
 owned-resource preparation form one timed phase, including bean discovery.
+Managed window shutdown is the first timed phase. The shutdown worker waits
+for actual session cleanup acknowledgements; Vaadin tasks are not cancelled
+on coordinator timeout and may finish later.
 The timeout does not interrupt or cancel the action. Its future is retained
 by the runtime's teardown cursor; later stop/uninstall calls wait for that
 same action and consume its actual result. Late success advances the cursor,
@@ -25,8 +28,11 @@ duration. A permanently stuck action requires operator intervention.
 
 ## State machine
 
-- Close window/discovery admission and drain managed windows. A window-only
-  failure before resource preparation may restore the previous state.
+- Retain the teardown cursor, close window/discovery admission and drain
+  managed windows. Timeout or failure retains STOP_FAILED and never reopens
+  admission. Retry waits for the same unfinished window cleanup, or retries
+  a completed failure. Resource preparation begins only after window cleanup
+  succeeds.
 - Prepare dependent consumers, then target-owned resources. Any failure
   retains the context and catalog, keeps admission closed and sets STOP_FAILED.
   Retry preparation only after the previous attempt actually finishes with a

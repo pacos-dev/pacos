@@ -16,11 +16,14 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
@@ -551,14 +554,82 @@ class ServiceListenerTest {
         try (var worker = Executors.newSingleThreadExecutor()) {
             var result = worker.submit(() -> ServiceListener.closePluginWindows(Set.of(config)));
 
-            assertTrue(scheduled.await(5, TimeUnit.SECONDS));
-            assertFalse(result.isDone());
-            verify(manager, never()).closeAllInstances(config);
-
-            drainSessionQueue(session);
+            try {
+                assertTrue(scheduled.await(5, TimeUnit.SECONDS));
+                assertFalse(result.isDone());
+                verify(manager, never()).closeAllInstances(config);
+            } finally {
+                drainSessionQueue(session);
+            }
             result.get(5, TimeUnit.SECONDS);
 
             verify(manager).closeAllInstances(config);
         }
     }
+
+    @Test
+    void whenWindowShutdownWaiterIsInterruptedThenAwaitActualSessionCleanup() throws Exception {
+        VaadinSession session = VaadinSession.getCurrent();
+        UserSession user = mock(UserSession.class);
+        UI ui = mock(UI.class);
+        UISystem system = mock(UISystem.class);
+        WindowManager manager = mock(WindowManager.class);
+        WindowConfig config = mock(WindowConfig.class);
+        when(session.getAttribute(UserSession.class)).thenReturn(user);
+        when(user.getUISystemEntries()).thenReturn(Map.of(ui, system));
+        when(system.getWindowManager()).thenReturn(manager);
+        when(manager.getAllInitializedWindows()).thenReturn(List.of());
+        var scheduled = new CountDownLatch(1);
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var waiter = new AtomicReference<Thread>();
+        when(session.getService().getExecutor()).thenReturn((Executor) command -> scheduled.countDown());
+        doAnswer(invocation -> {
+            started.countDown();
+            if (!release.await(5, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Test did not release window shutdown");
+            }
+            return null;
+        }).when(manager).closeAllInstances(config);
+        ServiceListener.addVaadinSession(session);
+
+        try (var worker = Executors.newSingleThreadExecutor();
+             var sessionWorker = Executors.newSingleThreadExecutor()) {
+            var result = worker.submit(() -> {
+                waiter.set(Thread.currentThread());
+                ServiceListener.closePluginWindows(Set.of(config));
+            });
+            try {
+                assertTrue(scheduled.await(5, TimeUnit.SECONDS));
+                var cleanup = sessionWorker.submit(() -> drainSessionQueue(session));
+                assertTrue(started.await(5, TimeUnit.SECONDS));
+                waiter.get().interrupt();
+                assertFalse(result.isDone());
+                release.countDown();
+                cleanup.get(5, TimeUnit.SECONDS);
+                result.get(5, TimeUnit.SECONDS);
+                verify(manager).closeAllInstances(config);
+            } finally {
+                release.countDown();
+                drainSessionQueue(session);
+            }
+        }
+    }
+
+    @Test
+    void whenSessionWakeupIsRejectedBeforeDequeueThenRemovePendingWindowCleanup() throws Exception {
+        VaadinSession session = VaadinSession.getCurrent();
+        when(session.getService().getExecutor()).thenReturn((Executor) command -> {
+            throw new RejectedExecutionException("Session executor unavailable");
+        });
+        ServiceListener.addVaadinSession(session);
+        WindowConfig config = mock(WindowConfig.class);
+
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            var result = worker.submit(() -> ServiceListener.closePluginWindows(Set.of(config)));
+            assertThrows(ExecutionException.class, () -> result.get(5, TimeUnit.SECONDS));
+            assertTrue(session.getPendingAccessQueue().isEmpty());
+        }
+    }
 }
+

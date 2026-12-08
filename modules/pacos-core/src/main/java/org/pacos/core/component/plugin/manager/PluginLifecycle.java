@@ -155,15 +155,15 @@ public class PluginLifecycle {
                 }
                 return;
             }
-            closeWindowsForUnload(plugin, data);
             progress = new PluginUnloadProgress(data);
             pendingUnloads.put(plugin, progress);
-        } else {
-            changePluginStatus(plugin, PluginStatusEnum.SHUTDOWN);
         }
+        changePluginStatus(plugin, PluginStatusEnum.SHUTDOWN);
         try {
             PluginDataLoader data = progress.data();
-            progress.finish(() -> prepareResources(data),
+            data.beginWindowShutdown();
+            progress.finish(() -> extensionRegistry.notifyWindowsRemoved(data),
+                    () -> prepareResources(data),
                     () -> extensionRegistry.unregister(data),
                     () -> getPluginResource().remove(plugin),
                     () -> swaggerUIConfigReload.removeConfiguration(plugin));
@@ -256,28 +256,6 @@ public class PluginLifecycle {
                 e.addSuppressed(cleanupFailure);
             }
             throw e;
-        }
-    }
-
-    /**
-     * Drains managed windows before retaining the teardown cursor. A window-only
-     * failure before resource preparation remains reversible. After this step,
-     * admission stays closed until teardown succeeds, including across retries.
-     */
-    private void closeWindowsForUnload(PluginDTO plugin, PluginDataLoader data) {
-        PluginStatusEnum previous = pluginState.getState(plugin);
-        changePluginStatus(plugin, PluginStatusEnum.SHUTDOWN);
-        data.beginWindowShutdown();
-        try {
-            extensionRegistry.notifyWindowsRemoved(data);
-        } catch (RuntimeException failure) {
-            if (previous != PluginStatusEnum.STOP_FAILED) {
-                data.cancelWindowShutdown();
-                changePluginStatus(plugin, previous == null ? PluginStatusEnum.ON : previous);
-            } else {
-                markPreparationFailed(plugin, failure);
-            }
-            throw failure;
         }
     }
 
