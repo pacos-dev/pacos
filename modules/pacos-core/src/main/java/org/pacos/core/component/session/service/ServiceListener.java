@@ -71,7 +71,7 @@ public class ServiceListener implements VaadinServiceInitListener {
      * Closes every matching window under its session lock before plugin context shutdown.
      * Called by the plugin lifecycle worker, never waiting on other sessions from a UI
      * request. The lifecycle cursor bounds its wait for this action; this method
-     * does not abandon queued or running session cleanup live components.
+     * does not abandon queued or running session cleanup.
      */
     public static void closePluginWindows(Set<WindowConfig> configurations) {
         if (configurations.isEmpty()) {
