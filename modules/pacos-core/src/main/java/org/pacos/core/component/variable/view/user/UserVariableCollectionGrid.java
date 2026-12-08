@@ -130,6 +130,10 @@ public class UserVariableCollectionGrid extends Grid<UserVariableCollectionDTO> 
     }
 
 
+    Optional<UserVariableCollectionDTO> findCollection(UserVariableDocumentKey key) {
+        return items.stream().filter(item -> UserVariableDocumentKey.of(item).equals(key)).findFirst();
+    }
+
     public Optional<UserVariableCollectionDTO> getSelectedCollection() {
         if (system.getCollectionGrid().getSelectedItems().isEmpty()) {
             return Optional.empty();

@@ -11,9 +11,14 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.tabs.TabSheet;
 import com.vaadin.flow.shared.Registration;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.pacos.base.component.tab.EditorTabEvent;
 import org.pacos.base.component.tab.EditorTabSnapshot;
 import org.pacos.base.component.tab.EditorWorkspaceState;
+import org.pacos.base.component.tab.TabSheetStateKey;
+import org.pacos.base.component.tab.TabSheetStateSnapshot;
+import org.pacos.base.component.tab.TabSheetStateStore;
+import org.pacos.base.utils.ObjectMapperUtils;
 import org.pacos.base.component.tab.document.BatchResult;
 import org.pacos.base.component.tab.document.CloseContext;
 import org.pacos.base.component.tab.document.CloseDecision;
@@ -29,6 +34,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -881,6 +889,85 @@ class PacosEditorTabSheetTest {
         assertEquals(1, sheet.suffixActions().actions().size());
         sheet.closeAll().toCompletableFuture().join();
         assertTrue(sheet.keys().isEmpty());
+    }
+
+    @Test
+    void whenWorkspaceClosesThenPersistTabsBeforeRegistryIsCleared() {
+        var sheet = sheet();
+        var store = mock(TabSheetStateStore.class);
+        var key = new TabSheetStateKey("test", "editor");
+        when(store.load(key)).thenReturn(Optional.empty());
+        when(store.save(eq(key), eq(1), anyString(), isNull())).thenReturn("revision");
+        sheet.enablePersistence(store, key, 1, String.class, doc -> Optional.of(doc.key()),
+                (id, value) -> Optional.of(document(value, false))).toCompletableFuture().join();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+        sheet.select("one").toCompletableFuture().join();
+
+        sheet.requestWorkspaceClose().toCompletableFuture().join();
+        sheet.dispose();
+
+        var json = ArgumentCaptor.forClass(String.class);
+        verify(store).save(eq(key), eq(1), json.capture(), isNull());
+        var state = ObjectMapperUtils.getMapper().readTree(json.getValue());
+        assertEquals(2, state.get("tabs").size());
+        assertEquals("one", state.get("tabs").get(0).get("data").asText());
+        assertEquals(state.get("tabs").get(0).get("tabId"), state.get("selectedTabId"));
+        assertTrue(sheet.keys().isEmpty());
+    }
+
+    @Test
+    void whenCloseAllThenCheckpointEmptyState() {
+        var sheet = sheet();
+        var store = mock(TabSheetStateStore.class);
+        var key = new TabSheetStateKey("test", "editor");
+        when(store.load(key)).thenReturn(Optional.empty());
+        sheet.enablePersistence(store, key, 1, String.class, doc -> Optional.of(doc.key()),
+                (id, value) -> Optional.of(document(value, false))).toCompletableFuture().join();
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+
+        sheet.closeAll().toCompletableFuture().join();
+        sheet.checkpointState();
+
+        var json = ArgumentCaptor.forClass(String.class);
+        verify(store).save(eq(key), eq(1), json.capture(), isNull());
+        var state = ObjectMapperUtils.getMapper().readTree(json.getValue());
+        assertTrue(state.get("tabs").isEmpty());
+        assertTrue(state.get("selectedTabId").isNull());
+    }
+
+    @Test
+    void whenRestoreDuplicateResourcesThenKeepIndependentTabIdsAndSelectedTab() {
+        var sheet = sheet();
+        var store = mock(TabSheetStateStore.class);
+        var key = new TabSheetStateKey("test", "editor");
+        String json = """
+                {"tabs":[{"tabId":"one","data":"/logs"},{"tabId":"two","data":"/logs"}],"selectedTabId":"two"}
+                """;
+        when(store.load(key)).thenReturn(Optional.of(new TabSheetStateSnapshot("revision", 1, json)));
+
+        assertTrue(sheet.enablePersistence(store, key, 1, String.class, doc -> Optional.of("/logs"),
+                (id, value) -> Optional.of(document(id, false))).toCompletableFuture().join());
+        sheet.checkpointState();
+
+        assertEquals(List.of("one", "two"), sheet.keys());
+        assertEquals("two", sheet.selectedKey());
+        verify(store, never()).save(any(), eq(1), anyString(), any());
+    }
+
+    @Test
+    void whenStoredVersionIsUnsupportedThenDoNotOverwrite() {
+        var sheet = sheet();
+        var store = mock(TabSheetStateStore.class);
+        var key = new TabSheetStateKey("test", "editor");
+        when(store.load(key)).thenReturn(Optional.of(new TabSheetStateSnapshot("revision", 2, "{}")));
+
+        assertFalse(sheet.enablePersistence(store, key, 1, String.class, doc -> Optional.of(doc.key()),
+                (id, value) -> Optional.of(document(value, false))).toCompletableFuture().join());
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.dispose();
+
+        verify(store, never()).save(any(), eq(1), anyString(), any());
     }
 
     private TabSheet nativeSheet(PacosEditorTabSheet<String> sheet) {
