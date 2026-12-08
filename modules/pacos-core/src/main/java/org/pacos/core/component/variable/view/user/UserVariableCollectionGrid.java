@@ -2,6 +2,9 @@ package org.pacos.core.component.variable.view.user;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.Optional;
 import java.util.Set;
 
@@ -130,8 +133,10 @@ public class UserVariableCollectionGrid extends Grid<UserVariableCollectionDTO> 
     }
 
 
-    Optional<UserVariableCollectionDTO> findCollection(UserVariableDocumentKey key) {
-        return items.stream().filter(item -> UserVariableDocumentKey.of(item).equals(key)).findFirst();
+    Map<UserVariableDocumentKey, UserVariableCollectionDTO> findCollections(List<UserVariableDocumentKey> keys) {
+        Set<UserVariableDocumentKey> requested = Set.copyOf(keys);
+        return items.stream().filter(item -> requested.contains(UserVariableDocumentKey.of(item)))
+                .collect(Collectors.toMap(UserVariableDocumentKey::of, Function.identity(), (first, second) -> first));
     }
 
     public Optional<UserVariableCollectionDTO> getSelectedCollection() {

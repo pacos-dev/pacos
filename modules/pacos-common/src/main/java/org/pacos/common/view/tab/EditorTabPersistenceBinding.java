@@ -11,7 +11,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.BiFunction;
-import java.util.function.Function;
+import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,7 +36,8 @@ final class EditorTabPersistenceBinding<K, T> {
     private final TabSheetStateKey key;
     private final int schemaVersion;
     private final Class<T> dataType;
-    private final Function<EditorDocument<K>, Optional<T>> capture;
+    private final Consumer<List<T>> prepareRestore;
+    private final BiFunction<K, EditorDocument<K>, Optional<T>> capture;
     private final BiFunction<String, T, Optional<EditorDocument<K>>> resolver;
     private final Map<K, String> tabIds = new HashMap<>();
     private final ObjectMapper mapper = JsonMapper.builder()
@@ -50,7 +51,8 @@ final class EditorTabPersistenceBinding<K, T> {
 
     EditorTabPersistenceBinding(PacosEditorTabSheet<K> sheet, TabSheetStateStore store,
             TabSheetStateKey key, int schemaVersion, Class<T> dataType,
-            Function<EditorDocument<K>, Optional<T>> capture,
+            Consumer<List<T>> prepareRestore,
+            BiFunction<K, EditorDocument<K>, Optional<T>> capture,
             BiFunction<String, T, Optional<EditorDocument<K>>> resolver) {
         this.sheet = Objects.requireNonNull(sheet, "sheet");
         this.store = Objects.requireNonNull(store, "store");
@@ -60,6 +62,7 @@ final class EditorTabPersistenceBinding<K, T> {
         }
         this.schemaVersion = schemaVersion;
         this.dataType = Objects.requireNonNull(dataType, "dataType");
+        this.prepareRestore = Objects.requireNonNull(prepareRestore, "prepareRestore");
         this.capture = Objects.requireNonNull(capture, "capture");
         this.resolver = Objects.requireNonNull(resolver, "resolver");
     }
@@ -81,6 +84,7 @@ final class EditorTabPersistenceBinding<K, T> {
             TabSheetState<T> state = mapper.readValue(snapshot.json(),
                     mapper.getTypeFactory().constructParametricType(TabSheetState.class, dataType));
             lastJson = mapper.writeValueAsString(state);
+            prepareRestore.accept(state.tabs().stream().map(TabState::data).toList());
             return sheet.restorePersisted(state, resolver, this::remember)
                     .handle((restored, error) -> {
                         ready = !finished && error == null && Boolean.TRUE.equals(restored);
@@ -120,7 +124,7 @@ final class EditorTabPersistenceBinding<K, T> {
         String selectedId = null;
         for (K documentKey : sheet.keys()) {
             EditorDocument<K> document = sheet.find(documentKey).orElseThrow();
-            Optional<T> data = capture.apply(document);
+            Optional<T> data = capture.apply(documentKey, document);
             if (data.isPresent()) {
                 String id = tabIds.computeIfAbsent(documentKey, ignored -> UUID.randomUUID().toString());
                 states.add(new TabState<>(id, data.orElseThrow()));

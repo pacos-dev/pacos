@@ -1,6 +1,9 @@
 package org.pacos.core.component.variable.proxy;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,6 +26,13 @@ public class UserVariableProxy {
     public List<UserVariableDTO> loadVariables(Integer variableCollectionId) {
         return new ArrayList<>(userVariableService.loadForCollection(variableCollectionId).stream().map(UserVariableMapper::map)
                 .toList());
+    }
+
+    public Map<Integer, List<UserVariableDTO>> loadVariablesForCollections(int userId,
+            Collection<Integer> collectionIds) {
+        return userVariableService.loadForCollections(userId, collectionIds).stream()
+                .map(UserVariableMapper::map)
+                .collect(Collectors.groupingBy(UserVariableDTO::getCollectionId));
     }
 
     public List<UserVariableDTO> loadGlobalVariables(Integer userId) {

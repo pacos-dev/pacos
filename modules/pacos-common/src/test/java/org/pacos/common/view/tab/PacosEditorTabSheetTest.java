@@ -970,6 +970,45 @@ class PacosEditorTabSheetTest {
         verify(store, never()).save(any(), eq(1), anyString(), any());
     }
 
+    @Test
+    void whenPersistedDocumentFailsPreOpenThenDoNotOverwriteStoredState() {
+        var sheet = sheet();
+        var store = mock(TabSheetStateStore.class);
+        var key = new TabSheetStateKey("test", "editor");
+        String json = """
+                {"tabs":[{"tabId":"one","data":"one"}],"selectedTabId":"one"}
+                """;
+        when(store.load(key)).thenReturn(Optional.of(new TabSheetStateSnapshot("revision", 1, json)));
+        var failing = document("one", false);
+        when(failing.preOpen()).thenReturn(CompletableFuture.failedFuture(new IllegalStateException("unavailable")));
+
+        assertFalse(sheet.enablePersistence(store, key, 1, String.class, doc -> Optional.of(doc.key()),
+                (id, value) -> Optional.of(failing)).toCompletableFuture().join());
+        sheet.dispose();
+
+        verify(failing).dispose();
+        verify(store, never()).save(any(), eq(1), anyString(), any());
+    }
+
+    @Test
+    void whenRegistryKeyChangesThenCaptureCommittedKeyInsteadOfOriginalDocumentKey() {
+        var sheet = sheet();
+        var store = mock(TabSheetStateStore.class);
+        var key = new TabSheetStateKey("test", "editor");
+        when(store.load(key)).thenReturn(Optional.empty());
+        sheet.enablePersistence(store, key, 1, String.class, ignored -> {},
+                (current, doc) -> Optional.of(current),
+                (id, value) -> Optional.of(document(value, false))).toCompletableFuture().join();
+        sheet.openOrSelect(document("old", false)).toCompletableFuture().join();
+        assertTrue(sheet.replaceKey("old", "new"));
+        sheet.checkpointState();
+
+        var json = ArgumentCaptor.forClass(String.class);
+        verify(store).save(eq(key), eq(1), json.capture(), isNull());
+        assertEquals("new", ObjectMapperUtils.getMapper().readTree(json.getValue())
+                .get("tabs").get(0).get("data").asText());
+    }
+
     private TabSheet nativeSheet(PacosEditorTabSheet<String> sheet) {
         return sheet.getChildren().filter(TabSheet.class::isInstance)
                 .map(TabSheet.class::cast).findFirst().orElseThrow();

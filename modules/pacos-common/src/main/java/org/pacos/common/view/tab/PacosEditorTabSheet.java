@@ -139,11 +139,24 @@ public final class PacosEditorTabSheet<K> extends Div {
             TabSheetStateKey key, int schemaVersion, Class<T> dataType,
             Function<EditorDocument<K>, Optional<T>> capture,
             BiFunction<String, T, Optional<EditorDocument<K>>> resolver) {
+        return enablePersistence(store, key, schemaVersion, dataType, ignored -> {},
+                (currentKey, document) -> capture.apply(document), resolver);
+    }
+
+    /**
+     * Enables persistence with a one-time bulk preparation hook and the authoritative
+     * registry key at capture time. The preparation hook runs before resolving documents.
+     */
+    public <T> CompletionStage<Boolean> enablePersistence(TabSheetStateStore store,
+            TabSheetStateKey key, int schemaVersion, Class<T> dataType,
+            Consumer<List<T>> prepareRestore,
+            BiFunction<K, EditorDocument<K>, Optional<T>> capture,
+            BiFunction<String, T, Optional<EditorDocument<K>>> resolver) {
         if (disposed || isBusy() || !entries.isEmpty() || persistence != null) {
             throw new IllegalStateException("Configure persistence once on an empty workspace");
         }
         EditorTabPersistenceBinding<K, T> binding = new EditorTabPersistenceBinding<>(
-                this, store, key, schemaVersion, dataType, capture, resolver);
+                this, store, key, schemaVersion, dataType, prepareRestore, capture, resolver);
         persistence = binding;
         persistenceDetach = addDetachListener(event -> checkpointState());
         return binding.restore();
@@ -202,14 +215,15 @@ public final class PacosEditorTabSheet<K> extends Div {
             if (find(key).orElse(null) != document) {
                 runCleanup(document::dispose);
             }
-            return CompletableFuture.completedFuture(false);
+            throw new IllegalStateException("Persisted tabs resolved to the same or removed document key");
         }
         return registerPreparedDocument(document, null, Origin.RESTORE).thenApplyAsync(opened -> {
-            if (Boolean.TRUE.equals(opened) && !disposed) {
-                restoredKeys.put(tab.tabId(), key);
-                restoredTab.accept(key, tab.tabId());
+            if (!Boolean.TRUE.equals(opened) || disposed) {
+                throw new IllegalStateException("Could not open a resolved persisted document");
             }
-            return opened;
+            restoredKeys.put(tab.tabId(), key);
+            restoredTab.accept(key, tab.tabId());
+            return true;
         }, executor);
     }
 

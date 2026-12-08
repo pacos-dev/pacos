@@ -81,11 +81,11 @@ public class UserVariableTabSheet extends Div {
         system.subscribe(UserVariableEvent.PASTE_SHORTCUT_EVENT, value -> pasteVariables(false));
         system.getUiSystem().subscribe(UserVariableEvent.REFRESH_VARIABLE, refreshListener);
         if (stateStore != null && grid != null) {
+            UserVariableTabRestorer restorer = new UserVariableTabRestorer(system, grid);
             tabs.enablePersistence(stateStore, new TabSheetStateKey("pacos-core", "user-variables"),
-                    1, UserVariableDocumentKey.class,
-                    document -> Optional.of(document.key()),
-                    (tabId, key) -> grid.findCollection(key)
-                            .map(collection -> new UserVariableDocument(system, collection)));
+                    1, UserVariableDocumentKey.class, restorer::prepare,
+                    (key, document) -> Optional.of(key), restorer::resolve)
+                    .whenComplete((restored, error) -> restorer.clear());
         }
     }
 
