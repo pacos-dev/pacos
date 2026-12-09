@@ -19,7 +19,6 @@ public class UserVariableService {
 
     private final UserVariableRepository userVariableRepository;
 
-
     @Transactional("coreTransactionManager")
     public int save(UserVariableDTO dto) {
         UserVariable existing;
@@ -44,6 +43,7 @@ public class UserVariableService {
         return userVariableRepository.findAllByCollectionId(variableCollectionId);
     }
 
+    @Transactional(value = "coreTransactionManager", readOnly = true)
     public List<UserVariable> loadForCollections(int userId, Collection<Integer> collectionIds) {
         if (collectionIds.isEmpty()) {
             return List.of();
