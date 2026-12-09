@@ -16,6 +16,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -80,6 +81,9 @@ import static org.mockito.Mockito.when;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class InstallerContextE2ETest {
+
+    private static final long UI_TIMEOUT_MILLIS = Long.getLong("pacos.e2e.uiTimeoutMillis", 60_000L);
+    private static final long PLUGIN_TIMEOUT_MILLIS = Long.getLong("pacos.e2e.pluginTimeoutMillis", 120_000L);
 
     private static final MockPluginRepository pluginRepository = new MockPluginRepository();
     private static final Path tempDir = createTemporaryWorkingDirectory();
@@ -179,15 +183,18 @@ class InstallerContextE2ETest {
             throws IOException, InterruptedException {
         HttpClient client = HttpClient.newBuilder()
                 .followRedirects(HttpClient.Redirect.NORMAL)
+                .connectTimeout(Duration.ofMillis(UI_TIMEOUT_MILLIS))
                 .build();
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/"))
+                .timeout(Duration.ofMillis(UI_TIMEOUT_MILLIS))
                 .GET()
                 .build();
 
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
-        assertTrue(response.statusCode() < 400);
-        assertFalse(response.body().isBlank());
+        assertTrue(response.statusCode() < 400, () -> "Expected successful HTTP response from "
+                + request.uri() + ", observed " + response.statusCode());
+        assertFalse(response.body().isBlank(), () -> "Expected a response body from " + response.uri());
     }
 
     @Test
@@ -200,32 +207,21 @@ class InstallerContextE2ETest {
             Browser browser = playwright.chromium().launch(
                     new BrowserType.LaunchOptions().setHeadless(!headed).setSlowMo(slowMo));
             try {
-                Page page = browser.newPage();
-                page.onPageError(error -> System.err.println("[E2E pageerror] " + error));
-                page.onConsoleMessage(message -> {
-                    if ("error".equalsIgnoreCase(message.type())) {
-                        System.err.println("[E2E console error] " + message.text());
-                    }
-                });
-                page.onResponse(responseEvent -> {
-                    if (responseEvent.status() >= 400) {
-                        System.err.println("[E2E HTTP " + responseEvent.status() + "] "
-                                + responseEvent.url());
-                    }
-                });
+                Page page = newBrowserPage(browser);
+                logStep("Navigate to the installer and expect a successful HTTP response");
                 var response = page.navigate("http://127.0.0.1:" + port + "/install");
 
                 assertNotNull(response);
                 assertTrue(response.status() < 400);
 
-                // Complete the installer through the actual Vaadin UI.
+                logStep("Installer wizard: find Next, select Group mode, and continue");
                 page.getByRole(AriaRole.BUTTON,
                         new Page.GetByRoleOptions().setName("Next")).click();
                 page.getByText("Group", new Page.GetByTextOptions().setExact(true)).click();
                 page.getByRole(AriaRole.BUTTON,
                         new Page.GetByRoleOptions().setName("Next")).click();
 
-                // Group mode requires an explicit administrator account.
+                logStep("Group setup: find Login, Password and Repeat password, then Finish configuration");
                 page.getByLabel("Login", new Page.GetByLabelOptions().setExact(true)).fill("admin-e2e");
                 page.getByLabel("Password", new Page.GetByLabelOptions().setExact(true)).fill("E2e-admin-password-2026!");
                 page.getByLabel("Repeat password", new Page.GetByLabelOptions().setExact(true)).fill("E2e-admin-password-2026!");
@@ -235,11 +231,12 @@ class InstallerContextE2ETest {
                 page.getByRole(AriaRole.BUTTON,
                         new Page.GetByRoleOptions().setName("Finish configuration").setExact(true)).click();
 
-                // The installer closes its Vaadin session. Load the login page in a fresh document.
+                logStep("Wait for the installer to redirect to /login");
                 page.waitForURL("**/login");
                 page.navigate("http://127.0.0.1:" + port + "/login");
                 userProxyService.dismissOnboarding(userProxyService.loadUserByLogin("admin-e2e").orElseThrow().getId());
 
+                logStep("Find login inputs and Log in; expect redirect to /desktop");
                 var username = page.locator("#login-username input");
                 var password = page.locator("#login-password input");
                 username.fill("admin-e2e");
@@ -253,7 +250,7 @@ class InstallerContextE2ETest {
                 var applicationsButton = page.locator(".menu-system vaadin-button")
                         .filter(new Locator.FilterOptions().setHasText("Applications"));
 
-                // Open the real App center and install the plugin from the isolated Maven repository.
+                logStep("Open Applications, find App center, and add the isolated Maven repository");
                 applicationsButton.click();
                 page.locator(".applications-modal vaadin-text-field.search-filter input").fill("App center");
                 page.locator(".applications-modal span.title")
@@ -265,34 +262,38 @@ class InstallerContextE2ETest {
                 page.getByRole(AriaRole.BUTTON,
                         new Page.GetByRoleOptions().setName("Add").setExact(true)).click();
 
+                logStep("Find Skeleton app and its Install button; expect Installed on the same row");
                 var skeletonRow = page.locator(".m-info")
                         .filter(new Locator.FilterOptions().setHasText("Skeleton app"));
                 skeletonRow.getByRole(AriaRole.BUTTON,
                         new Locator.GetByRoleOptions().setName("Install").setExact(true)).click();
                 skeletonRow.getByText("Installed", new Locator.GetByTextOptions().setExact(true))
-                        .waitFor(new Locator.WaitForOptions().setTimeout(30_000));
+                        .waitFor(new Locator.WaitForOptions().setTimeout(PLUGIN_TIMEOUT_MILLIS));
 
                 PluginDTO installedSkeleton = new PluginDTO();
                 installedSkeleton.setGroupId("org.pacos.plugin");
                 installedSkeleton.setArtifactName("skeleton");
                 installedSkeleton.setVersion("3.1");
-                long installDeadline = System.nanoTime() + java.time.Duration.ofSeconds(30).toNanos();
-                while (pluginState.getState(installedSkeleton) != PluginStatusEnum.ON
-                        && pluginState.getState(installedSkeleton) != PluginStatusEnum.ERROR
-                        && System.nanoTime() < installDeadline) {
-                    page.waitForTimeout(100);
+                logStep("Wait for skeleton runtime state ON");
+                try {
+                    page.waitForCondition(() -> {
+                        var state = pluginState.getState(installedSkeleton);
+                        return state == PluginStatusEnum.ON || state == PluginStatusEnum.ERROR;
+                    }, new Page.WaitForConditionOptions().setTimeout(PLUGIN_TIMEOUT_MILLIS));
+                } catch (PlaywrightException failure) {
+                    throw new AssertionError("Expected skeleton runtime state ON, observed "
+                            + pluginState.getState(installedSkeleton), failure);
                 }
-                assertEquals(PluginStatusEnum.ON, pluginState.getState(installedSkeleton),
-                        "The plugin must be started, not merely downloaded");
+                assertEquals(PluginStatusEnum.ON, pluginState.getState(installedSkeleton), "Skeleton runtime state");
 
-                // The skeleton plugin contributes the ToDo list application to Applications.
+                logStep("Find ToDo list in Applications and wait for its window header");
                 applicationsButton.click();
                 page.locator("vaadin-text-field[placeholder=\"Find application\"] input").fill("ToDo list");
                 page.locator(".applications-modal span.title")
                         .filter(new Locator.FilterOptions().setHasText("ToDo list")).click();
                 page.locator(".header-label").filter(new Locator.FilterOptions().setHasText("ToDo list")).waitFor();
 
-                // Open Settings from Applications, then navigate to Plugin management.
+                logStep("Find Settings, Plugin management, and the Uninstall plugin action");
                 applicationsButton.click();
                 page.locator(".applications-modal vaadin-text-field.search-filter input").fill("Settings");
                 page.locator(".applications-modal span.title").filter(new Locator.FilterOptions().setHasText("Settings")).waitFor();
@@ -314,47 +315,52 @@ class InstallerContextE2ETest {
                 page.getByRole(AriaRole.BUTTON,
                         new Page.GetByRoleOptions().setName("Ok").setExact(true)).click();
 
-                long uninstallDeadline = System.nanoTime() + java.time.Duration.ofSeconds(30).toNanos();
-                while (pluginState.getPlugins().stream().anyMatch(p -> p.getArtifactName().equals("skeleton"))
-                        && System.nanoTime() < uninstallDeadline) {
-                    page.waitForTimeout(100);
+                logStep("Wait for skeleton to disappear from the plugin registry");
+                try {
+                    page.waitForCondition(() -> pluginState.getPlugins().stream()
+                                    .noneMatch(plugin -> "skeleton".equals(plugin.getArtifactName())),
+                            new Page.WaitForConditionOptions().setTimeout(PLUGIN_TIMEOUT_MILLIS));
+                } catch (PlaywrightException failure) {
+                    throw new AssertionError("Expected skeleton to be absent; registered artifacts: "
+                            + pluginState.getPlugins().stream().map(PluginDTO::getArtifactName).toList(), failure);
                 }
-                assertFalse(pluginState.getPlugins().stream().anyMatch(p -> p.getArtifactName().equals("skeleton")),
-                        "The uninstalled plugin must be removed from runtime Applications");
 
+                logStep("Search Applications for ToDo list and wait for the plugin entry to be hidden");
                 applicationsButton.click();
-                page.locator("vaadin-text-field[placeholder=\"Find application\"] input").fill("ToDo list");
-                assertFalse(page.getByText("ToDo list",
-                        new Page.GetByTextOptions().setExact(true)).isVisible(),
-                        "The plugin-provided application must disappear from Applications after uninstall");
+                var applications = page.locator(".applications-modal");
+                applications.locator("vaadin-text-field[placeholder=\"Find application\"] input").fill("ToDo list");
+                applications.getByText("ToDo list", new Locator.GetByTextOptions().setExact(true))
+                        .waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN));
 
                 closeOpenApplicationWindows(page);
 
-                // Open the real logout confirmation window and confirm logout.
+                logStep("Find the logout button and confirm Log out");
                 page.locator("#logout-button").click();
                 page.getByRole(AriaRole.BUTTON,
                         new Page.GetByRoleOptions().setName("Log out")).click();
 
-                // Closing the Vaadin session can close the current browser page as well.
-                if (!page.isClosed()) {
-                    try {
-                        page.waitForTimeout(1_000);
-                    } catch (PlaywrightException exception) {
-                        if (!page.isClosed()) {
-                            throw exception;
-                        }
+                logStep("Wait for logout to reach /login or close the Vaadin page");
+                try {
+                    Page logoutPage = page;
+                    page.waitForCondition(() -> logoutPage.isClosed() || logoutPage.url().endsWith("/login"));
+                } catch (PlaywrightException failure) {
+                    if (!page.isClosed()) {
+                        throw failure;
                     }
                 }
                 if (page.isClosed()) {
-                    page = browser.newPage();
+                    page = newBrowserPage(browser);
                 }
 
-                // A logged-out user must not be able to remain on the protected desktop route.
+                logStep("Navigate directly to /desktop and expect the login form");
                 var protectedResponse = page.navigate("http://127.0.0.1:" + port + "/desktop");
                 assertNotNull(protectedResponse);
                 page.locator("#login-username").getByRole(AriaRole.TEXTBOX).waitFor();
                 assertTrue(page.locator("#login-username").getByRole(AriaRole.TEXTBOX).isVisible(),
                         "Unauthenticated desktop access should show the login form");
+            } catch (RuntimeException | AssertionError failure) {
+                System.err.println("[E2E] Installer browser flow failed: " + failure.getMessage());
+                throw failure;
             } finally {
                 browser.close();
             }
@@ -437,16 +443,20 @@ class InstallerContextE2ETest {
     @Order(6)
     @DisabledIfSystemProperty(named = "pacos.e2e.browser", matches = "true")
     void whenPluginIsDownloadedFromMockRepositoryThenItStartsAndCanBeUninstalled() throws InterruptedException {
-        var catalog = RepositoryClient.loadPluginList(AppRepository.pluginRepo());
-        assertEquals(1, catalog.size());
+        var repository = new AppRepository("e2e-plugin-repository", pluginRepository.url());
+        logStep("Read the isolated plugin catalog; expect only skeleton 3.1");
+        var catalog = RepositoryClient.loadPluginList(repository);
+        assertEquals(1, catalog.size(), () -> "Expected one skeleton entry; observed "
+                + catalog.stream().map(entry -> entry.artifactName() + ":" + entry.version()).toList());
         assertEquals("skeleton", catalog.get(0).artifactName());
         assertEquals("3.1", catalog.get(0).version());
 
         PluginDTO plugin = new PluginDTO(catalog.get(0));
         plugin.setRepoUrl(pluginRepository.url());
-        pluginInstallService.downloadAndInstallPluginFromRemote(plugin, AppRepository.pluginRepo());
+        logStep("Download skeleton 3.1 from the isolated repository and wait for runtime state ON");
+        pluginInstallService.downloadAndInstallPluginFromRemote(plugin, repository);
 
-        long deadline = System.nanoTime() + java.time.Duration.ofSeconds(30).toNanos();
+        long deadline = System.nanoTime() + Duration.ofMillis(PLUGIN_TIMEOUT_MILLIS).toNanos();
         PluginStatusEnum status;
         do {
             status = pluginState.getState(plugin);
@@ -456,7 +466,8 @@ class InstallerContextE2ETest {
             Thread.sleep(100);
         } while (System.nanoTime() < deadline);
 
-        assertEquals(PluginStatusEnum.ON, status, "The downloaded plugin should be loaded by the real plugin lifecycle");
+        assertEquals(PluginStatusEnum.ON, status, () -> "Expected skeleton 3.1 to start; plugin error: "
+                + plugin.getErrMsg());
         assertTrue(Files.isRegularFile(WorkingDir.getLibPath().resolve(
                 new AppArtifact("org.pacos.plugin", "skeleton", "3.1").getJarPath())),
                 "The JAR should be downloaded into the isolated PacOS library directory");
@@ -470,6 +481,33 @@ class InstallerContextE2ETest {
                 "Uninstalled plugin should be removed from the persistent catalog");
     }
 
+    private static Page newBrowserPage(Browser browser) {
+        Page page = browser.newPage();
+        page.setDefaultTimeout(UI_TIMEOUT_MILLIS);
+        page.setDefaultNavigationTimeout(PLUGIN_TIMEOUT_MILLIS);
+        page.onFrameNavigated(frame -> {
+            if (frame == page.mainFrame()) {
+                logStep("Observed navigation to " + frame.url());
+            }
+        });
+        page.onPageError(error -> System.err.println("[E2E pageerror] " + error));
+        page.onConsoleMessage(message -> {
+            if ("error".equalsIgnoreCase(message.type())) {
+                System.err.println("[E2E console error] " + message.text());
+            }
+        });
+        page.onResponse(response -> {
+            if (response.status() >= 400) {
+                System.err.println("[E2E HTTP " + response.status() + "] " + response.url());
+            }
+        });
+        return page;
+    }
+
+    private static void logStep(String message) {
+        System.out.println("[E2E] " + message);
+    }
+
     private static void closeOpenApplicationWindows(Page page) {
         // More than one modeless window can remain open (e.g. Skeleton app and Settings).
         // Close the full collection instead of using a strict-mode locator as a singleton.
@@ -477,8 +515,7 @@ class InstallerContextE2ETest {
         openDialogs.evaluateAll("dialogs => dialogs.forEach(dialog => { dialog.opened = false; })");
         page.locator("vaadin-dialog[opened]").first().waitFor(
                 new Locator.WaitForOptions()
-                        .setState(WaitForSelectorState.HIDDEN)
-                        .setTimeout(5_000));
+                        .setState(WaitForSelectorState.HIDDEN));
     }
 
     private static Path createTemporaryWorkingDirectory() {

@@ -1,6 +1,7 @@
 package org.pacos.core.component.variable.service;
 
 import lombok.AllArgsConstructor;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -41,6 +42,13 @@ public class UserVariableService {
 
     public List<UserVariable> loadForCollection(Integer variableCollectionId) {
         return userVariableRepository.findAllByCollectionId(variableCollectionId);
+    }
+
+    public List<UserVariable> loadForCollections(int userId, Collection<Integer> collectionIds) {
+        if (collectionIds.isEmpty()) {
+            return List.of();
+        }
+        return userVariableRepository.findForUserAndCollections(userId, collectionIds);
     }
 
     public Optional<UserVariable> findByCollectionIdAndName(Integer collection, String variableName) {

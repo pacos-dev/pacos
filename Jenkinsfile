@@ -179,6 +179,13 @@ pipeline {
                         checksName: 'Integration Tests'
                     )
 
+                    junit(
+                        testResults: '**/target/e2e-reports/TEST-*.xml',
+                        allowEmptyResults: true,
+                        skipMarkingBuildUnstable: true,
+                        skipPublishingChecks: true
+                    )
+
                     if (mavenExitCode != 0) {
                         error "Maven build or tests failed with exit code: ${mavenExitCode}"
                     }

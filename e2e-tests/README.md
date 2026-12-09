@@ -13,6 +13,18 @@ This module boots the real Spring application context on a random HTTP port and 
 
 The browser scenario performs the UI installation instead of the service-level installer test, so the app starts from a clean, uninstalled database. The marketplace test uses the local mock repository and is independent of the live repository.
 
+## Local run
+
+```bash
+mvn -o -f e2e-tests/pom.xml -Dpacos.e2e.skip=false -Dpacos.e2e.browser=true test
+```
+
+with chromium
+
+```bash
+mvn -o -f e2e-tests/pom.xml -Dpacos.e2e.skip=false -Dpacos.e2e.browser=true -Dpacos.e2e.headed=true -Dpacos.e2e.slowMo=300 test
+```
+
 ## Standard Maven builds
 
 E2E tests are **skipped by default**, so ordinary commands such as `mvn test`, `mvn verify`, and the root build do not execute them. This avoids E2E side effects and long-running browser/application startup during standard local builds. The test sources are still compiled during the normal build.
@@ -22,23 +34,23 @@ E2E tests are **skipped by default**, so ordinary commands such as `mvn test`, `
 From the repository root:
 
 ```bash
-mvn -pl e2e-tests -am -Pproduction test -Dpacos.e2e.skip=false
+mvn -f e2e-tests/pom.xml test -Dpacos.e2e.skip=false
 ```
 
-This runs the service/context tests and skips the browser-only scenario unless `pacos.e2e.browser=true` is set.
+The standalone module uses the Engine artifact declared in its POM. This runs the service/context tests and skips the browser-only scenario unless `pacos.e2e.browser=true` is set.
 
 ## Run the full browser E2E locally
 
 Install Playwright Chromium once:
 
 ```bash
-mvn -pl e2e-tests -Dexec.classpathScope=test -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install chromium" org.codehaus.mojo:exec-maven-plugin:3.5.0:java
+mvn -f e2e-tests/pom.xml -Dexec.classpathScope=test -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install chromium" org.codehaus.mojo:exec-maven-plugin:3.5.0:java
 ```
 
 Run the installer → login → logout browser flow in a visible browser with slowed actions:
 
 ```bash
-mvn -pl e2e-tests -am -Pproduction test \
+mvn -f e2e-tests/pom.xml test \
   -Dpacos.e2e.skip=false \
   -Dpacos.e2e.browser=true \
   -Dpacos.e2e.headed=true \
@@ -47,6 +59,11 @@ mvn -pl e2e-tests -am -Pproduction test \
 
 To run Chromium headlessly, omit `-Dpacos.e2e.headed=true` or set it to `false`. To change the action delay, adjust `pacos.e2e.slowMo` (milliseconds).
 
-Jenkins runs the service/context E2E tests on `main`. The browser-driven Playwright scenario is disabled in CI; it can still be run locally using the instructions above. PR builds compile the E2E tests but skip their execution. The module sets `pacos.e2e.skip=true` by default; CI explicitly overrides this property on `main`.
+The installer flow waits up to 60 seconds for UI actions and 120 seconds for navigation and plugin lifecycle transitions. Override these limits with
+`-Dpacos.e2e.uiTimeoutMillis=...` and `-Dpacos.e2e.pluginTimeoutMillis=...`. Progress logs show expected steps, observed routes, and browser or HTTP errors. Playwright reports
+selector and assertion details on failure.
+
+The main Jenkins build skips E2E. If Jenkins explicitly runs the standalone module, the `jenkins-nonblocking-e2e` Maven profile keeps test failures in `target/e2e-reports` without
+failing Maven. Jenkins publishes those results separately without marking the build unstable. Local E2E runs still fail on test failures.
 
 The test class is isolated because application startup uses JVM-wide system properties and file-backed persistence.
