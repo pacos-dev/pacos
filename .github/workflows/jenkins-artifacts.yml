@@ -1,0 +1,69 @@
+name: Import Jenkins artifacts
+on:
+  repository_dispatch:
+    types: [jenkins-artifacts]
+permissions:
+  contents: read
+run-name: Jenkins reports · ${{ github.event.client_payload.commit_sha }}
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download and verify archived reports
+        shell: bash
+        env:
+          BUILD_URL: ${{ github.event.client_payload.build_url }}
+          COMMIT_SHA: ${{ github.event.client_payload.commit_sha }}
+          TEST_HASH: ${{ github.event.client_payload.test_sha256 }}
+          SONAR_HASH: ${{ github.event.client_payload.sonar_sha256 }}
+          JENKINS_USER: ${{ secrets.JENKINS_USER }}
+          JENKINS_TOKEN: ${{ secrets.JENKINS_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re
+          repo = os.environ["REPOSITORY"].split("/")[-1]
+          pattern = r"https://jenkins\.pacos\.dev/jenkins/job/pacos-dev/job/" + re.escape(repo) + r"/job/(?:main|PR-[0-9]+)/[0-9]+/"
+          if not re.fullmatch(pattern, os.environ["BUILD_URL"]):
+              raise SystemExit("Unexpected Jenkins job URL")
+          if not re.fullmatch(r"[a-f0-9]{40}", os.environ["COMMIT_SHA"]):
+              raise SystemExit("Invalid commit SHA")
+          hashes = [os.environ[k] for k in ("TEST_HASH", "SONAR_HASH")]
+          if not any(hashes) or any(h and not re.fullmatch(r"[a-f0-9]{64}", h) for h in hashes):
+              raise SystemExit("Invalid artifact manifest")
+          PY
+          test -n "$JENKINS_USER" || { echo "::error::Missing JENKINS_USER secret"; exit 1; }
+          test -n "$JENKINS_TOKEN" || { echo "::error::Missing JENKINS_TOKEN secret"; exit 1; }
+          mkdir -p reports
+          download() {
+            local name="$1" hash="$2"
+            [[ -n "$hash" ]] || return 0
+            status="$(curl --silent --show-error --fail --proto '=https' \
+              --connect-timeout 10 --max-time 120 --max-filesize 262144000 \
+              --retry 2 --retry-delay 2 --user "$JENKINS_USER:$JENKINS_TOKEN" \
+              --output "reports/$name" --write-out '%{http_code}' \
+              "${BUILD_URL}artifact/$name")"
+            test "$status" = 200
+            printf '%s  %s\n' "$hash" "reports/$name" | sha256sum --check
+          }
+          download test-report.zip "$TEST_HASH"
+          download sonarqube-report.zip "$SONAR_HASH"
+          printf '## Jenkins reports\n\n- Commit: %s\n- Build: %s\n' "$COMMIT_SHA" "$BUILD_URL" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload test report
+        if: hashFiles('reports/test-report.zip') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: reports/test-report.zip
+          retention-days: 14
+          if-no-files-found: error
+      - name: Upload SonarQube report
+        if: hashFiles('reports/sonarqube-report.zip') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonarqube-report
+          path: reports/sonarqube-report.zip
+          retention-days: 14
+          if-no-files-found: error
