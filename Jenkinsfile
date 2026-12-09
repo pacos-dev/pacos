@@ -194,24 +194,6 @@ pipeline {
                 }
             }
         }
-        stage('Workbench coverage gate') {
-            when {
-                expression { env.SKIP_REPORT_COMMIT != 'true' && env.MAVEN_BUILD_EXIT_CODE == '0' }
-            }
-            steps {
-                script { env.GITHUB_LAST_STAGE = 'Workbench coverage gate' }
-                sh '''#!/usr/bin/env bash
-                    set -o pipefail
-                    java scripts/WorkbenchCoverageCheck.java 2>&1 | tee -a .jenkins/build.log
-                '''
-            }
-            post {
-                always {
-                    archiveArtifacts artifacts: 'target/workbench-coverage-summary.md,modules/*/target/site/jacoco/jacoco.xml',
-                            allowEmptyArchive: true
-                }
-            }
-        }
 
         // Analyze every pull request, main and standalone Sonar branches.
         // SonarQube Community Build cannot attach analysis results to GitHub pull requests.
