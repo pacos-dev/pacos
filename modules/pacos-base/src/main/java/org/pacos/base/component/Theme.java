@@ -2,6 +2,9 @@ package org.pacos.base.component;
 
 public enum Theme {
     BLACK_WINDOW("black"),
+    @SuppressWarnings("java:S1133")
+    @Deprecated(since = "3.7.0", forRemoval = true)
+    PARAM_GRID("param-g"),
     PARAMETER_GRID("param-g"),
     VALUE_GRID("value-g"),
     APP_STYLE("app-style"),

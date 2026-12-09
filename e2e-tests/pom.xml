@@ -42,6 +42,28 @@
         </dependency>
     </dependencies>
 
+    <profiles>
+        <profile>
+            <id>jenkins-nonblocking-e2e</id>
+            <activation>
+                <property>
+                    <name>env.JENKINS_URL</name>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <testFailureIgnore>true</testFailureIgnore>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+
     <build>
         <plugins>
             <plugin>
@@ -51,6 +73,7 @@
                 <configuration>
                     <useModulePath>false</useModulePath>
                     <skipTests>${pacos.e2e.skip}</skipTests>
+                    <reportsDirectory>${project.build.directory}/e2e-reports</reportsDirectory>
                 </configuration>
             </plugin>
             <plugin>

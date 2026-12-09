@@ -16,6 +16,14 @@ public class NoContent extends Div {
      */
     @SuppressWarnings("java:S1133")
     @Deprecated(since = "3.7.0", forRemoval = true)
+    public NoContent() {
+
+    }
+    /**
+     * @deprecated replaced by {@link #NoContent(Image, String, String)}
+     */
+    @SuppressWarnings("java:S1133")
+    @Deprecated(since = "3.7.0", forRemoval = true)
     public NoContent(String line1, String line2) {
         addClassName("no-content");
         addClassName("tetiary");

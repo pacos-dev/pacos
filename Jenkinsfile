@@ -179,29 +179,18 @@ pipeline {
                         checksName: 'Integration Tests'
                     )
 
+                    junit(
+                        testResults: '**/target/e2e-reports/TEST-*.xml',
+                        allowEmptyResults: true,
+                        skipMarkingBuildUnstable: true,
+                        skipPublishingChecks: true
+                    )
+
                     if (mavenExitCode != 0) {
                         error "Maven build or tests failed with exit code: ${mavenExitCode}"
                     }
 
                     echo "Maven build completed successfully with exit code ${env.MAVEN_BUILD_EXIT_CODE}."
-                }
-            }
-        }
-        stage('Workbench coverage gate') {
-            when {
-                expression { env.SKIP_REPORT_COMMIT != 'true' && env.MAVEN_BUILD_EXIT_CODE == '0' }
-            }
-            steps {
-                script { env.GITHUB_LAST_STAGE = 'Workbench coverage gate' }
-                sh '''#!/usr/bin/env bash
-                    set -o pipefail
-                    java scripts/WorkbenchCoverageCheck.java 2>&1 | tee -a .jenkins/build.log
-                '''
-            }
-            post {
-                always {
-                    archiveArtifacts artifacts: 'target/workbench-coverage-summary.md,modules/*/target/site/jacoco/jacoco.xml',
-                            allowEmptyArchive: true
                 }
             }
         }

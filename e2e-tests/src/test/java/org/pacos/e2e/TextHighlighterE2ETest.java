@@ -1,7 +1,10 @@
 package org.pacos.e2e;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
+import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.assertions.LocatorAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -9,12 +12,12 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
-import com.microsoft.playwright.Browser;
-import com.microsoft.playwright.Page;
-import com.microsoft.playwright.Playwright;
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @EnabledIfSystemProperty(named = "pacos.e2e.browser", matches = "true")
 class TextHighlighterE2ETest {
+    private static final long UI_TIMEOUT_MILLIS = Long.getLong("pacos.e2e.uiTimeoutMillis", 60_000L);
 
     @Test
     void whenQueryContainsRegexCharactersThenHighlightLiteralMatchesAndActiveResult() throws IOException {
@@ -66,15 +69,13 @@ class TextHighlighterE2ETest {
                         + " target.append(host);"
                         + "}");
 
-                page.locator("#target mark.search-highlight").nth(2).waitFor();
-                assertEquals(3, page.locator("#target mark.search-highlight").count());
+                expectHighlightCount(page, 3, "initial text plus new light DOM and shadow DOM text");
 
                 page.evaluate("() => {"
                         + " const shadow = document.querySelector('#shadow-host').shadowRoot;"
                         + " shadow.querySelector('span').append(document.createTextNode(' token'));"
                         + "}");
-                page.locator("#target mark.search-highlight").nth(3).waitFor();
-                assertEquals(4, page.locator("#target mark.search-highlight").count());
+                expectHighlightCount(page, 4, "new matching text appended to the shadow DOM");
             } finally {
                 browser.close();
             }
@@ -113,6 +114,7 @@ class TextHighlighterE2ETest {
             Browser browser = playwright.chromium().launch();
             try {
                 Page page = browser.newPage();
+                page.clock().install();
                 page.setContent("<div id='target'>token remains visible</div>");
                 page.addScriptTag(new Page.AddScriptTagOptions().setContent(loadSystemScript()));
 
@@ -124,7 +126,8 @@ class TextHighlighterE2ETest {
                         + " window.pacos.textHighlighter.clear(target);"
                         + "}");
 
-                page.waitForTimeout(250);
+                System.out.println("[E2E] Advance browser timers and expect no highlights after clearing the query");
+                page.clock().runFor(250);
                 assertEquals("token remains visible", page.locator("#target").textContent());
                 assertEquals(0, page.locator("#target mark.search-highlight").count());
             } finally {
@@ -143,8 +146,7 @@ class TextHighlighterE2ETest {
                 page.addScriptTag(new Page.AddScriptTagOptions().setContent(loadSystemScript()));
 
                 page.evaluate("() => window.pacos.textHighlighter.highlight(document.querySelector('#target'), 'var')");
-                page.locator("#target mark.search-highlight").nth(1).waitFor();
-                assertEquals(2, page.locator("#target mark.search-highlight").count());
+                expectHighlightCount(page, 2, "initial query across the span and button");
 
                 page.evaluate("() => window.pacos.textHighlighter.highlight(document.querySelector('#target'), 'vari')");
                 assertEquals(2, page.locator("#target mark.search-highlight").count());
@@ -161,6 +163,12 @@ class TextHighlighterE2ETest {
                 browser.close();
             }
         }
+    }
+
+    private static void expectHighlightCount(Page page, int count, String step) {
+        Locator marks = page.locator("#target mark.search-highlight");
+        System.out.printf("[E2E] Expect %d matches for %s after %s%n", count, marks, step);
+        assertThat(marks).hasCount(count, new LocatorAssertions.HasCountOptions().setTimeout(UI_TIMEOUT_MILLIS));
     }
 
     private static String loadSystemScript() throws IOException {

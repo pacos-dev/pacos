@@ -45,8 +45,10 @@ public class UserVariableService {
 
     @Transactional(value = "coreTransactionManager", readOnly = true)
     public List<UserVariable> loadForCollections(int userId, Collection<Integer> collectionIds) {
-        return collectionIds.isEmpty() ? List.of()
-                : userVariableRepository.findForUserAndCollections(userId, collectionIds);
+        if (collectionIds.isEmpty()) {
+            return List.of();
+        }
+        return userVariableRepository.findForUserAndCollections(userId, collectionIds);
     }
 
     public Optional<UserVariable> findByCollectionIdAndName(Integer collection, String variableName) {
