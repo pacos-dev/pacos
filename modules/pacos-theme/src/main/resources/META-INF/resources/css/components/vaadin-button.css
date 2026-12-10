@@ -125,3 +125,10 @@ vaadin-button[theme~="grid-action"][theme~="danger"]:not([disabled]) {
 vaadin-button[theme~="grid-action"][disabled] vaadin-icon {
     color: var(--pacos-color-disabled) !important;
 }
+
+/* Filled error actions need a darker red surface than error text in dark mode. */
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit)[theme~="primary"][theme~="error"] {
+    --vaadin-button-background: light-dark(#c62828, #b93838);
+    --vaadin-button-text-color: #fff;
+    --vaadin-icon-color: currentColor;
+}
