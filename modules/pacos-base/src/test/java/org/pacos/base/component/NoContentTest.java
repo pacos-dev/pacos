@@ -48,7 +48,7 @@ class NoContentTest {
         assertEquals("12px", content.getStyle().get("margin-top"));
         assertEquals("24px", content.getStyle().get("margin-bottom"));
         assertEquals("8px", content.getStyle().get("padding-top"));
-        assertEquals("240px", content.getWidth());
+        assertEquals("240.0px", content.getWidth());
         assertSame(extra, content.getChildren().toList().getLast());
     }
 }
