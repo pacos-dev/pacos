@@ -40,21 +40,24 @@ final class WorkbenchEventPublisher {
         }
         publishing = true;
         try {
-            while (!pending.isEmpty() && !disposed) {
-                WorkbenchEvent next = pending.removeFirst();
-                for (Consumer<WorkbenchEvent> listener : List.copyOf(listeners)) {
-                    if (disposed) {
-                        break;
-                    }
-                    try {
-                        listener.accept(next);
-                    } catch (RuntimeException exception) {
-                        LOG.warn("Workbench listener failed", exception);
-                    }
-                }
+            while (!pending.isEmpty()) {
+                deliver(pending.removeFirst());
             }
         } finally {
             publishing = false;
+        }
+    }
+
+    private void deliver(WorkbenchEvent event) {
+        for (Consumer<WorkbenchEvent> listener : List.copyOf(listeners)) {
+            if (disposed) {
+                return;
+            }
+            try {
+                listener.accept(event);
+            } catch (RuntimeException exception) {
+                LOG.warn("Workbench listener failed", exception);
+            }
         }
     }
 

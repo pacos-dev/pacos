@@ -46,7 +46,7 @@ public final class PacosWorkbench<C> extends Div {
     private final transient WorkbenchEventPublisher events = new WorkbenchEventPublisher();
     private final transient WorkbenchMenu menu;
     private final WorkbenchContentLayout content;
-    private WorkbenchState state;
+    private transient WorkbenchState state;
     private Lifecycle lifecycle = Lifecycle.ACTIVE;
     private boolean captureDuringDisposal;
     private transient WorkbenchPreferenceBinding preferences;

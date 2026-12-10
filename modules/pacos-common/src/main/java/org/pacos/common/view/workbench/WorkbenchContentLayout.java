@@ -21,7 +21,7 @@ final class WorkbenchContentLayout extends Div {
     private final Map<WorkbenchPosition, Slot> slots = new EnumMap<>(WorkbenchPosition.class);
     private final transient Node root;
     private transient Slot fixedCenter;
-    private final BiConsumer<WorkbenchSplitter, Double> resizeListener;
+    private final transient BiConsumer<WorkbenchSplitter, Double> resizeListener;
 
     WorkbenchContentLayout(WorkbenchTopology topology, Component center,
             BiConsumer<WorkbenchSplitter, Double> resizeListener) {
