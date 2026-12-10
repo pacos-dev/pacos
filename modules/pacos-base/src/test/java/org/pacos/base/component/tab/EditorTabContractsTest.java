@@ -31,7 +31,7 @@ class EditorTabContractsTest {
 
         assertEquals(List.of("b", "a"), snapshot.keys());
         assertEquals("a", snapshot.selectedKey());
-        assertThrows(UnsupportedOperationException.class, () -> snapshot.keys().clear());
+        assertThrows(UnsupportedOperationException.class, snapshot.keys()::clear);
     }
 
     @Test
@@ -44,7 +44,7 @@ class EditorTabContractsTest {
         assertEquals(List.of("draft"), state.unsavedKeys());
         assertTrue(state.hasUnsavedChanges());
         assertFalse(new EditorWorkspaceState<>(List.of()).hasUnsavedChanges());
-        assertThrows(UnsupportedOperationException.class, () -> state.unsavedKeys().clear());
+        assertThrows(UnsupportedOperationException.class, state.unsavedKeys()::clear);
     }
 
     @Test

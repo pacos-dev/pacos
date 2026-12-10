@@ -1,5 +1,6 @@
 package org.pacos.base.component.workbench;
 
+import java.io.Serializable;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -20,7 +21,7 @@ import java.util.Set;
 public record WorkbenchState(Map<String, WorkbenchPosition> positions,
                              Map<String, Integer> orders,
                              Map<WorkbenchPosition, String> activeViews,
-                             Map<WorkbenchSplitter, Double> splitters) {
+                             Map<WorkbenchSplitter, Double> splitters) implements Serializable {
 
     public WorkbenchState {
         positions = Map.copyOf(positions);

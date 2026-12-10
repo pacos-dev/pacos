@@ -49,7 +49,7 @@ final class WorkbenchMenu {
     private final Consumer<Move> moveListener;
     private WorkbenchState state;
 
-    WorkbenchMenu(WorkbenchDefinition definition, Map<String, ? extends WorkbenchView<?>> views,
+    <C> WorkbenchMenu(WorkbenchDefinition definition, Map<String, WorkbenchView<C>> views,
             WorkbenchState initial, Consumer<String> toggleListener, Consumer<Move> moveListener,
             Runnable resetLayout) {
         this.state = initial;

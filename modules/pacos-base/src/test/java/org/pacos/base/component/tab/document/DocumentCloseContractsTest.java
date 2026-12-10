@@ -39,8 +39,8 @@ class DocumentCloseContractsTest {
 
         assertEquals(List.of(entry), result.entries());
         assertEquals(List.of("reconciliation"), result.warnings());
-        assertThrows(UnsupportedOperationException.class, () -> result.entries().clear());
-        assertThrows(UnsupportedOperationException.class, () -> result.warnings().clear());
+        assertThrows(UnsupportedOperationException.class, result.entries()::clear);
+        assertThrows(UnsupportedOperationException.class, result.warnings()::clear);
     }
 
     @Test
@@ -52,7 +52,7 @@ class DocumentCloseContractsTest {
 
         assertTrue(accepted.committed());
         assertEquals(List.of("cleanup"), accepted.warnings());
-        assertThrows(UnsupportedOperationException.class, () -> accepted.warnings().clear());
+        assertThrows(UnsupportedOperationException.class, accepted.warnings()::clear);
         assertFalse(CloseCommitResult.rejected().committed());
         assertTrue(CloseCommitResult.rejected().warnings().isEmpty());
     }
@@ -74,7 +74,7 @@ class DocumentCloseContractsTest {
         assertEquals(new CloseContext<>(List.of(target), CloseDecision.DISCARD, true,
                 "a", "b", Origin.TAB_HEADER), selected);
         assertTrue(selected.discardsChanges());
-        assertThrows(UnsupportedOperationException.class, () -> context.targets().clear());
+        assertThrows(UnsupportedOperationException.class, context.targets()::clear);
     }
 
     @Test
