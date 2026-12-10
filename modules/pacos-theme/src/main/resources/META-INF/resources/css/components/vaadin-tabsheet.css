@@ -31,9 +31,9 @@ vaadin-tabsheet > vaadin-button:is([slot="prefix"], [slot="suffix"]) {
     height: 28px;
     min-height: 28px;
     padding: 0 10px;
-    margin: 0;
     font-size: 12px;
     white-space: nowrap;
+    margin: 0 0 4px;
 }
 
 vaadin-tabsheet > vaadin-button:is([slot="prefix"], [slot="suffix"]):not([theme~="primary"], [theme~="primary_l"], [theme~="danger"], [theme~="error"], [theme~="error_l"], [theme~="success"], [theme~="success_l"], [theme~="warning"], [theme~="contrast"], [theme~="info_l"]) {
