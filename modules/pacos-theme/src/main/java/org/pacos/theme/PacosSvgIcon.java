@@ -67,6 +67,7 @@ public enum PacosSvgIcon {
     ARCHIVE("archive.svg"),
     FOLDER_PLUS("folder-plus.svg"),
     FILE_PLUS("file-plus.svg"),
+    FOLDER_O("folder-o.svg"),
     DOWNLOAD("download.svg"),
     UPLOAD("upload.svg"),
     SETTINGS_EMPTY_STATE(Paths.ILLUSTRATIONS, "settings-empty-state.svg"),

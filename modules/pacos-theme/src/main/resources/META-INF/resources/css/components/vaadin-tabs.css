@@ -92,6 +92,7 @@ vaadin-tab vaadin-button[theme~="tab-close"]:not([disabled]):hover {
     background: light-dark(#d5d9de, #45484e);
     color: var(--pacos-color-text);
 }
+
 vaadin-tabs{
     padding-bottom: 4px;
 }

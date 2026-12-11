@@ -122,6 +122,6 @@ vaadin-button[theme~="grid-action"][theme~="danger"]:not([disabled]) {
     color: var(--pacos-color-error);
 }
 
-vaadin-button[theme~="grid-action"][disabled] vaadin-icon {
-    color: var(--pacos-color-disabled) !important;
+:is(vaadin-button, vaadin-upload-button, vaadin-menu-bar-button, vaadin-drawer-toggle, vaadin-crud-edit)[theme~="primary"][theme~="error"] {
+    color: #fff;
 }

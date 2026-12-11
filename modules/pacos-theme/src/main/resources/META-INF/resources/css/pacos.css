@@ -119,7 +119,7 @@ vaadin-select-value-button{
 ::part(input-field) {
     --aura-surface-color-solid: var(--pacos-background-input);
     box-sizing: border-box;
-    min-height: var(--pacos-field-min-height, var(--pacos-input-height));
+    /*min-height: var(--pacos-field-min-height, var(--pacos-input-height));*/
 }
 
 /* The minimum follows the field's own size variant instead of overriding it.
