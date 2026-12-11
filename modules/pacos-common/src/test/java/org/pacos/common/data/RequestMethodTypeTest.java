@@ -1,55 +1,50 @@
 package org.pacos.common.data;
 
 import org.junit.jupiter.api.Test;
-import org.pacos.theme.PacosColor;
+import org.pacos.base.component.Color;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@SuppressWarnings("java:S5738")
 class RequestMethodTypeTest {
 
     @Test
-    void whenResolveMethodColorThenReturnThemeCssVariable() {
-        assertEquals("var(--pacos-color-success)", RequestMethodType.GET.getColor().getColor());
-        assertEquals("var(--pacos-color-secondary)", RequestMethodType.OPTIONS.getColor().getColor());
-    }
-
-    @Test
-    void whenGetRequestThenColorIsSuccess() {
-        assertEquals(PacosColor.SUCCESS, RequestMethodType.GET.getColor());
+    void whenGetRequestThenColorIsGreen() {
+        assertEquals(Color.GREEN, RequestMethodType.GET.getColor());
     }
 
     @Test
     void whenPostRequestThenColorIsOrange() {
-        assertEquals(PacosColor.ORANGE, RequestMethodType.POST.getColor());
+        assertEquals(Color.ORANGE, RequestMethodType.POST.getColor());
     }
 
     @Test
-    void whenPutRequestThenColorIsInfo() {
-        assertEquals(PacosColor.INFO, RequestMethodType.PUT.getColor());
+    void whenPutRequestThenColorIsLightBlue() {
+        assertEquals(Color.LIGHTBLUE, RequestMethodType.PUT.getColor());
     }
 
     @Test
-    void whenDeleteRequestThenColorIsError() {
-        assertEquals(PacosColor.ERROR, RequestMethodType.DELETE.getColor());
+    void whenDeleteRequestThenColorIsRed() {
+        assertEquals(Color.RED, RequestMethodType.DELETE.getColor());
     }
 
     @Test
-    void whenHeadRequestThenColorIsWarning() {
-        assertEquals(PacosColor.WARNING, RequestMethodType.HEAD.getColor());
+    void whenHeadRequestThenColorIsYellow() {
+        assertEquals(Color.YELLOW, RequestMethodType.HEAD.getColor());
     }
 
     @Test
-    void whenOptionsRequestThenColorIsSecondary() {
-        assertEquals(PacosColor.SECONDARY, RequestMethodType.OPTIONS.getColor());
+    void whenOptionsRequestThenColorIsBlackLight() {
+        assertEquals(Color.BLACK_LITGHT, RequestMethodType.OPTIONS.getColor());
     }
 
     @Test
     void whenTraceRequestThenColorIsText() {
-        assertEquals(PacosColor.TEXT, RequestMethodType.TRACE.getColor());
+        assertEquals(Color.TEXT, RequestMethodType.TRACE.getColor());
     }
 
     @Test
-    void whenPatchRequestThenColorIsOrange() {
-        assertEquals(PacosColor.ORANGE, RequestMethodType.PATCH.getColor());
+    void whenPathRequestThenColorIsOrange() {
+        assertEquals(Color.ORANGE, RequestMethodType.PATCH.getColor());
     }
 }
