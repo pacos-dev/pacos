@@ -25,6 +25,8 @@ public interface ExecutableBlock<T> {
      * to associate cancellable resources with the attempt identity.
      * The default preserves existing block implementations.
      */
+    // Preserve the checked-exception contract of the existing execute method for legacy plugins.
+    @SuppressWarnings("java:S112")
     default void execute(ProcessVariableManager processVariableManager, T bean, List<Scope> scopes,
                          BlockExecutionContext context) throws Exception {
         Objects.requireNonNull(context);
@@ -43,6 +45,8 @@ public interface ExecutableBlock<T> {
      *
      * @throws Exception if the cancellation operation itself fails
      */
+    // Cancellation may propagate checked exceptions from different plugin-specific drivers and clients.
+    @SuppressWarnings("java:S112")
     default BlockCancellationResult cancel(BlockExecutionContext context) throws Exception {
         Objects.requireNonNull(context);
         return BlockCancellationResult.UNSUPPORTED;
