@@ -1,21 +1,22 @@
 package org.pacos.common.data;
 
-import org.pacos.theme.PacosColor;
+import org.pacos.base.component.Color;
 
+@SuppressWarnings("java:S5738") // Retain the legacy Color contract for plugins until 3.9.0.
 public enum RequestMethodType {
 
-    GET(PacosColor.SUCCESS),
-    POST(PacosColor.ORANGE),
-    PUT(PacosColor.INFO),
-    DELETE(PacosColor.ERROR),
-    PATCH(PacosColor.ORANGE),
-    HEAD(PacosColor.WARNING),
-    OPTIONS(PacosColor.SECONDARY),
-    TRACE(PacosColor.TEXT);
+    GET(Color.GREEN),
+    POST(Color.ORANGE),
+    PUT(Color.LIGHTBLUE),
+    DELETE(Color.RED),
+    PATCH(Color.ORANGE),
+    HEAD(Color.YELLOW),
+    OPTIONS(Color.BLACK_LITGHT),
+    TRACE(Color.TEXT);
 
-    private final PacosColor color;
+    private final Color color;
 
-    RequestMethodType(PacosColor color) {
+    RequestMethodType(Color color) {
         this.color = color;
     }
 
@@ -28,7 +29,7 @@ public enum RequestMethodType {
         return RequestMethodType.GET;
     }
 
-    public PacosColor getColor() {
+    public Color getColor() {
         return color;
     }
 }
