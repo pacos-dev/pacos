@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="10.5" cy="10.5" r="7"/>
+    <circle cx="10.5" cy="10.5" r="2"/>
+    <path d="M10.5 1v3m0 13v3M1 10.5h3m13 0h3"/>
+    <path d="M16 16v6h6v-4l-2-2z" fill="var(--lumo-base-color,white)" stroke-width="1.6"/>
+    <path d="m18.5 14.5 4 1.2-1.8 1.2-.5 2z" fill="currentColor" stroke="none"/>
+</svg>

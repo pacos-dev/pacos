@@ -44,7 +44,7 @@ public class NoContent extends Div {
      * @param title empty state heading
      * @param description guidance for the user
      */
-    public NoContent(Image illustration, String title, String description) {
+    public NoContent(Component illustration, String title, String description) {
         addClassName("no-content-illustrated");
         Span heading = new Span(title);
         heading.addClassName("no-content-illustrated-title");
