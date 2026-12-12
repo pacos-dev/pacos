@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -55,7 +56,6 @@ public class FilePickerLayout extends SettingPageLayout {
     private boolean lastDirty;
     private DesktopWindow owner;
     private transient CompletableFuture<Boolean> pendingClose;
-    private boolean closingAccepted;
     private boolean disposed;
 
     public FilePickerLayout(FilePickerPolicyService policyService, RoleService roleService) {
@@ -241,6 +241,7 @@ public class FilePickerLayout extends SettingPageLayout {
             return CompletableFuture.completedFuture(false);
         }
         CompletableFuture<Boolean> decision = new CompletableFuture<>();
+        AtomicBoolean closingAccepted = new AtomicBoolean();
         pendingClose = decision;
         ModalWindowConfig config = new ModalWindowConfig();
         config.setTitle("Unsaved changes");
@@ -253,15 +254,15 @@ public class FilePickerLayout extends SettingPageLayout {
         config.getWindowState().addFooterComponent(save);
         try {
             DesktopWindow dialog = owner.addWindow(config);
-            discard.addClickListener(event -> resolveClose(dialog, decision, this::discardConfiguration));
-            save.addClickListener(event -> resolveClose(dialog, decision, this::saveConfiguration));
+            discard.addClickListener(event -> resolveClose(dialog, decision, closingAccepted, this::discardConfiguration));
+            save.addClickListener(event -> resolveClose(dialog, decision, closingAccepted, this::saveConfiguration));
             dialog.addOpenedChangeListener(event -> {
-                if (!event.isOpened() && !closingAccepted) {
+                if (!event.isOpened() && !closingAccepted.get()) {
                     decision.complete(false);
                 }
             });
             dialog.addDetachListener(event -> {
-                if (!closingAccepted) {
+                if (!closingAccepted.get()) {
                     decision.complete(false);
                 }
             });
@@ -272,16 +273,16 @@ public class FilePickerLayout extends SettingPageLayout {
     }
 
     private void resolveClose(DesktopWindow dialog, CompletableFuture<Boolean> decision,
-                              BooleanSupplier resolve) {
+                              AtomicBoolean closingAccepted, BooleanSupplier resolve) {
         if (!decision.isDone() && !disposed && resolve.getAsBoolean()) {
-            closingAccepted = true;
+            closingAccepted.set(true);
             try {
                 dialog.shutDown();
                 decision.complete(true);
             } catch (RuntimeException error) {
                 decision.completeExceptionally(error);
             } finally {
-                closingAccepted = false;
+                closingAccepted.set(false);
             }
         }
     }

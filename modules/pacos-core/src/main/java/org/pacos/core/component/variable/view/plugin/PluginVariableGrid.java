@@ -20,7 +20,6 @@ final class PluginVariableGrid extends VerticalLayout {
 
     private final PacosEditableGrid<UserVariableDTO, UUID> grid;
     private Integer collectionId;
-    private boolean addingAllowed;
 
     PluginVariableGrid(UserVariableProxy userVariableProxy,
                        UserVariableCollectionProxy userVariableCollectionProxy) {
@@ -37,7 +36,7 @@ final class PluginVariableGrid extends VerticalLayout {
     private void configureGrid(UserVariableProxy userVariableProxy,
                                UserVariableCollectionProxy userVariableCollectionProxy) {
         UserVariableGridConfiguration.configure(grid);
-        grid.setMutationPolicies(() -> addingAllowed, row -> true, row -> true);
+        setAddingAllowed(false);
         grid.addMutationListener(event -> {
             if (event.kind() == EditableGridEvent.Kind.EDITED) {
                 UpdateUserVariableEvent.fireEvent(event.row(), userVariableProxy, userVariableCollectionProxy);
@@ -79,8 +78,7 @@ final class PluginVariableGrid extends VerticalLayout {
     }
 
     void setAddingAllowed(boolean addingAllowed) {
-        this.addingAllowed = addingAllowed;
-        grid.refreshPolicies();
+        grid.setMutationPolicies(() -> addingAllowed, row -> true, row -> true);
     }
 
     List<UserVariableDTO> getVariables() {
