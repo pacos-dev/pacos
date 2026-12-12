@@ -32,6 +32,9 @@ public class RegistryConfiguration {
         registryProxy.saveRegistry(RegistryName.LOG_PERMISSION, installerSettings.getAdditionalSettings().isSendingErrorLogAllowed());
         registryProxy.saveRegistry(RegistryName.GUEST_MODE, installerSettings.getAdditionalSettings().isGuestAccountEnabled());
         registryProxy.saveRegistry(RegistryName.AUTO_UPDATE_ENABLED, installerSettings.getAdditionalSettings().isAutoUpdateEnabled());
+        if (registryProxy.readRegistry(RegistryName.AUTO_UPDATE_PLUGIN_ENABLED).isEmpty()) {
+            registryProxy.saveRegistry(RegistryName.AUTO_UPDATE_PLUGIN_ENABLED, true);
+        }
     }
 
     public void markAsInstalled() {

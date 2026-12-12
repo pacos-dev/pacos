@@ -1,5 +1,7 @@
 package org.pacos.config.repository;
 
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.net.URL;
@@ -9,8 +11,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.pacos.config.property.ApplicationProperties;
@@ -25,6 +25,8 @@ import org.pacos.config.repository.metadata.Metadata;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.head;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -97,6 +99,43 @@ class RepositoryClientTest {
         List<Plugin> plugins = RepositoryClient.loadPluginList(repository);
         //then
         assertEquals(5, plugins.size());
+    }
+
+    @Test
+    void whenCatalogListsOlderMavenIconsThenUseAvailableReleaseIcons() throws IOException, URISyntaxException {
+        WireMockServer server = prepareServer();
+        try {
+            AppRepository repository = testPluginRepository(server);
+            mockPluginMetaData(server);
+            mockPluginVersion(server, "database");
+            mockPluginVersion(server, "explorer");
+            mockPluginVersion(server, "glogg");
+            String databaseIcon = repository.url() + "/org/pacos/plugin/database/0.9/database-0.9.png";
+            String explorerIcon = repository.url() + "/org/pacos/plugin/explorer/0.9/explorer-0.9.png";
+            String customIcon = repository.url() + "/icons/0.9/glogg.png";
+            server.stubFor(get("/repository/pacos-maven-repo/org/pacos/info/plugin/1.0.0/plugin-1.0.0.json")
+                    .willReturn(aResponse().withBody("""
+                            {"plugins":[
+                                {"groupId":"org.pacos.plugin","artifactName":"database","icon":"%s"},
+                                {"groupId":"org.pacos.plugin","artifactName":"explorer","icon":"%s"},
+                                {"groupId":"org.pacos.plugin","artifactName":"glogg","icon":"%s"}
+                            ]}
+                            """.formatted(databaseIcon, explorerIcon, customIcon))));
+            server.stubFor(head(urlEqualTo("/repository/pacos-maven-repo/org/pacos/plugin/database/1.0.0/database-1.0.0.png"))
+                    .willReturn(aResponse().withStatus(200)));
+            server.stubFor(head(urlEqualTo("/repository/pacos-maven-repo/org/pacos/plugin/explorer/1.0.0/explorer-1.0.0.png"))
+                    .willReturn(aResponse().withStatus(404)));
+            server.stubFor(head(urlEqualTo("/repository/pacos-maven-repo/org/pacos/plugin/glogg/1.0.0/glogg-1.0.0.png"))
+                    .willReturn(aResponse().withStatus(200)));
+
+            List<Plugin> plugins = RepositoryClient.loadPluginList(repository);
+
+            assertEquals(List.of(
+                    repository.url() + "/org/pacos/plugin/database/1.0.0/database-1.0.0.png",
+                    explorerIcon, customIcon), plugins.stream().map(Plugin::icon).toList());
+        } finally {
+            server.stop();
+        }
     }
 
     @Test

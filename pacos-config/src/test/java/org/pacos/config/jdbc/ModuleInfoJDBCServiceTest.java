@@ -1,12 +1,12 @@
 package org.pacos.config.jdbc;
 
+import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
 
-import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,7 +16,10 @@ import org.pacos.config.repository.data.AppArtifact;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @Isolated("Shares JVM-wide system properties or other global test resources; keep isolated during parallel runs.")
 class ModuleInfoJDBCServiceTest {
@@ -92,6 +95,45 @@ class ModuleInfoJDBCServiceTest {
         assertEquals(engine.artifactName(), engineApp.artifactName());
     }
 
+    @Test
+    void whenReplacingModulesWithAutoCommitDisabledThenOnlyNewVersionsAreActive() throws SQLException {
+        ModuleJDBCService jdbcService = moduleServiceWithoutAutoCommit();
+        AppArtifact engine = new AppArtifact("org.pacos", "engine", "25.3.3");
+        AppArtifact core = new AppArtifact("org.pacos", "pacos-core", "3.6.0");
+        AppArtifact newEngine = engine.forVersion("25.3.7");
+        AppArtifact newCore = core.forVersion("3.7.0");
+        jdbcService.saveModuleConfiguration(List.of(engine, core));
+
+        jdbcService.saveModuleConfiguration(List.of(newEngine, newCore));
+
+        assertEquals(newEngine, jdbcService.loadEngineModule());
+        assertEquals(List.of(newCore), jdbcService.loadActiveModules());
+    }
+
+    @Test
+    void whenReplacingModulesFailsThenPreviousVersionsRemainActive() {
+        ModuleJDBCService jdbcService = new ModuleJDBCService(DataSourceLoader.load());
+        AppArtifact engine = new AppArtifact("org.pacos", "engine", "25.3.3");
+        AppArtifact core = new AppArtifact("org.pacos", "pacos-core", "3.6.0");
+        jdbcService.saveModuleConfiguration(List.of(engine, core));
+        List<AppArtifact> invalidModules = List.of(engine.forVersion("25.3.7"), core.forVersion(null));
+
+        assertThrows(PacosJDBCException.class, () -> jdbcService.saveModuleConfiguration(invalidModules));
+
+        assertEquals(engine, jdbcService.loadEngineModule());
+        assertEquals(List.of(core), jdbcService.loadActiveModules());
+    }
+
+    private ModuleJDBCService moduleServiceWithoutAutoCommit() throws SQLException {
+        DataSource dataSource = DataSourceLoader.load();
+        DataSource nonAutoCommitDataSource = mock(DataSource.class);
+        when(nonAutoCommitDataSource.getConnection()).thenAnswer(invocation -> {
+            Connection connection = dataSource.getConnection();
+            connection.setAutoCommit(false);
+            return connection;
+        });
+        return new ModuleJDBCService(nonAutoCommitDataSource);
+    }
 
     private ResultSet executeQuery(DataSource dataSource) {
         try (Connection connection = dataSource.getConnection();

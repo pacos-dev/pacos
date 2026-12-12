@@ -6,6 +6,8 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
+import static java.net.HttpURLConnection.HTTP_OK;
+
 /**
  * Loads text file from given URL
  */
@@ -18,6 +20,21 @@ public final class HttpFileLoader {
 
     static String getFileContent(URL url) throws IOException {
         return getFileContent((HttpURLConnection) url.openConnection());
+    }
+
+    static boolean exists(URL url) throws IOException {
+        if (!(url.openConnection() instanceof HttpURLConnection connection)) {
+            return false;
+        }
+        try {
+            connection.setInstanceFollowRedirects(false);
+            connection.setRequestMethod("HEAD");
+            connection.setConnectTimeout(DEFAULT_CONNECT_TIMEOUT_MILLIS);
+            connection.setReadTimeout(DEFAULT_READ_TIMEOUT_MILLIS);
+            return connection.getResponseCode() == HTTP_OK;
+        } finally {
+            connection.disconnect();
+        }
     }
 
     static String getFileContent(HttpURLConnection connection) throws IOException {

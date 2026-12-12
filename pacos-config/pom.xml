@@ -137,7 +137,7 @@
                 <executions>
                     <execution>
                         <id>deploy-json</id>
-                        <phase>deploy</phase>
+                        <phase>none</phase>
                         <goals>
                             <goal>deploy-file</goal>
                         </goals>

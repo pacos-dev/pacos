@@ -1,5 +1,7 @@
 package org.pacos.config.repository;
 
+import com.google.gson.Gson;
+import tools.jackson.dataformat.xml.XmlMapper;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -8,7 +10,6 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.google.gson.Gson;
 import org.pacos.config.repository.data.AppArtifact;
 import org.pacos.config.repository.data.AppRepository;
 import org.pacos.config.repository.data.AppRepositoryArtifact;
@@ -20,7 +21,6 @@ import org.pacos.config.repository.metadata.Metadata;
 import org.pacos.config.repository.metadata.MetadataLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import tools.jackson.dataformat.xml.XmlMapper;
 
 /**
  * Fetching latest module.json file from remote repository based on maven-metadata
@@ -82,13 +82,49 @@ public final class RepositoryClient {
                 AppRepositoryArtifact repositoryArtifact = new AppRepositoryArtifact(plugin.toAppArtifact(), repository);
                 Metadata metadata = MetadataLoader.loadMetadata(repositoryArtifact);
                 String latestVersion = metadata.versioning().release();
+                String icon = resolvePluginIcon(plugin, repository, latestVersion);
                 pluginListWithVersion.add(
-                        new Plugin(plugin.groupId(), plugin.artifactName(), plugin.name(), latestVersion, plugin.author(), plugin.icon()));
+                        new Plugin(plugin.groupId(), plugin.artifactName(), plugin.name(), latestVersion, plugin.author(), icon));
             } catch (Exception e) {
                 LOG.error("Error loading plugin version'{}'", plugin, e);
             }
         }
         return pluginListWithVersion;
+    }
+
+    private static String resolvePluginIcon(Plugin plugin, AppRepository repository, String latestVersion) {
+        String catalogIcon = plugin.icon();
+        if (catalogIcon == null || latestVersion == null || !catalogIcon.endsWith(".png")) {
+            return catalogIcon;
+        }
+
+        int fileSeparator = catalogIcon.lastIndexOf('/');
+        int versionSeparator = catalogIcon.lastIndexOf('/', fileSeparator - 1);
+        if (versionSeparator < 0) {
+            return catalogIcon;
+        }
+
+        String catalogVersion = catalogIcon.substring(versionSeparator + 1, fileSeparator);
+        if (latestVersion.equals(catalogVersion)) {
+            return catalogIcon;
+        }
+
+        try {
+            AppArtifact artifact = plugin.toAppArtifact();
+            var oldIcon = new AppRepositoryArtifact(artifact.forVersion(catalogVersion), repository);
+            if (!catalogIcon.equals(oldIcon.getFileUrl("png"))) {
+                return catalogIcon;
+            }
+
+            var release = new AppRepositoryArtifact(artifact.forVersion(latestVersion), repository);
+            String releaseIcon = release.getFileUrl("png");
+            if (HttpFileLoader.exists(URI.create(releaseIcon).toURL())) {
+                return releaseIcon;
+            }
+        } catch (IOException | IllegalArgumentException exception) {
+            LOG.debug("Cannot check the release icon for {}", plugin.artifactName(), exception);
+        }
+        return catalogIcon;
     }
 
     public static PluginInfo loadInfo(AppRepositoryArtifact artifact) {

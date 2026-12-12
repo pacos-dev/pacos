@@ -1,24 +1,27 @@
 package org.pacos.config.jdbc;
 
+import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
-import javax.sql.DataSource;
 import org.pacos.config.repository.data.AppArtifact;
 
 public class ModuleJDBCService extends AbstractArtifactJDBC {
 
-    private static final String REMOVE_REMOVED_MODULES = "UPDATE APP_MODULE SET REMOVED=true";
+    private static final String DEACTIVATE_MODULES = "UPDATE APP_MODULE SET REMOVED=true";
     private static final String INSERT_MODULE = "INSERT INTO APP_MODULE (ID,REMOVED,GROUP_ID,ARTIFACT_NAME" +
             ",VERSION) VALUES (?,?,?,?,?)";
 
-    private static final String SELECT_ENGINE = "SELECT * FROM APP_MODULE WHERE REMOVED=FALSE AND GROUP_ID='org.pacos' AND ARTIFACT_NAME='engine'";
-
-    private static final String SELECT_ACTIVE_MODULES = "SELECT * FROM APP_MODULE WHERE REMOVED=FALSE AND GROUP_ID='org.pacos' AND ARTIFACT_NAME!='engine'";
+    private static final String SELECT_MODULES =
+            "SELECT DISTINCT GROUP_ID, ARTIFACT_NAME, VERSION FROM APP_MODULE WHERE REMOVED=FALSE AND GROUP_ID='org.pacos'";
+    private static final String SELECT_ENGINE = SELECT_MODULES + " AND ARTIFACT_NAME='engine'";
+    private static final String SELECT_ACTIVE_MODULES = SELECT_MODULES + " AND ARTIFACT_NAME!='engine'";
 
     public ModuleJDBCService(DataSource dataSource) {
         super(dataSource);
@@ -27,7 +30,11 @@ public class ModuleJDBCService extends AbstractArtifactJDBC {
     public AppArtifact loadEngineModule() {
         try (ResultSet resultSet = executeQuery(SELECT_ENGINE)) {
             if (resultSet.next()) {
-                return mapLibraryFromResultSet(resultSet);
+                AppArtifact engine = mapLibraryFromResultSet(resultSet);
+                if (resultSet.next()) {
+                    throw new IllegalStateException("Multiple active versions of org.pacos:engine in APP_MODULE");
+                }
+                return engine;
             }
             return null;
         } catch (SQLException e) {
@@ -36,17 +43,41 @@ public class ModuleJDBCService extends AbstractArtifactJDBC {
     }
 
     public List<AppArtifact> loadActiveModules() {
-        return getAppArtifacts(SELECT_ACTIVE_MODULES);
+        List<AppArtifact> modules = getAppArtifacts(SELECT_ACTIVE_MODULES);
+        Set<String> names = new HashSet<>();
+        for (AppArtifact module : modules) {
+            if (!names.add(module.artifactName())) {
+                throw new IllegalStateException("Multiple active versions of org.pacos:"
+                        + module.artifactName() + " in APP_MODULE");
+            }
+        }
+        return modules;
     }
 
     public void saveModuleConfiguration(List<AppArtifact> modules) {
-        execute(REMOVE_REMOVED_MODULES);
-
         try (Connection connection = getDataSource().getConnection()) {
-            saveModuleConfiguration(modules, connection);
-
+            saveModuleConfiguration(connection, modules);
         } catch (SQLException e) {
             throw new PacosJDBCException(e);
+        }
+    }
+
+    private static void saveModuleConfiguration(Connection connection, List<AppArtifact> modules) throws SQLException {
+        connection.setAutoCommit(false);
+        try {
+            replaceActiveModules(modules, connection);
+            connection.commit();
+        } catch (SQLException | RuntimeException e) {
+            rollback(connection, e);
+            throw e;
+        }
+    }
+
+    private static void rollback(Connection connection, Exception failure) {
+        try {
+            connection.rollback();
+        } catch (SQLException rollbackFailure) {
+            failure.addSuppressed(rollbackFailure);
         }
     }
 
@@ -55,16 +86,13 @@ public class ModuleJDBCService extends AbstractArtifactJDBC {
         return "APP_MODULE";
     }
 
-
-    private static void saveModuleConfiguration(List<AppArtifact> modules, Connection connection) {
-        try (PreparedStatement preparedStatement = connection.prepareStatement(INSERT_MODULE)) {
-            connection.setAutoCommit(false);
+    private static void replaceActiveModules(List<AppArtifact> modules, Connection connection) throws SQLException {
+        try (PreparedStatement deactivate = connection.prepareStatement(DEACTIVATE_MODULES);
+             PreparedStatement preparedStatement = connection.prepareStatement(INSERT_MODULE)) {
+            deactivate.executeUpdate();
             for (AppArtifact m : modules) {
                 storeModule(m, preparedStatement);
             }
-            connection.commit();
-        } catch (SQLException e) {
-            throw new PacosJDBCException(e);
         }
     }
 

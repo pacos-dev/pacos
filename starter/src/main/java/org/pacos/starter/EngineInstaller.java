@@ -1,6 +1,7 @@
 package org.pacos.starter;
 
 import javax.sql.DataSource;
+import java.nio.file.Files;
 import java.util.List;
 
 import org.pacos.config.jdbc.ModuleJDBCService;
@@ -39,34 +40,34 @@ final class EngineInstaller {
 
     boolean isValidInstallation() {
         AppArtifact engineArtifact = moduleInfoJdbcService.loadEngineModule();
+        return engineArtifact != null && missingArtifacts(engineArtifact).isEmpty();
+    }
+
+    private List<AppArtifact> missingArtifacts(AppArtifact engineArtifact) {
         List<AppArtifact> pacosResources = moduleInfoJdbcService.loadActiveModules();
-        if (engineArtifact != null) {
-            pacosResources.add(engineArtifact);
-        } else {
-            return false;
-        }
-        return pacosResources.stream().allMatch(a -> {
-            if (WorkingDir.getLibPath().resolve(a.getJarPath()).toFile().exists()) {
-                return true;
-            } else {
-                LOG.warn("The artifact {} not found. Trying to fix resources...", a.getJarPath());
-                return false;
-            }
-        });
+        pacosResources.add(engineArtifact);
+        return pacosResources.stream()
+                .filter(artifact -> !Files.isRegularFile(WorkingDir.getLibPath().resolve(artifact.getJarPath())))
+                .toList();
     }
 
     AppArtifact getEngineArtifact() {
         initializeDatabaseIfNotExists();
 
         String installedVersion = moduleInfoJdbcService.getInstalledSystemVersion();
-        if (installedVersion != null && !installedVersion.equals("null") && isValidInstallation()) {
-            LOG.info("Installed pacos version: '{}'", installedVersion);
-            return moduleInfoJdbcService.loadEngineModule();
-        } else {
-            String versionToInstall = ApplicationProperties.get().getProperty(PropertyName.VERSION.getPropertyName());
-            versionToInstall = versionToInstall != null ? versionToInstall : installedVersion;
-            return downloadPacos(versionToInstall);
+        AppArtifact engineArtifact = moduleInfoJdbcService.loadEngineModule();
+        if (engineArtifact != null) {
+            List<AppArtifact> missing = missingArtifacts(engineArtifact);
+            if (!missing.isEmpty()) {
+                LOG.warn("Restoring missing artifacts for the active module configuration: {}", missing);
+                PomDependencyResolver.resolve(missing);
+            }
+            return engineArtifact;
         }
+        String versionToInstall = installedVersion != null && !"null".equals(installedVersion)
+                ? installedVersion
+                : ApplicationProperties.get().getProperty(PropertyName.VERSION.getPropertyName());
+        return downloadPacos(versionToInstall);
     }
 
     private AppArtifact downloadPacos(String pacosVersion) {

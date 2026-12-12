@@ -1,9 +1,5 @@
 package org.pacos.core.component.installer.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.util.List;
 import java.util.Optional;
 
@@ -21,6 +17,10 @@ import org.pacos.core.component.settings.view.PanelSettings;
 import org.pacos.core.component.user.proxy.UserProxyService;
 import org.pacos.core.component.variable.view.PanelVariable;
 import org.springframework.beans.factory.annotation.Autowired;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class InstallerServiceTest extends IntegrationTestContext {
 
@@ -104,6 +104,27 @@ class InstallerServiceTest extends IntegrationTestContext {
         });
         //then
         assertEquals("true",registryProxy.readRegistry(RegistryName.SINGLE_MODE).orElse(""));
+    }
+
+    @Test
+    void whenConfigureFreshInstallationThenPluginAutoUpdatesAreEnabled() {
+        InstallerSettings settings = new InstallerSettings();
+        settings.setInstallationMode(InstallationMode.SINGLE);
+
+        installerService.configure(settings, ignored -> {});
+
+        assertTrue(registryProxy.readBoolean(RegistryName.AUTO_UPDATE_PLUGIN_ENABLED, false));
+    }
+
+    @Test
+    void whenConfigureWithSavedPluginAutoUpdateOptOutThenItIsPreserved() {
+        InstallerSettings settings = new InstallerSettings();
+        settings.setInstallationMode(InstallationMode.SINGLE);
+        registryProxy.saveRegistry(RegistryName.AUTO_UPDATE_PLUGIN_ENABLED, false);
+
+        installerService.configure(settings, ignored -> {});
+
+        assertEquals(Optional.of("false"), registryProxy.readRegistry(RegistryName.AUTO_UPDATE_PLUGIN_ENABLED));
     }
 
     @Test

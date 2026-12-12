@@ -42,6 +42,20 @@ Jenkinsfile builds with the production Maven profile and coverage. Sonar analysi
 
 Jenkinsfile-deploy uses Maven clean deploy and managed settings. A failed Quality Gate blocks publication. Tag the validated commit, not a later unrelated commit. TODO: document exact version bump commands, tag convention, job names, packaging targets and container publication workflow.
 
+### PacOS 3.7.0 update from 3.6.0
+
+The public [module manifest](../../pacos-config/modules.json) starts the 3.6.0 engine with
+`pacos-upgrade-bridge`. The bridge downloads the [target modules](../../pacos-upgrade-bridge/src/main/resources/META-INF/pacos/upgrade-target.json),
+replaces the active module records in one transaction, and exits so the existing starter can launch 3.7.0.
+If staging fails, the 3.6.0 engine can run and the next restart retries the transition.
+`SYSTEM_VERSION` is set by the old updater before the transition, so verify the active rows in `APP_MODULE`
+and the running engine when checking whether the transition finished.
+
+The deployment job publishes the public manifest only after the Maven reactor has deployed all JARs.
+For a manual release, run the same `deploy-file@deploy-json` execution after verifying the artifacts are available
+from the repository clients use. Validate the panel update with a 3.6.0 starter before publishing the manifest.
+Clients on 3.6.0 fetch the latest manifest, so any later manifest offered to them must still support the transition.
+
 ## 5. Deployment
 
 - Verify backup, migration compatibility and rollback plan.

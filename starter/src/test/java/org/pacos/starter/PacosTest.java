@@ -1,15 +1,5 @@
 package org.pacos.starter;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.CALLS_REAL_METHODS;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.when;
-
 import javax.sql.DataSource;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -31,8 +21,22 @@ import org.pacos.config.jdbc.ModuleJDBCService;
 import org.pacos.config.jdbc.ModuleLoader;
 import org.pacos.config.property.ApplicationProperties;
 import org.pacos.config.property.WorkingDir;
+import org.pacos.config.repository.PomDependencyResolver;
+import org.pacos.config.repository.RepositoryClient;
 import org.pacos.config.repository.data.AppArtifact;
 import org.pacos.config.rmi.RemoteRegistryService;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.when;
 
 @Isolated("Shares JVM-wide system properties or other global test resources; keep isolated during parallel runs.")
 class PacosTest {
@@ -118,6 +122,37 @@ class PacosTest {
         new ModuleJDBCService(dataSource).saveModuleConfiguration(List.of(engine, core));
 
         assertTrue(pacos.isValidInstallation());
+    }
+
+    @Test
+    void whenActiveModuleJarIsMissingThenRestoreItsVersionWithoutReinstalling() throws IOException {
+        AppArtifact engine = new AppArtifact("org.pacos", "engine", "25.3.3");
+        AppArtifact core = new AppArtifact("org.pacos", "pacos-core", "3.6.0");
+        createJar(engine);
+        ModuleJDBCService jdbcService = new ModuleJDBCService(dataSource);
+        jdbcService.saveModuleConfiguration(List.of(engine, core));
+        jdbcService.saveSystemVersion("3.7.0");
+
+        try (MockedStatic<PomDependencyResolver> resolver = mockStatic(PomDependencyResolver.class);
+             MockedStatic<RepositoryClient> repository = mockStatic(RepositoryClient.class)) {
+            assertEquals(engine, pacos.getEngineArtifact());
+
+            resolver.verify(() -> PomDependencyResolver.resolve(List.of(core)));
+            repository.verifyNoInteractions();
+        }
+        assertEquals(List.of(core), jdbcService.loadActiveModules());
+        assertEquals("3.7.0", jdbcService.getInstalledSystemVersion());
+    }
+
+    @Test
+    void whenMultipleVersionsOfAModuleAreActiveThenRejectTheConfigurationBeforeStarting() {
+        AppArtifact engine = new AppArtifact("org.pacos", "engine", "25.3.3");
+        AppArtifact core = new AppArtifact("org.pacos", "pacos-core", "3.6.0");
+        new ModuleJDBCService(dataSource).saveModuleConfiguration(List.of(engine, core, core.forVersion("3.7.0")));
+
+        IllegalStateException error = assertThrows(IllegalStateException.class, pacos::getEngineArtifact);
+
+        assertTrue(error.getMessage().contains("Multiple active versions of org.pacos:pacos-core"));
     }
 
     @Test
