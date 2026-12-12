@@ -1,3 +1,10 @@
+10.01.2026 - Version 3.1.0
+ - Organizing system settings tabs
+ Features
+  - Displaying tabs in the settings panel in a tree format + search engine
+  - Add tab in the system settings that allows to change the wallpaper
+ Bugs
+  - Added missing scroller on AppStore
 03.01.2026 - Version 3.0.0
  - Upgrade to Vaadin25
  - Upgrade to Spring 7

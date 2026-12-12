@@ -1,6 +1,8 @@
 # PacosWorkbench — shared dockable workbench (issue #129)
 
-Status: unreleased 3.7.0-SNAPSHOT API on the Workbench feature branch. See the [migration guide](../modules/pacos-common/docs/workbench-migration-guide.md), [optional view preferences](../modules/pacos-common/docs/workbench-view-preferences.md) and [architecture audit](workbench-architecture-audit.md). Examples describe the current API; consumer parity and browser verification remain release gates.
+Status: unreleased 3.7.0 API on the Workbench feature branch. See
+the [migration guide](../modules/pacos-common/docs/workbench-migration-guide.md), [optional view preferences](../modules/pacos-common/docs/workbench-view-preferences.md)
+and [architecture audit](workbench-architecture-audit.md). Examples describe the current API; consumer parity and browser verification remain release gates.
 
 ## Responsibility and module ownership
 

@@ -8,7 +8,8 @@ Inventory all views, stable identifiers, permitted docking positions, initial ac
 
 ## 2. Align the platform dependencies
 
-Use the aligned PacOS 3.7.0-SNAPSHOT parent/BOM after the platform build and quality gates pass. Keep PacOS dependencies provided by the host; do not shade duplicated shared API or implementation classes. Verify the runtime plugin name matches WorkbenchKey.pluginId().
+Use the aligned PacOS 3.7.0 parent/BOM after the platform build and quality gates pass. Keep PacOS dependencies provided by the host; do not shade duplicated shared API or
+implementation classes. Verify the runtime plugin name matches WorkbenchKey.pluginId ().
 
 Update imports directly, with no aliases:
 

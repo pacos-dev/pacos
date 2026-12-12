@@ -1,10 +1,19 @@
+12.12.2026 - Version 3.7.0
+ - Refreshed the PacOS interface with Aura styling, updated icons and more compact controls
+ - Added a shared dockable workbench that lets users rearrange panels and retain their layouts and view preferences in supported plugins
+ - Added shared editor tab controls and independent tab state persistence for supported editors, including Variables
+ - Unified search across Settings and supported plugin views, with result navigation and text highlighting
+ - Improved App Store updates by stopping the previous plugin version before starting its replacement and keeping the interface responsive during updates
+ - Added recovery actions for missing plugin files and safer shutdown when a plugin cannot release its resources
+ - Added plugin APIs for automation execution completion and optional cancellation of individual block attempts
+ - Expanded automated coverage for editor and workbench behavior and improved test reporting
 21.11.2026 - Version 3.6.0
-- Added a secure Credentials Vault for managing credentials, secrets and files, with encrypted storage and controlled access for plugins
-- Simplified the installation process and introduced a new onboarding experience to help users get started with PacOS
-- Improved plugin management, including installation, updates, repository handling and runtime lifecycle reliability
-- Improved application navigation and usability with enhanced settings search, text highlighting and a redesigned user panel
-- Improved UI consistency and responsiveness across application components
-- Expanded automated test coverage and resolved code quality issues
+ - Added a secure Credentials Vault for managing credentials, secrets and files, with encrypted storage and controlled access for plugins
+ - Simplified the installation process and introduced a new onboarding experience to help users get started with PacOS
+ - Improved plugin management, including installation, updates, repository handling and runtime lifecycle reliability
+ - Improved application navigation and usability with enhanced settings search, text highlighting and a redesigned user panel
+ - Improved UI consistency and responsiveness across application components
+ - Expanded automated test coverage and resolved code quality issues
 28.10.2026 - Version 3.5.1
  - Improved application startup reliability; RMI registration failures no longer prevent PacOS from starting
  - Added automatic recovery of the starter process, allowing it to reconnect to an already running engine or start a replacement when necessary
@@ -28,13 +37,3 @@ Features
  - Added role and permission management
 Bugs
  - Dock configuration setting page is not displayed in settings module
-10.01.2026 - Version 3.1.0
- - Organizing system settings tabs
- Features
-  - Displaying tabs in the settings panel in a tree format + search engine
-  - Add tab in the system settings that allows to change the wallpaper
- Bugs
-  - Added missing scroller on AppStore
-03.01.2026 - Version 3.0.0
- - Upgrade to Vaadin25
- - Upgrade to Spring 7

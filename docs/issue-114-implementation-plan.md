@@ -10,7 +10,11 @@ Date: 2026-12-04. Static source audit; no runtime/build verification.
 ## Approved boundaries
 All component-specific contracts, events, configuration and implementations live in pacos-common, under org.pacos.common.view.tab, .grid and .action (exact internal names remain implementation details). Existing platform SPI belongs in base; CSS in theme; Variables integration in core. No new module or Spring singleton. Prefer composition around Vaadin TabSheet so inherited mutation methods cannot bypass registry/lifecycle invariants. Preserve TabSheetUtils, TabMonitoring and GridParam APIs. No domain DTOs, JDBC or persistence in common.
 
-Plugin parent provides common/base/theme/core with provided scope; BOM already includes common. PluginJar creates parent-first URLClassLoader with host classloader; PluginRuntimeFactory creates child Spring context. Thus no new classloader mechanism is needed. Both plugin POMs currently use parent 3.6.0; Aura parent is 3.7.0-SNAPSHOT but its pacos.version still resolves 3.6.0. Align consumer build BOM deliberately when new common API is available; verify effective POM and shaded JAR do not bundle host types. Verify minimum host version mechanism before publishing migrated plugins; old binaries must still load. Do not retain plugin adapter references in host singletons; release on final window disposal/uninstall.
+Plugin parent provides common/base/theme/core with provided scope; BOM already includes common. PluginJar creates parent-first URLClassLoader with host classloader;
+PluginRuntimeFactory creates child Spring context. Thus no new classloader mechanism is needed. Both plugin POMs currently use parent 3.6.0; Aura parent is 3.7.0 but its
+pacos.version still resolves 3.6.0. Align consumer build BOM deliberately when new common API is available; verify effective POM and shaded JAR do not bundle host types. Verify
+minimum host version mechanism before publishing migrated plugins; old binaries must still load. Do not retain plugin adapter references in host singletons; release on final window
+disposal/uninstall.
 
 ## Findings and migration matrix
 
