@@ -62,11 +62,10 @@ class SwaggerUIConfigReloadTest {
         PluginDTO plugin = plugin("test");
         state.setState(plugin, PluginStatusEnum.ON);
         SwaggerUIConfigReload configReload = new SwaggerUIConfigReload(properties, state);
-        RequestMapping requestMapping = Mockito.mock(RequestMapping.class);
-        mockRequestMapping(requestMapping, "/plugin/test/v3/api-docs");
+        RequestMapping requestMapping = mockRequestMapping("/plugin/test/v3/api-docs");
 
         try (MockedStatic<PluginResource> resourceMock = Mockito.mockStatic(PluginResource.class)) {
-            resourceMock.when(() -> PluginResource.loadRequestMappingForPluginName("test"))
+            resourceMock.when(() -> PluginResource.loadHttpEndpointForPluginName("test"))
                     .thenReturn(Optional.of(requestMapping));
             configReload.addConfiguration(plugin);
         }
@@ -83,7 +82,7 @@ class SwaggerUIConfigReloadTest {
         SwaggerUIConfigReload configReload = new SwaggerUIConfigReload(properties, state);
 
         try (MockedStatic<PluginResource> resourceMock = Mockito.mockStatic(PluginResource.class)) {
-            resourceMock.when(() -> PluginResource.loadRequestMappingForPluginName("test"))
+            resourceMock.when(() -> PluginResource.loadHttpEndpointForPluginName("test"))
                     .thenReturn(Optional.empty());
             configReload.addConfiguration(plugin);
         }
@@ -109,7 +108,7 @@ class SwaggerUIConfigReloadTest {
         return plugin;
     }
 
-    private static void mockRequestMapping(RequestMapping requestMapping, String endpoint) {
+    private static RequestMapping mockRequestMapping(String endpoint) {
         RequestMappingInfo info = Mockito.mock(RequestMappingInfo.class);
         PathPatternsRequestCondition condition = Mockito.mock(PathPatternsRequestCondition.class);
         when(info.getPathPatternsCondition()).thenReturn(condition);
@@ -118,7 +117,7 @@ class SwaggerUIConfigReloadTest {
         when(condition.getPatterns()).thenReturn(Set.of(pattern));
         when(condition.getFirstPattern()).thenReturn(pattern);
         RequestMappingHandlerMapping mapping = Mockito.mock(RequestMappingHandlerMapping.class);
-        when(requestMapping.requestMappingInfoHandlerMapping()).thenReturn(mapping);
         when(mapping.getHandlerMethods()).thenReturn(Map.of(info, Mockito.mock(HandlerMethod.class)));
+        return new RequestMapping(mapping, null);
     }
 }

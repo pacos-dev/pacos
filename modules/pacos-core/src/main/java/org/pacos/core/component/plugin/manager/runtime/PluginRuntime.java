@@ -15,6 +15,8 @@ public interface PluginRuntime {
 
     DesktopWindow createWindow(WindowConfig config);
 
+    PluginHttpEndpoint httpEndpoint();
+
     void prepareForShutdown();
 
     void close();

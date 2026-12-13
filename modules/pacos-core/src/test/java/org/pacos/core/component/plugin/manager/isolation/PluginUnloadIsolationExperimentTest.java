@@ -18,6 +18,7 @@ import org.pacos.core.component.plugin.manager.UnloadProgressProbe;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
 import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
+import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -104,6 +105,11 @@ class PluginUnloadIsolationExperimentTest {
                 @Override
                 public DesktopWindow createWindow(WindowConfig config) {
                     return activation.createWindow(config);
+                }
+
+                @Override
+                public PluginHttpEndpoint httpEndpoint() {
+                    return null;
                 }
 
                 @Override

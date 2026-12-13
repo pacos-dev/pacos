@@ -5,21 +5,23 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginListener;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
+import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
 import org.pacos.core.component.plugin.manager.runtime.SpringPluginRuntime;
 import org.springframework.context.ApplicationContext;
-import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
-import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import org.vaadin.addons.variablefield.provider.VariableProvider;
 
 /**
  * This class contains objects connected with the plugin context
  */
-public class PluginDataLoader {
+public class PluginDataLoader implements PluginHttpEndpoint {
 
     private final ApplicationContext context;
     private volatile boolean windowsClosing;
@@ -31,14 +33,15 @@ public class PluginDataLoader {
 
     private final Set<RequestHandler> requestHandlers;
     private Set<RequestHandlerRegistration> requestHandlerRegistration = new HashSet<>();
-    private RequestMapping requestMapping;
+    private final PluginHttpEndpoint httpEndpoint;
+    private final boolean httpConfigured;
+    private int activeHttpCalls;
     private final Set<PluginListener> pluginListeners;
 
     public PluginDataLoader(ApplicationContext pluginContext,
             PluginJar pluginJar
     ) {
         this(pluginContext, new SpringPluginRuntime(pluginContext, pluginJar));
-        this.requestMapping = loadRequestMapping(pluginContext);
     }
 
     public PluginDataLoader(ApplicationContext pacosContext) {
@@ -52,6 +55,8 @@ public class PluginDataLoader {
     private PluginDataLoader(ApplicationContext pacosContext, PluginRuntime runtime) {
         this.context = pacosContext;
         this.runtime = Objects.requireNonNull(runtime);
+        this.httpEndpoint = runtime.httpEndpoint();
+        this.httpConfigured = httpEndpoint != null && httpEndpoint.configured();
         var extensions = runtime.discoverExtensions();
         this.windowConfigSet = extensions.windows();
         this.settingsTab = extensions.settings();
@@ -59,16 +64,6 @@ public class PluginDataLoader {
         this.requestHandlers = extensions.requestHandlers();
         this.pluginListeners = pacosContext == null ? Set.of()
                 : new HashSet<>(pacosContext.getBeansOfType(PluginListener.class).values());
-    }
-
-    private RequestMapping loadRequestMapping(ApplicationContext context) {
-        try {
-            return new RequestMapping(context.getBean(RequestMappingInfoHandlerMapping.class)
-                    , context.getBean(RequestMappingHandlerAdapter.class));
-        } catch (NullPointerException e) {
-            //eat this error. Plugin does not contain api
-            return new RequestMapping(null, null);
-        }
     }
 
     public ApplicationContext context() {
@@ -95,12 +90,12 @@ public class PluginDataLoader {
     }
 
     /** Prevents new application windows while the lifecycle worker drains existing ones. */
-    public void beginWindowShutdown() {
+    public synchronized void beginWindowShutdown() {
         windowsClosing = true;
     }
 
     /** Re-enables window creation only if shutdown was rejected before context closure. */
-    public void cancelWindowShutdown() {
+    public synchronized void cancelWindowShutdown() {
         windowsClosing = false;
     }
 
@@ -139,8 +134,52 @@ public class PluginDataLoader {
         return requestHandlers;
     }
 
-    public RequestMapping getRequestMapping() {
-        return requestMapping;
+    @Override
+    public boolean configured() {
+        return httpConfigured;
+    }
+
+    @Override
+    public boolean exposesDocumentation(String path) {
+        if (httpEndpoint == null || !admitHttpCall()) {
+            return false;
+        }
+        try {
+            return httpEndpoint.exposesDocumentation(path);
+        } finally {
+            releaseHttpCall();
+        }
+    }
+
+    @Override
+    public boolean dispatch(HttpServletRequest request, HttpServletResponse response) throws Exception {
+        if (!admitHttpCall()) {
+            response.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+            return true;
+        }
+        try {
+            return configured() && httpEndpoint.dispatch(request, response);
+        } finally {
+            releaseHttpCall();
+        }
+    }
+
+    private synchronized boolean admitHttpCall() {
+        if (windowsClosing) {
+            return false;
+        }
+        activeHttpCalls++;
+        return true;
+    }
+
+    private synchronized void releaseHttpCall() {
+        activeHttpCalls--;
+    }
+
+    private synchronized void requireNoActiveHttpCalls() {
+        if (activeHttpCalls != 0) {
+            throw new IllegalStateException("Plugin still has active HTTP requests");
+        }
     }
 
     public Set<PluginListener> getPluginListeners() {
@@ -153,6 +192,7 @@ public class PluginDataLoader {
      * failure. Repeated calls intentionally reverify all resource owners.
      */
     public void prepareForShutdown() {
+        requireNoActiveHttpCalls();
         runtime.prepareForShutdown();
     }
 
@@ -161,6 +201,7 @@ public class PluginDataLoader {
      */
     public void close() {
         beginWindowShutdown();
+        requireNoActiveHttpCalls();
         runtime.close();
     }
 }

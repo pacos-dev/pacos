@@ -25,6 +25,7 @@ import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
 import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
+import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
 import org.pacos.core.system.manager.WindowManagerImpl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -135,6 +136,11 @@ class PluginWindowIsolationExperimentTest {
             @Override
             public DesktopWindow createWindow(WindowConfig config) {
                 return activation.createWindow(config);
+            }
+
+            @Override
+            public PluginHttpEndpoint httpEndpoint() {
+                return null;
             }
 
             @Override

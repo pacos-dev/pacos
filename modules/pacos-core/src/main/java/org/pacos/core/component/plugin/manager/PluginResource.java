@@ -19,7 +19,7 @@ import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
-import org.pacos.core.component.plugin.manager.data.RequestMapping;
+import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
@@ -212,12 +212,12 @@ public class PluginResource {
                 .findFirst();
     }
 
-    public static Optional<RequestMapping> loadRequestMappingForPluginName(String pluginName) {
+    public static Optional<PluginHttpEndpoint> loadHttpEndpointForPluginName(String pluginName) {
         return pluginResource.pluginDataMap.entrySet()
                 .stream()
                 .filter(e -> e.getKey().getArtifactName().equals(pluginName))
                 .filter(e -> !e.getValue().isWindowShutdown())
-                .map(e -> e.getValue().getRequestMapping())
+                .map(e -> (PluginHttpEndpoint) e.getValue())
                 .findFirst();
     }
 

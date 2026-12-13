@@ -11,6 +11,8 @@ import com.vaadin.flow.server.RequestHandler;
 
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.servlet.ServletConfig;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import javax.sql.DataSource;
 
 import com.zaxxer.hikari.HikariDataSource;
@@ -128,6 +130,26 @@ public final class ArtifactLifecycleFixture implements ArtifactLifecycleProbe {
     @Override
     public DesktopWindow createWindow(WindowConfig config) {
         return context.getAutowireCapableBeanFactory().createBean(config.activatorClass());
+    }
+
+    @Override
+    public boolean httpConfigured() {
+        return !context.getBean(RequestMappingHandlerMapping.class).getHandlerMethods().isEmpty();
+    }
+
+    @Override
+    public boolean exposesDocumentation(String path) {
+        return context.getBean(RequestMappingHandlerMapping.class).getHandlerMethods().keySet().stream()
+                .anyMatch(info -> info.getPatternValues().contains(path));
+    }
+
+    @Override
+    public boolean dispatch(HttpServletRequest request, HttpServletResponse response) throws Exception {
+        if (context.getBean(RequestMappingHandlerMapping.class).getHandler(request) == null) {
+            return false;
+        }
+        dispatcher.service(request, response);
+        return true;
     }
 
     @Override

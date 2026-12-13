@@ -18,6 +18,9 @@ import org.vaadin.addons.variablefield.provider.VariableProvider;
 
 import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
+import org.pacos.core.component.plugin.manager.data.RequestMapping;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
@@ -72,6 +75,19 @@ public final class SpringPluginRuntime implements PluginRuntime {
     @Override
     public DesktopWindow createWindow(WindowConfig config) {
         return context.getAutowireCapableBeanFactory().createBean(config.activatorClass());
+    }
+
+    @Override
+    public PluginHttpEndpoint httpEndpoint() {
+        if (jar == null) {
+            return new RequestMapping(null, null);
+        }
+        try {
+            return new RequestMapping(context.getBean(RequestMappingInfoHandlerMapping.class),
+                    context.getBean(RequestMappingHandlerAdapter.class));
+        } catch (NullPointerException failure) {
+            return new RequestMapping(null, null);
+        }
     }
 
     @Override

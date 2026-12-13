@@ -19,6 +19,8 @@ import java.util.Optional;
 import java.util.Set;
 
 import jakarta.servlet.ServletConfig;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.hsqldb.jdbc.JDBCDriver;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -190,6 +192,18 @@ class MultiPluginIsolationExperimentTest {
 
         DesktopWindow createWindow(WindowConfig config) {
             return scoped(() -> runtime.createWindow(config));
+        }
+
+        boolean httpConfigured() {
+            return scoped(runtime::httpConfigured);
+        }
+
+        boolean exposesDocumentation(String path) {
+            return scoped(() -> runtime.exposesDocumentation(path));
+        }
+
+        boolean dispatch(HttpServletRequest request, HttpServletResponse response) throws Exception {
+            return scoped(() -> runtime.dispatch(request, response));
         }
 
         String resources() {

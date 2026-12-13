@@ -15,7 +15,7 @@ import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.pacos.base.listener.PluginListener;
 import org.pacos.base.listener.PluginDependencyShutdownPreparation;
-import org.pacos.core.component.plugin.manager.data.RequestMapping;
+import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
 import org.springframework.context.ApplicationContext;
 import org.vaadin.addons.variablefield.provider.VariableProvider;
 
@@ -166,11 +166,11 @@ class PluginResourceTest {
         data.beginWindowShutdown();
 
         assertFalse(PluginResource.loadAvailableSettingTabs(session).contains(setting));
-        assertTrue(PluginResource.loadRequestMappingForPluginName("test-plugin").isEmpty());
+        assertTrue(PluginResource.loadHttpEndpointForPluginName("test-plugin").isEmpty());
 
         data.cancelWindowShutdown();
         assertTrue(PluginResource.loadAvailableSettingTabs(session).contains(setting));
-        assertTrue(PluginResource.loadRequestMappingForPluginName("test-plugin").isPresent());
+        assertTrue(PluginResource.loadHttpEndpointForPluginName("test-plugin").isPresent());
     }
 
     @Test
@@ -205,13 +205,13 @@ class PluginResourceTest {
 
         pluginResource.add(pluginDTO, context, pluginJar);
 
-        Optional<RequestMapping> result = PluginResource.loadRequestMappingForPluginName("test-plugin");
+        Optional<PluginHttpEndpoint> result = PluginResource.loadHttpEndpointForPluginName("test-plugin");
         assertTrue(result.isPresent());
     }
 
     @Test
     void whenLoadRequestMappingForUnknownPluginThenReturnsEmptyOptional() {
-        assertTrue(PluginResource.loadRequestMappingForPluginName("unknown").isEmpty());
+        assertTrue(PluginResource.loadHttpEndpointForPluginName("unknown").isEmpty());
     }
 
     @Test

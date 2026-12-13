@@ -400,3 +400,25 @@ mvn -o -pl modules/pacos-core -am test \
 ```
 
 Remaining: prove collection after attached UI lifetimes on a real shared VaadinService. Flow ComponentMetaData.getDependencyInfo registers a service-destroy callback; class-specific ReflectionCache eviction alone may not cover all service-level references. Audit these callbacks and other Vaadin registries before implementing cleanup; no new leak is asserted without heap evidence. Move REST dispatch and context-bearing plugin notifications/dependency veto behind explicit contracts. Full isolated PluginManager integration is still pending. No plugin source edits or pool tuning; #152 remains separate.
+
+## Neutral HTTP dispatch boundary — 2026-12-13
+
+Internal PluginHttpEndpoint exposes only a configured flag, documentation-path discovery and dispatch using shared Jakarta Servlet request/response types. PluginRuntime provides the endpoint for the activation. SpringPluginRuntime owns the legacy MVC discovery and RequestMapping implements the compatibility adapter; host PluginRequestFilter and SwaggerUIConfigReload no longer consume Spring MVC objects. The filter preserves the existing token check, documentation exception, original path handling, missing plugin/route fallback, missing API status and error handling. Swagger discovery uses the endpoint contract. No production private runtime selection or plugin-facing API change.
+
+PluginDataLoader snapshots the configured flag and scopes synchronous HTTP dispatch/documentation lookup with an admission counter. Closing window/runtime admission also closes HTTP admission; an already-resolved endpoint refuses a new dispatch with 503. Existing registry lookup still hides stopping plugins and preserves the existing filter-chain fallback. An active synchronous call vetoes preparation and close; after completion or exception the count is released and normal retry can proceed. This is not a blocking drain or an asynchronous Servlet lifecycle implementation: work continuing after dispatch returns (async contexts, streaming callbacks, plugin-owned workers) requires explicit ownership before rollout. The existing documentation exemption is preserved, not re-audited here.
+
+PluginHttpIsolationExperimentTest uses the real pinned Proxy artifact, a private MVC context and DispatcherServlet, the production host PluginRequestFilter and actual PluginDataLoader. The registry lookup and token service are test doubles. Checks: 401 absent/invalid token, 200 authorized listing (actual servers JSON), 404 missing record, 200 documentation without token, unhandled route invokes downstream filter, and 503 from an already-resolved endpoint after admission closes. Private dispatcher fixture performs route detection before delegation to preserve fallback; it is not a final production dispatcher implementation. Default-policy functional test passed (2.114 s). Two deterministic unit tests use latches and a dispatch exception to verify shutdown veto/retry and release on failure.
+
+Final combined local regression with diagnostic soft-reference policy 0 and independent Surefire forks: 161 tests, zero failures/errors/skips, BUILD SUCCESS (31.80 s process wall time). Includes HTTP and Swagger regression, two-session real Proxy window test, and separate Proxy/Explorer unload-cursor experiment (4/4 Proxy and 5/5 total loaders collected). No GC claim for the HTTP/UI fixture with Mockito or live server.
+
+Reproduction with existing pinned Proxy artifact:
+```bash
+mvn -o -pl modules/pacos-core -am test \
+  -Dtest=PluginHttpIsolationExperimentTest,PluginDataLoaderTest,PluginRequestFilterTest,SwaggerUIConfigReloadTest \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dpacos.test.pluginIsolation.http=true \
+  "-Dpacos.test.pluginIsolation.proxy.jar=$PROXY_JAR" \
+  -DreuseForks=false
+```
+
+Remaining: replace ApplicationContext-bearing notifications and dependency preparation with compatible explicit contracts; audit Vaadin service-level retention after attached UI lifetimes; implement opt-in private runtime factory with explicit dependency and resource ownership; actual PluginManager E2E with token service, real server, installed artifacts and active workloads. No plugin source edits or pool tuning; #152 remains separate.
