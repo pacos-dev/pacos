@@ -52,3 +52,44 @@ Prefer an owned runtime scope per plugin activation (plugin ID + generation), no
 Collect host-owned neutral snapshots: admitted/active/queued/rejected work, latency and resource registrations, sockets/connections/executor ownership, failure counts. Platform-thread CPU can be measured where supported; virtual threads and shared pools complicate attribution. Allocation/JFR sampling and classloader retained-size diagnostics are estimates, not per-plugin live heap quotas. Explicit resource budgets can be enforced only for resources acquired through managed contracts. Shared JVM threads/classloaders do not provide hard CPU/RAM limits or a security sandbox; isolated worker processes/cgroups are a separate option for hard quotas or untrusted code and require an RPC/UI boundary.
 
 Decision gates: successful production reproduction and comparable evidence; full plugin audit; no broken public contracts, data migrations or UI; four old loaders collected within a bounded diagnostic observation; exact artifact CI/quality evidence. No release or merge without owner review.
+
+## Audit checkpoint — pinned source revisions, 2026-12-13
+
+| Repository | Revision for this audit |
+| --- | --- |
+| [ApiNity](https://github.com/pacos-dev/apinity/tree/33f99c04b0447747ea239c31a33927128a430b95) | 33f99c04b0447747ea239c31a33927128a430b95 |
+| [Database](https://github.com/pacos-dev/database/tree/0c3ed8d4e12ec39510ee956db8f6a25cdb531240) | 0c3ed8d4e12ec39510ee956db8f6a25cdb531240 |
+| [Mock Server](https://github.com/pacos-dev/mock-server/tree/cf0c55ec73efd261d4c57c450e5b125d3aa886c0) | cf0c55ec73efd261d4c57c450e5b125d3aa886c0 |
+| [Explorer](https://github.com/pacos-dev/plugin-explorer/tree/6cab960f83e92e01b5c5d11b5940bc25f8bf0e43) | 6cab960f83e92e01b5c5d11b5940bc25f8bf0e43 |
+| [Glogg/JLog](https://github.com/pacos-dev/plugin-glogg/tree/b7bf1fe5202f30796574c14c978705063f257aee) | b7bf1fe5202f30796574c14c978705063f257aee |
+| [Skeleton](https://github.com/pacos-dev/skeleton/tree/8bba55cf5d4b6cf9a333335874d75d3d8d8127bb) | 8bba55cf5d4b6cf9a333335874d75d3d8d8127bb |
+| [Automata native engine](https://github.com/pacos-dev/automata/tree/5ce6d6c5978851379b49d8a7cc8f96ebd2398f0a) | 5ce6d6c5978851379b49d8a7cc8f96ebd2398f0a |
+| [Proxy development](https://github.com/pacos-dev/plugin-proxy/tree/112e12fbbdcad226bbf98664f1054b4de27663fb) | 112e12fbbdcad226bbf98664f1054b4de27663fb |
+| [Kafka provider](https://github.com/radekpakula/pacos-kafka-plugin/tree/38d9cac0ccc6ec4533704a5d079608200a7eb723) | 38d9cac0ccc6ec4533704a5d079608200a7eb723 |
+| [Legacy plugin modules](https://github.com/pacos-dev/plugins/tree/016262df4ae9f22c760e0acd83a5c340bfc2b550) | 016262df4ae9f22c760e0acd83a5c340bfc2b550 |
+
+Read the persistence configuration at the pinned revisions for ApiNity, Database, Mock Server, Explorer, Glogg, Skeleton, Automata and Proxy. All eight declare dedicated Hikari data sources, JPA repository scan, entity manager factory and transaction manager, and a dependency ordering on Flyway. Automata native engine and Kafka provider also explicitly pass the plugin loader to Flyway, as does Proxy. Nine current/reference/development plugins thus have the same exposure pattern. Actual GC retention is confirmed only for Proxy by the owner.
+
+Isolation must preserve separate data source and transaction identity, migration failure policy and optimistic versions. Do not select JdbcTemplate as mandatory migration. Host-provided Spring Data Commons/JPA can be tested independently from Hibernate/Jakarta persistence/shared Spring ORM; whether that split is sufficient must be measured, not inferred.
+
+### Cross-plugin contract blocker
+
+[Automata PluginListener](https://github.com/pacos-dev/automata/blob/5ce6d6c5978851379b49d8a7cc8f96ebd2398f0a/src/main/java/org/pacos/plugin/automata/config/listener/PluginListener.java) uses an IdentityHashMap keyed by foreign ApplicationContext, obtains ExecutableBlock beans, and coordinates native admission, form closing and cleanup registration. It implements both existing [PluginListener](https://github.com/pacos-dev/pacos/blob/9319855e3e9b4902453ccb52446a36c756b409c7/modules/pacos-base/src/main/java/org/pacos/base/listener/PluginListener.java) and [PluginDependencyShutdownPreparation](https://github.com/pacos-dev/pacos/blob/9319855e3e9b4902453ccb52446a36c756b409c7/modules/pacos-base/src/main/java/org/pacos/base/listener/PluginDependencyShutdownPreparation.java), which explicitly expose foreign Spring contexts. Removing the parent relationship alone does not close this boundary.
+
+Candidate evolution: platform-owned activation identity and typed extension registration handles with deterministic discovery/unregistration and synchronous, retryable pre-unload preparation. Keep ExecutableBlock behavior, block identifiers, dependency admission, form lifetime and cleanup intact. Do not expose a generic unrestricted bean lookup as the new contract; design only after consumers are inventoried. Existing SPI remains during compatibility stage.
+
+### Library experiments
+
+The test-only loader now delegates private class resources and service descriptors locally; resources outside selected prefixes retain default delegation. A generated fixture JAR contains SQL migration, Java migration, Spring Data type information/projection and a minimal JPA repository fixture. Tests use actual dependency jars already resolved on the core test classpath. Flyway keeps shared JDBC DataSource; Spring Data uses shared Spring core/ORM, JPA API and Hibernate in this first experiment. Independent Spring context with explicit DataSource registration exercises repository projection and stale optimistic update rejection. This is not a full PacOS plugin deployment.
+
+Run functional experiments only:
+```bash
+mvn -pl modules/pacos-core -am test \
+  -Dtest=PersistenceIsolationExperimentTest \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dpacos.test.persistenceIsolation=true
+```
+
+Add `-Dpacos.test.persistenceIsolation.gc=true -DreuseForks=false` for diagnostic four-cycle comparisons between host-shared and selectively private libraries. Inspect the reported counts. Baseline retention is measured, not asserted for all library versions; private retention fails the experiment, requiring fresh root analysis. The probes must be executed in an isolated test fork; do not make explicit GC part of production shutdown. The normal deterministic loader tests remain enabled.
+
+Status: source implemented, Maven/actual dependency execution not performed. No empirical conclusion yet about Flyway, Spring Data Commons/JPA or Hibernate isolation. PR #150 remains draft and production behavior unchanged.

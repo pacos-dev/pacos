@@ -19,11 +19,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.util.TypeInformation;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 import org.pacos.core.component.plugin.manager.isolation.persistence.FlywayFixture;
 import org.pacos.core.component.plugin.manager.isolation.persistence.SpringDataFixture;
+import org.pacos.core.component.plugin.manager.isolation.persistence.jpa.JpaIsolationConfiguration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -57,6 +60,23 @@ class PersistenceIsolationExperimentTest {
     }
 
     @Test
+    void whenLoadPrivateSpringDataJpaThenRepositoryProjectionAndOptimisticLockingWork() throws Exception {
+        runJpa(true);
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "pacos.test.persistenceIsolation.gc", matches = "true")
+    void whenRepeatJpaCyclesThenPrivateLoadersBecomeCollectible(TestReporter reporter) throws Exception {
+        List<WeakReference<ClassLoader>> shared = new ArrayList<>();
+        List<WeakReference<ClassLoader>> isolated = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            shared.add(runJpa(false));
+            isolated.add(runJpa(true));
+        }
+        verifyCollected(shared, isolated, reporter);
+    }
+
+    @Test
     @EnabledIfSystemProperty(named = "pacos.test.persistenceIsolation.gc", matches = "true")
     void whenRepeatFlywayCyclesThenPrivateLoadersBecomeCollectible(TestReporter reporter) throws Exception {
         List<WeakReference<ClassLoader>> shared = new ArrayList<>();
@@ -83,8 +103,7 @@ class PersistenceIsolationExperimentTest {
     private WeakReference<ClassLoader> runFlyway(boolean isolate) throws Exception {
         URL[] urls = flywayUrls();
         Set<String> packages = isolate ? Set.of(FIXTURE_PACKAGE, "org.flywaydb.") : Set.of(FIXTURE_PACKAGE);
-        var dataSource = new DriverManagerDataSource("jdbc:hsqldb:mem:isolation_" + UUID.randomUUID(), "SA", "");
-        dataSource.setDriverClassName("org.hsqldb.jdbc.JDBCDriver");
+        var dataSource = createDataSource();
         try (var loader = new SelectivePluginClassLoader(urls, getClass().getClassLoader(),
                 packages, PRIVATE_RESOURCES)) {
             assertSame(isolate ? loader : Flyway.class.getClassLoader(),
@@ -95,10 +114,7 @@ class PersistenceIsolationExperimentTest {
             withContextLoader(loader, (Runnable) type.getConstructor(DataSource.class).newInstance(dataSource));
             return new WeakReference<>(loader);
         } finally {
-            try (var connection = dataSource.getConnection();
-                 var statement = connection.createStatement()) {
-                statement.execute("SHUTDOWN");
-            }
+            shutdown(dataSource);
         }
     }
 
@@ -128,6 +144,45 @@ class PersistenceIsolationExperimentTest {
             assertSame(loader, type.getClassLoader());
             withContextLoader(loader, (Runnable) type.getConstructor().newInstance());
             return new WeakReference<>(loader);
+        }
+    }
+
+    private WeakReference<ClassLoader> runJpa(boolean isolate) throws Exception {
+        URL commonsJar = TypeInformation.class.getProtectionDomain().getCodeSource().getLocation();
+        URL jpaJar = JpaRepository.class.getProtectionDomain().getCodeSource().getLocation();
+        Set<String> packages = isolate ? Set.of(FIXTURE_PACKAGE, "org.springframework.data.") : Set.of(FIXTURE_PACKAGE);
+        var dataSource = createDataSource();
+        try (var loader = new SelectivePluginClassLoader(new URL[]{fixtureUrl, commonsJar, jpaJar},
+                getClass().getClassLoader(), packages)) {
+            assertSame(isolate ? loader : JpaRepository.class.getClassLoader(),
+                    loader.loadClass(JpaRepository.class.getName()).getClassLoader());
+            Class<?> configuration = loader.loadClass(JpaIsolationConfiguration.class.getName());
+            assertSame(loader, configuration.getClassLoader());
+            withContextLoader(loader, () -> {
+                try (var context = new AnnotationConfigApplicationContext()) {
+                    context.setClassLoader(loader);
+                    context.registerBean(DataSource.class, () -> dataSource);
+                    context.register(configuration);
+                    context.refresh();
+                    context.getBean(Runnable.class).run();
+                }
+            });
+            return new WeakReference<>(loader);
+        } finally {
+            shutdown(dataSource);
+        }
+    }
+
+    private static DriverManagerDataSource createDataSource() {
+        var dataSource = new DriverManagerDataSource("jdbc:hsqldb:mem:isolation_" + UUID.randomUUID(), "SA", "");
+        dataSource.setDriverClassName("org.hsqldb.jdbc.JDBCDriver");
+        return dataSource;
+    }
+
+    private static void shutdown(DataSource dataSource) throws Exception {
+        try (var connection = dataSource.getConnection();
+             var statement = connection.createStatement()) {
+            statement.execute("SHUTDOWN");
         }
     }
 

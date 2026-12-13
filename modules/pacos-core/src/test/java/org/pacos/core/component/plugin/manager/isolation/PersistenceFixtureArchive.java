@@ -4,14 +4,18 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Set;
 import java.util.HashSet;
+import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
 import org.pacos.core.component.plugin.manager.isolation.persistence.FlywayFixture;
 import org.pacos.core.component.plugin.manager.isolation.persistence.SpringDataFixture;
 import org.pacos.core.component.plugin.manager.isolation.persistence.V2__InsertFixture;
+import org.pacos.core.component.plugin.manager.isolation.persistence.jpa.JpaIsolationConfiguration;
+import org.pacos.core.component.plugin.manager.isolation.persistence.jpa.JpaIsolationEntity;
+import org.pacos.core.component.plugin.manager.isolation.persistence.jpa.JpaIsolationRepository;
+import org.pacos.core.component.plugin.manager.isolation.persistence.jpa.JpaIsolationSummary;
 
 final class PersistenceFixtureArchive {
 
@@ -22,7 +26,9 @@ final class PersistenceFixtureArchive {
         try (var output = new JarOutputStream(Files.newOutputStream(jar))) {
             Set<String> directories = new HashSet<>();
             for (Class<?> type : new Class<?>[]{FlywayFixture.class, V2__InsertFixture.class,
-                    SpringDataFixture.class, SpringDataFixture.Model.class, SpringDataFixture.Summary.class}) {
+                    SpringDataFixture.class, SpringDataFixture.Model.class, SpringDataFixture.Summary.class,
+                    JpaIsolationConfiguration.class, JpaIsolationEntity.class, JpaIsolationRepository.class,
+                    JpaIsolationSummary.class}) {
                 String name = type.getName().replace('.', '/') + ".class";
                 addDirectories(output, directories, name);
                 try (var source = type.getResourceAsStream("/" + name)) {
