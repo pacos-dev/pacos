@@ -22,15 +22,25 @@ import com.vaadin.flow.server.VaadinServletService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Isolated;
+import org.pacos.core.component.plugin.dto.PluginDTO;
+import org.pacos.core.component.plugin.manager.data.PluginJar;
+import org.pacos.core.component.plugin.manager.runtime.PluginClassLoader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
+@Isolated("Uses a temporary plugin working directory")
 class VaadinMetadataPatchTest {
+
+    @TempDir
+    Path tempDir;
 
     @AfterEach
     void clearFixtureMetadata() {
@@ -93,29 +103,45 @@ class VaadinMetadataPatchTest {
     void whenRetireProxyWindowMetadataThenCollectLoadersWhileServiceRemainsAlive() throws Exception {
         Path jar = Path.of(System.getProperty("pacos.test.pluginIsolation.proxy.jar")).toAbsolutePath();
         assertTrue(Files.isRegularFile(jar));
-        URL archive = jar.toUri().toURL();
+        var plugin = new PluginDTO();
+        plugin.setGroupId("org.pacos.plugin");
+        plugin.setArtifactName("proxy");
+        plugin.setVersion("0.1.0-SNAPSHOT");
         var service = newService();
         var retired = new ArrayList<WeakReference<ClassLoader>>();
+        String previousDir = System.getProperty("workingDir");
+        System.setProperty("workingDir", tempDir.toString());
         try {
+            Path archive = new PluginJar(plugin).getLibPath();
+            Files.createDirectories(archive.getParent());
+            Files.copy(jar, archive);
             for (int cycle = 0; cycle < 4; cycle++) {
-                retired.add(retireProxyWindow(service, archive));
+                retired.add(retireProxyWindow(service, plugin));
             }
             verifyCollected(retired);
             assertEquals(0, service.getEventBus().getListeners(ServiceDestroyEvent.class).size());
         } finally {
+            if (previousDir == null) {
+                System.clearProperty("workingDir");
+            } else {
+                System.setProperty("workingDir", previousDir);
+            }
             service.destroy();
             Reference.reachabilityFence(service);
         }
     }
 
-    private static WeakReference<ClassLoader> retireProxyWindow(VaadinServletService service, URL archive)
+    private static WeakReference<ClassLoader> retireProxyWindow(VaadinServletService service, PluginDTO plugin)
             throws Exception {
-        try (var loader = new URLClassLoader(new URL[]{archive}, Component.class.getClassLoader())) {
+        var jar = new PluginJar(plugin);
+        try {
+            var loader = assertInstanceOf(PluginClassLoader.class, jar.getPluginClassLoader());
             var component = loader.loadClass("org.pacos.plugin.proxy.view.PanelProxy").asSubclass(Component.class);
             assertSame(loader, component.getClassLoader());
             ComponentUtil.getDependencies(service, component);
-            ReflectionCache.clearAll(component);
             return new WeakReference<>(loader);
+        } finally {
+            jar.closeClassLoader();
         }
     }
 

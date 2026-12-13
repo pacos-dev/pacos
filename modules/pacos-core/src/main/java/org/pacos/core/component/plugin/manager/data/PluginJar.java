@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import org.pacos.config.property.WorkingDir;
 import org.pacos.config.repository.data.AppArtifact;
 import org.pacos.core.component.plugin.dto.PluginDTO;
+import org.pacos.core.component.plugin.manager.runtime.PluginClassLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,7 +42,7 @@ public class PluginJar {
     public URLClassLoader getPluginClassLoader() throws MalformedURLException {
         if (urlClassLoader == null) {
             URL jarUrl = path.toUri().toURL();
-            this.urlClassLoader = new URLClassLoader(new URL[]{jarUrl}, this.getClass().getClassLoader());
+            this.urlClassLoader = new PluginClassLoader(new URL[]{jarUrl}, this.getClass().getClassLoader());
         }
         return urlClassLoader;
     }
