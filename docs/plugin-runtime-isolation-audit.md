@@ -463,3 +463,22 @@ JDK_JAVA_OPTIONS='-XX:SoftRefLRUPolicyMSPerMB=0' mvn -o -pl modules/pacos-core -
   -DreuseForks=false
 ```
 Optionally set pacos.test.persistenceIsolation.heapDirectory to capture the intentionally retained baseline. The test-only capture is scoped to a single explicit dependency lookup and is not safe to generalize to concurrent UI requests. Next gates: framework metadata ownership, real attached UI lifetime, opt-in runtime factory and dependency packaging, actual PluginManager E2E.
+
+## Minimal engine overlay for Vaadin metadata — 2026-12-13
+
+User-selected temporary approach for #153: one upstream class shadowed in engine, no new Maven module, no ReflectionCache replacement and no reflective manipulation. Copied the Apache-2.0-licensed ComponentMetaData source from the local flow-server 25.3.9 sources artifact (original source SHA-256 72801590bb1f1644deea0df272fef07e181cb2bc25a6f97b695c9ae6c3978ef9; source: https://github.com/vaadin/flow/blob/25.3.9/flow-server/src/main/java/com/vaadin/flow/component/internal/ComponentMetaData.java). Copyright and license header preserved, modifications marked, original Apache license included in engine resources. The upstream dependency scanner only reads class annotations and recursively follows Uses, never using the service parameter. The overlay lazily caches one DependencyInfo per metadata instance under synchronization, preserving the public method signature and null rejection, but does not store a VaadinService or register a service-destroy callback. All other methods and nested types remain unchanged. javap package-visible API comparison (ignoring the new synchronized modifier) matches the upstream class and both nested types.
+
+VaadinMetadataPatchTest has two always-on deterministic tests: verify the overlay comes from engine and the reviewed Flow implementation version is exactly 25.3.9; verify same metadata across two actual service objects, no metadata callback, explicit targeted invalidation, and preservation of an unrelated host listener. A Flow version update intentionally requires review of the patch. Two opt-in GC tests exercise four separate fixture classloaders and four separate classloaders of the actual Proxy PanelProxy class, retaining the service throughout; all eight reclaimed with targeted ReflectionCache eviction, under default JVM policy. These tests exercise component metadata lookup, not a fully activated plugin or real browser session.
+
+Local engine/base focused regression (both GC tests enabled): 16 tests, zero failures/errors/skips, BUILD SUCCESS. Package with production profile and frontend generation explicitly skipped; Boot PropertiesLauncher probe verified ComponentMetaData loads from BOOT-INF/classes and ComponentUtil from nested flow-server-25.3.9.jar, then exercised metadata lookup without service listener registration. This checks packaged class loading, not a production frontend/server E2E. No installed Maven artifacts overwritten; no dependency version change.
+
+Reproduction:
+```bash
+mvn -o -pl engine -am test \
+  -Dtest=VaadinMetadataPatchTest \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dpacos.test.vaadinMetadata.gc=true \
+  "-Dpacos.test.pluginIsolation.proxy.jar=$PROXY_JAR"
+```
+
+The existing strong ReflectionCache keys still require targeted class eviction; this change removes the confirmed additional service callback root only. Production owned-class tracking/eviction and real attached UI/PluginManager E2E remain open. No global cache clearing, no plugin source changes, no JVM production tuning. Re-evaluate on Flow 25.4 and remove overlay when upstream semantics permit. #153 remains open.
