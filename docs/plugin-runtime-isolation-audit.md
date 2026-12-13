@@ -494,3 +494,31 @@ Two new deterministic PluginClassLoaderTest cases verify two independent definit
 Final combined reactor regression, diagnostic soft-reference policy 0 and independent Surefire forks: 186 tests (8 base, 170 core, 8 engine), zero failures/errors/skips, BUILD SUCCESS, Maven 39.099 s. Core metadata negative controls intentionally still use unmodified Flow (the overlay resides in engine); separate engine tests prove the patched behavior. Existing unload cursor collected all 4/4 Proxy and 5/5 total loaders. No actual attached-browser lifetime or full installer/catalog integration demonstrated. No second overlay, dependency updates, plugin source changes or production GC tuning. #153 remains open pending full engine/PluginManager UI E2E and review on Flow upgrade.
 
 Next: introduce explicit private dependency resolution policy and production runtime factory while keeping shared Vaadin/PacOS contracts parent-loaded. Do not treat metadata release alone as proof that all plugin classloaders are collectible.
+
+## Production class and resource resolution policy — 2026-12-13
+
+PluginClassLoadingPolicy and PluginClassLoader now provide two explicit modes. The existing two-argument constructor retains parent-first lookup and normal resource delegation; PluginJar and the legacy PluginManager factory still use it. The isolated policy requires a validated plugin package name. It resolves that plugin's package, Spring (including Data, Boot and MVC), AOP Alliance, Flyway, HSQLDB, HikariCP and the selected Jackson 2 implementation packages locally only. ApiNity additionally isolates Swagger packages, but its shared mapper retention (#151) remains unresolved. It never shadows the PacOS base mapper utility or Jackson 3. Shared PacOS base/common/core/config, Vaadin, variable-field, Hibernate, Jakarta, SLF4J and Jackson annotations/Jackson 3 namespaces resolve from the parent only. Other packages retain parent-first lookup. This is a dependency compatibility boundary, not a sandbox.
+
+Resource lookup follows private package and service interface prefixes, Spring META-INF descriptors, plugin migration locations and module configuration. Class resources of explicit shared namespaces resolve only through the parent. Shared SPI descriptors such as java.sql.Driver retain normal merged discovery, so private providers remain visible. Missing private types/resources do not fall back to host libraries. Existing owned-class metadata eviction and retry semantics remain unchanged.
+
+Six deterministic tests verify legacy precedence, local-only class/resource isolation, missing dependency failure, actual library type identities across two loaders, shared contract identity and rejection of a local duplicate when the parent contract is missing, plus invalid package validation. Initial actual-library test intentionally exposed a missing Jackson core URL when loading private databind; adding the required archive fixed the fixture, not the policy. Default-policy focused suite (including previous loader and selective PoC tests) passed 12 tests.
+
+Existing artifact experiments can now select production PluginClassLoader via pacos.test.pluginIsolation.productionPolicy=true. The child-loaded fixture was relocated out of the platform namespace; a test-only parent filters that fixture package only, leaving production policy unchanged. No general override of shared namespaces is allowed. The old diagnostic loader remains available for baseline experiments and the intentionally non-production ApiNity private-mapper experiment.
+
+Actual pinned Proxy and Explorer artifacts passed REST, two-session window and registry/unload-cursor experiments using the production policy and test-owned private dependency URLs. All 4/4 Proxy loaders and 5/5 total reclaimed with diagnostic soft-reference policy 0. Combined reactor regression: 196 tests (8 base, 180 core, 8 engine), zero failures/errors/skips, BUILD SUCCESS, Maven 44.871 s. Core metadata baseline still uses upstream Flow; engine tests use overlay. No new claim of live browser/installer E2E or private dependency packaging. This run covers only Proxy/Explorer with the new policy, not all six active plugins.
+
+Reproduce the production policy artifact regression with existing pinned Proxy and Explorer artifacts:
+```bash
+JDK_JAVA_OPTIONS='-XX:SoftRefLRUPolicyMSPerMB=0' mvn -o -pl modules/pacos-core -am test \
+  -Dtest=PluginClassLoadingPolicyTest,PluginClassLoaderTest,PluginUnloadIsolationExperimentTest,PluginHttpIsolationExperimentTest,PluginWindowIsolationExperimentTest \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dpacos.test.pluginIsolation.productionPolicy=true \
+  -Dpacos.test.pluginIsolation.unloadCursor=true \
+  -Dpacos.test.pluginIsolation.http=true \
+  -Dpacos.test.pluginIsolation.windows=true \
+  "-Dpacos.test.pluginIsolation.proxy.jar=$PROXY_JAR" \
+  "-Dpacos.test.pluginIsolation.explorer.jar=$EXPLORER_JAR" \
+  -DreuseForks=false
+```
+
+Next gate: make isolated dependency archives available to an explicitly selected production runtime factory, without relying on test/Maven CodeSource URLs (especially nested Boot JARs); neutral context bridge with explicit host service exports, driver ownership and TCCL. Keep legacy selection by default until the actual lifecycle and packaging tests pass. No plugin source edits, dependency version updates, JDBC tuning or production JVM flags.

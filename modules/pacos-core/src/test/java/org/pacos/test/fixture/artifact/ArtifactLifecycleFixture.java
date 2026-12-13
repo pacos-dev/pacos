@@ -1,4 +1,4 @@
-package org.pacos.core.component.plugin.manager.isolation.artifact;
+package org.pacos.test.fixture.artifact;
 
 import java.nio.file.Path;
 import java.sql.Connection;

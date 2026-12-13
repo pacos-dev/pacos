@@ -1,8 +1,10 @@
 package org.pacos.core.component.plugin.manager.isolation;
 
+import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Proxy;
 import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -10,6 +12,8 @@ import java.sql.DriverManager;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
@@ -29,15 +33,17 @@ import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.credential.CredentialService;
 import org.pacos.base.security.SecretEncryptionService;
-import org.pacos.base.variable.VariableProcessor;
 import org.pacos.base.utils.ObjectMapperUtils;
-import org.pacos.core.component.variable.service.ProcessVariable;
-import org.pacos.core.component.plugin.manager.isolation.artifact.ArtifactLifecycleFixture;
-import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
+import org.pacos.base.variable.VariableProcessor;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
+import org.pacos.core.component.plugin.manager.runtime.PluginClassLoader;
+import org.pacos.core.component.plugin.manager.runtime.PluginClassLoadingPolicy;
+import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
 import org.pacos.core.component.tabsheet.service.PluginTabSheetStateStore;
+import org.pacos.core.component.variable.service.ProcessVariable;
 import org.pacos.core.component.workbench.service.PluginWorkbenchStateStore;
+import org.pacos.test.fixture.artifact.ArtifactLifecycleFixture;
 import org.springframework.mock.web.MockServletConfig;
 import org.springframework.mock.web.MockServletContext;
 import tools.jackson.core.json.JsonFactory;
@@ -126,10 +132,7 @@ class MultiPluginIsolationExperimentTest {
         if (privateMapper(plugin)) {
             packages.addAll(Set.of("tools.jackson.", ObjectMapperUtils.class.getName()));
         }
-        var loader = new SelectivePluginClassLoader(plugin + "-artifact-" + cycle, urls,
-                MultiPluginIsolationExperimentTest.class.getClassLoader(), packages,
-                Set.of("META-INF/spring.", "META-INF/spring/", "db/migration/" + plugin + "/",
-                        plugin + "-module.properties"));
+        URLClassLoader loader = createLoader(plugin, cycle, urls, packages);
         var thread = Thread.currentThread();
         var original = thread.getContextClassLoader();
         thread.setContextClassLoader(loader);
@@ -157,12 +160,54 @@ class MultiPluginIsolationExperimentTest {
         }
     }
 
+    private static URLClassLoader createLoader(String plugin, int cycle, URL[] urls, Set<String> packages) {
+        ClassLoader parent = MultiPluginIsolationExperimentTest.class.getClassLoader();
+        if (!Boolean.getBoolean("pacos.test.pluginIsolation.productionPolicy")) {
+            return new SelectivePluginClassLoader(plugin + "-artifact-" + cycle, urls, parent, packages,
+                    Set.of("META-INF/spring.", "META-INF/spring/", "db/migration/" + plugin + "/",
+                            plugin + "-module.properties"));
+        }
+        if (privateMapper(plugin)) {
+            throw new IllegalArgumentException("The private mapper diagnostic is not a production policy");
+        }
+        return new PluginClassLoader(urls, new FixtureFilteringParent(parent),
+                PluginClassLoadingPolicy.isolated(plugin));
+    }
+
+    private static final class FixtureFilteringParent extends ClassLoader {
+
+        private static final String FIXTURE_PACKAGE = ArtifactLifecycleFixture.class.getPackageName() + ".";
+        private static final String FIXTURE_RESOURCE = FIXTURE_PACKAGE.replace('.', '/');
+
+        private FixtureFilteringParent(ClassLoader parent) {
+            super(parent);
+        }
+
+        @Override
+        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            if (name.startsWith(FIXTURE_PACKAGE)) {
+                throw new ClassNotFoundException(name);
+            }
+            return super.loadClass(name, resolve);
+        }
+
+        @Override
+        public URL getResource(String name) {
+            return name.startsWith(FIXTURE_RESOURCE) ? null : super.getResource(name);
+        }
+
+        @Override
+        public Enumeration<URL> getResources(String name) throws IOException {
+            return name.startsWith(FIXTURE_RESOURCE) ? Collections.emptyEnumeration() : super.getResources(name);
+        }
+    }
+
     static final class Activation implements AutoCloseable {
 
-        private SelectivePluginClassLoader loader;
+        private URLClassLoader loader;
         private ArtifactLifecycleProbe runtime;
 
-        private Activation(SelectivePluginClassLoader loader, ArtifactLifecycleProbe runtime) {
+        private Activation(URLClassLoader loader, ArtifactLifecycleProbe runtime) {
             this.loader = loader;
             this.runtime = runtime;
         }
