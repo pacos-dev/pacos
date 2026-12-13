@@ -2,8 +2,8 @@ package org.pacos.core.component.plugin.manager.isolation.persistence;
 
 import java.util.Map;
 
+import org.springframework.data.core.TypeInformation;
 import org.springframework.data.projection.SpelAwareProxyProjectionFactory;
-import org.springframework.data.util.TypeInformation;
 
 public final class SpringDataFixture implements Runnable {
 

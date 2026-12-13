@@ -1,5 +1,6 @@
 package org.pacos.core.component.plugin.manager.isolation;
 
+import javax.sql.DataSource;
 import java.lang.ref.WeakReference;
 import java.net.JarURLConnection;
 import java.net.URL;
@@ -25,7 +26,6 @@ import org.springframework.beans.factory.BeanFactory;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.SpringVersion;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.util.TypeInformation;
 import org.springframework.expression.ExpressionParser;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.orm.jpa.JpaTransactionManager;
@@ -35,6 +35,10 @@ import org.pacos.core.component.plugin.manager.isolation.persistence.FlywayFixtu
 import org.pacos.core.component.plugin.manager.isolation.persistence.SpringDataFixture;
 import org.pacos.core.component.plugin.manager.isolation.persistence.jpa.JpaContextFixture;
 import org.pacos.core.component.plugin.manager.isolation.persistence.jpa.JpaIsolationConfiguration;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.data.core.TypeInformation;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
