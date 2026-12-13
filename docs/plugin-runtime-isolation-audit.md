@@ -320,3 +320,45 @@ JDK_JAVA_OPTIONS='-XX:SoftRefLRUPolicyMSPerMB=0' mvn -o -pl modules/pacos-core -
   -DreuseForks=false
 ```
 Append the six artifact properties to the invocation; repeat without the JVM environment flag for the default-policy control. Optional private heap directory property as in previous experiments. No full heap files are committed. Next gate: actual plugin lifecycle integration, live relay/mock workload and attached UI/REST teardown; bounded resource ownership and packaging policy. No production changes.
+
+## Production teardown cursor with private runtimes — 2026-12-13
+
+`PluginUnloadIsolationExperimentTest` executes the existing production `PluginUnloadProgress` and `PluginShutdownTimeout` with actual isolated Proxy and Explorer artifacts. A test-only probe exposes the package-private cursor, and a test-only PluginDataLoader subclass delegates runtime close to the already tested activation helper. Neither a private Spring context nor a private MVC type is cast to a host Spring type. No production changes or replacement of private lifecycle fields.
+
+Each of four Proxy activations uses its existing persistence configuration and real shutdown preparation hook. The fixture injects a dependency veto before the hook, then a failure in the unregister phase. The first attempt stops at preparation; the second completes preparation and stops at unregister; the third resumes unregister without reexecuting completed phases. An additional finish invocation is a no-op. Each phase sequence is verified, runtime persistence remains available after the injected failures, Explorer remains active and its migration/JDBC/repository/extension inventory remains unchanged. Real shutdown worker execution and restoration of its original TCCL are asserted for preparation and close.
+
+Diagnostic soft-reference policy 0: all 4/4 Proxy loaders reclaimed while Explorer remained active; 5/5 total after Explorer stop. Initial test 5.915 s; final run including TCCL assertions 5.760 s. Combined regression with PluginLifecycleTest, PluginLifecycleExecutionTest, PluginManagerTest, PluginResourceTest, PluginRuntimeFactoryTest, PluginExtensionRegistryTest, PluginDataLoaderTest and PluginShutdownTimeoutTest: **107 tests, 0 failures/errors/skips, BUILD SUCCESS** (20.00 s wall time).
+
+Reproduction with existing actual artifact paths:
+```bash
+JDK_JAVA_OPTIONS='-XX:SoftRefLRUPolicyMSPerMB=0' mvn -o -pl modules/pacos-core -am test \
+  -Dtest=PluginUnloadIsolationExperimentTest \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dpacos.test.pluginIsolation.unloadCursor=true \
+  "-Dpacos.test.pluginIsolation.proxy.jar=$PROXY_JAR" \
+  "-Dpacos.test.pluginIsolation.explorer.jar=$EXPLORER_JAR" \
+  -DreuseForks=false
+```
+
+This experiment tests the real monotonic teardown cursor, not the complete PluginLifecycle/PluginManager discovery or catalog transaction. The veto and extension unregister failure are simulated callbacks; it does not attach actual UI windows, exercise an active relay in this particular test, or register real REST routes in the host. Existing real Proxy relay experiment remains separate. Do not treat this as production integration.
+
+### Legacy full PluginManager E2E baseline
+
+On the same Mac, ran the existing standalone E2E module against the installed Maven engine 25.3.7, with the same Proxy artifact as the isolation experiments. The test uses an independent temporary application working directory and database, actual PluginInstallService, PluginManager and PluginService, and four successful install/start/stop/uninstall cycles. No browser scenario or real user session.
+
+- Engine SHA-256: `7d4c80c4a7323a2aa547036c25338f5dd10c0a8618682a82d9a9fb8c7661ca66` (installed artifact, exact source revision not established).
+- Proxy revision: `112e12fbbdcad226bbf98664f1054b4de27663fb`; JAR SHA-256 `af33a4515d6e0628d126ddba866ee7a3e7a8cd26809598bf162b890bff3b2668`.
+- JDK 21.0.9+10-LTS, diagnostic soft-reference policy 0.
+- All four complete uninstall cycles succeeded, including state/catalog and JAR removal checks.
+- Strict GC assertion failed after the bounded wait: retained cycles [1, 2, 3, 4], 1 test / 1 failure / 0 errors, 34.90 s; Maven BUILD FAILURE. This is the expected negative control, not a regression of the new isolated cursor fixture. No new heap captured by this run; the earlier production heap evidence remains documented.
+
+```bash
+JDK_JAVA_OPTIONS='-XX:SoftRefLRUPolicyMSPerMB=0' mvn -o -f e2e-tests/pom.xml test \
+  '-Dtest=InstallerContextE2ETest#whenProxyIsInstalledAndUninstalledFourTimesThenAllClassLoadersBecomeCollectible' \
+  -Dpacos.e2e.skip=false "-Dpacos.e2e.proxyJar=$PROXY_JAR" \
+  -Dpacos.e2e.proxyRevision=112e12fbbdcad226bbf98664f1054b4de27663fb
+```
+
+Supply the installed engine artifact identity as hostRevision. The installed engine is not an engine rebuilt from the feature branch.
+
+Next integration boundary: retain the existing coordinator and teardown phases, introduce an explicit runtime abstraction for owned resources, extension discovery, window creation and neutral servlet dispatch. Preserve legacy behavior until the isolated runtime passes actual PluginManager E2E. Review all ApplicationContext-bearing SPIs; no broad fake context or reflection-based substitution of private production fields. JDBC pool optimization is separate #152; no pool configuration or plugin source changes in this step.
