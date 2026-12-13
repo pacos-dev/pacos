@@ -15,19 +15,27 @@ import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.pacos.core.component.plugin.service.PluginResourceReader;
 
 /** Host-owned lifecycle adapter. Only neutral contracts cross the Spring boundary. */
-final class IsolatedPluginRuntime implements PluginRuntime, PluginHttpEndpoint {
+final class IsolatedPluginRuntime implements InitializablePluginRuntime, PluginHttpEndpoint {
 
     private final PluginJar jar;
     private final ClassLoader loader;
-    private final PluginRuntime delegate;
+    private final InitializablePluginRuntime delegate;
     private final String pluginName;
     private boolean runtimeClosed;
 
-    IsolatedPluginRuntime(PluginJar jar, ClassLoader loader, PluginRuntime delegate, String pluginName) {
+    IsolatedPluginRuntime(PluginJar jar, ClassLoader loader, InitializablePluginRuntime delegate, String pluginName) {
         this.jar = jar;
         this.loader = loader;
         this.delegate = delegate;
         this.pluginName = pluginName;
+    }
+
+    @Override
+    public void initialize() throws Exception {
+        scoped(loader, () -> {
+            delegate.initialize();
+            return null;
+        });
     }
 
     @Override

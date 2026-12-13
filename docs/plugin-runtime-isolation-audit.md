@@ -580,3 +580,24 @@ JDK_JAVA_OPTIONS='-XX:SoftRefLRUPolicyMSPerMB=0' mvn -o -pl modules/pacos-core -
 ```
 
 This factory is not yet selected by PluginLifecycle or PluginManager. Startup failures currently perform best-effort cleanup inside the factory/bridge; retaining a partially initialized private runtime for retry if cleanup fails is an explicit next integration gate. The host service test uses a mock servlet container and a real host Spring context; actual engine/core artifact code-source lookup, real servlet deployment, real attached Vaadin windows and the full installer lifecycle still require testing. No plugin source edits, no release deployment and no changes to running 3.7.0 environments.
+
+## Opt-in isolated runtime in PluginLifecycle — 2026-12-13
+
+The production lifecycle now supports explicitly selecting isolated runtimes by the JVM property pacos.plugin.isolated-runtimes (comma-separated artifact names, e.g. -Dpacos.plugin.isolated-runtimes=proxy). Empty/unset preserves the existing runtime selection. A selected thin archive is rejected rather than silently falling back. This is a migration pilot setting, not a released default or a security control. The isolated factory uses the servlet environment of the host WebApplicationContext; the private runtime still receives only the activation-local servlet configuration and the explicit host contracts.
+
+Factory construction/open and initialization are separate via InitializablePluginRuntime. Before opening the private classloader the lifecycle owns a retained archive cleanup cursor; before refreshing the private Spring context it replaces that cursor with the retained runtime. Only successful registry addition releases the startup cursor. If initialization or discovery fails, cleanup runs through the existing timeout mechanism and retains the exact runtime on failure. The STOP_FAILED state blocks another start; a later stop/uninstall consumes the retained teardown progress. The legacy shared-Spring path retains its existing preparation/context/archive cursor. No new public plugin SPI.
+
+The actual bundled Proxy (20.22 MiB) was tested with real PluginManager, PluginLifecycle, PluginResource, PluginExtensionRegistry, SwaggerUIConfigReload, PluginService and a host GenericWebApplicationContext, using a mocked PacosPluginRepository and mock servlet container. Four cycles of staging the archive, adding the catalog entry, starting, resolving extensions, making an authorized REST request through the platform filter and uninstalling passed. Archive and in-memory catalog entry removed each time, discovery cleared, host remained active, all four private loaders reclaimed under diagnostic soft-reference policy 0. A separate packaged probe fails lazy window discovery and fails its first shutdown preparation. Startup ends in STOP_FAILED, archive remains, another start is rejected, and uninstall retries the same runtime and completes. Two integration tests green; factory and existing lifecycle/manager focused regression 63 tests green.
+
+Reproduce:
+```bash
+JDK_JAVA_OPTIONS='-XX:SoftRefLRUPolicyMSPerMB=0' mvn -o -pl modules/pacos-core -am test \
+  -Dtest=IsolatedPluginLifecycleExperimentTest,IsolatedPluginRuntimeFactoryTest \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  "-Dpacos.test.pluginIsolation.bundledProxy.jar=$PROXY_JAR" \
+  -DreuseForks=false
+```
+
+Remaining: actual packaged engine code-source resolution, real server/installer and persisted catalog integration, attached Vaadin session lifecycle, multi-plugin bundled matrix, ApiNity mapper ownership, task/resource accounting. Tests do not yet exercise the asynchronous Spring proxy of PluginLifecycle or a real repository transaction. No release deployment, default selection change or plugin repository changes.
+
+Final combined reactor regression: 209 tests (8 base, 193 core, 8 engine), zero failures/errors/skips, BUILD SUCCESS, 01:11 min. Diagnostic soft-reference policy used for GC experiments; production JVM unchanged.

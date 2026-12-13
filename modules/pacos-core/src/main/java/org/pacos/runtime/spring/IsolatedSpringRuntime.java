@@ -24,7 +24,7 @@ import org.pacos.core.component.plugin.manager.runtime.PluginActivationListener;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivationShutdownPreparation;
 import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
 import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
-import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
+import org.pacos.core.component.plugin.manager.runtime.InitializablePluginRuntime;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.context.support.ServletContextScope;
@@ -34,11 +34,15 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import org.vaadin.addons.variablefield.provider.VariableProvider;
 
 /** Loaded with the plugin's private Spring libraries, never with the host's context. */
-public final class IsolatedSpringRuntime implements PluginRuntime, PluginHttpEndpoint {
+public final class IsolatedSpringRuntime implements InitializablePluginRuntime, PluginHttpEndpoint {
 
     private final PrivateServletConfig servletConfig;
     private final AnnotationConfigWebApplicationContext context;
     private final DispatcherServlet dispatcher;
+    private final String pluginName;
+    private final String[] profiles;
+    private final Map<Class<?>, Object> services;
+    private boolean initializationAttempted;
     private boolean applicationScopeClosed;
     private boolean dispatcherClosed;
     private boolean contextClosed;
@@ -47,6 +51,19 @@ public final class IsolatedSpringRuntime implements PluginRuntime, PluginHttpEnd
                                  Map<Class<?>, Object> services) throws Exception {
         servletConfig = new PrivateServletConfig(config, getClass().getClassLoader());
         context = new AnnotationConfigWebApplicationContext();
+        this.pluginName = pluginName;
+        this.profiles = profiles.clone();
+        this.services = Map.copyOf(services);
+        dispatcher = new DispatcherServlet(context);
+        dispatcher.setPublishContext(false);
+    }
+
+    @Override
+    public void initialize() throws Exception {
+        if (initializationAttempted) {
+            throw new IllegalStateException("Runtime initialization already attempted");
+        }
+        initializationAttempted = true;
         context.setClassLoader(getClass().getClassLoader());
         context.setServletContext(servletConfig.getServletContext());
         context.setServletConfig(servletConfig);
@@ -55,20 +72,9 @@ public final class IsolatedSpringRuntime implements PluginRuntime, PluginHttpEnd
                 (type, service) -> factory.registerSingleton(type.getName(), type.cast(service))));
         context.register(MvcConfiguration.class);
         context.scan("org.pacos.plugin." + pluginName + ".config");
-        dispatcher = new DispatcherServlet(context);
-        dispatcher.setPublishContext(false);
-        try {
-            context.refresh();
-            rejectLegacyContextConsumers();
-            dispatcher.init(servletConfig);
-        } catch (Exception | Error failure) {
-            try {
-                close();
-            } catch (RuntimeException cleanupFailure) {
-                failure.addSuppressed(cleanupFailure);
-            }
-            throw failure;
-        }
+        context.refresh();
+        rejectLegacyContextConsumers();
+        dispatcher.init(servletConfig);
     }
 
     private void rejectLegacyContextConsumers() {
@@ -143,6 +149,9 @@ public final class IsolatedSpringRuntime implements PluginRuntime, PluginHttpEnd
 
     @Override
     public void prepareForShutdown() {
+        if (!context.isActive()) {
+            return;
+        }
         var failures = new ArrayList<RuntimeException>();
         context.getBeansOfType(PluginShutdownPreparation.class).entrySet().stream()
                 .sorted(Map.Entry.comparingByKey()).forEach(entry -> {

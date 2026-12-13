@@ -1,10 +1,14 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
+import java.net.URL;
+import java.util.Collections;
+import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
 import jakarta.servlet.ServletConfig;
+import jakarta.servlet.ServletContext;
 
 import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.component.workbench.WorkbenchStateStore;
@@ -19,6 +23,7 @@ import org.pacos.core.component.tabsheet.service.PluginTabSheetStateStore;
 import org.pacos.core.component.workbench.service.PluginWorkbenchStateStore;
 import org.pacos.runtime.spring.IsolatedSpringRuntime;
 import org.springframework.context.ApplicationContext;
+import org.springframework.web.context.WebApplicationContext;
 
 /** Explicitly selected private-Spring factory. The host context is never passed to the plugin. */
 public final class IsolatedPluginRuntimeFactory {
@@ -29,30 +34,58 @@ public final class IsolatedPluginRuntimeFactory {
         this.coreContext = Objects.requireNonNull(coreContext);
     }
 
-    public PluginRuntime create(PluginDTO plugin, ServletConfig config) throws Exception {
+    public PluginJar archive(PluginDTO plugin) {
+        return PluginJar.isolated(plugin, bridgeSource());
+    }
+
+    public InitializablePluginRuntime open(PluginDTO plugin, PluginJar jar) throws Exception {
+        if (!(coreContext instanceof WebApplicationContext webContext)
+                || webContext.getServletContext() == null) {
+            throw new IllegalStateException("Isolated runtime requires a servlet environment");
+        }
+        return open(plugin, jar, new RuntimeServletConfig(plugin.getArtifactName(), webContext.getServletContext()));
+    }
+
+    public InitializablePluginRuntime open(PluginDTO plugin, PluginJar jar, ServletConfig config) throws Exception {
         String pluginName = plugin.getArtifactName();
-        var bridgeSource = IsolatedSpringRuntime.class.getProtectionDomain().getCodeSource().getLocation();
-        var jar = PluginJar.isolated(plugin, bridgeSource);
-        try {
-            var loader = jar.getPluginClassLoader();
-            var bridge = loader.loadClass(IsolatedSpringRuntime.class.getName());
-            if (bridge.getClassLoader() != loader
-                    || !bridgeSource.equals(bridge.getProtectionDomain().getCodeSource().getLocation())) {
-                throw new IllegalStateException("Private runtime bridge must be loaded from the platform artifact");
-            }
-            var services = exports(pluginName);
-            String[] profiles = coreContext.getEnvironment().getActiveProfiles();
-            var delegate = IsolatedPluginRuntime.scoped(loader, () -> bridge.asSubclass(PluginRuntime.class)
-                    .getConstructor(ServletConfig.class, String.class, String[].class, Map.class)
-                    .newInstance(config, pluginName, profiles, services));
-            return new IsolatedPluginRuntime(jar, loader, delegate, pluginName);
-        } catch (Exception | Error failure) {
-            try {
-                jar.closeClassLoader();
-            } catch (RuntimeException cleanupFailure) {
-                failure.addSuppressed(cleanupFailure);
-            }
-            throw failure;
+        var loader = jar.getPluginClassLoader();
+        var bridge = loader.loadClass(IsolatedSpringRuntime.class.getName());
+        if (bridge.getClassLoader() != loader
+                || !bridgeSource().equals(bridge.getProtectionDomain().getCodeSource().getLocation())) {
+            throw new IllegalStateException("Private runtime bridge must be loaded from the platform artifact");
+        }
+        var services = exports(pluginName);
+        String[] profiles = coreContext.getEnvironment().getActiveProfiles();
+        var delegate = IsolatedPluginRuntime.scoped(loader, () -> bridge.asSubclass(InitializablePluginRuntime.class)
+                .getConstructor(ServletConfig.class, String.class, String[].class, Map.class)
+                .newInstance(config, pluginName, profiles, services));
+        return new IsolatedPluginRuntime(jar, loader, delegate, pluginName);
+    }
+
+    private static URL bridgeSource() {
+        return IsolatedSpringRuntime.class.getProtectionDomain().getCodeSource().getLocation();
+    }
+
+    private record RuntimeServletConfig(String name, ServletContext context) implements ServletConfig {
+
+        @Override
+        public String getServletName() {
+            return name;
+        }
+
+        @Override
+        public ServletContext getServletContext() {
+            return context;
+        }
+
+        @Override
+        public String getInitParameter(String name) {
+            return null;
+        }
+
+        @Override
+        public Enumeration<String> getInitParameterNames() {
+            return Collections.emptyEnumeration();
         }
     }
 

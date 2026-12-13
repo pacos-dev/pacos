@@ -182,7 +182,7 @@ class IsolatedPluginRuntimeFactoryTest {
             servletContext.setAttribute("host-only", Boolean.TRUE);
             var factory = new IsolatedPluginRuntimeFactory(host);
             var originalLoader = Thread.currentThread().getContextClassLoader();
-            var runtime = factory.create(plugin, new MockServletConfig(servletContext, "probe"));
+            var runtime = open(factory, plugin, new MockServletConfig(servletContext, "probe"));
             try {
                 assertFalse(runtime.httpEndpoint().configured());
                 verify(tabs).load(key);
@@ -198,9 +198,22 @@ class IsolatedPluginRuntimeFactoryTest {
         }
     }
 
+    private static InitializablePluginRuntime open(IsolatedPluginRuntimeFactory factory, PluginDTO plugin,
+                                                   MockServletConfig config) throws Exception {
+        var jar = factory.archive(plugin);
+        var runtime = factory.open(plugin, jar, config);
+        try {
+            runtime.initialize();
+            return runtime;
+        } catch (Exception | Error failure) {
+            runtime.close();
+            throw failure;
+        }
+    }
+
     private static WeakReference<ClassLoader> cycle(IsolatedPluginRuntimeFactory factory, PluginDTO plugin,
                                                      MockServletConfig config) throws Exception {
-        var runtime = factory.create(plugin, config);
+        var runtime = open(factory, plugin, config);
         try {
             var owner = new PluginDataLoader(runtime);
             assertThrows(IllegalStateException.class, owner::context);
