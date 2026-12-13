@@ -1,116 +1,101 @@
 package org.pacos.core.system.service;
 
+import javax.sql.DataSource;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 
-import com.github.tomakehurst.wiremock.admin.NotFoundException;
-import javax.sql.DataSource;
 import org.config.ProxyMock;
-import org.config.VaadinMock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.mockito.MockedStatic;
+import org.pacos.config.repository.DependencyResolverException;
 import org.pacos.config.repository.PomDependencyResolver;
-import org.pacos.config.repository.RepositoryClient;
+import org.pacos.config.repository.data.AppArtifact;
 import org.pacos.config.repository.data.ModuleConfiguration;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.any;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doReturn;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 class SystemUpdateServiceTest {
 
-    private RegistryProxy registryProxy;
+    private static final String INSTALLED_VERSION = "1.0";
+    private static final String NEW_VERSION = "1.0.1";
+    private static final ModuleConfiguration UPDATE = new ModuleConfiguration(
+            NEW_VERSION, List.of(new AppArtifact("org.pacos", "pacos-core", NEW_VERSION)));
 
+    private RegistryProxy registryProxy;
     private SystemUpdateService systemUpdateService;
     private PluginProxy pluginProxy;
+    private DataSource dataSource;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        this.pluginProxy = ProxyMock.pluginProxyMock();
-        this.registryProxy = pluginProxy.getRegistryProxy();
-        DataSource dataSource = mock(DataSource.class);
-        this.systemUpdateService = spy(new SystemUpdateService(pluginProxy, dataSource));
-        doReturn("1.0").when(registryProxy).readRegistryOrDefault(RegistryName.SYSTEM_VERSION, "1.0");
-        when(dataSource.getConnection()).thenReturn(mock(Connection.class));
-        when(dataSource.getConnection().createStatement()).thenReturn(mock(Statement.class));
+    void setUp() {
+        pluginProxy = ProxyMock.pluginProxyMock();
+        registryProxy = pluginProxy.getRegistryProxy();
+        dataSource = mock(DataSource.class);
+        systemUpdateService = new SystemUpdateService(pluginProxy, dataSource);
+        when(registryProxy.readRegistryOrDefault(RegistryName.SYSTEM_VERSION, INSTALLED_VERSION))
+                .thenReturn(INSTALLED_VERSION);
     }
 
     @Test
-    void whenUpdateSystemThenDisableOldPlugins() {
-        VaadinMock.mockSystem();
-        ModuleConfiguration mockConfig = mock(ModuleConfiguration.class);
-        when(mockConfig.version()).thenReturn("1.0.1");
-        when(registryProxy.isSystemToUpdate()).thenReturn(true);
-        when(registryProxy.readRegistryOrDefault(RegistryName.SYSTEM_VERSION, "1.0")).thenReturn("1.0");
-        when(registryProxy.readRegistryOrDefault(RegistryName.AVAILABLE_SYSTEM_VERSION, "")).thenReturn("");
+    void whenUpdateSystemThenDisableOldPluginsAndCommitModuleConfiguration() throws SQLException {
+        Connection connection = mock(Connection.class);
+        when(dataSource.getConnection()).thenReturn(connection);
+        when(connection.prepareStatement(anyString())).thenAnswer(invocation -> mock(PreparedStatement.class));
 
-        doAnswer(inv -> null).when(registryProxy).saveRegistry(RegistryName.RESTART_REQUIRED, true);
-        try (MockedStatic<RepositoryClient> repositoryMock = mockStatic(RepositoryClient.class)) {
-            repositoryMock.when(RepositoryClient::loadModule).thenReturn(mockConfig);
+        try (MockedStatic<PomDependencyResolver> resolver = mockStatic(PomDependencyResolver.class)) {
+            assertTrue(systemUpdateService.updateSystem(UPDATE).isToUpdate());
 
-            when(mockConfig.modules()).thenReturn(List.of());
-
-            systemUpdateService.updateSystem(mockConfig);
-
-            verify(registryProxy).saveRegistry(RegistryName.AVAILABLE_SYSTEM_VERSION, "1.0.1");
-            verify(registryProxy).saveRegistry(RegistryName.SYSTEM_VERSION, "1.0.1");
-            verify(pluginProxy.getPluginService()).disablePluginWithDifferentMajorVersion(new SemanticVersion("1.0.1"));
+            resolver.verify(() -> PomDependencyResolver.resolve(UPDATE.modules()));
         }
+        verify(registryProxy).saveRegistry(RegistryName.AVAILABLE_SYSTEM_VERSION, NEW_VERSION);
+        verify(registryProxy).saveRegistry(RegistryName.SYSTEM_VERSION, NEW_VERSION);
+        verify(pluginProxy.getPluginService()).disablePluginWithDifferentMajorVersion(new SemanticVersion(NEW_VERSION));
+        verify(connection).commit();
     }
 
     @Test
-    void whenUpdateSystemButSystemIsNoToUpdateThenSystemIsNotUpdated() {
-        ModuleConfiguration mockConfig = mock(ModuleConfiguration.class);
-        when(mockConfig.version()).thenReturn("1.0.1");
-        when(registryProxy.readRegistryOrDefault(RegistryName.SYSTEM_VERSION, "1.0")).thenReturn("1.0.1");
-        try (MockedStatic<RepositoryClient> repositoryMock = mockStatic(RepositoryClient.class)) {
-            repositoryMock.when(RepositoryClient::loadModule).thenReturn(mockConfig);
+    void whenUpdateSystemWithInstalledVersionThenKeepCurrentConfiguration() {
+        ModuleConfiguration installed = new ModuleConfiguration(INSTALLED_VERSION, List.of());
 
-            when(mockConfig.modules()).thenReturn(List.of());
+        assertFalse(systemUpdateService.updateSystem(installed).isToUpdate());
 
-            systemUpdateService.updateSystem(mockConfig);
-            verify(registryProxy).readRegistryOrDefault(RegistryName.SYSTEM_VERSION, "1.0");
-
-            verifyNoMoreInteractions(registryProxy);
-        }
+        verify(registryProxy).readRegistryOrDefault(RegistryName.SYSTEM_VERSION, INSTALLED_VERSION);
+        verifyNoMoreInteractions(registryProxy);
+        verifyNoInteractions(dataSource, pluginProxy.getPluginService());
     }
 
     @Test
-    void whenErrorWhileUpdateSystemThenDoNotOverrideConfiguration() {
-        ModuleConfiguration mockConfig = mock(ModuleConfiguration.class);
-        when(mockConfig.version()).thenReturn("1.0.1");
+    void whenDependencyResolutionFailsThenKeepCurrentConfiguration() {
+        var failure = new DependencyResolverException("Artifact not found");
 
+        try (MockedStatic<PomDependencyResolver> resolver = mockStatic(PomDependencyResolver.class)) {
+            resolver.when(() -> PomDependencyResolver.resolve(UPDATE.modules())).thenThrow(failure);
 
-        try (MockedStatic<PomDependencyResolver> dependencyMock = mockStatic(PomDependencyResolver.class);
-             MockedStatic<RepositoryClient> repositoryClient = mockStatic(RepositoryClient.class)) {
-            dependencyMock.when(() -> PomDependencyResolver.resolve(any())).thenThrow(new NotFoundException("artifact not found"));
-            repositoryClient.when(RepositoryClient::loadModule).thenReturn(mockConfig);
-            when(mockConfig.modules()).thenReturn(List.of());
-
-            assertThrows(NotFoundException.class, () -> systemUpdateService.updateSystem(mockConfig));
-
-            InOrder inOrder = inOrder(registryProxy);
-            inOrder.verify(registryProxy).readRegistryOrDefault(RegistryName.SYSTEM_VERSION, "1.0");
-            inOrder.verify(registryProxy).saveRegistry(RegistryName.AVAILABLE_SYSTEM_VERSION, "1.0.1");
-            inOrder.verify(registryProxy, never()).saveRegistry(RegistryName.SYSTEM_VERSION, "1.0.1");
-
-            verifyNoMoreInteractions(registryProxy);
+            assertSame(failure, assertThrows(DependencyResolverException.class,
+                    () -> systemUpdateService.updateSystem(UPDATE)));
         }
+        InOrder calls = inOrder(registryProxy);
+        calls.verify(registryProxy).readRegistryOrDefault(RegistryName.SYSTEM_VERSION, INSTALLED_VERSION);
+        calls.verify(registryProxy).saveRegistry(RegistryName.AVAILABLE_SYSTEM_VERSION, NEW_VERSION);
+        verifyNoMoreInteractions(registryProxy);
+        verifyNoInteractions(dataSource, pluginProxy.getPluginService());
     }
 }

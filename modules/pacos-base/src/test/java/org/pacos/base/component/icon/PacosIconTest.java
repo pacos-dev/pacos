@@ -1,8 +1,14 @@
 package org.pacos.base.component.icon;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PacosIconTest {
 
@@ -57,8 +63,13 @@ class PacosIconTest {
         assertEquals("img/icon/noimage.png", PacosIcon.NO_IMAGE.getUrl());
     }
 
-    @Test
-    void whenCouplerIconThenGetUrlReturnsCorrectPath() {
-        assertEquals("img/icon/pacos.png", PacosIcon.PACOS.getUrl());
+    @ParameterizedTest
+    @EnumSource(PacosIcon.class)
+    void whenIconIsDeclaredThenImageFileExistsInThemeResources(PacosIcon icon) {
+        Path themeResources = Path.of("..", "pacos-theme", "src", "main", "resources", "META-INF", "resources");
+        Path imageFile = themeResources.resolve(icon.getUrl());
+
+        assertTrue(Files.isRegularFile(imageFile), () -> "Missing image for " + icon + " at " + imageFile);
     }
+
 }
