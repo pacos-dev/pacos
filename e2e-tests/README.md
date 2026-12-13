@@ -67,3 +67,38 @@ The main Jenkins build skips E2E. If Jenkins explicitly runs the standalone modu
 failing Maven. Jenkins publishes those results separately without marking the build unstable. Local E2E runs still fail on test failures.
 
 The test class is isolated because application startup uses JVM-wide system properties and file-backed persistence.
+
+## Packaged engine: isolated Proxy lifecycle
+
+This opt-in probe runs the actual executable engine and separately packaged PacOS modules (the starter's `loader.path` layout), not the Spring test bootstrap. It initializes a fresh platform database on a random loopback port, persists a real API token and plugin catalog entries, verifies HTTP authorization and performs four install/uninstall cycles. It checks classloader reclamation while the platform is still running. No deployed environment is used.
+
+From the repository root, with Java 21 and an actual bundled Proxy archive built using the `isolated-plugin-package` profile:
+
+```bash
+export PROXY_JAR=/absolute/path/to/bundled/proxy.jar
+mvn -o -pl engine -am package -Pproduction -DskipTests -Dvaadin.skip=true -Dmdep.skip=true
+mvn -o -pl engine -am test-compile -Dvaadin.skip=true -Dmdep.skip=true
+
+work="$(mktemp -d)"
+mkdir -p "$work/probe/org/pacos/core" "$work/runtime"
+cp engine/target/test-classes/org/pacos/core/PackagedPluginLifecycleProbe.class "$work/probe/org/pacos/core/"
+cp engine/target/engine-25.3.7.jar "$work/runtime/"
+cp pacos-config/target/pacos-config-3.7.0.jar \
+  modules/pacos-core/target/pacos-core-3.7.0.jar \
+  modules/pacos-base/target/pacos-base-3.7.0.jar \
+  modules/pacos-common/target/pacos-common-3.7.0.jar \
+  modules/pacos-theme/target/pacos-theme-3.7.0.jar "$work/runtime/"
+(
+  cd "$work"
+  java -Xmx1g \
+    -DworkingDir="$work/working" \
+    -Dpacos.plugin.isolated-runtimes=proxy \
+    -Dpacos.test.packaged.proxyJar="$PROXY_JAR" \
+    -Dpacos.test.packaged.heap="$work/retained.hprof" \
+    -Dloader.path="$work/probe,$work/runtime/pacos-core-3.7.0.jar,$work/runtime/pacos-config-3.7.0.jar,$work/runtime/pacos-base-3.7.0.jar,$work/runtime/pacos-common-3.7.0.jar,$work/runtime/pacos-theme-3.7.0.jar" \
+    -Dloader.main=org.pacos.core.PackagedPluginLifecycleProbe \
+    -jar "$work/runtime/engine-25.3.7.jar"
+)
+```
+
+The commands reuse existing frontend build output; build the frontend normally first if the production bundle is missing. Use a fresh working directory on every run. The optional heap property writes a local live heap only on retention failure; it may contain test database or token information and should not be committed. A second diagnostic run with `-XX:SoftRefLRUPolicyMSPerMB=0` and a fresh working directory distinguishes reclaimable soft-cache retention from persistent retention. It does not change recommended production JVM settings. A browser session and UI-driven plugin download are not part of this probe.
