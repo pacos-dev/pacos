@@ -140,3 +140,35 @@ mvn -pl modules/pacos-core -am test \
 In a separate invocation, use method `whenRepeatPrivateSpringStackAloneThenClassLoadersBecomeCollectible`. In MAT, locate SelectivePluginClassLoader instances by name (private-spring-1 through private-spring-4, or private-spring-alone-1 through private-spring-alone-4). Inspect Path to GC Roots excluding weak/soft/phantom references; also inspect soft reference paths separately if no strong path is shown. The live heap dump triggers additional collection, so a loader still present in the assertion could disappear by dump time. Report that case explicitly; do not conclude a permanent leak from a single bounded observation.
 
 Production loader, dependency packaging and public SPI remain unchanged. No claim of full framework isolation or all-plugin compatibility.
+
+### Local heap evidence and controlled soft-reference experiment — 2026-12-13
+
+Executed on macOS, Microsoft OpenJDK 21.0.9, source revision `f90ba715`. The comparison and private-only JPA runs using the default JVM policy reproduced the same last-cycle retention. Local HPROF analysis (reverse object-reference traversal, including class-loader edges) identified these paths:
+
+- Host-owned `org.springframework.data.core.ClassTypeInformation.resolvableTypeCache` and `TypeDiscoverer.CACHE` retain plugin entity classes and thereby all four shared-JPA activation classloaders.
+- Host-owned Flyway `LogFactory.configuration -> ClassicConfiguration.classLoader` retains the last shared Flyway activation.
+- In both the mixed JPA and private-only JPA heap dumps, the retained private fourth loader has a path from bootstrap `java.lang.runtime.ObjectMethods.OBJECT_EQ -> DirectMethodHandle.asTypeSoftCache -> SoftReference.referent -> DirectMethodHandle.type -> MethodType.ptypes[0] -> AbstractAutoProxyCreator$ComposedCacheKey.class -> plugin classloader`. No strong root path was found by the local parser for that private JPA loader. This is diagnostic evidence, not an exhaustive proof of all VM roots.
+
+Controlled comparison (number of classloaders retained out of four):
+
+| Experiment | Shared, default | Private, default | Shared, soft policy 0 | Private, soft policy 0 |
+| --- | ---: | ---: | ---: | ---: |
+| Spring Framework + Data JPA | 4/4 | 1/4 (cycle 4) | 4/4 | 0/4 |
+| Private Spring stack alone | n/a | 1/4 (cycle 4) | n/a | 0/4 |
+| Flyway SQL + Java migrations | 1/4 (cycle 4) | 0/4 | 1/4 (cycle 4) | 0/4 |
+| Spring Data Commons type/projection | 4/4 | 4/4 | 4/4 | 0/4 |
+
+Default-policy run: 4 tests, 3 diagnostic assertion failures, no execution errors, 96.02 s. Controlled soft-policy run: **4 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS**, 5.812 s for the tests. The first attempted `-DargLine` override did not reach Surefire's JVM (jcmd confirmed default 1000). The corrected run inherited `JDK_JAVA_OPTIONS` in the test JVM, with the launcher explicitly logging the flag.
+
+Reproduction from the repository root (diagnostic-only environment for this command):
+```bash
+JDK_JAVA_OPTIONS='-XX:SoftRefLRUPolicyMSPerMB=0' mvn -pl modules/pacos-core -am test \
+  '-Dtest=PersistenceIsolationExperimentTest#whenRepeatPrivateSpringStackCyclesThenClassLoadersBecomeCollectible+whenRepeatPrivateSpringStackAloneThenClassLoadersBecomeCollectible+whenRepeatFlywayCyclesThenPrivateLoadersBecomeCollectible+whenRepeatSpringDataCyclesThenPrivateLoadersBecomeCollectible' \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dpacos.test.persistenceIsolation=true \
+  -Dpacos.test.persistenceIsolation.gc=true -DreuseForks=false
+```
+
+Interpretation: private Spring Framework/Data JPA and private Flyway are viable candidates in the minimal fixtures, with shared Hibernate, Jakarta Persistence and JDBC types. Soft-reference reclamation is deliberately forced to distinguish ordinary cache lifetime from strong retention. It must not be required for production or substituted for the default-policy diagnostic. Default-policy classloader lifetime is still observable and must be documented. This is not a real packaged Proxy E2E, a complete plugin audit, or proof of platform-wide isolation.
+
+Next design gate: test neutral PacOS service/extension contracts across independent Spring contexts, with Vaadin identity shared and existing lifecycle veto, then package the real Proxy artifact using an opt-in experimental runtime. Verify actual install/start/stop/uninstall and GC roots under both JVM policies, and compare memory/startup costs. Do not isolate Hibernate further absent evidence. No production changes or issue closure.
