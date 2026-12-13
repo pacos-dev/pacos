@@ -51,6 +51,9 @@ public final class PackagedPluginLifecycleProbe {
         require(Files.isRegularFile(sourceJar), "Missing bundled Proxy archive");
         require(!Files.exists(workingDirectory.resolve("db")), "Use a fresh working directory");
         require(Files.notExists(workingDirectory.resolve("lib")), "Use a fresh library directory");
+        Files.createDirectories(workingDirectory);
+        workingDirectory = workingDirectory.toRealPath();
+        System.setProperty("workingDir", workingDirectory.toString());
         System.setProperty("-DworkingDir", workingDirectory.toString());
         Files.createDirectories(workingDirectory.resolve("db"));
         require(ComponentMetaData.class.getProtectionDomain().getCodeSource().getLocation()
@@ -84,12 +87,19 @@ public final class PackagedPluginLifecycleProbe {
         if (browser != null) {
             var users = context.getBean(UserProxyService.class);
             users.dismissOnboarding(users.loadUserByLogin("admin").orElseThrow().getId());
-            Files.writeString(browser.resolve("port"), Integer.toString(port));
+            if (System.getProperty("pacos.test.packaged.bundles") == null) {
+                Files.writeString(browser.resolve("port"), Integer.toString(port));
+            }
         }
         var client = HttpClient.newHttpClient();
         var retired = new ArrayList<WeakReference<ClassLoader>>();
-        PluginDTO plugin = readPlugin(sourceJar);
+        PluginDTO plugin = readPlugin(sourceJar, "proxy");
         try {
+            String bundles = System.getProperty("pacos.test.packaged.bundles");
+            if (bundles != null) {
+                PackagedPluginMatrix.run(context, Path.of(bundles), browser, client, port, token.token());
+                return;
+            }
             for (int cycle = 1; cycle <= 4; cycle++) {
                 retired.add(cycle(context, sourceJar, plugin, client, port, token.token(), browser, cycle));
                 System.out.println("PACKAGED PROXY CYCLE " + cycle + " COMPLETE");
@@ -131,7 +141,7 @@ public final class PackagedPluginLifecycleProbe {
         return loader;
     }
 
-    private static void browserStep(Path browser, int cycle, String signal, String acknowledgement) throws Exception {
+    static void browserStep(Path browser, int cycle, String signal, String acknowledgement) throws Exception {
         if (browser == null) {
             return;
         }
@@ -146,7 +156,7 @@ public final class PackagedPluginLifecycleProbe {
         require(Files.exists(marker), "Browser acknowledgement missing: " + marker);
     }
 
-    private static WeakReference<ClassLoader> verifyActive(HttpClient client, int port, String token) throws Exception {
+    static WeakReference<ClassLoader> verifyActive(HttpClient client, int port, String token) throws Exception {
         var config = PluginResource.getAllWindowConfig().stream()
                 .filter(candidate -> candidate.getClass().getName().startsWith(PROXY_PACKAGE)).findFirst().orElseThrow();
         ClassLoader loader = config.getClass().getClassLoader();
@@ -165,23 +175,23 @@ public final class PackagedPluginLifecycleProbe {
         return new WeakReference<>(loader);
     }
 
-    private static PluginDTO readPlugin(Path archive) throws Exception {
+    static PluginDTO readPlugin(Path archive, String expectedName) throws Exception {
         try (var jar = new JarFile(archive.toFile())) {
             var attributes = jar.getManifest().getMainAttributes();
             var plugin = new PluginDTO();
             plugin.setGroupId(attributes.getValue("Implementation-Group"));
             plugin.setArtifactName(attributes.getValue("Implementation-Title"));
             plugin.setVersion(attributes.getValue("Implementation-Version"));
-            plugin.setName("Proxy packaged probe");
+            plugin.setName(plugin.getArtifactName() + " packaged probe");
             plugin.setAuthor("PacOS");
             require("org.pacos.plugin".equals(plugin.getGroupId()), "Unexpected plugin group");
-            require("proxy".equals(plugin.getArtifactName()), "Expected Proxy package");
+            require(plugin.getArtifactName() != null && (expectedName == null || expectedName.equals(plugin.getArtifactName())), "Unexpected plugin package");
             require(plugin.getVersion() != null && !plugin.getVersion().isBlank(), "Missing plugin version");
             return plugin;
         }
     }
 
-    private static void awaitCollection(List<WeakReference<ClassLoader>> retired) throws Exception {
+    static void awaitCollection(List<WeakReference<ClassLoader>> retired) throws Exception {
         long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
         while (retired.stream().anyMatch(reference -> !reference.refersTo(null)) && System.nanoTime() < deadline) {
             System.gc();
@@ -198,7 +208,7 @@ public final class PackagedPluginLifecycleProbe {
         require(remaining.isEmpty(), "Retained isolated classloader cycles: " + remaining);
     }
 
-    private static void require(boolean condition, String message) {
+    static void require(boolean condition, String message) {
         if (!condition) {
             throw new IllegalStateException(message);
         }

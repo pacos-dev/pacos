@@ -3,8 +3,10 @@ package org.pacos.e2e;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
-import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
@@ -28,50 +30,68 @@ public final class PackagedProxyBrowserProbe {
             String url = "http://127.0.0.1:" + Files.readString(exchange.resolve("port")).strip();
             var firstPage = first.newPage();
             var secondPage = second.newPage();
-            configure(firstPage);
-            configure(secondPage);
-            for (int cycle = 1; cycle <= 4; cycle++) {
+            List<String> errors = new ArrayList<>();
+            configure(firstPage, errors);
+            configure(secondPage, errors);
+            List<String> titles = Files.exists(exchange.resolve("titles"))
+                    ? Files.readAllLines(exchange.resolve("titles")) : Collections.nCopies(4, "Proxy");
+            for (int cycle = 1; cycle <= titles.size(); cycle++) {
+                String title = titles.get(cycle - 1);
                 await(exchange.resolve(cycle + "-ready"));
                 if (cycle == 1) {
                     firstPage.navigate(url + "/desktop");
                     secondPage.navigate(url + "/desktop");
                 }
                 System.out.println("START CYCLE " + cycle);
-                openProxy(firstPage);
-                header(firstPage, "Proxy").locator("..").locator("..").locator(".btn-close").click();
-                header(firstPage, "Proxy").waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN));
-                System.out.println("PROXY WINDOW CLOSED");
-                openProxy(firstPage);
-                openProxy(secondPage);
+                openPlugin(firstPage, title);
+                closeWindow(firstPage, title);
+                System.out.println("PLUGIN WINDOW CLOSED: " + title);
+                openPlugin(firstPage, title);
+                openPlugin(secondPage, title);
                 Files.createFile(exchange.resolve(cycle + "-opened"));
                 await(exchange.resolve(cycle + "-removed"));
-                awaitWindowRemoved(firstPage);
-                awaitWindowRemoved(secondPage);
-                if (cycle < 4) {
-                    verifyRemoved(firstPage);
-                    verifyRemoved(secondPage);
+                awaitWindowRemoved(firstPage, title);
+                awaitWindowRemoved(secondPage, title);
+                if (cycle < titles.size() && cycle != 6) {
+                    verifyRemoved(firstPage, title);
+                    verifyRemoved(secondPage, title);
+                    Path survivor = exchange.resolve(cycle + "-survivor");
+                    if (Files.exists(survivor)) {
+                        String survivorTitle = Files.readString(survivor).strip();
+                        openPlugin(firstPage, survivorTitle);
+                        closeWindow(firstPage, survivorTitle);
+                    }
                 }
+                requireNoErrors(errors);
                 Files.createFile(exchange.resolve(cycle + "-confirmed"));
-                System.out.println("BROWSER PROXY CYCLE " + cycle + " COMPLETE");
+                System.out.println("BROWSER CYCLE " + cycle + " " + title + " COMPLETE");
             }
-            await(exchange.resolve("4-done"));
-            verifyRemoved(firstPage);
-            verifyRemoved(secondPage);
-            Files.createFile(exchange.resolve("4-done-confirmed"));
-            System.out.println("BROWSER PROXY SUCCESS");
+            await(exchange.resolve(titles.size() + "-done"));
+            verifyRemoved(firstPage, titles.getLast());
+            verifyRemoved(secondPage, titles.getLast());
+            requireNoErrors(errors);
+            Files.createFile(exchange.resolve(titles.size() + "-done-confirmed"));
+            System.out.println("BROWSER MATRIX SUCCESS");
         } catch (Exception | AssertionError failure) {
             Files.writeString(exchange.resolve("failed"), failure.toString());
             throw failure;
         }
     }
 
-    private static void configure(Page page) {
+    private static void configure(Page page, List<String> errors) {
         page.setDefaultTimeout(TIMEOUT.toMillis());
         page.setViewportSize(1440, 1000);
-        page.onPageError(error -> System.err.println("PAGE ERROR: " + error));
+        page.onPageError(error -> {
+            errors.add(error);
+            System.err.println("PAGE ERROR: " + error);
+        });
         page.onResponse(response -> {
             if (response.status() >= 400) {
-                System.err.println("HTTP " + response.status() + ": " + response.url());
+                String failure = "HTTP " + response.status() + ": " + response.url();
+                System.err.println(failure);
+                if (response.status() >= 500 || response.url().contains("/frontend/css/")) {
+                    errors.add(failure);
+                }
             }
         });
         page.onConsoleMessage(message -> {
@@ -86,7 +106,12 @@ public final class PackagedProxyBrowserProbe {
     }
 
     private static Locator header(Page page, String title) {
-        return page.locator(".header-label").filter(new Locator.FilterOptions().setHasText(title));
+        var headers = page.locator(".pacos-window-header");
+        if ("Explorer".equals(title)) {
+            return headers.filter(new Locator.FilterOptions().setHas(page.locator(".header-address")));
+        }
+        return headers.filter(new Locator.FilterOptions().setHas(
+                page.locator(".header-label").filter(new Locator.FilterOptions().setHasText(title))));
     }
 
     private static Locator findApplication(Page page, String title) {
@@ -95,24 +120,48 @@ public final class PackagedProxyBrowserProbe {
         return page.locator(".applications-modal span.title").filter(new Locator.FilterOptions().setHasText(title));
     }
 
-    private static void openProxy(Page page) {
-        findApplication(page, "Proxy").click();
-        header(page, "Proxy").waitFor();
-        page.locator(".pacos-workbench").waitFor();
-        page.locator(".pacos-workbench vaadin-grid").first().waitFor();
-        System.out.println("PROXY WINDOW OPEN: " + page.url());
+    private static void openPlugin(Page page, String title) {
+        findApplication(page, title).click();
+        try {
+            header(page, title).waitFor();
+        } catch (RuntimeException failure) {
+            System.err.println("VISIBLE HEADERS: " + page.locator(".header-label").allTextContents());
+            System.err.println("WINDOW COUNT: " + page.locator(".app-window").count());
+            throw failure;
+        }
+        switch (title) {
+            case "Proxy" -> page.locator(".pacos-workbench vaadin-grid:visible").first().waitFor();
+            case "API-nity" -> page.locator(".apinity-explorer-empty:visible, .apinity-tree:visible").first().waitFor();
+            case "Database" -> page.locator(".database-explorer:visible").waitFor();
+            case "Mock servers" -> page.locator(".mockserver-explorer-toolbar:visible").waitFor();
+            case "Explorer" -> page.locator("vaadin-grid:visible").first().waitFor();
+            case "G-Logger" -> page.locator(".glogg-window-content .glogg-path-field").waitFor();
+            default -> { }
+        }
+        System.out.println("PLUGIN WINDOW OPEN: " + title);
     }
 
-    private static void awaitWindowRemoved(Page page) {
-        header(page, "Proxy").waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN));
+    private static void closeWindow(Page page, String title) {
+        header(page, title).locator(".btn-close").click();
+        awaitWindowRemoved(page, title);
     }
 
-    private static void verifyRemoved(Page page) {
-        findApplication(page, "Proxy").waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN));
+    private static void requireNoErrors(List<String> errors) {
+        if (!errors.isEmpty()) {
+            throw new IllegalStateException("Browser failures: " + errors);
+        }
+    }
+
+    private static void awaitWindowRemoved(Page page, String title) {
+        header(page, title).waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN));
+    }
+
+    private static void verifyRemoved(Page page, String title) {
+        findApplication(page, title).waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN));
         page.locator(".applications-modal vaadin-text-field.search-filter input").fill("Settings");
         page.locator(".applications-modal span.title").filter(new Locator.FilterOptions().setHasText("Settings")).click();
         header(page, "Settings").waitFor();
-        header(page, "Settings").locator("..").locator("..").locator(".btn-close").click();
+        header(page, "Settings").locator(".btn-close").click();
         header(page, "Settings").waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN));
     }
 

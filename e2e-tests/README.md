@@ -81,7 +81,7 @@ mvn -o -pl engine -am test-compile -Dvaadin.skip=true -Dmdep.skip=true
 
 work="$(mktemp -d)"
 mkdir -p "$work/probe/org/pacos/core" "$work/runtime"
-cp engine/target/test-classes/org/pacos/core/PackagedPluginLifecycleProbe.class "$work/probe/org/pacos/core/"
+cp engine/target/test-classes/org/pacos/core/PackagedPlugin{LifecycleProbe,Matrix}.class "$work/probe/org/pacos/core/"
 cp engine/target/engine-25.3.7.jar "$work/runtime/"
 cp pacos-config/target/pacos-config-3.7.0.jar \
   modules/pacos-core/target/pacos-core-3.7.0.jar \
@@ -130,3 +130,18 @@ javac -cp "$browsercp" -d "$work/browser-probe" \
 ```
 
 The two browser contexts use real, independent Vaadin sessions in Single installation mode. Each cycle opens Proxy, closes it manually, reopens it and opens the second session's window before uninstalling. Both windows must disappear. During the first three cycles the browser also verifies the launcher is absent and Settings remains usable. In the fourth cycle it deliberately does not reopen Applications before the GC check, so a stale closed menu cannot be accidentally refreshed away. The engine fails if any retired loader remains; the browser is kept alive through the check. The initial browser regression is intentionally red for retained classloaders (see the runtime isolation audit), while the four functional cycles complete. This probe does not run as part of ordinary Maven tests.
+
+### Six bundled plugins in the same live platform
+
+The browser companion also supports a matrix of Proxy, ApiNity, Database, Explorer, Glogg and MockServer. Build all six archives using the isolated-plugin-package profile, including the ApiNity-owned mapper and Explorer stylesheet-handler fixes. Put exactly one bundled archive per plugin into a fresh directory, and set PROXY_JAR to the Proxy archive in that directory.
+
+Use the same packaged-browser command above, with these changes:
+
+```bash
+export BUNDLES=/absolute/path/to/six/bundled/archives
+# Add to the engine JVM invocation:
+# -Dpacos.test.packaged.bundles="$BUNDLES"
+# -Dpacos.plugin.isolated-runtimes=proxy,apinity,database,explorer,glogg,mockserver
+```
+
+All six start before the first browser session opens. The server verifies distinct private Spring classloaders and uses the real install, catalog and uninstall services. The browser checks the appropriate visible content for each plugin, including Explorer's address header and ApiNity's empty-project view. It opens, closes and reopens the target, opens it in the second session, then verifies removal. Where another plugin remains active it opens/closes a survivor as well, except at the collection checkpoints. Browser exceptions, HTTP 5xx and failed stylesheet requests fail the probe; dynamic icon 4xx responses are logged separately. All six are restarted once and finally removed, with collection checks for six and twelve retired loaders respectively. The browser stays alive during both GC checks. The test data is a fresh Single-mode workspace, not a full business-feature acceptance suite. Automata needs its context-free executable-block contract before being added to this matrix.
