@@ -5,6 +5,7 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.jar.JarEntry;
@@ -17,6 +18,8 @@ import org.pacos.core.component.plugin.manager.isolation.fixture.PluginCache;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -62,6 +65,23 @@ class SelectivePluginClassLoaderTest {
         Set<String> privatePackages = Set.of(PluginCache.class.getPackageName() + ".");
         try (var loader = new SelectivePluginClassLoader(urls, getClass().getClassLoader(), privatePackages)) {
             assertThrows(ClassNotFoundException.class, () -> loader.loadClass(PluginCache.class.getName()));
+        }
+    }
+
+    @Test
+    void whenGetPrivateResourceThenOnlyLocalArchiveIsVisible() throws Exception {
+        URL[] urls = fixtureUrls();
+        Set<String> privatePackages = Set.of(PluginCache.class.getPackageName() + ".");
+        String resource = PluginCache.class.getName().replace('.', '/') + ".class";
+        try (var loader = new SelectivePluginClassLoader(urls, getClass().getClassLoader(), privatePackages)) {
+            URL local = loader.getResource(resource);
+            assertNotNull(local);
+            assertTrue(local.toExternalForm().contains("fixture.jar"));
+            assertEquals(1, Collections.list(loader.getResources(resource)).size());
+        }
+        try (var loader = new SelectivePluginClassLoader(new URL[0], getClass().getClassLoader(), privatePackages)) {
+            assertNull(loader.getResource(resource));
+            assertTrue(Collections.list(loader.getResources(resource)).isEmpty());
         }
     }
 

@@ -1,0 +1,161 @@
+package org.pacos.core.component.plugin.manager.isolation;
+
+import java.lang.ref.WeakReference;
+import java.net.JarURLConnection;
+import java.net.URL;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import javax.sql.DataSource;
+
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestReporter;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.data.util.TypeInformation;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+
+import org.pacos.core.component.plugin.manager.isolation.persistence.FlywayFixture;
+import org.pacos.core.component.plugin.manager.isolation.persistence.SpringDataFixture;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@EnabledIfSystemProperty(named = "pacos.test.persistenceIsolation", matches = "true")
+class PersistenceIsolationExperimentTest {
+
+    private static final String FIXTURE_PACKAGE = FlywayFixture.class.getPackageName() + ".";
+    private static final String FLYWAY_SERVICE = "META-INF/services/org.flywaydb.core.extensibility.Plugin";
+    private static final Set<String> PRIVATE_RESOURCES = Set.of("db/migration/isolation-poc/");
+
+    @TempDir
+    Path tempDir;
+
+    private URL fixtureUrl;
+
+    @BeforeEach
+    void createFixture() throws Exception {
+        fixtureUrl = PersistenceFixtureArchive.create(tempDir.resolve("fixture.jar")).toUri().toURL();
+    }
+
+    @Test
+    void whenLoadPrivateFlywayThenSqlAndJavaMigrationsWorkWithSharedDataSource() throws Exception {
+        runFlyway(true);
+    }
+
+    @Test
+    void whenLoadPrivateSpringDataThenTypeInformationAndProjectionUsePluginClasses() throws Exception {
+        runSpringData(true);
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "pacos.test.persistenceIsolation.gc", matches = "true")
+    void whenRepeatFlywayCyclesThenPrivateLoadersBecomeCollectible(TestReporter reporter) throws Exception {
+        List<WeakReference<ClassLoader>> shared = new ArrayList<>();
+        List<WeakReference<ClassLoader>> isolated = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            shared.add(runFlyway(false));
+            isolated.add(runFlyway(true));
+        }
+        verifyCollected(shared, isolated, reporter);
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "pacos.test.persistenceIsolation.gc", matches = "true")
+    void whenRepeatSpringDataCyclesThenPrivateLoadersBecomeCollectible(TestReporter reporter) throws Exception {
+        List<WeakReference<ClassLoader>> shared = new ArrayList<>();
+        List<WeakReference<ClassLoader>> isolated = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            shared.add(runSpringData(false));
+            isolated.add(runSpringData(true));
+        }
+        verifyCollected(shared, isolated, reporter);
+    }
+
+    private WeakReference<ClassLoader> runFlyway(boolean isolate) throws Exception {
+        URL[] urls = flywayUrls();
+        Set<String> packages = isolate ? Set.of(FIXTURE_PACKAGE, "org.flywaydb.") : Set.of(FIXTURE_PACKAGE);
+        var dataSource = new DriverManagerDataSource("jdbc:hsqldb:mem:isolation_" + UUID.randomUUID(), "SA", "");
+        dataSource.setDriverClassName("org.hsqldb.jdbc.JDBCDriver");
+        try (var loader = new SelectivePluginClassLoader(urls, getClass().getClassLoader(),
+                packages, PRIVATE_RESOURCES)) {
+            assertSame(isolate ? loader : Flyway.class.getClassLoader(),
+                    loader.loadClass(Flyway.class.getName()).getClassLoader());
+            assertSame(DataSource.class, loader.loadClass(DataSource.class.getName()));
+            Class<?> type = loader.loadClass(FlywayFixture.class.getName());
+            assertSame(loader, type.getClassLoader());
+            withContextLoader(loader, (Runnable) type.getConstructor(DataSource.class).newInstance(dataSource));
+            return new WeakReference<>(loader);
+        } finally {
+            try (var connection = dataSource.getConnection();
+                 var statement = connection.createStatement()) {
+                statement.execute("SHUTDOWN");
+            }
+        }
+    }
+
+    private URL[] flywayUrls() throws Exception {
+        Set<URL> urls = new LinkedHashSet<>();
+        urls.add(fixtureUrl);
+        urls.add(Flyway.class.getProtectionDomain().getCodeSource().getLocation());
+        var descriptors = Flyway.class.getClassLoader().getResources(FLYWAY_SERVICE);
+        while (descriptors.hasMoreElements()) {
+            URL resource = descriptors.nextElement();
+            if (resource.openConnection() instanceof JarURLConnection connection) {
+                urls.add(connection.getJarFileURL());
+            }
+        }
+        assertTrue(urls.size() >= 3, "Expected Flyway core and database provider JARs");
+        return urls.toArray(URL[]::new);
+    }
+
+    private WeakReference<ClassLoader> runSpringData(boolean isolate) throws Exception {
+        URL springDataJar = TypeInformation.class.getProtectionDomain().getCodeSource().getLocation();
+        Set<String> packages = isolate ? Set.of(FIXTURE_PACKAGE, "org.springframework.data.") : Set.of(FIXTURE_PACKAGE);
+        try (var loader = new SelectivePluginClassLoader(new URL[]{fixtureUrl, springDataJar},
+                getClass().getClassLoader(), packages)) {
+            assertSame(isolate ? loader : TypeInformation.class.getClassLoader(),
+                    loader.loadClass(TypeInformation.class.getName()).getClassLoader());
+            Class<?> type = loader.loadClass(SpringDataFixture.class.getName());
+            assertSame(loader, type.getClassLoader());
+            withContextLoader(loader, (Runnable) type.getConstructor().newInstance());
+            return new WeakReference<>(loader);
+        }
+    }
+
+    private static void withContextLoader(ClassLoader loader, Runnable action) {
+        Thread thread = Thread.currentThread();
+        ClassLoader original = thread.getContextClassLoader();
+        thread.setContextClassLoader(loader);
+        try {
+            action.run();
+        } finally {
+            thread.setContextClassLoader(original);
+        }
+    }
+
+    private static void verifyCollected(List<WeakReference<ClassLoader>> shared,
+                                        List<WeakReference<ClassLoader>> isolated,
+                                        TestReporter reporter) throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (retained(isolated) > 0 && System.nanoTime() < deadline) {
+            System.gc();
+            Thread.sleep(100);
+        }
+        reporter.publishEntry("sharedRetained", Long.toString(retained(shared)));
+        reporter.publishEntry("privateRetained", Long.toString(retained(isolated)));
+        assertEquals(0, retained(isolated), "Private library still retains plugin runtime; inspect GC roots");
+    }
+
+    private static long retained(List<WeakReference<ClassLoader>> references) {
+        return references.stream().filter(reference -> !reference.refersTo(null)).count();
+    }
+}
