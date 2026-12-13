@@ -102,3 +102,31 @@ cp pacos-config/target/pacos-config-3.7.0.jar \
 ```
 
 The commands reuse existing frontend build output; build the frontend normally first if the production bundle is missing. Use a fresh working directory on every run. The optional heap property writes a local live heap only on retention failure; it may contain test database or token information and should not be committed. A second diagnostic run with `-XX:SoftRefLRUPolicyMSPerMB=0` and a fresh working directory distinguishes reclaimable soft-cache retention from persistent retention. It does not change recommended production JVM settings. A browser session and UI-driven plugin download are not part of this probe.
+
+### Real browser sessions during the packaged lifecycle
+
+After preparing the fresh `work` directory and module artifacts as above (before launching the engine), run the opt-in browser companion in a separate JVM. Playwright Chromium must already be installed. The following uses the local Playwright 1.56.0 and Gson 2.13.2 artifacts used by the initial experiment.
+
+```bash
+browsercp="$(find "$HOME/.m2/repository/com/microsoft/playwright" -name '*-1.56.0.jar' | paste -sd: -):$HOME/.m2/repository/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar"
+mkdir -p "$work/browser-probe" "$work/exchange"
+javac -cp "$browsercp" -d "$work/browser-probe" \
+  e2e-tests/src/test/java/org/pacos/e2e/PackagedProxyBrowserProbe.java
+(
+  cd "$work"
+  java -cp "$work/browser-probe:$browsercp" org.pacos.e2e.PackagedProxyBrowserProbe "$work/exchange" >browser.log 2>&1 &
+  browserpid=$!
+  trap 'kill "$browserpid" 2>/dev/null || true' EXIT
+  java -Xmx1g -XX:SoftRefLRUPolicyMSPerMB=0 \
+    -DworkingDir="$work/working" \
+    -Dpacos.plugin.isolated-runtimes=proxy \
+    -Dpacos.test.packaged.proxyJar="$PROXY_JAR" \
+    -Dpacos.test.packaged.browser="$work/exchange" \
+    -Dpacos.test.packaged.heap="$work/retained.hprof" \
+    -Dloader.path="$work/probe,$work/runtime/pacos-core-3.7.0.jar,$work/runtime/pacos-config-3.7.0.jar,$work/runtime/pacos-base-3.7.0.jar,$work/runtime/pacos-common-3.7.0.jar,$work/runtime/pacos-theme-3.7.0.jar" \
+    -Dloader.main=org.pacos.core.PackagedPluginLifecycleProbe \
+    -jar "$work/runtime/engine-25.3.7.jar" >engine.log 2>&1 && wait "$browserpid"
+)
+```
+
+The two browser contexts use real, independent Vaadin sessions in Single installation mode. Each cycle opens Proxy, closes it manually, reopens it and opens the second session's window before uninstalling. Both windows must disappear. During the first three cycles the browser also verifies the launcher is absent and Settings remains usable. In the fourth cycle it deliberately does not reopen Applications before the GC check, so a stale closed menu cannot be accidentally refreshed away. The engine fails if any retired loader remains; the browser is kept alive through the check. The initial browser regression is intentionally red for retained classloaders (see the runtime isolation audit), while the four functional cycles complete. This probe does not run as part of ordinary Maven tests.

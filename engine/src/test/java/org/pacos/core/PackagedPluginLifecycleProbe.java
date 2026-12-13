@@ -35,6 +35,7 @@ import org.pacos.core.component.plugin.service.PluginService;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.token.dto.ApiTokenForm;
 import org.pacos.core.component.token.service.ApiTokenService;
+import org.pacos.core.component.user.proxy.UserProxyService;
 import org.springframework.context.ConfigurableApplicationContext;
 
 public final class PackagedPluginLifecycleProbe {
@@ -78,16 +79,24 @@ public final class PackagedPluginLifecycleProbe {
         var tokens = context.getBean(ApiTokenService.class);
         var token = tokens.createToken(new ApiTokenForm("packaged-isolation-test", LocalDate.now().plusDays(1), false));
         int port = Integer.parseInt(context.getEnvironment().getRequiredProperty("local.server.port"));
+        String browserDirectory = System.getProperty("pacos.test.packaged.browser");
+        Path browser = browserDirectory == null ? null : Path.of(browserDirectory);
+        if (browser != null) {
+            var users = context.getBean(UserProxyService.class);
+            users.dismissOnboarding(users.loadUserByLogin("admin").orElseThrow().getId());
+            Files.writeString(browser.resolve("port"), Integer.toString(port));
+        }
         var client = HttpClient.newHttpClient();
         var retired = new ArrayList<WeakReference<ClassLoader>>();
         PluginDTO plugin = readPlugin(sourceJar);
         try {
             for (int cycle = 1; cycle <= 4; cycle++) {
-                retired.add(cycle(context, sourceJar, plugin, client, port, token.token()));
+                retired.add(cycle(context, sourceJar, plugin, client, port, token.token(), browser, cycle));
                 System.out.println("PACKAGED PROXY CYCLE " + cycle + " COMPLETE");
             }
             awaitCollection(retired);
             System.out.println("PACKAGED PROXY LOADERS COLLECTED: 4/4");
+            browserStep(browser, 4, "done", "done-confirmed");
         } finally {
             tokens.removeToken(token.name());
             Reference.reachabilityFence(context);
@@ -95,7 +104,7 @@ public final class PackagedPluginLifecycleProbe {
     }
 
     private static WeakReference<ClassLoader> cycle(ConfigurableApplicationContext context, Path sourceJar,
-                                                     PluginDTO plugin, HttpClient client, int port, String token)
+                                                     PluginDTO plugin, HttpClient client, int port, String token, Path browser, int cycle)
             throws Exception {
         var manager = context.getBean(PluginManager.class);
         var service = context.getBean(PluginService.class);
@@ -109,6 +118,7 @@ public final class PackagedPluginLifecycleProbe {
         require(manager.startPlugin(plugin).get(120, TimeUnit.SECONDS), "Plugin startup failed");
         require(state.getState(plugin) == PluginStatusEnum.ON, "Plugin not ON");
         WeakReference<ClassLoader> loader = verifyActive(client, port, token);
+        browserStep(browser, cycle, "ready", "opened");
         manager.uninstallPlugin(plugin).get(120, TimeUnit.SECONDS);
         require(!state.getPlugins().contains(plugin), "Plugin state retained");
         require(service.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()).isEmpty(),
@@ -117,7 +127,23 @@ public final class PackagedPluginLifecycleProbe {
         require(PluginResource.loadHttpEndpointForPluginName("proxy").isEmpty(), "REST discovery retained");
         require(PluginResource.getAllWindowConfig().stream().noneMatch(config ->
                 config.getClass().getName().startsWith(PROXY_PACKAGE)), "Window discovery retained");
+        browserStep(browser, cycle, "removed", "confirmed");
         return loader;
+    }
+
+    private static void browserStep(Path browser, int cycle, String signal, String acknowledgement) throws Exception {
+        if (browser == null) {
+            return;
+        }
+        Files.createFile(browser.resolve(cycle + "-" + signal));
+        Path marker = browser.resolve(cycle + "-" + acknowledgement);
+        Path failed = browser.resolve("failed");
+        long deadline = System.nanoTime() + Duration.ofSeconds(150).toNanos();
+        while (Files.notExists(marker) && Files.notExists(failed) && System.nanoTime() < deadline) {
+            Thread.sleep(100);
+        }
+        require(Files.notExists(failed), Files.exists(failed) ? Files.readString(failed) : "");
+        require(Files.exists(marker), "Browser acknowledgement missing: " + marker);
     }
 
     private static WeakReference<ClassLoader> verifyActive(HttpClient client, int port, String token) throws Exception {
