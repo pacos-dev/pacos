@@ -18,6 +18,7 @@ import org.flywaydb.core.Flyway;
 import org.pacos.base.camunda.ExecutableBlock;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginShutdownPreparation;
+import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.isolation.ArtifactLifecycleProbe;
 import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
@@ -117,6 +118,16 @@ public final class ArtifactLifecycleFixture implements ArtifactLifecycleProbe {
                 new HashSet<>(context.getBeansOfType(SettingTab.class).values()),
                 new HashSet<>(context.getBeansOfType(VariableProvider.class).values()),
                 new HashSet<>(context.getBeansOfType(RequestHandler.class).values()));
+    }
+
+    @Override
+    public <T extends WindowConfig> T resolveWindowConfig(Class<T> type) {
+        return context.getBean(type);
+    }
+
+    @Override
+    public DesktopWindow createWindow(WindowConfig config) {
+        return context.getAutowireCapableBeanFactory().createBean(config.activatorClass());
     }
 
     @Override

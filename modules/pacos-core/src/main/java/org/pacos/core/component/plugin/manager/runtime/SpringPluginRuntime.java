@@ -10,6 +10,7 @@ import java.util.Set;
 
 import com.vaadin.flow.server.RequestHandler;
 import org.pacos.base.component.setting.SettingTab;
+import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.PluginRequestHandler;
 import org.pacos.core.component.plugin.service.PluginResourceReader;
@@ -61,6 +62,16 @@ public final class SpringPluginRuntime implements PluginRuntime {
             }
         }
         return handlers;
+    }
+
+    @Override
+    public <T extends WindowConfig> T resolveWindowConfig(Class<T> type) {
+        return context.getAutowireCapableBeanFactory().getBean(type);
+    }
+
+    @Override
+    public DesktopWindow createWindow(WindowConfig config) {
+        return context.getAutowireCapableBeanFactory().createBean(config.activatorClass());
     }
 
     @Override

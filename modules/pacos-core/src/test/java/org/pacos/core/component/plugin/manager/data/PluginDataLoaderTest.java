@@ -16,6 +16,8 @@ import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginListener;
 import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.base.window.config.WindowConfig;
+import org.pacos.base.window.DesktopWindow;
+import org.config.util.TestWindowConfig;
 import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
 import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
 import org.springframework.context.ApplicationContext;
@@ -84,6 +86,44 @@ class PluginDataLoaderTest {
         verify(runtime).prepareForShutdown();
         verify(runtime).close();
         assertTrue(data.isWindowShutdown());
+    }
+
+    @Test
+    void whenWindowRuntimeIsStoppingThenRejectResolutionAndCreationUntilCancelled() {
+        var runtime = mock(PluginRuntime.class);
+        var config = new TestWindowConfig();
+        var window = mock(DesktopWindow.class);
+        when(runtime.discoverExtensions()).thenReturn(new PluginExtensions(
+                Set.of(config), Set.of(), Set.of(), Set.of()));
+        when(runtime.resolveWindowConfig(TestWindowConfig.class)).thenReturn(config);
+        when(runtime.createWindow(config)).thenReturn(window);
+        var data = new PluginDataLoader(runtime);
+        data.beginWindowShutdown();
+
+        assertThrows(IllegalStateException.class, () -> data.resolveWindowConfig(TestWindowConfig.class));
+        assertThrows(IllegalStateException.class, () -> data.createWindow(config));
+        verify(runtime, never()).resolveWindowConfig(TestWindowConfig.class);
+        verify(runtime, never()).createWindow(config);
+
+        data.cancelWindowShutdown();
+
+        assertSame(config, data.resolveWindowConfig(TestWindowConfig.class));
+        assertSame(window, data.createWindow(config));
+    }
+
+    @Test
+    void whenResolveForeignWindowThenRejectBeforeCallingRuntime() {
+        var runtime = mock(PluginRuntime.class);
+        var config = new TestWindowConfig();
+        when(runtime.discoverExtensions()).thenReturn(new PluginExtensions(
+                Set.of(), Set.of(), Set.of(), Set.of()));
+        var data = new PluginDataLoader(runtime);
+
+        assertThrows(IllegalArgumentException.class, () -> data.resolveWindowConfig(TestWindowConfig.class));
+        assertThrows(IllegalArgumentException.class, () -> data.createWindow(config));
+
+        verify(runtime, never()).resolveWindowConfig(TestWindowConfig.class);
+        verify(runtime, never()).createWindow(config);
     }
 
     @Test

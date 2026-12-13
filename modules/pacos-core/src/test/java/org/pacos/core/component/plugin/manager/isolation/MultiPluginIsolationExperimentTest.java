@@ -32,6 +32,8 @@ import org.pacos.base.utils.ObjectMapperUtils;
 import org.pacos.core.component.variable.service.ProcessVariable;
 import org.pacos.core.component.plugin.manager.isolation.artifact.ArtifactLifecycleFixture;
 import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
+import org.pacos.base.window.DesktopWindow;
+import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.tabsheet.service.PluginTabSheetStateStore;
 import org.pacos.core.component.workbench.service.PluginWorkbenchStateStore;
 import org.springframework.mock.web.MockServletConfig;
@@ -180,6 +182,14 @@ class MultiPluginIsolationExperimentTest {
 
         PluginExtensions discoverExtensions() {
             return scoped(runtime::discoverExtensions);
+        }
+
+        <T extends WindowConfig> T resolveWindowConfig(Class<T> type) {
+            return scoped(() -> runtime.resolveWindowConfig(type));
+        }
+
+        DesktopWindow createWindow(WindowConfig config) {
+            return scoped(() -> runtime.createWindow(config));
         }
 
         String resources() {

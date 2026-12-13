@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Isolated;
+import org.pacos.base.window.DesktopWindow;
+import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.UnloadProgressProbe;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
@@ -95,6 +97,16 @@ class PluginUnloadIsolationExperimentTest {
                 }
 
                 @Override
+                public <T extends WindowConfig> T resolveWindowConfig(Class<T> type) {
+                    return activation.resolveWindowConfig(type);
+                }
+
+                @Override
+                public DesktopWindow createWindow(WindowConfig config) {
+                    return activation.createWindow(config);
+                }
+
+                @Override
                 public void prepareForShutdown() {
                     onShutdownWorker(activation::prepareShutdown);
                 }
@@ -116,6 +128,13 @@ class PluginUnloadIsolationExperimentTest {
             assertEquals(1, data.getSettingsTab().size());
             assertThrows(IllegalStateException.class, data::context);
             assertSame(activation.reference().get(), data.getWindowConfigSet().iterator().next().getClass().getClassLoader());
+            var config = data.getWindowConfigSet().iterator().next();
+            assertSame(config, data.resolveWindowConfig(config.getClass()));
+            data.beginWindowShutdown();
+            assertThrows(IllegalStateException.class, () -> data.resolveWindowConfig(config.getClass()));
+            assertThrows(IllegalStateException.class, () -> data.createWindow(config));
+            data.cancelWindowShutdown();
+            assertSame(config, data.resolveWindowConfig(config.getClass()));
             var cursor = new UnloadProgressProbe(data);
             Runnable closeWindows = () -> phases.add("windows");
             Runnable prepare = () -> {

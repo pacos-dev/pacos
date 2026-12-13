@@ -201,17 +201,15 @@ public class PluginResource {
     }
 
     public static ApplicationContext loadContextForWindowConfig(Class<?> clazz) {
-        for (PluginDataLoader windowConfig : getAllData()) {
-            if (windowConfig.isWindowShutdown()) {
-                continue;
-            }
-            for (WindowConfig config : windowConfig.getWindowConfigSet()) {
-                if (config.getClass().equals(clazz)) {
-                    return windowConfig.context();
-                }
-            }
-        }
-        return null;
+        return findWindowOwner(clazz).map(PluginDataLoader::context).orElse(null);
+    }
+
+    public static Optional<PluginDataLoader> findWindowOwner(Class<?> configType) {
+        return getAllData().stream()
+                .filter(data -> !data.isWindowShutdown())
+                .filter(data -> data.getWindowConfigSet().stream()
+                        .anyMatch(config -> config.getClass().equals(configType)))
+                .findFirst();
     }
 
     public static Optional<RequestMapping> loadRequestMappingForPluginName(String pluginName) {

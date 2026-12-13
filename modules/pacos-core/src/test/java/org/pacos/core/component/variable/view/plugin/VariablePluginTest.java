@@ -5,6 +5,8 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
 
 import org.config.VaadinMock;
@@ -15,6 +17,8 @@ import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.variable.VariableProcessor;
 import org.pacos.core.component.plugin.manager.PluginResource;
+import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
+import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.user.proxy.UserProxyService;
 import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
@@ -78,6 +82,8 @@ class VariablePluginTest {
         when(context.getAutowireCapableBeanFactory()).thenReturn(factory);
         when(factory.getBean(VariableHelpConfig.class)).thenReturn(config);
         when(factory.createBean(PanelVariableHelp.class)).thenReturn(window);
+        when(context.getBeansOfType(WindowConfig.class)).thenReturn(Map.of("variableHelp", config));
+        var owner = new PluginDataLoader(context);
         Button help = variablePlugin.getChildren().filter(HorizontalLayout.class::isInstance)
                 .flatMap(Component::getChildren)
                 .filter(Button.class::isInstance).map(Button.class::cast)
@@ -85,8 +91,8 @@ class VariablePluginTest {
                 .findFirst().orElseThrow();
 
         try (MockedStatic<PluginResource> resources = mockStatic(PluginResource.class)) {
-            resources.when(() -> PluginResource.getModuleContextForWindowConfig(VariableHelpConfig.class))
-                    .thenReturn(context);
+            resources.when(() -> PluginResource.findWindowOwner(VariableHelpConfig.class))
+                    .thenReturn(Optional.of(owner));
             ShowVariableHelpWindowEvent.fireEvent(variables);
             help.click();
         }

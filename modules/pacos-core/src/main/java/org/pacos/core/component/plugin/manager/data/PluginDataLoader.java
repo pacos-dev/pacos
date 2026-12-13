@@ -7,6 +7,7 @@ import java.util.Set;
 
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginListener;
+import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
 import org.pacos.core.component.plugin.manager.runtime.SpringPluginRuntime;
@@ -105,6 +106,25 @@ public class PluginDataLoader {
 
     public boolean isWindowShutdown() {
         return windowsClosing;
+    }
+
+    public <T extends WindowConfig> T resolveWindowConfig(Class<T> type) {
+        requireWindowAvailable(type);
+        return runtime.resolveWindowConfig(type);
+    }
+
+    public DesktopWindow createWindow(WindowConfig config) {
+        requireWindowAvailable(config.getClass());
+        return runtime.createWindow(config);
+    }
+
+    private void requireWindowAvailable(Class<?> configType) {
+        if (windowsClosing) {
+            throw new IllegalStateException("Plugin is stopping");
+        }
+        if (windowConfigSet.stream().noneMatch(config -> config.getClass().equals(configType))) {
+            throw new IllegalArgumentException("Window configuration does not belong to this runtime: " + configType.getName());
+        }
     }
 
     public Set<WindowConfig> getWindowConfigSet() {
