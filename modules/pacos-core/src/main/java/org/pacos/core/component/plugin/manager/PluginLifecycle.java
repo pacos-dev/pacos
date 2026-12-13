@@ -14,6 +14,7 @@ import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.pacos.core.component.plugin.manager.data.PluginShutdownTimeout;
 import org.pacos.core.component.plugin.manager.data.PluginStatus;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
+import org.pacos.core.component.plugin.manager.runtime.SpringPluginRuntime;
 import org.pacos.core.component.session.service.ServiceListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -308,28 +309,25 @@ public class PluginLifecycle {
 
     /** Tracks teardown of a refreshed but not yet discoverable plugin context. */
     private static final class UnregisteredRuntime {
-        private final ConfigurableApplicationContext context;
-        private final PluginJar jar;
+        private final SpringPluginRuntime runtime;
         private final PluginShutdownTimeout shutdown = new PluginShutdownTimeout();
         private boolean prepared;
         private boolean contextClosed;
 
         private UnregisteredRuntime(ConfigurableApplicationContext context, PluginJar jar) {
-            this.context = context;
-            this.jar = jar;
+            this.runtime = new SpringPluginRuntime(context, jar);
         }
 
         private void finish() {
             if (!prepared) {
-                shutdown.run("retained plugin shutdown preparation",
-                        () -> PluginDataLoader.prepareContextForShutdown(context));
+                shutdown.run("retained plugin shutdown preparation", runtime::prepareForShutdown);
                 prepared = true;
             }
             if (!contextClosed) {
-                shutdown.run("retained plugin context close", context::close);
+                shutdown.run("retained plugin context close", runtime::closeContext);
                 contextClosed = true;
             }
-            shutdown.run("retained plugin classloader close", jar::closeClassLoader);
+            shutdown.run("retained plugin classloader close", runtime::closeArchive);
         }
     }
 

@@ -2,22 +2,20 @@ package org.pacos.core.component.plugin.manager.data;
 
 import com.vaadin.flow.server.RequestHandler;
 import java.net.MalformedURLException;
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginListener;
-import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.PluginRequestHandler;
+import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
+import org.pacos.core.component.plugin.manager.runtime.SpringPluginRuntime;
 import org.pacos.core.component.plugin.service.PluginResourceReader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
-import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import org.vaadin.addons.variablefield.provider.VariableProvider;
@@ -30,7 +28,7 @@ public class PluginDataLoader {
     private static final Logger LOG = LoggerFactory.getLogger(PluginDataLoader.class);
     private final ApplicationContext context;
     private volatile boolean windowsClosing;
-    private boolean contextClosed;
+    private final PluginRuntime runtime;
 
     private final Set<WindowConfig> windowConfigSet;
     private final Set<SettingTab> settingsTab;
@@ -39,20 +37,23 @@ public class PluginDataLoader {
     private Set<RequestHandler> requestHandlers;
     private Set<RequestHandlerRegistration> requestHandlerRegistration = new HashSet<>();
     private RequestMapping requestMapping;
-    private PluginJar pluginJar;
     private Set<PluginListener> pluginListeners;
 
     public PluginDataLoader(ApplicationContext pluginContext,
             PluginJar pluginJar
     ) {
-        this(pluginContext);
-        this.pluginJar = pluginJar;
+        this(pluginContext, new SpringPluginRuntime(pluginContext, pluginJar));
         this.requestMapping = loadRequestMapping(pluginContext);
         this.requestHandlers = loadRequestHandlers(pluginContext, pluginJar);
     }
 
     public PluginDataLoader(ApplicationContext pacosContext) {
+        this(pacosContext, new SpringPluginRuntime(pacosContext, null));
+    }
+
+    private PluginDataLoader(ApplicationContext pacosContext, PluginRuntime runtime) {
         this.context = pacosContext;
+        this.runtime = runtime;
         this.windowConfigSet = loadPluginWindows(pacosContext);
         this.settingsTab = loadSettingTabs(pacosContext);
         this.variableProviders = loadVariableProviders(pacosContext);
@@ -162,48 +163,14 @@ public class PluginDataLoader {
      * failure. Repeated calls intentionally reverify all resource owners.
      */
     public void prepareForShutdown() {
-        prepareContextForShutdown(context);
-    }
-
-    /** Also used for a refreshed context whose runtime registration failed. */
-    public static void prepareContextForShutdown(ApplicationContext context) {
-        List<RuntimeException> failures = new ArrayList<>();
-        context.getBeansOfType(PluginShutdownPreparation.class).entrySet().stream()
-                .sorted(Map.Entry.comparingByKey())
-                .forEach(entry -> {
-                    try {
-                        entry.getValue().prepareForShutdown();
-                    } catch (RuntimeException failure) {
-                        failures.add(new IllegalStateException("Plugin shutdown preparation failed: " + entry.getKey(),
-                                failure));
-                    }
-                });
-        if (!failures.isEmpty()) {
-            var failure = new IllegalStateException("Plugin resources could not be released");
-            failures.forEach(failure::addSuppressed);
-            throw failure;
-        }
+        runtime.prepareForShutdown();
     }
 
     /**
-     * Closes the context before the classloader. On failure retain the runtime
-     * and resume at the failed step; never close the archive while the context
-     * may still be executing plugin code.
+     * Runtime ownership is released only after all preceding unload phases.
      */
     public void close() {
         beginWindowShutdown();
-        if (!contextClosed) {
-            if (context instanceof ConfigurableApplicationContext configurableContext) {
-                long closeStartedAt = System.nanoTime();
-                LOG.info("Closing plugin application context for {}", pluginJar);
-                configurableContext.close();
-                LOG.info("Finished closing plugin application context for {} in {} ms",
-                        pluginJar, (System.nanoTime() - closeStartedAt) / 1_000_000);
-            }
-            contextClosed = true;
-        }
-        if (pluginJar != null) {
-            pluginJar.closeClassLoader();
-        }
+        runtime.close();
     }
 }
