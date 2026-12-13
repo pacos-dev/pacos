@@ -69,6 +69,11 @@ public final class PackagedProxyBrowserProbe {
         page.setDefaultTimeout(TIMEOUT.toMillis());
         page.setViewportSize(1440, 1000);
         page.onPageError(error -> System.err.println("PAGE ERROR: " + error));
+        page.onResponse(response -> {
+            if (response.status() >= 400) {
+                System.err.println("HTTP " + response.status() + ": " + response.url());
+            }
+        });
         page.onConsoleMessage(message -> {
             if ("error".equals(message.type())) {
                 System.err.println("CONSOLE ERROR: " + message.text());
