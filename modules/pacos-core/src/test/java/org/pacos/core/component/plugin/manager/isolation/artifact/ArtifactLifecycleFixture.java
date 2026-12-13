@@ -10,6 +10,7 @@ import jakarta.persistence.EntityManagerFactory;
 import jakarta.servlet.ServletConfig;
 import javax.sql.DataSource;
 
+import com.zaxxer.hikari.HikariDataSource;
 import org.flywaydb.core.Flyway;
 import org.pacos.base.camunda.ExecutableBlock;
 import org.pacos.base.component.setting.SettingTab;
@@ -102,6 +103,25 @@ public final class ArtifactLifecycleFixture implements ArtifactLifecycleProbe {
                 + ", settings=" + context.getBeansOfType(SettingTab.class).size()
                 + ", blocks=" + context.getBeansOfType(ExecutableBlock.class).size()
                 + ", routes=" + context.getBean(RequestMappingHandlerMapping.class).getHandlerMethods().size();
+    }
+
+    @Override
+    public String resources() {
+        int pools = 0;
+        int connections = 0;
+        int active = 0;
+        int waiting = 0;
+        for (HikariDataSource dataSource : context.getBeansOfType(HikariDataSource.class).values()) {
+            var metrics = dataSource.getHikariPoolMXBean();
+            if (metrics != null) {
+                pools++;
+                connections += metrics.getTotalConnections();
+                active += metrics.getActiveConnections();
+                waiting += metrics.getThreadsAwaitingConnection();
+            }
+        }
+        return "pools=" + pools + ", poolConnections=" + connections
+                + ", borrowedConnections=" + active + ", waitingForConnection=" + waiting;
     }
 
     @Override

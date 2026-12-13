@@ -55,17 +55,7 @@ class MultiPluginIsolationExperimentTest {
         assertTrue(plugin != null && plugin.matches("[a-z][a-z0-9]*"), "Expected plugin package name");
         Path artifact = Path.of(System.getProperty("pacos.test.pluginIsolation.jar")).toAbsolutePath();
         assertTrue(Files.isRegularFile(artifact));
-        String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(artifact)));
-        System.out.println("ARTIFACT " + plugin + " SHA-256=" + hash);
-        URL[] urls = PluginArtifactArchive.create(tempDir.resolve("fixture.jar"), artifact, true,
-                ArtifactLifecycleFixture.class, ArtifactLifecycleFixture.MvcConfiguration.class);
-        if (privateMapper(plugin)) {
-            var dependencies = new LinkedHashSet<>(Arrays.asList(urls));
-            for (Class<?> type : List.of(JsonFactory.class, ObjectMapper.class, XmlMapper.class)) {
-                dependencies.add(type.getProtectionDomain().getCodeSource().getLocation());
-            }
-            urls = dependencies.toArray(URL[]::new);
-        }
+        URL[] urls = archive(plugin, artifact, tempDir.resolve("fixture.jar"));
         Path workingDir = Files.createDirectory(tempDir.resolve("working"));
         Class.forName(JDBCDriver.class.getName(), true, getClass().getClassLoader());
         assertTrue(hostDriverRegistered());
@@ -93,7 +83,33 @@ class MultiPluginIsolationExperimentTest {
         }
     }
 
+    static URL[] archive(String plugin, Path artifact, Path fixture) throws Exception {
+        String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(artifact)));
+        System.out.println("ARTIFACT " + plugin + " SHA-256=" + hash);
+        URL[] urls = PluginArtifactArchive.create(fixture, artifact, true,
+                ArtifactLifecycleFixture.class, ArtifactLifecycleFixture.MvcConfiguration.class);
+        if (privateMapper(plugin)) {
+            var dependencies = new LinkedHashSet<>(Arrays.asList(urls));
+            for (Class<?> type : List.of(JsonFactory.class, ObjectMapper.class, XmlMapper.class)) {
+                dependencies.add(type.getProtectionDomain().getCodeSource().getLocation());
+            }
+            urls = dependencies.toArray(URL[]::new);
+        }
+        return urls;
+    }
+
     private CycleResult runCycle(String plugin, int cycle, URL[] urls, Path workingDir) throws Exception {
+        try (var activation = open(plugin, cycle, urls, workingDir)) {
+            String inventory = activation.inspect();
+            System.out.println("CYCLE " + plugin + " " + cycle + " " + inventory);
+            activation.prepareShutdown();
+            return new CycleResult(activation.reference(), inventory);
+        }
+    }
+
+    static Activation open(String plugin, int cycle, URL[] urls, Path workingDir) throws Exception {
+        Class.forName(JDBCDriver.class.getName(), true, MultiPluginIsolationExperimentTest.class.getClassLoader());
+        assertTrue(hostDriverRegistered());
         Set<String> packages = new HashSet<>(Set.of("org.pacos.plugin." + plugin + ".",
                 ArtifactLifecycleFixture.class.getPackageName() + ".", "org.springframework.",
                 "org.aopalliance.", "org.flywaydb.", "org.hsqldb.", "com.zaxxer.hikari.",
@@ -105,33 +121,107 @@ class MultiPluginIsolationExperimentTest {
         if (privateMapper(plugin)) {
             packages.addAll(Set.of("tools.jackson.", ObjectMapperUtils.class.getName()));
         }
-        try (var loader = new SelectivePluginClassLoader(plugin + "-artifact-" + cycle, urls, getClass().getClassLoader(),
-                packages, Set.of("META-INF/spring.", "META-INF/spring/", "db/migration/" + plugin + "/",
-                        plugin + "-module.properties"))) {
-            var thread = Thread.currentThread();
-            var original = thread.getContextClassLoader();
-            thread.setContextClassLoader(loader);
+        var loader = new SelectivePluginClassLoader(plugin + "-artifact-" + cycle, urls,
+                MultiPluginIsolationExperimentTest.class.getClassLoader(), packages,
+                Set.of("META-INF/spring.", "META-INF/spring/", "db/migration/" + plugin + "/",
+                        plugin + "-module.properties"));
+        var thread = Thread.currentThread();
+        var original = thread.getContextClassLoader();
+        thread.setContextClassLoader(loader);
+        try {
+            Class<?> type = loader.loadClass(ArtifactLifecycleFixture.class.getName());
+            assertSame(loader, type.getClassLoader());
+            if (privateMapper(plugin)) {
+                assertSame(loader, loader.loadClass(ObjectMapperUtils.class.getName()).getClassLoader());
+                assertSame(loader, loader.loadClass(ObjectMapper.class.getName()).getClassLoader());
+            }
+            var config = new MockServletConfig(new MockServletContext(), plugin + "-isolation");
+            var runtime = (ArtifactLifecycleProbe) type
+                    .getConstructor(ServletConfig.class, String.class, Path.class, Map.class)
+                    .newInstance(config, plugin, workingDir, services(plugin));
+            return new Activation(loader, runtime);
+        } catch (Exception | Error failure) {
             try {
-                Class<?> type = loader.loadClass(ArtifactLifecycleFixture.class.getName());
-                assertSame(loader, type.getClassLoader());
-                if (privateMapper(plugin)) {
-                    assertSame(loader, loader.loadClass(ObjectMapperUtils.class.getName()).getClassLoader());
-                    assertSame(loader, loader.loadClass(ObjectMapper.class.getName()).getClassLoader());
-                }
-                var config = new MockServletConfig(new MockServletContext(), plugin + "-isolation");
-                try (var runtime = (ArtifactLifecycleProbe) type
-                        .getConstructor(ServletConfig.class, String.class, Path.class, Map.class)
-                        .newInstance(config, plugin, workingDir, services(plugin))) {
-                    String inventory = runtime.inspect();
-                    System.out.println("CYCLE " + plugin + " " + cycle + " " + inventory);
-                    runtime.prepareShutdown();
-                    return new CycleResult(new WeakReference<>(loader), inventory);
-                }
+                loader.close();
+            } catch (Exception cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
+        } finally {
+            thread.setContextClassLoader(original);
+        }
+    }
+
+    static final class Activation implements AutoCloseable {
+
+        private SelectivePluginClassLoader loader;
+        private ArtifactLifecycleProbe runtime;
+
+        private Activation(SelectivePluginClassLoader loader, ArtifactLifecycleProbe runtime) {
+            this.loader = loader;
+            this.runtime = runtime;
+        }
+
+        String inspect() throws Exception {
+            return scoped(runtime::inspect);
+        }
+
+        void prepareShutdown() {
+            scoped(() -> {
+                runtime.prepareShutdown();
+                return null;
+            });
+        }
+
+        WeakReference<ClassLoader> reference() {
+            return new WeakReference<>(loader);
+        }
+
+        String resources() {
+            return scoped(runtime::resources);
+        }
+
+        long threadCount() {
+            return Thread.getAllStackTraces().keySet().stream()
+                    .filter(thread -> thread.getContextClassLoader() == loader).count();
+        }
+
+        @Override
+        public void close() throws Exception {
+            if (runtime == null) {
+                return;
+            }
+            try {
+                scoped(() -> {
+                    runtime.close();
+                    return null;
+                });
             } finally {
-                thread.setContextClassLoader(original);
-                assertTrue(hostDriverRegistered(), "Host JDBC driver must remain registered");
+                runtime = null;
+                try {
+                    loader.close();
+                } finally {
+                    loader = null;
+                    assertTrue(hostDriverRegistered(), "Host JDBC driver must remain registered");
+                }
             }
         }
+
+        private <T, E extends Exception> T scoped(ScopedCall<T, E> action) throws E {
+            Thread thread = Thread.currentThread();
+            ClassLoader original = thread.getContextClassLoader();
+            thread.setContextClassLoader(loader);
+            try {
+                return action.call();
+            } finally {
+                thread.setContextClassLoader(original);
+            }
+        }
+    }
+
+    @FunctionalInterface
+    private interface ScopedCall<T, E extends Exception> {
+        T call() throws E;
     }
 
     private static boolean privateMapper(String plugin) {
@@ -172,7 +262,7 @@ class MultiPluginIsolationExperimentTest {
         return DriverManager.drivers().anyMatch(driver -> driver.getClass() == JDBCDriver.class);
     }
 
-    private static void verifyCollected(String plugin, List<WeakReference<ClassLoader>> references) throws Exception {
+    static void verifyCollected(String plugin, List<WeakReference<ClassLoader>> references) throws Exception {
         long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
         while (references.stream().anyMatch(reference -> !reference.refersTo(null)) && System.nanoTime() < deadline) {
             System.gc();

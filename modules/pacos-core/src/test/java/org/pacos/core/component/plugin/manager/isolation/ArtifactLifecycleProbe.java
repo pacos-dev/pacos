@@ -4,6 +4,8 @@ public interface ArtifactLifecycleProbe extends AutoCloseable {
 
     String inspect() throws Exception;
 
+    String resources();
+
     void prepareShutdown();
 
     @Override

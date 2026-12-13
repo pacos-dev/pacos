@@ -278,3 +278,45 @@ JDK_JAVA_OPTIONS='-XX:SoftRefLRUPolicyMSPerMB=0' mvn -o -pl modules/pacos-core -
 ```
 
 Regression after extracting the common archive helper: ApiNity and Proxy in separate Surefire forks, 3 tests, 0 failures/errors/skips, BUILD SUCCESS, each repeated test 0/4 retained. The test-only policy is not yet a production runtime. Remaining gates include real PluginManager integration, mixed concurrently active plugins, actual UI sessions, authorized REST and active workload/drain tests for each plugin, default JVM measurements, memory/startup/resource overhead, Automation and Kafka blockers. No plugin repository or production code changed.
+
+## Concurrent artifact coexistence and resource observations — 2026-12-13
+
+Owner scope decision: Proxy, ApiNity, Database, Explorer, Glogg and MockServer are the current rollout candidates. Kafka is inactive and out of scope. Automata implementation/testing is deferred until its engine stabilizes; preserve future extension contracts. Skeleton remains reference-only. Historical audit and failed build evidence are retained, but Kafka and Automata are not blockers. See #147, #148, #149 and #151.
+
+`PluginCoexistenceExperimentTest` uses the six previously built, hash-pinned artifacts in one test JVM. It starts six independent contexts, with separate test database paths under a common temporary working directory. Stops and restarts each plugin individually, checks every surviving context's migration validation, JDBC ownership and stable extension/repository/route inventory after each transition. Host JDBC driver registration must survive. It checks collection of the six retired loaders while all six replacements remain active, then closes the replacements and checks all twelve retired loaders. The activation helper scopes TCCL for construction, inspection, shutdown and resource snapshots; closes the private runtime and archive; clears references after close. The experimental ApiNity private mapper policy remains necessary pending #151. This is not yet a real PluginManager installation or concurrent traffic/UI test.
+
+- Initial diagnostic soft-policy-0 run: 6/6 first activations and 12/12 total reclaimed; BUILD SUCCESS; 18.39 s.
+- Default JVM policy, with resource snapshots: all six starts/restarts and surviving-context checks passed, 6/6 first activations collected while replacements remained active. Final collection retained only cycle 12 (mockserver-artifact-2), so the strict assertion failed (44.29 s). Fresh HPROF traversal found no strong root for that loader; including soft references identified host JUnit method-handle metadata -> DirectMethodHandle.asTypeSoftCache -> SoftReference -> MethodType.ptypes[0] -> private Spring CGLIB WeakCacheKey.class. This does not establish a production root and is not an exhaustive proof.
+- Final diagnostic soft-policy-0 run with snapshots: 6/6 and 12/12 collected, 1 test, 0 failures/errors/skips, BUILD SUCCESS, 14.12 s. No production JVM flags changed.
+
+Final diagnostic run resource sample:
+
+| Phase | JVM live platform threads (stack-trace snapshot) | JVM used heap bytes | JVM loaded classes |
+| --- | ---: | ---: | ---: |
+| Cold test baseline | 8 | 27287624 | 2780 |
+| All six active, after GC request | 27 | 98106360 | 42064 |
+| All stopped, before final collection | 9 | 144149616 | 41988 |
+| After final collection | 8 | 30667760 | 14153 |
+
+These are process-wide snapshots, not exact plugin memory accounting or a production baseline. The cold baseline also excludes first-use loading of shared framework/test classes. The final loaded-class count includes shared classes retained normally. GC request is diagnostic only and never a production shutdown condition.
+
+| Plugin | Threads with activation TCCL | Hikari pools | Total physical pool connections | Borrowed / waiting |
+| --- | ---: | ---: | ---: | --- |
+| Proxy | 2 | 1 | 1 | 0 / 0 |
+| ApiNity | 4 | 1 | 2 | 0 / 0 |
+| Database | 3 | 1 | 5 | 0 / 0 |
+| Explorer | 3 | 1 | 10 | 0 / 0 |
+| Glogg | 3 | 1 | 10 | 0 / 0 |
+| MockServer | 3 | 1 | 10 | 0 / 0 |
+
+38 total idle physical connections at the sampled instant; consider per-plugin pool budgets/idle sizing after load testing (#149). Thread TCCL is a useful diagnostic hint, not an exhaustive resource ownership mechanism; no virtual-thread or task-level CPU attribution. Resource snapshots return strings/numbers, not private library objects. No production pool settings changed.
+
+Reproduction: supply all six absolute artifact paths, each with `-Dpacos.test.pluginIsolation.<plugin>.jar=/path/to/artifact.jar`, and run:
+```bash
+JDK_JAVA_OPTIONS='-XX:SoftRefLRUPolicyMSPerMB=0' mvn -o -pl modules/pacos-core -am test \
+  -Dtest=PluginCoexistenceExperimentTest \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dpacos.test.pluginIsolation.coexistence=true \
+  -DreuseForks=false
+```
+Append the six artifact properties to the invocation; repeat without the JVM environment flag for the default-policy control. Optional private heap directory property as in previous experiments. No full heap files are committed. Next gate: actual plugin lifecycle integration, live relay/mock workload and attached UI/REST teardown; bounded resource ownership and packaging policy. No production changes.
