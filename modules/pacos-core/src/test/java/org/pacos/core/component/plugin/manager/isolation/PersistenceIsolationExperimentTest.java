@@ -1,6 +1,5 @@
 package org.pacos.core.component.plugin.manager.isolation;
 
-import javax.sql.DataSource;
 import java.lang.ref.WeakReference;
 import java.net.JarURLConnection;
 import java.net.URL;
@@ -35,10 +34,7 @@ import org.pacos.core.component.plugin.manager.isolation.persistence.FlywayFixtu
 import org.pacos.core.component.plugin.manager.isolation.persistence.SpringDataFixture;
 import org.pacos.core.component.plugin.manager.isolation.persistence.jpa.JpaContextFixture;
 import org.pacos.core.component.plugin.manager.isolation.persistence.jpa.JpaIsolationConfiguration;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.data.core.TypeInformation;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -78,7 +74,7 @@ class PersistenceIsolationExperimentTest {
 
     @Test
     void whenLoadPrivateSpringStackThenRepositoryProjectionAndOptimisticLockingWork() throws Exception {
-        runPrivateSpringStack();
+        runPrivateSpringStack("private-spring-functional");
     }
 
     @Test
@@ -87,10 +83,20 @@ class PersistenceIsolationExperimentTest {
         List<WeakReference<ClassLoader>> shared = new ArrayList<>();
         List<WeakReference<ClassLoader>> isolated = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
-            shared.add(runJpa(false));
-            isolated.add(runPrivateSpringStack());
+            shared.add(runJpa(false, "shared-jpa-" + (i + 1)));
+            isolated.add(runPrivateSpringStack("private-spring-" + (i + 1)));
         }
-        verifyCollected(shared, isolated, reporter);
+        verifyCollected("private-spring-comparison", shared, isolated, reporter);
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "pacos.test.persistenceIsolation.gc", matches = "true")
+    void whenRepeatPrivateSpringStackAloneThenClassLoadersBecomeCollectible(TestReporter reporter) throws Exception {
+        List<WeakReference<ClassLoader>> isolated = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            isolated.add(runPrivateSpringStack("private-spring-alone-" + (i + 1)));
+        }
+        verifyCollected("private-spring-alone", List.of(), isolated, reporter);
     }
 
     @Test
@@ -102,7 +108,7 @@ class PersistenceIsolationExperimentTest {
             shared.add(runJpa(false));
             isolated.add(runJpa(true));
         }
-        verifyCollected(shared, isolated, reporter);
+        verifyCollected("private-jpa", shared, isolated, reporter);
     }
 
     @Test
@@ -114,7 +120,7 @@ class PersistenceIsolationExperimentTest {
             shared.add(runFlyway(false));
             isolated.add(runFlyway(true));
         }
-        verifyCollected(shared, isolated, reporter);
+        verifyCollected("private-flyway", shared, isolated, reporter);
     }
 
     @Test
@@ -126,7 +132,7 @@ class PersistenceIsolationExperimentTest {
             shared.add(runSpringData(false));
             isolated.add(runSpringData(true));
         }
-        verifyCollected(shared, isolated, reporter);
+        verifyCollected("private-spring-data", shared, isolated, reporter);
     }
 
     private WeakReference<ClassLoader> runFlyway(boolean isolate) throws Exception {
@@ -177,12 +183,16 @@ class PersistenceIsolationExperimentTest {
     }
 
     private WeakReference<ClassLoader> runJpa(boolean isolate) throws Exception {
+        return runJpa(isolate, (isolate ? "private-jpa-" : "shared-jpa-") + UUID.randomUUID());
+    }
+
+    private WeakReference<ClassLoader> runJpa(boolean isolate, String name) throws Exception {
         URL commonsJar = TypeInformation.class.getProtectionDomain().getCodeSource().getLocation();
         URL jpaJar = JpaRepository.class.getProtectionDomain().getCodeSource().getLocation();
         Set<String> packages = isolate ? Set.of(FIXTURE_PACKAGE, "org.springframework.data.") : Set.of(FIXTURE_PACKAGE);
         var dataSource = createDataSource();
-        try (var loader = new SelectivePluginClassLoader(new URL[]{fixtureUrl, commonsJar, jpaJar},
-                getClass().getClassLoader(), packages)) {
+        try (var loader = new SelectivePluginClassLoader(name, new URL[]{fixtureUrl, commonsJar, jpaJar},
+                getClass().getClassLoader(), packages, Set.of())) {
             assertSame(isolate ? loader : JpaRepository.class.getClassLoader(),
                     loader.loadClass(JpaRepository.class.getName()).getClassLoader());
             Class<?> configuration = loader.loadClass(JpaIsolationConfiguration.class.getName());
@@ -202,11 +212,11 @@ class PersistenceIsolationExperimentTest {
         }
     }
 
-    private WeakReference<ClassLoader> runPrivateSpringStack() throws Exception {
+    private WeakReference<ClassLoader> runPrivateSpringStack(String name) throws Exception {
         var dataSource = createDataSource();
         Set<String> packages = Set.of(FIXTURE_PACKAGE, "org.springframework.", "org.aopalliance.");
         Set<String> resources = Set.of("META-INF/spring.", "META-INF/spring/");
-        try (var loader = new SelectivePluginClassLoader(privateSpringUrls(), getClass().getClassLoader(),
+        try (var loader = new SelectivePluginClassLoader(name, privateSpringUrls(), getClass().getClassLoader(),
                 packages, resources)) {
             assertSame(loader, loader.loadClass(AnnotationConfigApplicationContext.class.getName()).getClassLoader());
             assertSame(loader, loader.loadClass(ProxyFactory.class.getName()).getClassLoader());
@@ -258,17 +268,22 @@ class PersistenceIsolationExperimentTest {
         }
     }
 
-    private static void verifyCollected(List<WeakReference<ClassLoader>> shared,
+    private static void verifyCollected(String experiment, List<WeakReference<ClassLoader>> shared,
                                         List<WeakReference<ClassLoader>> isolated,
-                                        TestReporter reporter) throws InterruptedException {
+                                        TestReporter reporter) throws Exception {
         long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
         while (retained(isolated) > 0 && System.nanoTime() < deadline) {
             System.gc();
             Thread.sleep(100);
         }
-        reporter.publishEntry("sharedRetained", Long.toString(retained(shared)));
-        reporter.publishEntry("privateRetained", Long.toString(retained(isolated)));
-        assertEquals(0, retained(isolated), "Private library still retains plugin runtime; inspect GC roots");
+        var result = ClassLoaderRetentionDiagnostics.capture(experiment, shared, isolated);
+        reporter.publishEntry("sharedRetained", Integer.toString(result.sharedCycles().size()));
+        reporter.publishEntry("privateRetained", Integer.toString(result.privateCycles().size()));
+        System.out.println(result.summary());
+        if (!result.privateCycles().isEmpty()) {
+            ClassLoaderRetentionDiagnostics.dumpOnFailure(experiment);
+        }
+        assertEquals(0, result.privateCycles().size(), result.summary());
     }
 
     private static long retained(List<WeakReference<ClassLoader>> references) {

@@ -121,3 +121,22 @@ mvn -pl modules/pacos-core -am test \
 ```
 
 If functional initialization fails, inspect the first exception before changing isolation packages. If it succeeds but retains loaders, capture fresh GC roots. Separately extract complete previous Surefire report including per-test GC entries; do not infer them from migration logs. This experiment source is not executed in the agent environment.
+
+### Owner local private Spring stack result — 2026-12-13
+
+Surefire TXT/XML: 2 tests, 1 failure, 0 errors, 0 skipped, 35.06 s, JDK 21. Functional private Spring stack JPA test passed, including repository projection, read/write and optimistic locking. Four-cycle comparison completed all eight JPA contexts, but one of four private loaders remained after the bounded GC observation (assertion expected 0, actual 1). Three private loaders were collected. The XML does not include sharedRetained/privateRetained reporter entries; shared baseline count and retained cycle identity are unknown. No heap root was provided, so the remaining root is not attributed to Hibernate, JVM, Spring or other dependencies. Local source revision was not embedded in the report.
+
+Next: capture strong GC root paths before expanding the isolation policy. The comparison test now names each JPA loader by activation/cycle, reports both counts and retained cycle indices in stdout and assertion failure, and optionally writes a live heap dump on failure. A private-only test can be run in a separate Maven invocation to detect interaction with the shared baseline. Use an explicit output directory outside the repository; heap files may contain sensitive data. Never commit or attach a full heap to GitHub. Do not clear caches or relax the zero-retained criterion.
+
+```bash
+mvn -pl modules/pacos-core -am test \
+  '-Dtest=PersistenceIsolationExperimentTest#whenRepeatPrivateSpringStackCyclesThenClassLoadersBecomeCollectible' \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dpacos.test.persistenceIsolation=true \
+  -Dpacos.test.persistenceIsolation.gc=true -DreuseForks=false \
+  -Dpacos.test.persistenceIsolation.heapDirectory=/tmp/pacos-isolation-heap
+```
+
+In a separate invocation, use method `whenRepeatPrivateSpringStackAloneThenClassLoadersBecomeCollectible`. In MAT, locate SelectivePluginClassLoader instances by name (private-spring-1 through private-spring-4, or private-spring-alone-1 through private-spring-alone-4). Inspect Path to GC Roots excluding weak/soft/phantom references; also inspect soft reference paths separately if no strong path is shown. The live heap dump triggers additional collection, so a loader still present in the assertion could disappear by dump time. Report that case explicitly; do not conclude a permanent leak from a single bounded observation.
+
+Production loader, dependency packaging and public SPI remain unchanged. No claim of full framework isolation or all-plugin compatibility.

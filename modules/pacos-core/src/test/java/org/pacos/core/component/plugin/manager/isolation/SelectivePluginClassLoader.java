@@ -18,7 +18,12 @@ final class SelectivePluginClassLoader extends URLClassLoader {
 
     SelectivePluginClassLoader(URL[] urls, ClassLoader parent, Set<String> privatePackagePrefixes,
                                Set<String> privateResourcePrefixes) {
-        super(urls, parent);
+        this("isolation-experiment", urls, parent, privatePackagePrefixes, privateResourcePrefixes);
+    }
+
+    SelectivePluginClassLoader(String name, URL[] urls, ClassLoader parent, Set<String> privatePackagePrefixes,
+                               Set<String> privateResourcePrefixes) {
+        super(name, urls, parent);
         this.privatePackagePrefixes = Set.copyOf(privatePackagePrefixes);
         this.privateResourcePrefixes = Set.copyOf(privateResourcePrefixes);
     }
