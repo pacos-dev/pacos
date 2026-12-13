@@ -172,3 +172,34 @@ JDK_JAVA_OPTIONS='-XX:SoftRefLRUPolicyMSPerMB=0' mvn -pl modules/pacos-core -am 
 Interpretation: private Spring Framework/Data JPA and private Flyway are viable candidates in the minimal fixtures, with shared Hibernate, Jakarta Persistence and JDBC types. Soft-reference reclamation is deliberately forced to distinguish ordinary cache lifetime from strong retention. It must not be required for production or substituted for the default-policy diagnostic. Default-policy classloader lifetime is still observable and must be documented. This is not a real packaged Proxy E2E, a complete plugin audit, or proof of platform-wide isolation.
 
 Next design gate: test neutral PacOS service/extension contracts across independent Spring contexts, with Vaadin identity shared and existing lifecycle veto, then package the real Proxy artifact using an opt-in experimental runtime. Verify actual install/start/stop/uninstall and GC roots under both JVM policies, and compare memory/startup costs. Do not isolate Hibernate further absent evidence. No production changes or issue closure.
+
+## Contract boundary experiment — 2026-12-13
+
+Test-only `ContractIsolationExperimentTest`: two private Spring Framework contexts with no parent, a shared typed runtime probe, real PacOS `TabSheetStateStore` and namespace-bound `PluginTabSheetStateStore`, `SettingTab`/Vaadin components, `ExecutableBlock`, `ProcessVariableManager` and `PluginShutdownPreparation`. The neutral registration/lease fixture models dependent extension admission, veto, release, owner veto and retry. A successful provider stop does not close the consumer. The host-provided state adapter rejects foreign plugin IDs. Host and both runtimes share PacOS SPI and Vaadin class identity; their Spring ApplicationContext classes differ. This is a minimal fixture, not the existing PluginManager lifecycle or a replacement for its concurrency/shutdown coordinator.
+
+Existing `PluginListener`, `PluginDependencyShutdownPreparation` and `WindowManager.showWindow(Class, ApplicationContext)` expose host Spring types and cannot directly consume the private contexts. The actual platform also needs a REST dispatch boundary (the current PluginDataLoader depends on host MVC mapping/adapter), window factories, session-safe invocation, scoped TCCL on callbacks, and inventory of service/extension contracts. The fixture does not test attached Vaadin views, two real UI sessions, REST, or a full automation diagram.
+
+### Vaadin metadata retention and targeted eviction
+
+First local experiment: functional test passed; four provider/consumer cycles with aggressive soft-reference reclamation retained four of eight classloaders (all providers). HPROF strong-root traversal confirmed host `ComponentUtil.componentMetaDataCache -> ReflectionCache.values -> ConcurrentHashMap.Node.key -> ProbeSettingTab$Page.class -> provider loader`. Mockito's recorded invocation location also retained some provider classes; replaced mocks with simple host-owned fakes to avoid test-only retention.
+
+Inspected the actual Flow 25.3.9 source JAR: `com.vaadin.flow.internal.ReflectionCache.clearAll(Class<?>)` is available since Flow 25.0 and requests class-specific eviction. It is an **internal API**; version stability and other registered clear actions must be audited. The fixture invokes it only for the retiring page class after successful shutdown, and asserts that a control cache retains an unrelated shared class. No reflection or global eviction is used. It is not a production cleanup implementation; the production owner must identify all owned types and drain/detach every view before eviction, prevent new cache admission, and audit other registries (including development-mode component tag mappings).
+
+After targeted eviction and removal of Mockito:
+- Controlled soft-reference run: 2 tests passed, one opt-in baseline skipped; 0/8 retained; BUILD SUCCESS.
+- Default JVM policy, separate four-cycle run: 1 test passed; 0/8 retained; BUILD SUCCESS.
+
+Run the positive experiment on JDK 21:
+```bash
+mvn -pl modules/pacos-core -am test \
+  -Dtest=ContractIsolationExperimentTest \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dpacos.test.contractIsolation=true \
+  -Dpacos.test.persistenceIsolation.gc=true -DreuseForks=false
+```
+
+The deliberately failing no-eviction control is opt-in via `-Dpacos.test.contractIsolation.baseline=true` and the method filter `ContractIsolationExperimentTest#whenRepeatWithoutVaadinEvictionThenAllClassLoadersBecomeCollectible`. Use a separate JVM and an explicit private heap dump directory for diagnostics.
+
+Next gate: design a test-only runtime adapter for actual Proxy artifact loading and existing PacOS contracts, inventory reachable host APIs and UI cache ownership, and prove full real-artifact lifecycle before production activation. No changes to production code or plugin artifacts in this commit.
+
+Clean no-eviction control (without Mockito, with soft-reference policy 0): 1 diagnostic test failed as expected, retaining 4/8 loaders (provider cycles 1–4). A fresh HPROF traversal found the Vaadin component metadata path for every retained provider and no Mockito path. This isolates the cause from the test doubles. Targeted eviction is therefore experimentally effective for these component types under both JVM policies.
