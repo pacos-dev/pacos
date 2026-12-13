@@ -203,3 +203,36 @@ The deliberately failing no-eviction control is opt-in via `-Dpacos.test.contrac
 Next gate: design a test-only runtime adapter for actual Proxy artifact loading and existing PacOS contracts, inventory reachable host APIs and UI cache ownership, and prove full real-artifact lifecycle before production activation. No changes to production code or plugin artifacts in this commit.
 
 Clean no-eviction control (without Mockito, with soft-reference policy 0): 1 diagnostic test failed as expected, retaining 4/8 loaders (provider cycles 1–4). A fresh HPROF traversal found the Vaadin component metadata path for every retained provider and no Mockito path. This isolates the cause from the test doubles. Targeted eviction is therefore experimentally effective for these component types under both JVM policies.
+
+## Real Proxy artifact experiment — 2026-12-13
+
+Built the unchanged Proxy source at `112e12fbbdcad226bbf98664f1054b4de27663fb` with Maven package on JDK 21.0.9 in a separate git-archive directory. SHA-256 of tested `proxy-0.1.0-SNAPSHOT.jar`: `af33a4515d6e0628d126ddba866ee7a3e7a8cd26809598bf162b890bff3b2668`. The local Proxy checkout had an unrelated POM edit; it was not used or changed.
+
+The test-only `ProxyArtifactIsolationExperimentTest` loads the real shaded artifact and its isolated Spring/Flyway dependency JARs, creates a private web application context, scans the real Proxy configuration, and dispatches synthetic servlet requests through the private DispatcherServlet. Only shared Jakarta Servlet and PacOS WindowConfig/SettingTab types cross the tested boundary; no host Spring MVC objects are passed. The experiment uses a temporary HSQLDB file database, no existing PacOS working directory or credentials, and ephemeral loopback listeners. It does not run the real PluginManager or host API token filter.
+
+Functional checks: Flyway V1–V4 and repeated reopen, repository queries, list/search (literal percent/underscore and a nonmatching decoy in the extended version), GET existing and missing IDs, POST start, real TCP forwarding in both directions, actual PluginShutdownPreparation draining listeners and closing active sockets, released listener port, window/settings registration metadata and persisted definition with STOPPED state after reopen. The initial isolated Spring/Flyway/REST run passed, but all four repeated activation loaders remained even with soft-reference policy 0.
+
+Fresh HPROF strong-root evidence:
+- Shared Jackson 2 `TypeFactory.instance -> _typeCache -> LRUMap/PrivateMaxEntriesMap` retains ProxyServerPage, ProxyServerDefinition, ProxyProtocol and RelayState classes across all four activations.
+- Shared HSQLDB `HsqlException.noDataCondition -> Throwable.backtrace` retains a private Flyway JdbcUtils class from the first activation. This static Throwable stores frames from the initializing call stack.
+- Attempted private HSQLDB with shared HikariCP: the first functional test passed but a subsequent activation used a host-loaded physical JDBC connection. The explicit ownership assertion rejected this false isolation.
+
+Extended policy in the fixture: private Jackson 2 core/databind/dataformat/datatype, private HSQLDB and HikariCP, alongside the private Spring Framework/Data/Boot pieces and Flyway. Jackson annotations, Hibernate, Jakarta Persistence, Servlet, JDBC API, Vaadin and PacOS contracts remain shared. Dependency URLs are selected from the host test classpath, not yet resolved by a production plugin packaging policy. Private JDBC connection ownership is checked by unwrapping the actual connection. After context shutdown, deregister only JDBC drivers defined by the retiring loader; do not deregister the host driver. No global cache clearing, reflection-based cache mutation or modification of Proxy code.
+
+Extended run before the explicit pre-registered host-driver control: with JDK_JAVA_OPTIONS=-XX:SoftRefLRUPolicyMSPerMB=0, 2 tests passed, including four complete activation cycles, 0/4 loaders retained, 9.169 s test time. This is diagnostic evidence, not a production JVM tuning requirement.
+
+Reproduction from repository root with an actual previously built Proxy JAR (replace the variable with its path):
+```bash
+PROXY_JAR=/absolute/path/to/proxy-0.1.0-SNAPSHOT.jar
+JDK_JAVA_OPTIONS='-XX:SoftRefLRUPolicyMSPerMB=0' mvn -pl modules/pacos-core -am test \
+  -Dtest=ProxyArtifactIsolationExperimentTest \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  "-Dpacos.test.proxyIsolation.jar=$PROXY_JAR" \
+  -Dpacos.test.persistenceIsolation.gc=true -DreuseForks=false
+```
+
+Extended isolation is the default for this opt-in experiment. Set `-Dpacos.test.proxyIsolation.extended=false` to reproduce the original narrower boundary. Use `-Dpacos.test.persistenceIsolation.heapDirectory=/tmp/pacos-isolation-heap` for failure dumps. Run without JDK_JAVA_OPTIONS to inspect normal soft-reference lifetimes.
+
+Remaining: real PacOS PluginManager integration, existing host authorization and REST lifecycle routing, opening and detaching actual Proxy windows in two UI sessions, explicit service injection and cross-plugin extension handles, complete class ownership tracking/targeted Vaadin eviction, queued-command veto under real runtime and migration upgrade fixtures. The current test registers metadata but does not instantiate the real DesktopWindow or settings page. No production code, runtime policy, or plugin sources changed.
+
+Final extended run with an explicitly pre-registered host JDBC driver: 2 tests passed, no failures/errors/skips, 9.026 s; BUILD SUCCESS; 0/4 private loaders retained with diagnostic soft-reference policy 0. The host driver remained registered after each shutdown; every physical Proxy connection belonged to its own loader. With the default JVM policy the functional test passed and the repeated test retained only cycle 4. A fresh live heap dump found no strong root path using the local parser; including soft references identified DirectMethodHandle.asTypeSoftCache -> SoftReference -> MethodType.ptypes[0] -> private Spring CGLIB WeakCacheKey.class, reachable from host JUnit method-handle metadata. This is not proof of a production JUnit-related root, but supports the distinction between soft and strong retention. No production JVM flag change is proposed.
