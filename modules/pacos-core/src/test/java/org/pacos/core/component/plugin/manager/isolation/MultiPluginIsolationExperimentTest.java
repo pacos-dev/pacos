@@ -98,6 +98,9 @@ class MultiPluginIsolationExperimentTest {
         String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(artifact)));
         System.out.println("ARTIFACT " + plugin + " SHA-256=" + hash);
         if (Boolean.getBoolean("pacos.test.pluginIsolation.bundledDependencies")) {
+            if (!Boolean.getBoolean("pacos.test.pluginIsolation.productionPolicy")) {
+                throw new IllegalArgumentException("Bundled libraries require the production policy");
+            }
             return PluginArtifactArchive.createBundled(fixture, artifact,
                     ArtifactLifecycleFixture.class, ArtifactLifecycleFixture.MvcConfiguration.class);
         }
@@ -164,7 +167,7 @@ class MultiPluginIsolationExperimentTest {
         }
     }
 
-    private static URLClassLoader createLoader(String plugin, int cycle, URL[] urls, Set<String> packages) {
+    private static URLClassLoader createLoader(String plugin, int cycle, URL[] urls, Set<String> packages) throws Exception {
         ClassLoader parent = MultiPluginIsolationExperimentTest.class.getClassLoader();
         if (!Boolean.getBoolean("pacos.test.pluginIsolation.productionPolicy")) {
             return new SelectivePluginClassLoader(plugin + "-artifact-" + cycle, urls, parent, packages,
@@ -174,8 +177,11 @@ class MultiPluginIsolationExperimentTest {
         if (privateMapper(plugin)) {
             throw new IllegalArgumentException("The private mapper diagnostic is not a production policy");
         }
-        return new PluginClassLoader(urls, new FixtureFilteringParent(parent),
-                PluginClassLoadingPolicy.isolated(plugin));
+        var fixtureParent = new FixtureFilteringParent(parent);
+        if (Boolean.getBoolean("pacos.test.pluginIsolation.bundledDependencies")) {
+            return PluginClassLoader.openBundled(Path.of(urls[1].toURI()), fixtureParent, plugin, urls[0]);
+        }
+        return new PluginClassLoader(urls, fixtureParent, PluginClassLoadingPolicy.isolated(plugin));
     }
 
     private static final class FixtureFilteringParent extends ClassLoader {

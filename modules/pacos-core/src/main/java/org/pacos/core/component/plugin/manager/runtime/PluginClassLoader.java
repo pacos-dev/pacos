@@ -3,6 +3,9 @@ package org.pacos.core.component.plugin.manager.runtime;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.Objects;
@@ -17,6 +20,7 @@ import com.vaadin.flow.internal.ReflectionCache;
 public final class PluginClassLoader extends URLClassLoader {
 
     private final PluginClassLoadingPolicy policy;
+    private final PluginPrivateLibraries libraries;
     private final Set<Class<?>> ownedClasses = new HashSet<>();
     private boolean archiveClosed;
 
@@ -25,8 +29,34 @@ public final class PluginClassLoader extends URLClassLoader {
     }
 
     public PluginClassLoader(URL[] urls, ClassLoader parent, PluginClassLoadingPolicy policy) {
+        this(urls, parent, policy, null);
+    }
+
+    private PluginClassLoader(URL[] urls, ClassLoader parent, PluginClassLoadingPolicy policy,
+                              PluginPrivateLibraries libraries) {
         super(urls, Objects.requireNonNull(parent));
         this.policy = Objects.requireNonNull(policy);
+        this.libraries = libraries;
+    }
+
+    public static PluginClassLoader openBundled(Path archive, ClassLoader parent, String pluginName,
+                                                URL... runtimeUrls) throws IOException {
+        var policy = PluginClassLoadingPolicy.isolated(pluginName);
+        var libraries = PluginPrivateLibraries.open(archive, Path.of(System.getProperty("java.io.tmpdir")));
+        try {
+            var urls = new ArrayList<URL>();
+            urls.add(archive.toUri().toURL());
+            urls.addAll(Arrays.asList(runtimeUrls));
+            urls.addAll(libraries.urls());
+            return new PluginClassLoader(urls.toArray(URL[]::new), parent, policy, libraries);
+        } catch (IOException | RuntimeException | Error failure) {
+            try {
+                libraries.close();
+            } catch (IOException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
+        }
     }
 
     @Override
@@ -85,6 +115,9 @@ public final class PluginClassLoader extends URLClassLoader {
         while (iterator.hasNext()) {
             ReflectionCache.clearAll(iterator.next());
             iterator.remove();
+        }
+        if (libraries != null) {
+            libraries.close();
         }
     }
 }

@@ -22,9 +22,19 @@ public class PluginJar {
 
     private static final Logger LOG = LoggerFactory.getLogger(PluginJar.class);
     private final Path path;
+    private final String isolatedPluginName;
     private URLClassLoader urlClassLoader;
 
     public PluginJar(PluginDTO plugin) {
+        this(plugin, null);
+    }
+
+    public static PluginJar isolated(PluginDTO plugin) {
+        return new PluginJar(plugin, plugin.getArtifactName());
+    }
+
+    private PluginJar(PluginDTO plugin, String isolatedPluginName) {
+        this.isolatedPluginName = isolatedPluginName;
         AppArtifact artifact = new AppArtifact(plugin.getGroupId(), plugin.getArtifactName(), plugin.getVersion());
         Path libPath = WorkingDir.getLibPath();
         this.path = libPath.resolve(artifact.getJarPath());
@@ -42,7 +52,16 @@ public class PluginJar {
     public URLClassLoader getPluginClassLoader() throws MalformedURLException {
         if (urlClassLoader == null) {
             URL jarUrl = path.toUri().toURL();
-            this.urlClassLoader = new PluginClassLoader(new URL[]{jarUrl}, this.getClass().getClassLoader());
+            ClassLoader parent = getClass().getClassLoader();
+            if (isolatedPluginName == null) {
+                this.urlClassLoader = new PluginClassLoader(new URL[]{jarUrl}, parent);
+            } else {
+                try {
+                    this.urlClassLoader = PluginClassLoader.openBundled(path, parent, isolatedPluginName);
+                } catch (IOException failure) {
+                    throw new UncheckedIOException("Unable to open private plugin libraries: " + path, failure);
+                }
+            }
         }
         return urlClassLoader;
     }
