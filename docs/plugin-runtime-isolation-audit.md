@@ -93,3 +93,31 @@ mvn -pl modules/pacos-core -am test \
 Add `-Dpacos.test.persistenceIsolation.gc=true -DreuseForks=false` for diagnostic four-cycle comparisons between host-shared and selectively private libraries. Inspect the reported counts. Baseline retention is measured, not asserted for all library versions; private retention fails the experiment, requiring fresh root analysis. The probes must be executed in an isolated test fork; do not make explicit GC part of production shutdown. The normal deterministic loader tests remain enabled.
 
 Status: source implemented, Maven/actual dependency execution not performed. No empirical conclusion yet about Flyway, Spring Data Commons/JPA or Hibernate isolation. PR #150 remains draft and production behavior unchanged.
+
+### Owner local experiment — 2026-12-13
+
+The owner ran PersistenceIsolationExperimentTest with both opt-in properties and reuseForks=false. The supplied console excerpt shows successful SQL/Java migrations and repeated no-op migration, and Spring Data Commons model/projection activity. Hibernate initializes the persistence unit using SelectivePluginClassLoader. Two JPA refresh attempts fail with:
+
+    org.springframework.data.jpa.repository.support.CrudMethodMetadata referenced from a method is not visible from class loader: 'app'
+
+The excerpt ends before Surefire's final summary and the sharedRetained/privateRetained counts; no GC outcome can be claimed. The exact local commit was not included. Log classpath identifies Spring Data JPA/Commons 4.1.1, Spring AOP 7.0.11, Spring Core 7.0.9, Hibernate 7.4.5.Final and Flyway 13.8.1.
+
+Source investigation:
+- [JpaRepositoryFactory 4.1.1](https://github.com/spring-projects/spring-data-jpa/blob/4.1.1/spring-data-jpa/src/main/java/org/springframework/data/jpa/repository/support/JpaRepositoryFactory.java): constructor obtains CRUD method metadata proxy before setBeanClassLoader.
+- [CrudMethodMetadataPostProcessor 4.1.1](https://github.com/spring-projects/spring-data-jpa/blob/4.1.1/spring-data-jpa/src/main/java/org/springframework/data/jpa/repository/support/CrudMethodMetadataPostProcessor.java): nullable loader passed into ProxyFactory.getProxy.
+- [JdkDynamicAopProxy 7.0.11](https://github.com/spring-projects/spring-framework/blob/v7.0.11/spring-aop/src/main/java/org/springframework/aop/framework/JdkDynamicAopProxy.java): null loader selects the loader that owns Spring AOP.
+- [RepositoryFactoryBeanSupport 4.1.1](https://github.com/spring-projects/spring-data-commons/blob/4.1.1/src/main/java/org/springframework/data/repository/core/support/RepositoryFactoryBeanSupport.java): createRepositoryFactory precedes factory.setBeanClassLoader.
+
+This explains the observed identity mismatch; a TCCL adjustment alone cannot alter the explicit null-to-AOP-loader fallback. The original selective Spring Data JPA tests remain available as negative evidence. Do not patch upstream internals or introduce production reflective cache manipulation.
+
+Next experiment: private Spring Framework context, beans/core/AOP/expression/transaction/JDBC/ORM and Spring Data Commons/JPA; local Spring resources; shared Hibernate, Jakarta Persistence, JDK DataSource and Runnable contracts. The context is created inside the private fixture, with no host Spring parent. This tests a broader boundary, not a proposal to duplicate Vaadin or a proof that the full PacOS contract can use private Spring types. No production changes. Execute independently:
+
+```bash
+mvn -pl modules/pacos-core -am test \
+  '-Dtest=PersistenceIsolationExperimentTest#whenLoadPrivateSpringStackThenRepositoryProjectionAndOptimisticLockingWork+whenRepeatPrivateSpringStackCyclesThenClassLoadersBecomeCollectible' \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dpacos.test.persistenceIsolation=true \
+  -Dpacos.test.persistenceIsolation.gc=true -DreuseForks=false
+```
+
+If functional initialization fails, inspect the first exception before changing isolation packages. If it succeeds but retains loaders, capture fresh GC roots. Separately extract complete previous Surefire report including per-test GC entries; do not infer them from migration logs. This experiment source is not executed in the agent environment.

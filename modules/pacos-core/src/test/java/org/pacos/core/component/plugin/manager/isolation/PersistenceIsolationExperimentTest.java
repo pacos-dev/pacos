@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import jakarta.persistence.EntityManager;
 import javax.sql.DataSource;
 
 import org.flywaydb.core.Flyway;
@@ -19,13 +20,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.beans.factory.BeanFactory;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.core.SpringVersion;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.util.TypeInformation;
+import org.springframework.expression.ExpressionParser;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import org.pacos.core.component.plugin.manager.isolation.persistence.FlywayFixture;
 import org.pacos.core.component.plugin.manager.isolation.persistence.SpringDataFixture;
+import org.pacos.core.component.plugin.manager.isolation.persistence.jpa.JpaContextFixture;
 import org.pacos.core.component.plugin.manager.isolation.persistence.jpa.JpaIsolationConfiguration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -62,6 +70,23 @@ class PersistenceIsolationExperimentTest {
     @Test
     void whenLoadPrivateSpringDataJpaThenRepositoryProjectionAndOptimisticLockingWork() throws Exception {
         runJpa(true);
+    }
+
+    @Test
+    void whenLoadPrivateSpringStackThenRepositoryProjectionAndOptimisticLockingWork() throws Exception {
+        runPrivateSpringStack();
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "pacos.test.persistenceIsolation.gc", matches = "true")
+    void whenRepeatPrivateSpringStackCyclesThenClassLoadersBecomeCollectible(TestReporter reporter) throws Exception {
+        List<WeakReference<ClassLoader>> shared = new ArrayList<>();
+        List<WeakReference<ClassLoader>> isolated = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            shared.add(runJpa(false));
+            isolated.add(runPrivateSpringStack());
+        }
+        verifyCollected(shared, isolated, reporter);
     }
 
     @Test
@@ -171,6 +196,38 @@ class PersistenceIsolationExperimentTest {
         } finally {
             shutdown(dataSource);
         }
+    }
+
+    private WeakReference<ClassLoader> runPrivateSpringStack() throws Exception {
+        var dataSource = createDataSource();
+        Set<String> packages = Set.of(FIXTURE_PACKAGE, "org.springframework.", "org.aopalliance.");
+        Set<String> resources = Set.of("META-INF/spring.", "META-INF/spring/");
+        try (var loader = new SelectivePluginClassLoader(privateSpringUrls(), getClass().getClassLoader(),
+                packages, resources)) {
+            assertSame(loader, loader.loadClass(AnnotationConfigApplicationContext.class.getName()).getClassLoader());
+            assertSame(loader, loader.loadClass(ProxyFactory.class.getName()).getClassLoader());
+            assertSame(loader, loader.loadClass(JpaRepository.class.getName()).getClassLoader());
+            assertSame(DataSource.class, loader.loadClass(DataSource.class.getName()));
+            assertSame(EntityManager.class, loader.loadClass(EntityManager.class.getName()));
+
+            Class<?> type = loader.loadClass(JpaContextFixture.class.getName());
+            assertSame(loader, type.getClassLoader());
+            withContextLoader(loader, (Runnable) type.getConstructor(DataSource.class).newInstance(dataSource));
+            return new WeakReference<>(loader);
+        } finally {
+            shutdown(dataSource);
+        }
+    }
+
+    private URL[] privateSpringUrls() {
+        Set<URL> urls = new LinkedHashSet<>();
+        urls.add(fixtureUrl);
+        for (Class<?> type : new Class<?>[]{SpringVersion.class, BeanFactory.class, AnnotationConfigApplicationContext.class,
+                ProxyFactory.class, ExpressionParser.class, DriverManagerDataSource.class, JpaTransactionManager.class,
+                PlatformTransactionManager.class, TypeInformation.class, JpaRepository.class}) {
+            urls.add(type.getProtectionDomain().getCodeSource().getLocation());
+        }
+        return urls.toArray(URL[]::new);
     }
 
     private static DriverManagerDataSource createDataSource() {

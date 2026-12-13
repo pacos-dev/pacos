@@ -12,6 +12,7 @@ import java.util.jar.JarOutputStream;
 import org.pacos.core.component.plugin.manager.isolation.persistence.FlywayFixture;
 import org.pacos.core.component.plugin.manager.isolation.persistence.SpringDataFixture;
 import org.pacos.core.component.plugin.manager.isolation.persistence.V2__InsertFixture;
+import org.pacos.core.component.plugin.manager.isolation.persistence.jpa.JpaContextFixture;
 import org.pacos.core.component.plugin.manager.isolation.persistence.jpa.JpaIsolationConfiguration;
 import org.pacos.core.component.plugin.manager.isolation.persistence.jpa.JpaIsolationEntity;
 import org.pacos.core.component.plugin.manager.isolation.persistence.jpa.JpaIsolationRepository;
@@ -28,7 +29,7 @@ final class PersistenceFixtureArchive {
             for (Class<?> type : new Class<?>[]{FlywayFixture.class, V2__InsertFixture.class,
                     SpringDataFixture.class, SpringDataFixture.Model.class, SpringDataFixture.Summary.class,
                     JpaIsolationConfiguration.class, JpaIsolationEntity.class, JpaIsolationRepository.class,
-                    JpaIsolationSummary.class}) {
+                    JpaIsolationSummary.class, JpaContextFixture.class}) {
                 String name = type.getName().replace('.', '/') + ".class";
                 addDirectories(output, directories, name);
                 try (var source = type.getResourceAsStream("/" + name)) {
