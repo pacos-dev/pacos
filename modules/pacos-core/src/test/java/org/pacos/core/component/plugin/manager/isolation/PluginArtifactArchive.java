@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
 
 import com.fasterxml.jackson.core.JsonFactory;
@@ -37,7 +38,34 @@ final class PluginArtifactArchive {
     private PluginArtifactArchive() {
     }
 
-    static URL[] create(Path fixture, Path plugin, boolean extended, Class<?>... fixtureTypes) throws IOException {
+    static URL[] createBundled(Path fixture, Path plugin, Class<?>... fixtureTypes) throws IOException {
+        writeFixture(fixture, fixtureTypes);
+        Set<URL> urls = new LinkedHashSet<>();
+        urls.add(fixture.toUri().toURL());
+        urls.add(plugin.toUri().toURL());
+        Path directory = Files.createDirectory(fixture.resolveSibling(fixture.getFileName() + "-libs"));
+        String prefix = "META-INF/pacos/lib/";
+        try (var archive = new JarFile(plugin.toFile())) {
+            for (var entry : archive.stream().filter(candidate -> !candidate.isDirectory()
+                    && candidate.getName().startsWith(prefix)).toList()) {
+                String name = entry.getName().substring(prefix.length());
+                if (!name.matches("[A-Za-z0-9][A-Za-z0-9_.+-]*[.]jar")) {
+                    throw new IOException("Unexpected private library: " + name);
+                }
+                Path library = directory.resolve(name);
+                try (var input = archive.getInputStream(entry)) {
+                    Files.copy(input, library);
+                }
+                urls.add(library.toUri().toURL());
+            }
+        }
+        if (urls.size() == 2) {
+            throw new IOException("No bundled private libraries in " + plugin);
+        }
+        return urls.toArray(URL[]::new);
+    }
+
+    private static void writeFixture(Path fixture, Class<?>... fixtureTypes) throws IOException {
         try (var output = new JarOutputStream(Files.newOutputStream(fixture))) {
             for (Class<?> type : fixtureTypes) {
                 String name = type.getName().replace('.', '/') + ".class";
@@ -51,6 +79,10 @@ final class PluginArtifactArchive {
                 }
             }
         }
+    }
+
+    static URL[] create(Path fixture, Path plugin, boolean extended, Class<?>... fixtureTypes) throws IOException {
+        writeFixture(fixture, fixtureTypes);
         Set<URL> urls = new LinkedHashSet<>();
         urls.add(fixture.toUri().toURL());
         urls.add(plugin.toUri().toURL());

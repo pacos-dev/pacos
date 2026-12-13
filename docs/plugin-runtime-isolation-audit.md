@@ -522,3 +522,30 @@ JDK_JAVA_OPTIONS='-XX:SoftRefLRUPolicyMSPerMB=0' mvn -o -pl modules/pacos-core -
 ```
 
 Next gate: make isolated dependency archives available to an explicitly selected production runtime factory, without relying on test/Maven CodeSource URLs (especially nested Boot JARs); neutral context bridge with explicit host service exports, driver ownership and TCCL. Keep legacy selection by default until the actual lifecycle and packaging tests pass. No plugin source edits, dependency version updates, JDBC tuning or production JVM flags.
+
+## Self-contained plugin packages — 2026-12-13
+
+User-selected direction: package private libraries with each plugin rather than sourcing them from the engine's nested dependencies. Shared platform contracts, Vaadin, Hibernate, Jakarta and Jackson 3 remain supplied by the host. The opt-in pacos-plugin-parent profile isolated-plugin-package copies selected provided-scope private dependency artifacts during prepare-package to META-INF/pacos/lib/, preserving individual JAR manifests, resources and service descriptors. The ordinary plugin JAR layout and existing packaging without the profile remain unchanged. The profile does not yet change the runtime selection or load bundled archives in production. Use clean package when switching modes to avoid stale target/classes contents. Review duplicate private classes and dependency scopes for each plugin before enabling the profile; the current pilot targets Proxy and is not a universal packaging validator.
+
+Local experiment on a clean git archive of Proxy, leaving its actual checkout and dirty POM unchanged. Initial build with parent 3.7.0 selected the installed unmodified parent and warned that the profile did not exist; its 0.35 MiB JAR was correctly rejected by three bundled-archive tests. To test the actual new parent without overwriting the released parent, installed a temporary local 3.7.0-isolation-SNAPSHOT parent and used it only in the scratch Proxy POM. No remote deployment or release version change. The profile produced a 20.22 MiB Proxy JAR with 53 nested libraries (22.03 MiB before outer compression), including Spring 7.0.9/Boot 4.1.1/Data 4.1.1, Flyway 12.4.0, HSQLDB 2.7.3, Jackson 2.21.5 and HikariCP 7.0.2. These versions are from the plugin's Maven resolution, not the previously measured engine inventory. No top-level class entries for org/pacos/base, com/vaadin, jakarta or org/hibernate. Some small starter JARs remain; no minimization attempted.
+
+Artifact SHA-256: 1af6d62a692d4f3f346c16e9fc634d7bf6a476c97553df023fa5a550b1cdc21f. Local copy retained under /tmp/pacos-packaging-proxy.1jx2Cs/bundled-artifact/proxy-0.1.0-SNAPSHOT.jar. Reproduction requires that the new parent is actually resolved (an already installed 3.7.0 parent does not contain this profile).
+
+The test-only archive helper extracts nested JARs to its temporary directory, validates direct JAR entry names and rejects an empty bundle. With production PluginClassLoader policy and no extra private dependency URLs from Maven, three opt-in tests passed: REST/filter behavior, two-session window behavior and four complete private-context cycles (4 migrations, 2 repositories, 1 owned JDBC connection, 1 window, 1 setting, 6 routes each); 4/4 loaders reclaimed using diagnostic soft-reference policy 0. This is the existing private-context fixture, not production PluginManager or real browser E2E. Shared dependencies still come from the host. Local Maven was needed for building, not supplying private runtime URLs to these three tests.
+
+```bash
+mvn clean package -Pisolated-plugin-package
+JDK_JAVA_OPTIONS='-XX:SoftRefLRUPolicyMSPerMB=0' mvn -o -pl modules/pacos-core -am test \
+  -Dtest=MultiPluginIsolationExperimentTest,PluginHttpIsolationExperimentTest,PluginWindowIsolationExperimentTest \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dpacos.test.pluginIsolation.productionPolicy=true \
+  -Dpacos.test.pluginIsolation.bundledDependencies=true \
+  -Dpacos.test.pluginIsolation.name=proxy \
+  "-Dpacos.test.pluginIsolation.jar=$PROXY_JAR" \
+  "-Dpacos.test.pluginIsolation.proxy.jar=$PROXY_JAR" \
+  -Dpacos.test.pluginIsolation.http=true \
+  -Dpacos.test.pluginIsolation.windows=true \
+  -DreuseForks=false
+```
+
+Compatibility control: clean package without profile still produces a 0.35 MiB JAR with zero nested private libraries; original test-supplied dependency mode and loader tests passed 11 tests, including 4/4 reclaimed loaders. Next: production owned archive extraction/cleanup and isolated runtime bridge, explicit selection and a full installer lifecycle test. No production environment touched.

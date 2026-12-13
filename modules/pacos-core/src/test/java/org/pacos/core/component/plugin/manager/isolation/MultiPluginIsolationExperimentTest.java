@@ -97,6 +97,10 @@ class MultiPluginIsolationExperimentTest {
     static URL[] archive(String plugin, Path artifact, Path fixture) throws Exception {
         String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(artifact)));
         System.out.println("ARTIFACT " + plugin + " SHA-256=" + hash);
+        if (Boolean.getBoolean("pacos.test.pluginIsolation.bundledDependencies")) {
+            return PluginArtifactArchive.createBundled(fixture, artifact,
+                    ArtifactLifecycleFixture.class, ArtifactLifecycleFixture.MvcConfiguration.class);
+        }
         URL[] urls = PluginArtifactArchive.create(fixture, artifact, true,
                 ArtifactLifecycleFixture.class, ArtifactLifecycleFixture.MvcConfiguration.class);
         if (privateMapper(plugin)) {
