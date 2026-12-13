@@ -6,6 +6,8 @@ package org.pacos.core.component.plugin.manager.runtime;
  */
 public interface PluginRuntime {
 
+    PluginExtensions discoverExtensions();
+
     void prepareForShutdown();
 
     void close();

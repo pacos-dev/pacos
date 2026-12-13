@@ -31,6 +31,7 @@ import org.pacos.base.variable.VariableProcessor;
 import org.pacos.base.utils.ObjectMapperUtils;
 import org.pacos.core.component.variable.service.ProcessVariable;
 import org.pacos.core.component.plugin.manager.isolation.artifact.ArtifactLifecycleFixture;
+import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
 import org.pacos.core.component.tabsheet.service.PluginTabSheetStateStore;
 import org.pacos.core.component.workbench.service.PluginWorkbenchStateStore;
 import org.springframework.mock.web.MockServletConfig;
@@ -175,6 +176,10 @@ class MultiPluginIsolationExperimentTest {
 
         WeakReference<ClassLoader> reference() {
             return new WeakReference<>(loader);
+        }
+
+        PluginExtensions discoverExtensions() {
+            return scoped(runtime::discoverExtensions);
         }
 
         String resources() {

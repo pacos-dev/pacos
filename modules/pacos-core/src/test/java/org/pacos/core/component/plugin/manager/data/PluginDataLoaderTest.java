@@ -16,6 +16,8 @@ import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginListener;
 import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.base.window.config.WindowConfig;
+import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
+import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.support.GenericApplicationContext;
@@ -26,6 +28,7 @@ import org.vaadin.addons.variablefield.provider.VariableProvider;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.doThrow;
@@ -54,6 +57,46 @@ class PluginDataLoaderTest {
         when(context.getBean(RequestMappingInfoHandlerMapping.class)).thenReturn(mock(RequestMappingInfoHandlerMapping.class));
         when(context.getBean(RequestMappingHandlerAdapter.class)).thenReturn(mock(RequestMappingHandlerAdapter.class));
         pluginData = new PluginDataLoader(context, pluginJar);
+    }
+
+    @Test
+    void whenCreatePluginDataFromRuntimeThenUseOnlyExportedContracts() {
+        var runtime = mock(PluginRuntime.class);
+        var window = mock(WindowConfig.class);
+        var setting = mock(SettingTab.class);
+        var variable = mock(VariableProvider.class);
+        var handler = mock(RequestHandler.class);
+        when(runtime.discoverExtensions()).thenReturn(new PluginExtensions(
+                Set.of(window), Set.of(setting), Set.of(variable), Set.of(handler)));
+
+        var data = new PluginDataLoader(runtime);
+
+        assertEquals(Set.of(window), data.getWindowConfigSet());
+        assertEquals(Set.of(setting), data.getSettingsTab());
+        assertEquals(Set.of(variable), data.getVariableProviders());
+        assertEquals(Set.of(handler), data.getRequestHandlers());
+        assertTrue(data.getPluginListeners().isEmpty());
+        assertThrows(IllegalStateException.class, data::context);
+        data.prepareForShutdown();
+        data.close();
+
+        verify(runtime).discoverExtensions();
+        verify(runtime).prepareForShutdown();
+        verify(runtime).close();
+        assertTrue(data.isWindowShutdown());
+    }
+
+    @Test
+    void whenCreateExtensionSnapshotThenSourceChangesCannotModifyExports() {
+        var windows = new HashSet<WindowConfig>();
+        var window = mock(WindowConfig.class);
+        windows.add(window);
+        var snapshot = new PluginExtensions(windows, Set.of(), Set.of(), Set.of());
+
+        windows.clear();
+
+        assertEquals(Set.of(window), snapshot.windows());
+        assertThrows(UnsupportedOperationException.class, snapshot.windows()::clear);
     }
 
     @Test

@@ -1,9 +1,19 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
+import java.net.MalformedURLException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+
+import com.vaadin.flow.server.RequestHandler;
+import org.pacos.base.component.setting.SettingTab;
+import org.pacos.base.window.config.WindowConfig;
+import org.pacos.core.component.plugin.manager.PluginRequestHandler;
+import org.pacos.core.component.plugin.service.PluginResourceReader;
+import org.vaadin.addons.variablefield.provider.VariableProvider;
 
 import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
@@ -26,6 +36,31 @@ public final class SpringPluginRuntime implements PluginRuntime {
     public SpringPluginRuntime(ApplicationContext context, PluginJar jar) {
         this.context = Objects.requireNonNull(context);
         this.jar = jar;
+    }
+
+    @Override
+    public PluginExtensions discoverExtensions() {
+        return new PluginExtensions(
+                new HashSet<>(context.getBeansOfType(WindowConfig.class).values()),
+                new HashSet<>(context.getBeansOfType(SettingTab.class).values()),
+                new HashSet<>(context.getBeansOfType(VariableProvider.class).values()),
+                discoverRequestHandlers());
+    }
+
+    private Set<RequestHandler> discoverRequestHandlers() {
+        if (jar == null) {
+            return Set.of();
+        }
+        Set<RequestHandler> handlers = new HashSet<>(context.getBeansOfType(RequestHandler.class).values());
+        Set<String> resources = PluginResourceReader.readResourceList(jar);
+        if (handlers.isEmpty() && !resources.isEmpty()) {
+            try {
+                handlers.add(new PluginRequestHandler(resources, jar.getPluginClassLoader()));
+            } catch (MalformedURLException failure) {
+                LOG.error("Error while creating default request handler for plugin {}", jar.getLibPath(), failure);
+            }
+        }
+        return handlers;
     }
 
     @Override

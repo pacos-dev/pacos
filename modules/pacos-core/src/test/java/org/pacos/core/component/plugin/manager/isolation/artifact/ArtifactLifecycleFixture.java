@@ -4,7 +4,10 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.HashSet;
 import java.util.Map;
+
+import com.vaadin.flow.server.RequestHandler;
 
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.servlet.ServletConfig;
@@ -17,6 +20,8 @@ import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.isolation.ArtifactLifecycleProbe;
+import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
+import org.vaadin.addons.variablefield.provider.VariableProvider;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.data.repository.Repository;
@@ -103,6 +108,15 @@ public final class ArtifactLifecycleFixture implements ArtifactLifecycleProbe {
                 + ", settings=" + context.getBeansOfType(SettingTab.class).size()
                 + ", blocks=" + context.getBeansOfType(ExecutableBlock.class).size()
                 + ", routes=" + context.getBean(RequestMappingHandlerMapping.class).getHandlerMethods().size();
+    }
+
+    @Override
+    public PluginExtensions discoverExtensions() {
+        return new PluginExtensions(
+                new HashSet<>(context.getBeansOfType(WindowConfig.class).values()),
+                new HashSet<>(context.getBeansOfType(SettingTab.class).values()),
+                new HashSet<>(context.getBeansOfType(VariableProvider.class).values()),
+                new HashSet<>(context.getBeansOfType(RequestHandler.class).values()));
     }
 
     @Override

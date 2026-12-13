@@ -14,7 +14,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.pacos.core.component.plugin.manager.UnloadProgressProbe;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
-import org.springframework.context.support.GenericApplicationContext;
+import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
+import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -83,13 +84,21 @@ class PluginUnloadIsolationExperimentTest {
     }
 
     private WeakReference<ClassLoader> retireProxy(int cycle, URL[] archive, Path working) throws Exception {
-        try (var activation = MultiPluginIsolationExperimentTest.open("proxy", cycle, archive, working);
-             var host = new GenericApplicationContext()) {
-            host.refresh();
+        try (var activation = MultiPluginIsolationExperimentTest.open("proxy", cycle, archive, working)) {
             var phases = new ArrayList<String>();
             var veto = new AtomicBoolean(true);
             var unregisterFailure = new AtomicBoolean(true);
-            var data = new PluginDataLoader(host) {
+            var runtime = new PluginRuntime() {
+                @Override
+                public PluginExtensions discoverExtensions() {
+                    return activation.discoverExtensions();
+                }
+
+                @Override
+                public void prepareForShutdown() {
+                    onShutdownWorker(activation::prepareShutdown);
+                }
+
                 @Override
                 public void close() {
                     onShutdownWorker(() -> {
@@ -102,6 +111,11 @@ class PluginUnloadIsolationExperimentTest {
                     });
                 }
             };
+            var data = new PluginDataLoader(runtime);
+            assertEquals(1, data.getWindowConfigSet().size());
+            assertEquals(1, data.getSettingsTab().size());
+            assertThrows(IllegalStateException.class, data::context);
+            assertSame(activation.reference().get(), data.getWindowConfigSet().iterator().next().getClass().getClassLoader());
             var cursor = new UnloadProgressProbe(data);
             Runnable closeWindows = () -> phases.add("windows");
             Runnable prepare = () -> {
@@ -109,7 +123,7 @@ class PluginUnloadIsolationExperimentTest {
                 if (veto.get()) {
                     throw new IllegalStateException("Dependent still active");
                 }
-                onShutdownWorker(activation::prepareShutdown);
+                data.prepareForShutdown();
             };
             Runnable unregister = () -> {
                 phases.add("unregister");

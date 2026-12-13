@@ -1,20 +1,15 @@
 package org.pacos.core.component.plugin.manager.data;
 
 import com.vaadin.flow.server.RequestHandler;
-import java.net.MalformedURLException;
 import java.util.HashSet;
-import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginListener;
 import org.pacos.base.window.config.WindowConfig;
-import org.pacos.core.component.plugin.manager.PluginRequestHandler;
 import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
 import org.pacos.core.component.plugin.manager.runtime.SpringPluginRuntime;
-import org.pacos.core.component.plugin.service.PluginResourceReader;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
@@ -25,7 +20,6 @@ import org.vaadin.addons.variablefield.provider.VariableProvider;
  */
 public class PluginDataLoader {
 
-    private static final Logger LOG = LoggerFactory.getLogger(PluginDataLoader.class);
     private final ApplicationContext context;
     private volatile boolean windowsClosing;
     private final PluginRuntime runtime;
@@ -34,35 +28,36 @@ public class PluginDataLoader {
     private final Set<SettingTab> settingsTab;
     private final Set<VariableProvider> variableProviders;
 
-    private Set<RequestHandler> requestHandlers;
+    private final Set<RequestHandler> requestHandlers;
     private Set<RequestHandlerRegistration> requestHandlerRegistration = new HashSet<>();
     private RequestMapping requestMapping;
-    private Set<PluginListener> pluginListeners;
+    private final Set<PluginListener> pluginListeners;
 
     public PluginDataLoader(ApplicationContext pluginContext,
             PluginJar pluginJar
     ) {
         this(pluginContext, new SpringPluginRuntime(pluginContext, pluginJar));
         this.requestMapping = loadRequestMapping(pluginContext);
-        this.requestHandlers = loadRequestHandlers(pluginContext, pluginJar);
     }
 
     public PluginDataLoader(ApplicationContext pacosContext) {
         this(pacosContext, new SpringPluginRuntime(pacosContext, null));
     }
 
-    private PluginDataLoader(ApplicationContext pacosContext, PluginRuntime runtime) {
-        this.context = pacosContext;
-        this.runtime = runtime;
-        this.windowConfigSet = loadPluginWindows(pacosContext);
-        this.settingsTab = loadSettingTabs(pacosContext);
-        this.variableProviders = loadVariableProviders(pacosContext);
-        this.pluginListeners = loadPluginListener(pacosContext);
+    public PluginDataLoader(PluginRuntime runtime) {
+        this(null, runtime);
     }
 
-    private Set<PluginListener> loadPluginListener(ApplicationContext context) {
-        Map<String, PluginListener> beans = context.getBeansOfType(PluginListener.class);
-        return new HashSet<>(beans.values());
+    private PluginDataLoader(ApplicationContext pacosContext, PluginRuntime runtime) {
+        this.context = pacosContext;
+        this.runtime = Objects.requireNonNull(runtime);
+        var extensions = runtime.discoverExtensions();
+        this.windowConfigSet = extensions.windows();
+        this.settingsTab = extensions.settings();
+        this.variableProviders = extensions.variables();
+        this.requestHandlers = extensions.requestHandlers();
+        this.pluginListeners = pacosContext == null ? Set.of()
+                : new HashSet<>(pacosContext.getBeansOfType(PluginListener.class).values());
     }
 
     private RequestMapping loadRequestMapping(ApplicationContext context) {
@@ -75,35 +70,10 @@ public class PluginDataLoader {
         }
     }
 
-    private Set<VariableProvider> loadVariableProviders(ApplicationContext context) {
-        Map<String, VariableProvider> beans = context.getBeansOfType(VariableProvider.class);
-        return new HashSet<>(beans.values());
-    }
-
-    private static HashSet<WindowConfig> loadPluginWindows(ApplicationContext pluginContext) {
-        Map<String, WindowConfig> beans = pluginContext.getBeansOfType(WindowConfig.class);
-        return new HashSet<>(beans.values());
-    }
-
-    private static Set<SettingTab> loadSettingTabs(ApplicationContext pluginContext) {
-        return new HashSet<>(pluginContext.getBeansOfType(SettingTab.class).values());
-    }
-
-    private static Set<RequestHandler> loadRequestHandlers(ApplicationContext pluginContext, PluginJar pluginJar) {
-        HashSet<RequestHandler> requestHandlers =
-                new HashSet<>(pluginContext.getBeansOfType(RequestHandler.class).values());
-        Set<String> resources = PluginResourceReader.readResourceList(pluginJar);
-        if (requestHandlers.isEmpty() && !resources.isEmpty()) {
-            try {
-                requestHandlers.add(new PluginRequestHandler(resources, pluginJar.getPluginClassLoader()));
-            } catch (MalformedURLException e) {
-                LOG.error("Error while creating default request handler for plugin {}", pluginJar.getLibPath(), e);
-            }
-        }
-        return requestHandlers;
-    }
-
     public ApplicationContext context() {
+        if (context == null) {
+            throw new IllegalStateException("Runtime does not expose a legacy Spring application context");
+        }
         return context;
     }
 
