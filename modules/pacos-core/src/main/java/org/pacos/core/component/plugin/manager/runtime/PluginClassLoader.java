@@ -1,15 +1,18 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 import com.vaadin.flow.internal.ReflectionCache;
 
@@ -22,6 +25,7 @@ public final class PluginClassLoader extends URLClassLoader {
     private final PluginClassLoadingPolicy policy;
     private final PluginPrivateLibraries libraries;
     private final Set<Class<?>> ownedClasses = new HashSet<>();
+    private final Set<InputStream> resourceStreams = Collections.newSetFromMap(new WeakHashMap<>());
     private boolean archiveClosed;
 
     public PluginClassLoader(URL[] urls, ClassLoader parent) {
@@ -98,6 +102,44 @@ public final class PluginClassLoader extends URLClassLoader {
     }
 
     @Override
+    public synchronized InputStream getResourceAsStream(String name) {
+        Objects.requireNonNull(name);
+        if (archiveClosed) {
+            return null;
+        }
+        try {
+            InputStream stream;
+            if (policy.isSharedResource(name)
+                    || (!policy.isLocalResource(name) && getParent().getResource(name) != null)) {
+                // A delegated resource belongs to the parent, including its cached JarFile.
+                stream = getParent().getResourceAsStream(name);
+            } else {
+                URL resource = findResource(name);
+                if (resource == null) {
+                    return null;
+                }
+                var connection = resource.openConnection();
+                connection.setUseCaches(false);
+                stream = connection.getInputStream();
+            }
+            if (stream != null) {
+                resourceStreams.add(stream);
+            }
+            return stream;
+        } catch (IOException failure) {
+            return null;
+        }
+    }
+
+    private void closeResourceStreams() throws IOException {
+        var iterator = resourceStreams.iterator();
+        while (iterator.hasNext()) {
+            iterator.next().close();
+            iterator.remove();
+        }
+    }
+
+    @Override
     protected synchronized Class<?> findClass(String name) throws ClassNotFoundException {
         Class<?> type = super.findClass(name);
         ownedClasses.add(type);
@@ -107,6 +149,7 @@ public final class PluginClassLoader extends URLClassLoader {
     @Override
     public synchronized void close() throws IOException {
         if (!archiveClosed) {
+            closeResourceStreams();
             super.close();
             archiveClosed = true;
         }
