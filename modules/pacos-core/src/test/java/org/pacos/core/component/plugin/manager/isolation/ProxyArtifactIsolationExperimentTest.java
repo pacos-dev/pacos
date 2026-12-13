@@ -62,7 +62,8 @@ class ProxyArtifactIsolationExperimentTest {
             Class.forName(JDBCDriver.class.getName(), true, getClass().getClassLoader());
             assertTrue(hostJdbcDriverRegistered());
         }
-        urls = ProxyArtifactArchive.create(tempDir.resolve("runtime-fixture.jar"), jar, extended);
+        urls = PluginArtifactArchive.create(tempDir.resolve("runtime-fixture.jar"), jar, extended,
+                ProxyArtifactRuntimeFixture.class, ProxyArtifactRuntimeFixture.MvcConfiguration.class);
         jdbcUrl = "jdbc:hsqldb:file:" + tempDir.resolve("proxy-db").toAbsolutePath() + ";shutdown=true";
     }
 

@@ -1,0 +1,191 @@
+package org.pacos.core.component.plugin.manager.isolation;
+
+import java.lang.ref.WeakReference;
+import java.lang.reflect.Proxy;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.sql.DriverManager;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import jakarta.servlet.ServletConfig;
+import org.hsqldb.jdbc.JDBCDriver;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
+import org.pacos.base.component.tab.TabSheetStateStore;
+import org.pacos.base.component.workbench.WorkbenchStateStore;
+import org.pacos.base.credential.CredentialService;
+import org.pacos.base.security.SecretEncryptionService;
+import org.pacos.base.variable.VariableProcessor;
+import org.pacos.base.utils.ObjectMapperUtils;
+import org.pacos.core.component.variable.service.ProcessVariable;
+import org.pacos.core.component.plugin.manager.isolation.artifact.ArtifactLifecycleFixture;
+import org.pacos.core.component.tabsheet.service.PluginTabSheetStateStore;
+import org.pacos.core.component.workbench.service.PluginWorkbenchStateStore;
+import org.springframework.mock.web.MockServletConfig;
+import org.springframework.mock.web.MockServletContext;
+import tools.jackson.core.json.JsonFactory;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.dataformat.xml.XmlMapper;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@EnabledIfSystemProperty(named = "pacos.test.pluginIsolation.jar", matches = ".+")
+class MultiPluginIsolationExperimentTest {
+
+    @TempDir
+    Path tempDir;
+
+    @Test
+    void whenRestartPluginArtifactFourTimesThenClassLoadersBecomeCollectible() throws Exception {
+        String plugin = System.getProperty("pacos.test.pluginIsolation.name");
+        assertTrue(plugin != null && plugin.matches("[a-z][a-z0-9]*"), "Expected plugin package name");
+        Path artifact = Path.of(System.getProperty("pacos.test.pluginIsolation.jar")).toAbsolutePath();
+        assertTrue(Files.isRegularFile(artifact));
+        String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(artifact)));
+        System.out.println("ARTIFACT " + plugin + " SHA-256=" + hash);
+        URL[] urls = PluginArtifactArchive.create(tempDir.resolve("fixture.jar"), artifact, true,
+                ArtifactLifecycleFixture.class, ArtifactLifecycleFixture.MvcConfiguration.class);
+        if (privateMapper(plugin)) {
+            var dependencies = new LinkedHashSet<>(Arrays.asList(urls));
+            for (Class<?> type : List.of(JsonFactory.class, ObjectMapper.class, XmlMapper.class)) {
+                dependencies.add(type.getProtectionDomain().getCodeSource().getLocation());
+            }
+            urls = dependencies.toArray(URL[]::new);
+        }
+        Path workingDir = Files.createDirectory(tempDir.resolve("working"));
+        Class.forName(JDBCDriver.class.getName(), true, getClass().getClassLoader());
+        assertTrue(hostDriverRegistered());
+        String originalDir = System.getProperty("workingDir");
+        System.setProperty("workingDir", workingDir.toString());
+        try {
+            List<WeakReference<ClassLoader>> references = new ArrayList<>();
+            String expected = null;
+            for (int cycle = 1; cycle <= 4; cycle++) {
+                var result = runCycle(plugin, cycle, urls, workingDir);
+                if (expected == null) {
+                    expected = result.inventory();
+                } else {
+                    assertEquals(expected, result.inventory());
+                }
+                references.add(result.loader());
+            }
+            verifyCollected(plugin, references);
+        } finally {
+            if (originalDir == null) {
+                System.clearProperty("workingDir");
+            } else {
+                System.setProperty("workingDir", originalDir);
+            }
+        }
+    }
+
+    private CycleResult runCycle(String plugin, int cycle, URL[] urls, Path workingDir) throws Exception {
+        Set<String> packages = new HashSet<>(Set.of("org.pacos.plugin." + plugin + ".",
+                ArtifactLifecycleFixture.class.getPackageName() + ".", "org.springframework.",
+                "org.aopalliance.", "org.flywaydb.", "org.hsqldb.", "com.zaxxer.hikari.",
+                "com.fasterxml.jackson.core.", "com.fasterxml.jackson.databind.",
+                "com.fasterxml.jackson.dataformat.", "com.fasterxml.jackson.datatype."));
+        if (plugin.equals("apinity")) {
+            packages.add("io.swagger.");
+        }
+        if (privateMapper(plugin)) {
+            packages.addAll(Set.of("tools.jackson.", ObjectMapperUtils.class.getName()));
+        }
+        try (var loader = new SelectivePluginClassLoader(plugin + "-artifact-" + cycle, urls, getClass().getClassLoader(),
+                packages, Set.of("META-INF/spring.", "META-INF/spring/", "db/migration/" + plugin + "/",
+                        plugin + "-module.properties"))) {
+            var thread = Thread.currentThread();
+            var original = thread.getContextClassLoader();
+            thread.setContextClassLoader(loader);
+            try {
+                Class<?> type = loader.loadClass(ArtifactLifecycleFixture.class.getName());
+                assertSame(loader, type.getClassLoader());
+                if (privateMapper(plugin)) {
+                    assertSame(loader, loader.loadClass(ObjectMapperUtils.class.getName()).getClassLoader());
+                    assertSame(loader, loader.loadClass(ObjectMapper.class.getName()).getClassLoader());
+                }
+                var config = new MockServletConfig(new MockServletContext(), plugin + "-isolation");
+                try (var runtime = (ArtifactLifecycleProbe) type
+                        .getConstructor(ServletConfig.class, String.class, Path.class, Map.class)
+                        .newInstance(config, plugin, workingDir, services(plugin))) {
+                    String inventory = runtime.inspect();
+                    System.out.println("CYCLE " + plugin + " " + cycle + " " + inventory);
+                    runtime.prepareShutdown();
+                    return new CycleResult(new WeakReference<>(loader), inventory);
+                }
+            } finally {
+                thread.setContextClassLoader(original);
+                assertTrue(hostDriverRegistered(), "Host JDBC driver must remain registered");
+            }
+        }
+    }
+
+    private static boolean privateMapper(String plugin) {
+        return plugin.equals("apinity")
+                && Boolean.parseBoolean(System.getProperty("pacos.test.pluginIsolation.privateMapper", "true"));
+    }
+
+    private static Map<Class<?>, Object> services(String plugin) {
+        return Map.of(TabSheetStateStore.class, new PluginTabSheetStateStore(emptyService(TabSheetStateStore.class), plugin),
+                WorkbenchStateStore.class, new PluginWorkbenchStateStore(emptyService(WorkbenchStateStore.class), plugin),
+                CredentialService.class, emptyService(CredentialService.class),
+                VariableProcessor.class, new ProcessVariable(),
+                SecretEncryptionService.class, emptyService(SecretEncryptionService.class));
+    }
+
+    private static <T> T emptyService(Class<T> type) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) -> {
+            if (method.getReturnType() == Optional.class) {
+                return Optional.empty();
+            }
+            if (method.getReturnType() == List.class) {
+                return List.of();
+            }
+            if (method.getName().equals("toString")) {
+                return "Empty host service " + type.getSimpleName();
+            }
+            if (method.getName().equals("hashCode")) {
+                return System.identityHashCode(proxy);
+            }
+            if (method.getName().equals("equals")) {
+                return proxy == args[0];
+            }
+            throw new UnsupportedOperationException("No fixture implementation for " + method.getName());
+        }));
+    }
+
+    private static boolean hostDriverRegistered() {
+        return DriverManager.drivers().anyMatch(driver -> driver.getClass() == JDBCDriver.class);
+    }
+
+    private static void verifyCollected(String plugin, List<WeakReference<ClassLoader>> references) throws Exception {
+        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (references.stream().anyMatch(reference -> !reference.refersTo(null)) && System.nanoTime() < deadline) {
+            System.gc();
+            Thread.sleep(100);
+        }
+        var result = ClassLoaderRetentionDiagnostics.capture(plugin + "-artifact-isolation", List.of(), references);
+        System.out.println(result.summary());
+        if (!result.privateCycles().isEmpty()) {
+            ClassLoaderRetentionDiagnostics.dumpOnFailure(plugin + "-artifact-isolation");
+        }
+        assertTrue(result.privateCycles().isEmpty(), result.summary());
+    }
+
+    private record CycleResult(WeakReference<ClassLoader> loader, String inventory) {
+    }
+}

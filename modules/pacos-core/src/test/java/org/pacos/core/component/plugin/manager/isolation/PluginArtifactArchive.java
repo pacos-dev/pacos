@@ -17,7 +17,6 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.zaxxer.hikari.HikariDataSource;
 import org.flywaydb.core.Flyway;
 import org.hsqldb.jdbc.JDBCDriver;
-import org.pacos.core.component.plugin.manager.isolation.artifact.ProxyArtifactRuntimeFixture;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.boot.SpringBootVersion;
@@ -33,15 +32,14 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.DispatcherServlet;
 
-final class ProxyArtifactArchive {
+final class PluginArtifactArchive {
 
-    private ProxyArtifactArchive() {
+    private PluginArtifactArchive() {
     }
 
-    static URL[] create(Path fixture, Path plugin, boolean extended) throws IOException {
+    static URL[] create(Path fixture, Path plugin, boolean extended, Class<?>... fixtureTypes) throws IOException {
         try (var output = new JarOutputStream(Files.newOutputStream(fixture))) {
-            for (Class<?> type : new Class<?>[]{ProxyArtifactRuntimeFixture.class,
-                    ProxyArtifactRuntimeFixture.MvcConfiguration.class}) {
+            for (Class<?> type : fixtureTypes) {
                 String name = type.getName().replace('.', '/') + ".class";
                 try (var source = type.getResourceAsStream("/" + name)) {
                     if (source == null) {

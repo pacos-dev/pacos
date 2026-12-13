@@ -236,3 +236,45 @@ Extended isolation is the default for this opt-in experiment. Set `-Dpacos.test.
 Remaining: real PacOS PluginManager integration, existing host authorization and REST lifecycle routing, opening and detaching actual Proxy windows in two UI sessions, explicit service injection and cross-plugin extension handles, complete class ownership tracking/targeted Vaadin eviction, queued-command veto under real runtime and migration upgrade fixtures. The current test registers metadata but does not instantiate the real DesktopWindow or settings page. No production code, runtime policy, or plugin sources changed.
 
 Final extended run with an explicitly pre-registered host JDBC driver: 2 tests passed, no failures/errors/skips, 9.026 s; BUILD SUCCESS; 0/4 private loaders retained with diagnostic soft-reference policy 0. The host driver remained registered after each shutdown; every physical Proxy connection belonged to its own loader. With the default JVM policy the functional test passed and the repeated test retained only cycle 4. A fresh live heap dump found no strong root path using the local parser; including soft references identified DirectMethodHandle.asTypeSoftCache -> SoftReference -> MethodType.ptypes[0] -> private Spring CGLIB WeakCacheKey.class, reachable from host JUnit method-handle metadata. This is not proof of a production JUnit-related root, but supports the distinction between soft and strong retention. No production JVM flag change is proposed.
+
+## Multi-plugin artifact matrix — 2026-12-13
+
+The owner made the development Mac available. Built committed plugin sources in independent temporary git-archive directories using Microsoft OpenJDK 21.0.9 and offline Maven package (tests skipped for the artifact build; Vaadin frontend preparation skipped). No working-copy changes were overwritten, no existing database or credentials used, no artifacts deployed. The Automata working checkout is on feature/pacos-components; for the native-engine candidate the experiment used the locally available origin/feature/native-automation-engine revision instead.
+
+The opt-in `MultiPluginIsolationExperimentTest` reuses `PluginArtifactArchive`, creates a separate private MVC/Spring context for each of four activations, scans the actual plugin configuration package, overrides the database and working directory to a test-owned path, validates actual Flyway migrations, discovers JPA repositories and shared extension contracts, checks physical HSQLDB connection ownership, calls existing plugin-owned shutdown hooks and closes the context. JDBC deregistration is restricted to the retiring loader; a pre-registered host driver must survive every cycle. Host services are explicitly injected by type: namespace-bound tab/workbench adapters with empty test stores, real host ProcessVariable, empty credential lookup and fail-closed encryption stub. No host ApplicationContext parent. The harness does not exercise all those service methods.
+
+Results below are with `JDK_JAVA_OPTIONS=-XX:SoftRefLRUPolicyMSPerMB=0` for diagnostic separation of strong and soft reachability. Counts are actual observed stable inventories across all four cycles, not a feature-completeness metric.
+
+| Plugin | Source revision | Artifact SHA-256 | Migrations | Repositories | Windows / settings / blocks / MVC routes | Retained |
+| --- | --- | --- | ---: | ---: | --- | --- |
+| ApiNity 3.5 | 33f99c04b0447747ea239c31a33927128a430b95 | 149b4f4cd2a44c98ef3ded31c1095646d17204eaacd74a13af5f29e47ea0e464 | 8 | 13 | 1 / 1 / 1 / 0 | 0/4 (mapper + Swagger variant) |
+| Database 3.2 | 0c3ed8d4e12ec39510ee956db8f6a25cdb531240 | 6ac822648365e3bd97c5dc13b0b4eeee2392d037c8869f2e9a55cf507271b4ed | 6 | 6 | 1 / 0 / 2 / 4 | 0/4 |
+| Explorer 3.2 | 6cab960f83e92e01b5c5d11b5940bc25f8bf0e43 | 91d9db9cd30d357ffe43f533499a2ef90e606c970501e807d8392a589986124b | 4 | 3 | 1 / 2 / 0 / 0 | 0/4 |
+| Glogg 3.1 | b7bf1fe5202f30796574c14c978705063f257aee | 6814857da6bf8df8bc4d625fa11b0a54905eda1f6fff4baeba4687c6aa0d2d30 | 1 | 2 | 1 / 0 / 0 / 0 | 0/4 |
+| MockServer 3.2 | cf0c55ec73efd261d4c57c450e5b125d3aa886c0 | 477d435b2a114f6510adfc6c7bb86c34782653dff136aee9167ee2b3a9bec072 | 7 | 10 | 1 / 1 / 3 / 0 | 0/4 |
+| Automata feature/native-automation-engine | 106f1cc36d221df5c2f9bdd451f66449b9925265 | 1e75f86e47dd0fd9099d9046bc039ce882355dee3be36cbe370df6938ccdd1dd | — | — | — | blocked during configuration scanning |
+| Kafka provider 1.0.0 | e1af22ef5a6ad0e76324e34f917fe526341ffd6d | no artifact | — | — | — | build blocked |
+
+Database's actual migration set includes Java migrations; the experiment validates the freshly migrated database and reopen, not all historical populated upgrade fixtures. MockServer executes its real pre-unload hook, but this test does not start a mock listener or send traffic. Explorer/Glogg create no actual open view. ApiNity and Database exercise startup, not external HTTP/database calls. Proxy retains its separate functional relay test. Default GC policy has not been measured in this multi-plugin matrix.
+
+### New evidence and decisions
+
+- ApiNity/Database/MockServer initial startup failed because VariableProcessor was absent. ApiNity also depends on SecretEncryptionService. Explicit host API injection resolves the observed missing bean; neither actual secret data nor broad host bean access is needed for startup.
+- ApiNity initially hit a loader constraint violation at `io.swagger.v3.core.util.Yaml.mapper()`: private parser and Jackson 2 cannot call a shared Swagger method returning host Jackson 2 ObjectMapper. The actual shaded artifact contains Swagger parser/core/models, so private `io.swagger.` is the tested closure.
+- With that closure all four ApiNity activations started, but 4/4 loaders were still retained with soft policy 0. Fresh HPROF strong paths for all four: shared `org.pacos.base.utils.ObjectMapperUtils.MAPPER -> tools.jackson.databind.json.JsonMapper._rootDeserializers -> SimpleType._class -> RequestTransferDocument.class -> loader`. This is a platform-level ownership issue; see #151.
+- ApiNity diagnostic-only alternate policy loads its already-bundled ObjectMapperUtils privately plus private Jackson 3 core/databind/XML. It asserts both utility and mapper class identity. Four cycles pass with 0/4 retained (8.792 s; rerun 8.759 s). Disable with `-Dpacos.test.pluginIsolation.privateMapper=false` to reproduce the shared-utility retention. Do not treat duplicated base API classes as a production policy. Introduce activation-owned serialization and review shared BlockFormHandler.readModel and all other ObjectMapperUtils callers. Vaadin's shared Jackson 3-facing types require an explicit compatibility audit.
+- Automata candidate compiles/packages but the resulting JAR contains Camunda-dependent classes and does not contain Camunda's ExecutionListener. Context scan fails on that missing class. Its POM still declares Camunda and lacks an active shade execution. Do not classify as a classloader retention failure or claim that this revision already removes Camunda. Separate packaging/engine verification is required; the local feature/pacos-components branch was not changed.
+- Kafka provider's local committed feature branch fails Java compilation at KafkaSendMessageExecutionBlock.java:25 (illegal escape character / string template parse errors). No runtime result. The legacy kafka module belongs to a dirty parent checkout and was deliberately not rebuilt or changed.
+- Packaged dependency inventory reveals redundant shared types: ApiNity shades PacOS base/common alongside Netty/Reactor/Swagger and Jackson 2; Explorer shades Vaadin dev/Copilot/Flow/Jackson 3; Glogg shades PacOS common and some Spring Boot classes; MockServer shades WireMock, XMLBeans, Jackson 2. Database and Automata candidate JARs consist almost entirely of plugin code. Parent-first shared contracts prevent duplicate identities in tested paths, but packaging and dependency closure must be explicit, not based on indiscriminate child-first loading. These counts come from actual class entries, not just POM declarations.
+
+Reproduction (one artifact per isolated Maven invocation; set PLUGIN and PLUGIN_JAR):
+```bash
+JDK_JAVA_OPTIONS='-XX:SoftRefLRUPolicyMSPerMB=0' mvn -o -pl modules/pacos-core -am test \
+  -Dtest=MultiPluginIsolationExperimentTest -Dsurefire.failIfNoSpecifiedTests=false \
+  "-Dpacos.test.pluginIsolation.name=$PLUGIN" \
+  "-Dpacos.test.pluginIsolation.jar=$PLUGIN_JAR" \
+  -Dpacos.test.persistenceIsolation.heapDirectory=/tmp/pacos-isolation-heap \
+  -DreuseForks=false
+```
+
+Regression after extracting the common archive helper: ApiNity and Proxy in separate Surefire forks, 3 tests, 0 failures/errors/skips, BUILD SUCCESS, each repeated test 0/4 retained. The test-only policy is not yet a production runtime. Remaining gates include real PluginManager integration, mixed concurrently active plugins, actual UI sessions, authorized REST and active workload/drain tests for each plugin, default JVM measurements, memory/startup/resource overhead, Automation and Kafka blockers. No plugin repository or production code changed.
