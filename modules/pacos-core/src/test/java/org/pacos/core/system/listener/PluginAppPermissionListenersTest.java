@@ -7,12 +7,17 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Set;
+import java.util.HashSet;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.pacos.base.security.Permission;
 import org.pacos.core.component.security.service.PermissionService;
+import org.pacos.core.component.plugin.manager.runtime.PermissionDefinition;
+import org.pacos.core.component.plugin.manager.runtime.PluginActivation;
+import org.pacos.core.component.plugin.manager.runtime.PluginPermissionDiscovery;
+import java.util.UUID;
 import org.springframework.context.ApplicationContext;
 
 import lombok.Getter;
@@ -58,14 +63,17 @@ class PluginAppPermissionListenersTest {
 
     @Test
     void whenCallPluginInitializedThenPermissionsResolved() {
-        try (MockedStatic<PluginPermissionsListeners> mocked = mockStatic(PluginPermissionsListeners.class,
+        try (MockedStatic<PluginPermissionDiscovery> mocked = mockStatic(PluginPermissionDiscovery.class,
                 CALLS_REAL_METHODS)) {
-            Set<Permission> perms = Set.of(TestPermission.A, TestPermission.B);
-            mocked.when(() -> PluginPermissionsListeners.loadPermissions(context)).thenReturn(perms);
+            Set<PermissionDefinition> perms = Set.of(PermissionDefinition.copyOf(TestPermission.A), PermissionDefinition.copyOf(TestPermission.B));
+            mocked.when(() -> PluginPermissionDiscovery.scan(classLoader)).thenReturn(perms);
 
-            new PluginPermissionsListeners(context, permissionService);
+            var listener = new PluginPermissionsListeners(context, permissionService);
+            var activation = new PluginActivation(UUID.randomUUID(), "org.pacos.plugin", "test", "1");
+            listener.initialized(activation, Set.of(PermissionDefinition.copyOf(TestPermission.A)));
+            verify(permissionService).resolvePermissionDefinition(Set.of(PermissionDefinition.copyOf(TestPermission.A)));
 
-            verify(permissionService).resolvePermissionDefinition(perms);
+            verify(permissionService).resolvePermissionDefinition(new HashSet<>(perms));
         }
     }
 }

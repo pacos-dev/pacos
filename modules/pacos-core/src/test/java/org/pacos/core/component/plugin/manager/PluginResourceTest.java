@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
+import java.util.ArrayList;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,12 +17,19 @@ import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.pacos.base.listener.PluginListener;
 import org.pacos.base.listener.PluginDependencyShutdownPreparation;
 import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
+import org.pacos.core.component.plugin.manager.runtime.PluginActivation;
+import org.pacos.core.component.plugin.manager.runtime.PluginActivationListener;
+import org.pacos.core.component.plugin.manager.runtime.PluginActivationShutdownPreparation;
+import org.pacos.core.component.plugin.manager.runtime.PermissionDefinition;
+import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
+import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
 import org.springframework.context.ApplicationContext;
 import org.vaadin.addons.variablefield.provider.VariableProvider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -31,6 +39,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.times;
+import static org.mockito.ArgumentMatchers.any;
 
 class PluginResourceTest {
 
@@ -147,6 +157,130 @@ class PluginResourceTest {
         verify(second).prepareForDependencyShutdown(target);
         verify(self, never()).prepareForDependencyShutdown(target);
         assertSame(data, pluginResource.get(plugin));
+    }
+
+    @Test
+    void whenRestartContextFreeRuntimeThenNotifyDistinctActivationsAndImmutablePermissions() {
+        var activations = new ArrayList<PluginActivation>();
+        var removed = new ArrayList<PluginActivation>();
+        var permission = new PermissionDefinition("probe.view", "View", "Probe", "");
+        var listener = new PluginActivationListener() {
+            @Override
+            public void initialized(PluginActivation activation, Set<PermissionDefinition> permissions) {
+                assertEquals(Set.of(permission), permissions);
+                assertThrows(UnsupportedOperationException.class, permissions::clear);
+                activations.add(activation);
+            }
+
+            @Override
+            public void removed(PluginActivation activation) {
+                removed.add(activation);
+            }
+        };
+        when(coreContext.getBeansOfType(PluginActivationListener.class)).thenReturn(Map.of("listener", listener));
+        var legacy = mock(PluginListener.class);
+        when(coreContext.getBeansOfType(PluginListener.class)).thenReturn(Map.of("legacy", legacy));
+        pluginResource = new PluginResource(coreContext);
+        var plugin = new PluginDTO();
+        plugin.setGroupId("org.pacos.plugin");
+        plugin.setArtifactName("probe");
+        plugin.setVersion("1");
+        for (int i = 0; i < 2; i++) {
+            var runtime = contextFreeRuntime();
+            when(runtime.discoverPermissions()).thenReturn(Set.of(permission));
+            var data = new PluginDataLoader(runtime);
+            pluginResource.add(plugin, data);
+            assertEquals(data.activationId(), activations.get(i).id());
+            pluginResource.prepareDependentsForShutdown(data);
+            pluginResource.remove(plugin);
+            assertNull(pluginResource.get(plugin));
+        }
+
+        assertEquals(activations, removed);
+        assertNotEquals(activations.get(0).id(), activations.get(1).id());
+        assertEquals("probe", activations.getFirst().artifactName());
+        verify(legacy, never()).pluginInitialized(any());
+        verify(legacy, never()).pluginRemoved(any());
+    }
+
+    @Test
+    void whenContextFreeDependencyVetoesThenAttemptOtherConsumersAndRetrySameActivation() {
+        var target = new PluginDataLoader(contextFreeRuntime());
+        var targetPlugin = mock(PluginDTO.class);
+        var consumerPlugin = mock(PluginDTO.class);
+        var consumer = contextFreeRuntime();
+        var first = mock(PluginActivationShutdownPreparation.class);
+        var second = mock(PluginActivationShutdownPreparation.class);
+        var activation = new PluginActivation(target.activationId(), null, null, null);
+        var veto = new IllegalStateException("still active");
+        doThrow(veto).doNothing().when(first).prepareForDependencyShutdown(activation);
+        when(consumer.dependencyPreparations()).thenReturn(Map.of("a", first, "b", second));
+        pluginResource.add(targetPlugin, target);
+        pluginResource.add(consumerPlugin, new PluginDataLoader(consumer));
+
+        var failure = assertThrows(IllegalStateException.class,
+                () -> pluginResource.prepareDependentsForShutdown(target));
+        assertSame(veto, failure.getSuppressed()[0].getCause());
+        assertSame(target, pluginResource.get(targetPlugin));
+        verify(second).prepareForDependencyShutdown(activation);
+
+        pluginResource.prepareDependentsForShutdown(target);
+
+        verify(first, times(2)).prepareForDependencyShutdown(activation);
+        verify(second, times(2)).prepareForDependencyShutdown(activation);
+    }
+
+    @Test
+    void whenLegacyDependencyCannotConsumeContextFreeTargetThenVetoInsteadOfIgnoringHook() {
+        var hook = mock(PluginDependencyShutdownPreparation.class);
+        when(coreContext.getBeansOfType(PluginDependencyShutdownPreparation.class))
+                .thenReturn(Map.of("legacy", hook));
+        var plugin = mock(PluginDTO.class);
+        var target = new PluginDataLoader(contextFreeRuntime());
+        pluginResource.add(plugin, target);
+
+        assertThrows(IllegalStateException.class, () -> pluginResource.prepareDependentsForShutdown(target));
+        assertSame(target, pluginResource.get(plugin));
+        verify(hook, never()).prepareForDependencyShutdown(any());
+    }
+
+    @Test
+    void whenAddContextFreeConsumerThenNotifyBothDirectionsAndPreserveRemovalAfterListenerFailure() {
+        var firstRuntime = contextFreeRuntime();
+        var secondRuntime = contextFreeRuntime();
+        var firstListener = mock(PluginActivationListener.class);
+        var secondListener = mock(PluginActivationListener.class);
+        var firstPermission = new PermissionDefinition("first.view", "View", "First", "");
+        var secondPermission = new PermissionDefinition("second.view", "View", "Second", "");
+        when(firstRuntime.activationListeners()).thenReturn(Set.of(firstListener));
+        when(secondRuntime.activationListeners()).thenReturn(Set.of(secondListener));
+        when(firstRuntime.discoverPermissions()).thenReturn(Set.of(firstPermission));
+        when(secondRuntime.discoverPermissions()).thenReturn(Set.of(secondPermission));
+        var first = new PluginDataLoader(firstRuntime);
+        var second = new PluginDataLoader(secondRuntime);
+        var firstPlugin = mock(PluginDTO.class);
+        var secondPlugin = mock(PluginDTO.class);
+        var firstActivation = new PluginActivation(first.activationId(), null, null, null);
+        var secondActivation = new PluginActivation(second.activationId(), null, null, null);
+        pluginResource.add(firstPlugin, first);
+        pluginResource.add(secondPlugin, second);
+
+        verify(firstListener).initialized(secondActivation, Set.of(secondPermission));
+        verify(secondListener).initialized(firstActivation, Set.of(firstPermission));
+        doThrow(new IllegalStateException("notification failed")).when(secondListener).removed(firstActivation);
+
+        pluginResource.remove(firstPlugin);
+
+        verify(secondListener).removed(firstActivation);
+        verify(firstListener).removed(firstActivation);
+        assertNull(pluginResource.get(firstPlugin));
+        assertSame(second, pluginResource.get(secondPlugin));
+    }
+
+    private static PluginRuntime contextFreeRuntime() {
+        var runtime = mock(PluginRuntime.class);
+        when(runtime.discoverExtensions()).thenReturn(new PluginExtensions(Set.of(), Set.of(), Set.of(), Set.of()));
+        return runtime;
     }
 
     @Test

@@ -1,5 +1,8 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
+import java.util.Set;
+import java.util.Map;
+
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
 
@@ -16,6 +19,18 @@ public interface PluginRuntime {
     DesktopWindow createWindow(WindowConfig config);
 
     PluginHttpEndpoint httpEndpoint();
+
+    default Set<PermissionDefinition> discoverPermissions() {
+        return Set.of();
+    }
+
+    default Set<PluginActivationListener> activationListeners() {
+        return Set.of();
+    }
+
+    default Map<String, PluginActivationShutdownPreparation> dependencyPreparations() {
+        return Map.of();
+    }
 
     void prepareForShutdown();
 

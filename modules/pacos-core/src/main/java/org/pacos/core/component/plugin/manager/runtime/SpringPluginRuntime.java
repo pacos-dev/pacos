@@ -91,6 +91,21 @@ public final class SpringPluginRuntime implements PluginRuntime {
     }
 
     @Override
+    public Set<PermissionDefinition> discoverPermissions() {
+        return PluginPermissionDiscovery.scan(context.getClassLoader());
+    }
+
+    @Override
+    public Set<PluginActivationListener> activationListeners() {
+        return Set.copyOf(context.getBeansOfType(PluginActivationListener.class).values());
+    }
+
+    @Override
+    public Map<String, PluginActivationShutdownPreparation> dependencyPreparations() {
+        return context.getBeansOfType(PluginActivationShutdownPreparation.class);
+    }
+
+    @Override
     public void prepareForShutdown() {
         List<RuntimeException> failures = new ArrayList<>();
         context.getBeansOfType(PluginShutdownPreparation.class).entrySet().stream()

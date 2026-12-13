@@ -4,6 +4,9 @@ import com.vaadin.flow.server.RequestHandler;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
+import java.util.List;
+import java.util.Map;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -13,6 +16,10 @@ import org.pacos.base.listener.PluginListener;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
+import org.pacos.core.component.plugin.manager.runtime.LegacyPluginNotifications;
+import org.pacos.core.component.plugin.manager.runtime.PermissionDefinition;
+import org.pacos.core.component.plugin.manager.runtime.PluginActivation;
+import org.pacos.core.component.plugin.manager.runtime.PluginActivationListener;
 import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
 import org.pacos.core.component.plugin.manager.runtime.SpringPluginRuntime;
 import org.springframework.context.ApplicationContext;
@@ -36,7 +43,9 @@ public class PluginDataLoader implements PluginHttpEndpoint {
     private final PluginHttpEndpoint httpEndpoint;
     private final boolean httpConfigured;
     private int activeHttpCalls;
-    private final Set<PluginListener> pluginListeners;
+    private final UUID activationId = UUID.randomUUID();
+    private final LegacyPluginNotifications legacyNotifications;
+    private final Set<PluginActivationListener> activationListeners;
 
     public PluginDataLoader(ApplicationContext pluginContext,
             PluginJar pluginJar
@@ -62,8 +71,8 @@ public class PluginDataLoader implements PluginHttpEndpoint {
         this.settingsTab = extensions.settings();
         this.variableProviders = extensions.variables();
         this.requestHandlers = extensions.requestHandlers();
-        this.pluginListeners = pacosContext == null ? Set.of()
-                : new HashSet<>(pacosContext.getBeansOfType(PluginListener.class).values());
+        this.legacyNotifications = new LegacyPluginNotifications(pacosContext);
+        this.activationListeners = Set.copyOf(runtime.activationListeners());
     }
 
     public ApplicationContext context() {
@@ -183,7 +192,45 @@ public class PluginDataLoader implements PluginHttpEndpoint {
     }
 
     public Set<PluginListener> getPluginListeners() {
-        return pluginListeners;
+        return legacyNotifications.listeners();
+    }
+
+    public UUID activationId() {
+        return activationId;
+    }
+
+    public Set<PermissionDefinition> discoverPermissions() {
+        return Set.copyOf(runtime.discoverPermissions());
+    }
+
+    public Set<PluginActivationListener> activationListeners() {
+        return activationListeners;
+    }
+
+    public void notifyInitialized(PluginDataLoader target) {
+        legacyNotifications.initialized(target.legacyNotifications);
+    }
+
+    public void notifyRemoved(PluginDataLoader target) {
+        legacyNotifications.removed(target.legacyNotifications);
+    }
+
+    public List<RuntimeException> prepareDependency(PluginDataLoader target, PluginActivation activation) {
+        var failures = legacyNotifications.prepareDependency(target.legacyNotifications);
+        try {
+            runtime.dependencyPreparations().entrySet().stream()
+                    .sorted(Map.Entry.comparingByKey()).forEach(entry -> {
+                        try {
+                            entry.getValue().prepareForDependencyShutdown(activation);
+                        } catch (RuntimeException failure) {
+                            failures.add(new IllegalStateException("Activation dependency preparation failed: "
+                                    + entry.getKey(), failure));
+                        }
+                    });
+        } catch (RuntimeException failure) {
+            failures.add(failure);
+        }
+        return failures;
     }
 
     /**
