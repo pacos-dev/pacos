@@ -1,6 +1,8 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
 import java.io.IOException;
+import java.nio.file.Path;
+import java.util.jar.JarFile;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -37,6 +39,32 @@ public final class PluginPermissionDiscovery {
             throw new PacosException("Cannot scan permissions", e);
         }
 
+        return Set.copyOf(permissions);
+    }
+
+    public static Set<PermissionDefinition> scanOwned(Path archive, ClassLoader loader, String pluginName) {
+        Set<PermissionDefinition> permissions = new HashSet<>();
+        String prefix = "org/pacos/plugin/" + pluginName + "/";
+        try (var jar = new JarFile(archive.toFile())) {
+            for (var entry : jar.stream().filter(candidate -> candidate.getName().startsWith(prefix)
+                    && candidate.getName().endsWith(".class")).toList()) {
+                String name = entry.getName().replace('/', '.').replace(".class", "");
+                Class<?> candidate;
+                try {
+                    candidate = loader.loadClass(name);
+                } catch (ClassNotFoundException | LinkageError failure) {
+                    LOG.warn("Skipping permission scan for incompatible class {}", name, failure);
+                    continue;
+                }
+                if (candidate.getClassLoader() == loader && candidate.isEnum() && Permission.class.isAssignableFrom(candidate)) {
+                    for (Object value : candidate.getEnumConstants()) {
+                        permissions.add(PermissionDefinition.copyOf((Permission) value));
+                    }
+                }
+            }
+        } catch (IOException failure) {
+            throw new PacosException("Cannot scan owned permissions", failure);
+        }
         return Set.copyOf(permissions);
     }
 

@@ -23,17 +23,19 @@ public class PluginJar {
     private static final Logger LOG = LoggerFactory.getLogger(PluginJar.class);
     private final Path path;
     private final String isolatedPluginName;
+    private final URL[] runtimeUrls;
     private URLClassLoader urlClassLoader;
 
     public PluginJar(PluginDTO plugin) {
         this(plugin, null);
     }
 
-    public static PluginJar isolated(PluginDTO plugin) {
-        return new PluginJar(plugin, plugin.getArtifactName());
+    public static PluginJar isolated(PluginDTO plugin, URL... runtimeUrls) {
+        return new PluginJar(plugin, plugin.getArtifactName(), runtimeUrls);
     }
 
-    private PluginJar(PluginDTO plugin, String isolatedPluginName) {
+    private PluginJar(PluginDTO plugin, String isolatedPluginName, URL... runtimeUrls) {
+        this.runtimeUrls = runtimeUrls.clone();
         this.isolatedPluginName = isolatedPluginName;
         AppArtifact artifact = new AppArtifact(plugin.getGroupId(), plugin.getArtifactName(), plugin.getVersion());
         Path libPath = WorkingDir.getLibPath();
@@ -57,7 +59,7 @@ public class PluginJar {
                 this.urlClassLoader = new PluginClassLoader(new URL[]{jarUrl}, parent);
             } else {
                 try {
-                    this.urlClassLoader = PluginClassLoader.openBundled(path, parent, isolatedPluginName);
+                    this.urlClassLoader = PluginClassLoader.openBundled(path, parent, isolatedPluginName, runtimeUrls);
                 } catch (IOException failure) {
                     throw new UncheckedIOException("Unable to open private plugin libraries: " + path, failure);
                 }

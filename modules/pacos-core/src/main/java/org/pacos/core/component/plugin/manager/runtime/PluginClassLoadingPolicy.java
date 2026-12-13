@@ -42,6 +42,7 @@ public final class PluginClassLoadingPolicy {
         }
         var packages = new HashSet<>(PRIVATE_LIBRARIES);
         packages.add("org.pacos.plugin." + pluginName + ".");
+        packages.add("org.pacos.runtime.spring.");
         if ("apinity".equals(pluginName)) {
             packages.add("io.swagger.");
         }
