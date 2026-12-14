@@ -4,6 +4,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -14,6 +15,10 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.vaadin.flow.server.RequestHandler;
+import org.pacos.base.camunda.AutomationExecutionListener;
+import org.pacos.base.camunda.AutomationExtensions;
+import org.pacos.base.camunda.AutomationPluginListener;
+import org.pacos.base.camunda.ExecutableBlock;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginDependencyShutdownPreparation;
 import org.pacos.base.listener.PluginListener;
@@ -145,6 +150,21 @@ public final class IsolatedSpringRuntime implements InitializablePluginRuntime, 
     @Override
     public Map<String, PluginActivationShutdownPreparation> dependencyPreparations() {
         return Map.copyOf(context.getBeansOfType(PluginActivationShutdownPreparation.class));
+    }
+
+    @Override
+    public AutomationExtensions discoverAutomationExtensions() {
+        var blocks = new ArrayList<ExecutableBlock<?>>();
+        for (ExecutableBlock<?> block : context.getBeansOfType(ExecutableBlock.class).values()) {
+            blocks.add(block);
+        }
+        return new AutomationExtensions(blocks,
+                List.copyOf(context.getBeansOfType(AutomationExecutionListener.class).values()));
+    }
+
+    @Override
+    public Set<AutomationPluginListener> automationListeners() {
+        return Set.copyOf(context.getBeansOfType(AutomationPluginListener.class).values());
     }
 
     @Override

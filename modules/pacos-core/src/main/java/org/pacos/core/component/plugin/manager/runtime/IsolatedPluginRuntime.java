@@ -4,10 +4,13 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.pacos.base.camunda.AutomationExtensions;
+import org.pacos.base.camunda.AutomationPluginListener;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.PluginRequestHandler;
@@ -118,6 +121,44 @@ final class IsolatedPluginRuntime implements InitializablePluginRuntime, PluginH
                     return null;
                 })));
         return Map.copyOf(result);
+    }
+
+    @Override
+    public AutomationExtensions discoverAutomationExtensions() {
+        return scoped(loader, delegate::discoverAutomationExtensions);
+    }
+
+    @Override
+    public Set<AutomationPluginListener> automationListeners() {
+        Set<AutomationPluginListener> result = new HashSet<>();
+        for (var listener : scoped(loader, delegate::automationListeners)) {
+            result.add(new AutomationPluginListener() {
+                @Override
+                public void pluginInitialized(UUID activationId, AutomationExtensions extensions) {
+                    scoped(loader, () -> {
+                        listener.pluginInitialized(activationId, extensions);
+                        return null;
+                    });
+                }
+
+                @Override
+                public void prepareForDependencyShutdown(UUID activationId) {
+                    scoped(loader, () -> {
+                        listener.prepareForDependencyShutdown(activationId);
+                        return null;
+                    });
+                }
+
+                @Override
+                public void pluginRemoved(UUID activationId) {
+                    scoped(loader, () -> {
+                        listener.pluginRemoved(activationId);
+                        return null;
+                    });
+                }
+            });
+        }
+        return Set.copyOf(result);
     }
 
     @Override

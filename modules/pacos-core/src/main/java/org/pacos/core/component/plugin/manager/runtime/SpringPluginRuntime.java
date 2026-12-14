@@ -9,6 +9,10 @@ import java.util.Objects;
 import java.util.Set;
 
 import com.vaadin.flow.server.RequestHandler;
+import org.pacos.base.camunda.AutomationExecutionListener;
+import org.pacos.base.camunda.AutomationExtensions;
+import org.pacos.base.camunda.AutomationPluginListener;
+import org.pacos.base.camunda.ExecutableBlock;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
@@ -103,6 +107,21 @@ public final class SpringPluginRuntime implements PluginRuntime {
     @Override
     public Map<String, PluginActivationShutdownPreparation> dependencyPreparations() {
         return context.getBeansOfType(PluginActivationShutdownPreparation.class);
+    }
+
+    @Override
+    public AutomationExtensions discoverAutomationExtensions() {
+        var blocks = new ArrayList<ExecutableBlock<?>>();
+        for (ExecutableBlock<?> block : context.getBeansOfType(ExecutableBlock.class).values()) {
+            blocks.add(block);
+        }
+        return new AutomationExtensions(blocks,
+                List.copyOf(context.getBeansOfType(AutomationExecutionListener.class).values()));
+    }
+
+    @Override
+    public Set<AutomationPluginListener> automationListeners() {
+        return Set.copyOf(context.getBeansOfType(AutomationPluginListener.class).values());
     }
 
     @Override

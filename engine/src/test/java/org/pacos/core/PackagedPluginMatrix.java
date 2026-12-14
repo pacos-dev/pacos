@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import org.pacos.base.window.config.WindowConfig;
 import org.pacos.config.property.WorkingDir;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.PluginManager;
@@ -39,7 +40,11 @@ final class PackagedPluginMatrix {
                 bundles.put(plugin, file);
             }
         }
-        var plugins = ORDER.stream().map(name -> bundles.keySet().stream()
+        var order = new ArrayList<>(ORDER);
+        if (bundles.keySet().stream().anyMatch(plugin -> "automata".equals(plugin.getArtifactName()))) {
+            order.add("automata");
+        }
+        var plugins = order.stream().map(name -> bundles.keySet().stream()
                 .filter(plugin -> name.equals(plugin.getArtifactName())).findFirst().orElseThrow()).toList();
         snapshot("baseline");
         for (var plugin : plugins) {
@@ -63,18 +68,19 @@ final class PackagedPluginMatrix {
             verifyHealthy(plugins);
         }
         PackagedPluginLifecycleProbe.awaitCollection(retired);
-        System.out.println("PACKAGED MATRIX RETIRED COLLECTED: 6/6");
+        System.out.println("PACKAGED MATRIX RETIRED COLLECTED: " + retired.size() + "/" + retired.size());
         for (var plugin : plugins) {
             retired.add(remove(context, plugin, browser, ++cycle, client, port, token));
         }
         PackagedPluginLifecycleProbe.awaitCollection(retired);
         snapshot("all-retired");
-        System.out.println("PACKAGED MATRIX LOADERS COLLECTED: 12/12");
+        System.out.println("PACKAGED MATRIX LOADERS COLLECTED: " + retired.size() + "/" + retired.size());
         PackagedPluginLifecycleProbe.browserStep(browser, cycle, "done", "done-confirmed");
     }
 
     private static String title(PluginDTO plugin) {
         return PluginResource.getAllWindowConfig().stream()
+                .filter(WindowConfig::isApplication)
                 .filter(config -> config.getClass().getName().startsWith(prefix(plugin)))
                 .findFirst().orElseThrow().title();
     }
@@ -117,6 +123,7 @@ final class PackagedPluginMatrix {
         var reference = reference(plugin);
         if (browser != null) {
             PluginResource.getAllWindowConfig().stream()
+                    .filter(WindowConfig::isApplication)
                     .filter(config -> !config.getClass().getName().startsWith(prefix(plugin)))
                     .filter(config -> config.getClass().getName().startsWith("org.pacos.plugin."))
                     .findFirst().ifPresent(config -> {

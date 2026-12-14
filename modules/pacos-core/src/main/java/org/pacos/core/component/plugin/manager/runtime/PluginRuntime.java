@@ -1,8 +1,11 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
-import java.util.Set;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import org.pacos.base.camunda.AutomationExtensions;
+import org.pacos.base.camunda.AutomationPluginListener;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
 
@@ -30,6 +33,14 @@ public interface PluginRuntime {
 
     default Map<String, PluginActivationShutdownPreparation> dependencyPreparations() {
         return Map.of();
+    }
+
+    default AutomationExtensions discoverAutomationExtensions() {
+        return new AutomationExtensions(List.of(), List.of());
+    }
+
+    default Set<AutomationPluginListener> automationListeners() {
+        return Set.of();
     }
 
     void prepareForShutdown();

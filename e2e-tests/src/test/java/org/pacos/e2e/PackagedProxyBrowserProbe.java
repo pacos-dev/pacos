@@ -43,22 +43,23 @@ public final class PackagedProxyBrowserProbe {
                     secondPage.navigate(url + "/desktop");
                 }
                 System.out.println("START CYCLE " + cycle);
-                openPlugin(firstPage, title);
+                Path workspace = Files.createDirectories(exchange.resolve("workspace-" + cycle)).toRealPath();
+                openPlugin(firstPage, title, workspace);
                 closeWindow(firstPage, title);
                 System.out.println("PLUGIN WINDOW CLOSED: " + title);
-                openPlugin(firstPage, title);
-                openPlugin(secondPage, title);
+                openPlugin(firstPage, title, workspace);
+                openPlugin(secondPage, title, workspace);
                 Files.createFile(exchange.resolve(cycle + "-opened"));
                 await(exchange.resolve(cycle + "-removed"));
                 awaitWindowRemoved(firstPage, title);
                 awaitWindowRemoved(secondPage, title);
-                if (cycle < titles.size() && cycle != 6) {
+                if (cycle < titles.size() && cycle != titles.size() / 2) {
                     verifyRemoved(firstPage, title);
                     verifyRemoved(secondPage, title);
                     Path survivor = exchange.resolve(cycle + "-survivor");
                     if (Files.exists(survivor)) {
                         String survivorTitle = Files.readString(survivor).strip();
-                        openPlugin(firstPage, survivorTitle);
+                        openPlugin(firstPage, survivorTitle, workspace);
                         closeWindow(firstPage, survivorTitle);
                     }
                 }
@@ -89,7 +90,7 @@ public final class PackagedProxyBrowserProbe {
             if (response.status() >= 400) {
                 String failure = "HTTP " + response.status() + ": " + response.url();
                 System.err.println(failure);
-                if (response.status() >= 500 || response.url().contains("/frontend/css/")) {
+                if (response.status() >= 500 || (response.url().contains("/frontend/css/") || response.url().contains("/frontend/bpmn/") || response.url().contains("/frontend/pacos/"))) {
                     errors.add(failure);
                 }
             }
@@ -110,8 +111,9 @@ public final class PackagedProxyBrowserProbe {
         if ("Explorer".equals(title)) {
             return headers.filter(new Locator.FilterOptions().setHas(page.locator(".header-address")));
         }
+        String text = "Automata".equals(title) ? "Automata - Isolation workspace" : title;
         return headers.filter(new Locator.FilterOptions().setHas(
-                page.locator(".header-label").filter(new Locator.FilterOptions().setHasText(title))));
+                page.locator(".header-label").filter(new Locator.FilterOptions().setHasText(text))));
     }
 
     private static Locator findApplication(Page page, String title) {
@@ -120,8 +122,12 @@ public final class PackagedProxyBrowserProbe {
         return page.locator(".applications-modal span.title").filter(new Locator.FilterOptions().setHasText(title));
     }
 
-    private static void openPlugin(Page page, String title) {
+    private static void openPlugin(Page page, String title, Path workspace) {
         findApplication(page, title).click();
+        if ("Automata".equals(title)) {
+            page.locator(".w-menu-bar:visible, .pacos-workbench:visible").first().waitFor();
+            openAutomataWorkspace(page, workspace);
+        }
         try {
             header(page, title).waitFor();
         } catch (RuntimeException failure) {
@@ -136,9 +142,27 @@ public final class PackagedProxyBrowserProbe {
             case "Mock servers" -> page.locator(".mockserver-explorer-toolbar:visible").waitFor();
             case "Explorer" -> page.locator("vaadin-grid:visible").first().waitFor();
             case "G-Logger" -> page.locator(".glogg-window-content .glogg-path-field").waitFor();
+            case "Automata" -> page.locator(".pacos-workbench:visible").first().waitFor();
             default -> { }
         }
         System.out.println("PLUGIN WINDOW OPEN: " + title);
+    }
+
+    private static void openAutomataWorkspace(Page page, Path workspace) {
+        var workspaceMenu = page.locator(".w-menu-bar:visible");
+        if (!workspaceMenu.isVisible()) {
+            return;
+        }
+        var item = page.locator(".w-btn .w-cen").filter(new Locator.FilterOptions().setHasText("Isolation workspace"));
+        if (!item.isVisible()) {
+            workspaceMenu.locator("vaadin-button").first().click();
+            page.locator("vaadin-text-field[placeholder='Project name'] input").fill("Isolation workspace");
+            page.locator("vaadin-text-field.pacos-file-picker-field input").fill(workspace.toString());
+            page.getByText("Create", new Page.GetByTextOptions().setExact(true)).click();
+            item.waitFor();
+        }
+        item.click();
+        page.locator(".pacos-workbench:visible").first().waitFor();
     }
 
     private static void closeWindow(Page page, String title) {

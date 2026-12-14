@@ -16,6 +16,7 @@ import org.pacos.base.listener.PluginListener;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
+import org.pacos.core.component.plugin.manager.runtime.AutomationRuntimeNotifications;
 import org.pacos.core.component.plugin.manager.runtime.LegacyPluginNotifications;
 import org.pacos.core.component.plugin.manager.runtime.PermissionDefinition;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivation;
@@ -45,6 +46,7 @@ public class PluginDataLoader implements PluginHttpEndpoint {
     private int activeHttpCalls;
     private final UUID activationId = UUID.randomUUID();
     private final LegacyPluginNotifications legacyNotifications;
+    private final AutomationRuntimeNotifications automationNotifications;
     private final Set<PluginActivationListener> activationListeners;
 
     public PluginDataLoader(ApplicationContext pluginContext,
@@ -72,6 +74,7 @@ public class PluginDataLoader implements PluginHttpEndpoint {
         this.variableProviders = extensions.variables();
         this.requestHandlers = extensions.requestHandlers();
         this.legacyNotifications = new LegacyPluginNotifications(pacosContext);
+        this.automationNotifications = new AutomationRuntimeNotifications(runtime, activationId);
         this.activationListeners = Set.copyOf(runtime.activationListeners());
     }
 
@@ -209,14 +212,17 @@ public class PluginDataLoader implements PluginHttpEndpoint {
 
     public void notifyInitialized(PluginDataLoader target) {
         legacyNotifications.initialized(target.legacyNotifications);
+        automationNotifications.initialized(target.automationNotifications);
     }
 
     public void notifyRemoved(PluginDataLoader target) {
         legacyNotifications.removed(target.legacyNotifications);
+        automationNotifications.removed(target.automationNotifications);
     }
 
     public List<RuntimeException> prepareDependency(PluginDataLoader target, PluginActivation activation) {
         var failures = legacyNotifications.prepareDependency(target.legacyNotifications);
+        failures.addAll(automationNotifications.prepareDependency(target.automationNotifications));
         try {
             runtime.dependencyPreparations().entrySet().stream()
                     .sorted(Map.Entry.comparingByKey()).forEach(entry -> {

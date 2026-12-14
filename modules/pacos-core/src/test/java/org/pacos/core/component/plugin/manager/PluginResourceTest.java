@@ -5,9 +5,14 @@ import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
 import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.pacos.base.camunda.AutomationExecutionListener;
+import org.pacos.base.camunda.AutomationExtensions;
+import org.pacos.base.camunda.AutomationPluginListener;
+import org.pacos.base.camunda.ExecutableBlock;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.window.config.WindowConfig;
@@ -275,6 +280,40 @@ class PluginResourceTest {
         verify(firstListener).removed(firstActivation);
         assertNull(pluginResource.get(firstPlugin));
         assertSame(second, pluginResource.get(secondPlugin));
+    }
+
+    @Test
+    void whenAutomationConsumerStartsThenReceiveExistingAndNewExtensionsAndVetoRemoval() {
+        var providerRuntime = contextFreeRuntime();
+        var block = mock(ExecutableBlock.class);
+        var cleanup = mock(AutomationExecutionListener.class);
+        var extensions = new AutomationExtensions(List.of(block), List.of(cleanup));
+        when(providerRuntime.discoverAutomationExtensions()).thenReturn(extensions);
+        var provider = new PluginDataLoader(providerRuntime);
+        var providerPlugin = mock(PluginDTO.class);
+        var consumerRuntime = contextFreeRuntime();
+        var consumer = mock(AutomationPluginListener.class);
+        when(consumerRuntime.automationListeners()).thenReturn(Set.of(consumer));
+        var consumerPlugin = mock(PluginDTO.class);
+        pluginResource.add(providerPlugin, provider);
+        pluginResource.add(consumerPlugin, new PluginDataLoader(consumerRuntime));
+
+        verify(consumer).pluginInitialized(provider.activationId(), extensions);
+        var veto = new IllegalStateException("Active scenario");
+        doThrow(veto).doNothing().when(consumer).prepareForDependencyShutdown(provider.activationId());
+        var failure = assertThrows(IllegalStateException.class,
+                () -> pluginResource.prepareDependentsForShutdown(provider));
+        assertSame(veto, failure.getSuppressed()[0].getCause());
+        assertSame(provider, pluginResource.get(providerPlugin));
+
+        pluginResource.prepareDependentsForShutdown(provider);
+        pluginResource.remove(providerPlugin);
+        verify(consumer).pluginRemoved(provider.activationId());
+        var replacement = new PluginDataLoader(providerRuntime);
+        pluginResource.add(providerPlugin, replacement);
+
+        assertNotEquals(provider.activationId(), replacement.activationId());
+        verify(consumer).pluginInitialized(replacement.activationId(), extensions);
     }
 
     private static PluginRuntime contextFreeRuntime() {
