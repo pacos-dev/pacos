@@ -3,6 +3,7 @@ package org.pacos.core.component.variable.service;
 import org.config.IntegrationTestContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.pacos.base.session.UserDTO;
 import org.pacos.core.component.user.domain.User;
 import org.pacos.core.component.user.repository.UserRepository;
 import org.pacos.core.component.variable.domain.UserVariable;
@@ -36,6 +37,12 @@ class UserVariableCollectionServiceTest extends IntegrationTestContext {
         user.setLogin("variable-test");
         user.setPasswordHash("test");
         userId = users.saveAndFlush(user).getId();
+        if (userId == UserDTO.GUEST_ID) {
+            User registered = new User();
+            registered.setLogin("variable-registered-test");
+            registered.setPasswordHash("test");
+            userId = users.saveAndFlush(registered).getId();
+        }
     }
 
     @Test

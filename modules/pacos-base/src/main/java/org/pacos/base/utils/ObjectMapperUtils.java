@@ -13,8 +13,6 @@ public final class ObjectMapperUtils {
     private ObjectMapperUtils() {
     }
 
-    private static final ObjectMapper MAPPER = configure();
-
     private static final ClassValue<ObjectMapper> OWNED_MAPPERS = new ClassValue<>() {
         @Override
         protected ObjectMapper computeValue(Class<?> type) {
@@ -31,11 +29,13 @@ public final class ObjectMapperUtils {
 
     /**
      * @deprecated Use a mapper owned by the plugin Spring context or the concrete model class.
-     * The shared mapper may retain plugin classes. Scheduled for removal in 4.0.
+     * Returns an independent mapper on every call, so the compatibility API
+     * cannot retain plugin model classes in a platform-owned static cache.
+     * Scheduled for removal in 4.0.
      */
     @Deprecated(since = "3.8.0", forRemoval = true)
     public static ObjectMapper getMapper() {
-        return MAPPER;
+        return configure();
     }
 
     /**

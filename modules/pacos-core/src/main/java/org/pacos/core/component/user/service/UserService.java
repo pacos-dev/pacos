@@ -124,7 +124,9 @@ public class UserService {
 
     @Transactional("coreTransactionManager")
     public void updateVariableCollection(UserDTO user) {
-        userServiceRepository.saveVariableCollection(user.getId(), user.getVariableCollectionId());
+        if (!user.isGuestSession()) {
+            userServiceRepository.saveVariableCollection(user.getId(), user.getVariableCollectionId());
+        }
     }
 
     @Transactional("coreTransactionManager")

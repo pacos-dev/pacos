@@ -32,6 +32,9 @@ public class UserVariableCollectionService {
 
     @Transactional("coreTransactionManager")
     public List<UserVariableCollection> getForUser(Integer userId) {
+        if (UserVariableAccess.isGuestSession() || UserVariableAccess.isGuestAccount(userId)) {
+            return List.of();
+        }
         List<UserVariableCollection> byUserIdOrderByName = collectionRepository.findByUserIdOrderByName(userId);
         if (byUserIdOrderByName.isEmpty()) {
             byUserIdOrderByName.add(self.createGlobalCollection(userId));
@@ -45,6 +48,7 @@ public class UserVariableCollectionService {
 
     @Transactional("coreTransactionManager")
     public UserVariableCollectionDTO save(UserVariableCollectionDTO dto) {
+        UserVariableAccess.requireWritableAccount(dto.getUserId());
         UserVariableCollection existing;
         if (dto.getId() != null) {
             existing = collectionRepository.findById(dto.getId()).orElse(new UserVariableCollection());
@@ -52,19 +56,23 @@ public class UserVariableCollectionService {
             existing = new UserVariableCollection();
         }
 
+        UserVariableAccess.requireWritableAccount(existing.getUserId());
         UserVariableCollectionMapper.bindFromDTO(dto, existing);
         return map(collectionRepository.saveAndFlush(existing));
     }
 
     @Transactional("coreTransactionManager")
     public void remove(UserVariableCollectionDTO dto) {
+        UserVariableAccess.requireWritableSession();
         userVariableService.deleteAllByCollectionId(dto.getId());
         collectionRepository.deleteById(dto.getId());
     }
 
     @Transactional("coreTransactionManager")
     public List<UserVariable> saveVariables(Integer collectionId, List<UserVariable> variables) {
+        UserVariableAccess.requireWritableSession();
         UserVariableCollection collection = collectionRepository.getReferenceById(collectionId);
+        UserVariableAccess.requireWritableAccount(collection.getUserId());
         collection.getVariables().clear();
         variables.forEach(v -> v.setCollectionId(collectionId));
         collection.getVariables().addAll(variables);
@@ -74,6 +82,7 @@ public class UserVariableCollectionService {
 
     @Transactional("coreTransactionManager")
     public UserVariableCollection createGlobalCollection(int userId) {
+        UserVariableAccess.requireWritableAccount(userId);
         UserVariableCollection collection = new UserVariableCollection();
         collection.setUserId(userId);
         collection.setGlobal(true);
@@ -83,6 +92,7 @@ public class UserVariableCollectionService {
 
     @Transactional("coreTransactionManager")
     public UserVariableCollection clone(UserVariableCollectionDTO dto) {
+        UserVariableAccess.requireWritableAccount(dto.getUserId());
         UserVariableCollection newCollection = new UserVariableCollection();
         UserVariableCollectionMapper.bindFromDTO(dto, newCollection);
         newCollection.setName("Clone " + dto.getName());
@@ -92,6 +102,9 @@ public class UserVariableCollectionService {
     }
 
     public Optional<UserVariableCollection> findById(Integer collectionId) {
+        if (UserVariableAccess.isGuestSession()) {
+            return Optional.empty();
+        }
         return collectionRepository.findById(collectionId);
     }
 

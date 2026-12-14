@@ -16,6 +16,17 @@ class ObjectMapperUtilsTest {
     }
 
     @Test
+    void whenGetLegacyMapperTwiceThenUseIndependentCachesWithCompatibleJson() {
+        var first = ObjectMapperUtils.getMapper();
+        var second = ObjectMapperUtils.getMapper();
+
+        assertNotSame(first, second);
+        assertNotSame(first.getTypeFactory(), second.getTypeFactory());
+        assertEquals(new Model("value"), second.readValue(first.writeValueAsString(new Model("value")), Model.class));
+        assertEquals(new Model("value"), second.readValue("{\"name\":\"value\",\"unknown\":1}", Model.class));
+    }
+
+    @Test
     void whenGetOwnedMapperThenReusePerTypeWithoutSharedTypeCache() {
         var mapper = ObjectMapperUtils.getMapper(Model.class);
 
@@ -27,7 +38,7 @@ class ObjectMapperUtilsTest {
     }
 
     @Test
-    void whenInspectSharedMapperThenMarkForRemovalSince38() throws NoSuchMethodException {
+    void whenInspectLegacyMapperThenMarkForRemovalSince38() throws NoSuchMethodException {
         var deprecated = ObjectMapperUtils.class.getMethod("getMapper").getAnnotation(Deprecated.class);
 
         assertNotNull(deprecated);

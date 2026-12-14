@@ -21,6 +21,7 @@ public class UserVariableService {
 
     @Transactional("coreTransactionManager")
     public int save(UserVariableDTO dto) {
+        UserVariableAccess.requireWritableSession();
         UserVariable existing;
         if (dto.getId() != null) {
             existing = userVariableRepository.findById(dto.getId()).orElse(new UserVariable());
@@ -34,40 +35,56 @@ public class UserVariableService {
 
     @Transactional("coreTransactionManager")
     public void delete(UserVariableDTO dto) {
+        UserVariableAccess.requireWritableSession();
         if (dto.getId() != null) {
             userVariableRepository.deleteById(dto.getId());
         }
     }
 
     public List<UserVariable> loadForCollection(Integer variableCollectionId) {
+        if (UserVariableAccess.isGuestSession()) {
+            return List.of();
+        }
         return userVariableRepository.findAllByCollectionId(variableCollectionId);
     }
 
     @Transactional(value = "coreTransactionManager", readOnly = true)
     public List<UserVariable> loadForCollections(int userId, Collection<Integer> collectionIds) {
-        if (collectionIds.isEmpty()) {
+        if (UserVariableAccess.isGuestSession() || UserVariableAccess.isGuestAccount(userId)
+                || collectionIds.isEmpty()) {
             return List.of();
         }
         return userVariableRepository.findForUserAndCollections(userId, collectionIds);
     }
 
     public Optional<UserVariable> findByCollectionIdAndName(Integer collection, String variableName) {
+        if (UserVariableAccess.isGuestSession()) {
+            return Optional.empty();
+        }
         return userVariableRepository.findByCollectionIdAndName(collection, variableName);
     }
 
     public List<UserVariable> loadGlobalVariables(Integer userId) {
+        if (UserVariableAccess.isGuestSession() || UserVariableAccess.isGuestAccount(userId)) {
+            return List.of();
+        }
         return userVariableRepository.findGlobalForUser(userId);
     }
 
     public Optional<UserVariable> loadGlobalVariablesByName(Integer userId, String name) {
+        if (UserVariableAccess.isGuestSession() || UserVariableAccess.isGuestAccount(userId)) {
+            return Optional.empty();
+        }
         return userVariableRepository.loadGlobalVariablesByName(userId, name);
     }
 
     public void deleteAllByCollectionId(Integer id) {
+        UserVariableAccess.requireWritableSession();
         userVariableRepository.deleteAllByCollectionId(id);
     }
 
     public List<UserVariable> cloneForCollection(Integer newCollectionId, UserVariableCollectionDTO dto) {
+        UserVariableAccess.requireWritableAccount(dto.getUserId());
         List<UserVariable> variables = loadForCollection(dto.getId());
         List<UserVariable> copyVariables = loadForCollection(dto.getId());
         for (UserVariable existing : variables) {
