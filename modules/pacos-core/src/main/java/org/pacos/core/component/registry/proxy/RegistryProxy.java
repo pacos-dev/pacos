@@ -11,6 +11,7 @@ import java.util.Optional;
 import org.pacos.base.component.tab.EditorTabLimit;
 import org.pacos.base.utils.TimeToStringUtils;
 import org.pacos.core.component.registry.service.RegistryName;
+import org.pacos.core.system.service.SemanticVersion;
 import org.pacos.core.component.registry.service.RegistryService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -111,7 +112,8 @@ public class RegistryProxy {
     public boolean isSystemToUpdate() {
         String currentVersion = readRegistryOrDefault(RegistryName.SYSTEM_VERSION, "1.0");
         String availableVersion = readRegistry(RegistryName.AVAILABLE_SYSTEM_VERSION).orElse(null);
-        return currentVersion != null && availableVersion != null && !currentVersion.equals(availableVersion);
+        return currentVersion != null && availableVersion != null
+                && new SemanticVersion(availableVersion).isNewestThan(new SemanticVersion(currentVersion));
     }
 
     public boolean isPluginToUpdate() {

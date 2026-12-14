@@ -7,7 +7,7 @@ Locally it will be "http://localhost:8086" for the default configuration
 
 The first launch will trigger the installation mode, where you can configure the basic application settings.
 ## Requirements
-The pacos requires java in version 17
+PacOS requires Java 21.
 
 ## Optional parameters JAVA_OPTS
 
@@ -15,9 +15,9 @@ The pacos requires java in version 17
 |------------------------|---------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
 | -DworkingDir           | win -{userHome}/.pacos<br/>OS - /opt/.pacos<br/>Linux - /usr/local/.pacos | The installation directory where all resources <br/>including library, logs and db will be placed |
 | -DserverPort           | 8086                                                                            | The port on which the Coupler will be launched                                                    |
-| -Dmodule.list.repo.url | https://repo.pacos.dev/repository/pacos-maven-repo                         | The repository address from which Coupler will be downloaded                                      |
+| -Dmodule.list.repo.url | https://repo.pacos.dev/repository/pacos-maven-repo                         | The repository address from which PacOS modules will be downloaded                                      |
 | -Dplugin.list.repo.url | https://repo.pacos.dev/repository/pacos-maven-repo                         | The repository address from which Coupler plugins will be downloaded                              |
-| -Dversion              | ---                                                                             | During installation, the selected version will be downloaded                                      |
+| -Dversion              | ---                                                                             | Optional platform version for initial installation; a SNAPSHOT base version is resolved using Maven metadata                                      |
 
 ## Run command on standalone version
 
@@ -25,6 +25,34 @@ The pacos requires java in version 17
 
 ## Example configuration with property
 `{JAVA_HOME}/java -jar pacos-starter.jar -DworkingDir=/opt/pacos -DserverPort=8080`
+## Install a development snapshot
+
+The default module repository continues to select the latest stable release.
+Point the starter at the dedicated snapshot-only repository to install the
+newest development build without a version argument:
+
+```bash
+java -DworkingDir=/opt/pacos-snapshot \
+  -Dmodule.list.repo.url=https://repo.pacos.dev/repository/pacos-maven-repo-snapshot \
+  -jar pacos-starter.jar
+```
+
+Add `-Dversion=3.8.0-SNAPSHOT` before `-jar` to select that base version.
+The starter resolves the Maven timestamp and build number automatically.
+A repository containing both releases and snapshots selects its release by
+default; use an explicit SNAPSHOT version to select a development build.
+The configured repository must supply the entire module manifest, including
+the engine and referenced JARs. No fallback repository is used.
+
+The exact resolved system build and JAR coordinates are persisted. Restart
+uses those coordinates, not the latest snapshot. Missing JARs are restored
+using their pinned versions; if the repository has removed the build, restore
+fails rather than silently replacing it. The existing update mechanism checks
+for newer builds; an explicitly requested SNAPSHOT base stays on that line,
+while repository-only selection follows the latest snapshot base. Automatic
+major-version updates remain disabled. Snapshot selection and installation
+are logged; snapshots are not recommended for production.
+
 ## Docker
 
 ### Build process

@@ -52,6 +52,17 @@ If staging fails, the 3.6.0 engine can run and the next restart retries the tran
 and the running engine when checking whether the transition finished.
 
 The deployment job publishes the public manifest only after the Maven reactor has deployed all JARs.
+
+For a development branch, the engine and platform JARs must all have SNAPSHOT
+coordinates and be published to the configured snapshot repository before
+publishing the matching module manifest. On RELEASE_3.8 the engine coordinate
+is 25.3.7-SNAPSHOT and the platform modules are 3.8.0-SNAPSHOT. Keep the manifest
+aligned with the deployed coordinates when preparing a stable release.
+Do not publish development artifacts under existing immutable release
+coordinates. A snapshot repository must retain the builds needed for restart
+and recovery; publishing a newer build does not replace active local JARs.
+The starter resolves each Maven artifact independently; avoid concurrent
+deployments of the same snapshot base while installing/updating.
 For a manual release, run the same `deploy-file@deploy-json` execution after verifying the artifacts are available
 from the repository clients use. Validate the panel update with a 3.6.0 starter before publishing the manifest.
 Clients on 3.6.0 fetch the latest manifest, so any later manifest offered to them must still support the transition.

@@ -56,6 +56,20 @@ class SemanticVersionTest {
         assertFalse(new SemanticVersion("3.4.1-SNAPSHOT").isNewestThan(new SemanticVersion("3.4.1")));
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "3.8.0-20261214.120000-10,3.8.0-20261214.120000-9,true",
+            "3.8.0-20261214.120000-9,3.8.0-20261214.120000-10,false",
+            "3.8.0-20261215.000000-1,3.8.0-20261214.235959-100,true",
+            "3.8.0-20261214.120000-1,3.8.0-SNAPSHOT,true",
+            "3.8.0,3.8.0-20261214.120000-1,true",
+            "3.8.0-20261214.120000-1,3.8.0,false",
+            "3.9.0-SNAPSHOT,3.8.0-20261214.120000-1,true"
+    })
+    void whenComparingTimestampedSnapshotsThenOrderBuildsNumerically(String candidate, String previous, boolean newer) {
+        assertEquals(newer, new SemanticVersion(candidate).isNewestThan(new SemanticVersion(previous)));
+    }
+
     @Test
     void whenCoreVersionIsEqualThenBuildMetadataDoesNotAffectPrecedence() {
         assertFalse(new SemanticVersion("3.4.1+build.1").isNewestThan(new SemanticVersion("3.4.1+build.2")));

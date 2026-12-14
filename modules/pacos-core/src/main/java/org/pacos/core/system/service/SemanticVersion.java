@@ -18,6 +18,7 @@ public final class SemanticVersion {
 
     private static final Pattern VERSION_PATTERN = Pattern.compile(
             "^(\\d++)(?:\\.(\\d++))?(?:\\.(\\d++))?(?:-([0-9A-Za-z.-]++))?(?:\\+([0-9A-Za-z.-]++))?$");
+    private static final Pattern TIMESTAMPED_SNAPSHOT = Pattern.compile("(\\d{8})\\.(\\d{6})-(\\d+)");
     private static final BigInteger ZERO = BigInteger.ZERO;
 
     private final BigInteger major;
@@ -43,9 +44,18 @@ public final class SemanticVersion {
         this.minor = parseOptionalNumber(matcher.group(2));
         this.patch = parseOptionalNumber(matcher.group(3));
         String preReleaseValue = matcher.group(4);
-        this.preRelease = preReleaseValue == null
-                ? List.of()
-                : List.of(preReleaseValue.split("\\."));
+        this.preRelease = preReleaseIdentifiers(preReleaseValue);
+    }
+
+    private static List<String> preReleaseIdentifiers(String value) {
+        if (value == null) {
+            return List.of();
+        }
+        Matcher snapshot = TIMESTAMPED_SNAPSHOT.matcher(value);
+        if (snapshot.matches()) {
+            return List.of("SNAPSHOT", snapshot.group(1), snapshot.group(2), snapshot.group(3));
+        }
+        return List.of(value.split("\\."));
     }
 
     public boolean isTheSameMajor(SemanticVersion other) {

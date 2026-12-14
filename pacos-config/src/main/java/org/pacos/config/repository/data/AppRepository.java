@@ -7,8 +7,15 @@ public record AppRepository(
         String id,
         String url) {
 
-    public static final String DEFAULT_PLUGIN_REPOSITORY_URL =
+    public static final String DEFAULT_MODULE_REPOSITORY_URL =
             "https://repo.pacos.dev/repository/pacos-maven-repo";
+    public static final String DEFAULT_PLUGIN_REPOSITORY_URL = DEFAULT_MODULE_REPOSITORY_URL;
+
+    /** An explicitly configured alternate module repository may contain development builds. */
+    public boolean allowsAutomaticSnapshotSelection() {
+        return url != null && !url.isBlank()
+                && !DEFAULT_MODULE_REPOSITORY_URL.equals(url.replaceFirst("/+$", ""));
+    }
 
     public static AppRepository moduleRepo() {
         return new AppRepository("pacos-module-repo", ApplicationProperties.get()

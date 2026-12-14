@@ -1,36 +1,35 @@
 {
-  "version": "3.7.1",
+  "version": "3.8.0-SNAPSHOT",
   "modules": [
     {
       "groupId": "org.pacos",
       "artifactName": "engine",
-      "version": "25.3.7"
+      "version": "25.3.7-SNAPSHOT"
     },
     {
       "groupId": "org.pacos",
       "artifactName": "pacos-theme",
-      "version": "3.7.0"
+      "version": "3.8.0-SNAPSHOT"
     },
     {
       "groupId": "org.pacos",
       "artifactName": "pacos-core",
-      "version": "3.7.0"
+      "version": "3.8.0-SNAPSHOT"
     },
     {
       "groupId": "org.pacos",
       "artifactName": "pacos-base",
-      "version": "3.7.0"
+      "version": "3.8.0-SNAPSHOT"
     },
     {
       "groupId": "org.pacos",
       "artifactName": "pacos-common",
-      "version": "3.7.0"
+      "version": "3.8.0-SNAPSHOT"
     },
     {
       "groupId": "org.pacos",
       "artifactName": "pacos-config",
-      "version": "3.7.0"
+      "version": "3.8.0-SNAPSHOT"
     }
   ]
 }
-

@@ -74,15 +74,22 @@ final class EngineInstaller {
         LOG.info("Starting installation process. This may take a few minutes. Please wait......");
         ModuleConfiguration currentModuleConfiguration = RepositoryClient.getModuleConfiguration(pacosVersion);
 
-        PomDependencyResolver.resolve(currentModuleConfiguration.modules());
-
-        moduleInfoJdbcService.saveModuleConfiguration(currentModuleConfiguration.modules());
-        moduleInfoJdbcService.saveSystemVersion(currentModuleConfiguration.version());
-
-        return currentModuleConfiguration.modules().stream()
+        AppArtifact engine = currentModuleConfiguration.modules().stream()
                 .filter(module -> module.artifactName().equals("engine")
                         && module.groupId().equals("org.pacos"))
                 .findFirst()
-                .orElseThrow(() -> new RuntimeException("PacOS engine not found"));
+                .orElseThrow(() -> new IllegalStateException("PacOS engine not found in module manifest"));
+
+        if (currentModuleConfiguration.modules().stream().anyMatch(AppArtifact::isSnapshot)) {
+            List<AppArtifact> resolved = PomDependencyResolver.resolveModules(currentModuleConfiguration.modules());
+            currentModuleConfiguration = new ModuleConfiguration(currentModuleConfiguration.version(), resolved);
+            engine = resolved.stream()
+                    .filter(module -> module.groupId().equals("org.pacos") && module.artifactName().equals("engine"))
+                    .findFirst().orElseThrow();
+        } else {
+            PomDependencyResolver.resolve(currentModuleConfiguration.modules());
+        }
+        moduleInfoJdbcService.saveInstallation(currentModuleConfiguration);
+        return engine;
     }
 }

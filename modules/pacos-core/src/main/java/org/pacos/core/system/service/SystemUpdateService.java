@@ -1,6 +1,8 @@
 package org.pacos.core.system.service;
 
 import javax.sql.DataSource;
+import java.util.List;
+import org.pacos.config.repository.data.AppArtifact;
 import org.pacos.config.jdbc.ModuleJDBCService;
 import org.pacos.config.repository.DependencyResolverException;
 import org.pacos.config.repository.PomDependencyResolver;
@@ -38,12 +40,17 @@ public class SystemUpdateService {
         if (systemUpdateResult.isToUpdate()) {
             LOG.info("Updating system...");
             registryProxy.saveRegistry(RegistryName.AVAILABLE_SYSTEM_VERSION, systemConfiguration.version());
-            PomDependencyResolver.resolve(systemConfiguration.modules());
+            List<AppArtifact> modules = systemConfiguration.modules();
+            if (modules.stream().anyMatch(AppArtifact::isSnapshot)) {
+                modules = PomDependencyResolver.resolveModules(modules);
+            } else {
+                PomDependencyResolver.resolve(modules);
+            }
 
             registryProxy.saveRegistry(RegistryName.SYSTEM_VERSION, systemConfiguration.version());
             pluginProxy.getPluginService().disablePluginWithDifferentMajorVersion(new SemanticVersion(systemConfiguration.version()));
             ModuleJDBCService jdbcService = new ModuleJDBCService(dataSource);
-            jdbcService.saveModuleConfiguration(systemConfiguration.modules());
+            jdbcService.saveModuleConfiguration(modules);
         }
         return systemUpdateResult;
     }

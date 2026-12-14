@@ -82,12 +82,12 @@ mvn -o -pl engine -am test-compile -Dvaadin.skip=true -Dmdep.skip=true
 work="$(mktemp -d)"
 mkdir -p "$work/probe/org/pacos/core" "$work/runtime"
 cp engine/target/test-classes/org/pacos/core/PackagedPlugin{LifecycleProbe,Matrix}.class "$work/probe/org/pacos/core/"
-cp engine/target/engine-25.3.7.jar "$work/runtime/"
-cp pacos-config/target/pacos-config-3.7.0.jar \
-  modules/pacos-core/target/pacos-core-3.7.0.jar \
-  modules/pacos-base/target/pacos-base-3.7.0.jar \
-  modules/pacos-common/target/pacos-common-3.7.0.jar \
-  modules/pacos-theme/target/pacos-theme-3.7.0.jar "$work/runtime/"
+cp engine/target/engine-25.3.7-SNAPSHOT.jar "$work/runtime/"
+cp pacos-config/target/pacos-config-3.8.0-SNAPSHOT.jar \
+  modules/pacos-core/target/pacos-core-3.8.0-SNAPSHOT.jar \
+  modules/pacos-base/target/pacos-base-3.8.0-SNAPSHOT.jar \
+  modules/pacos-common/target/pacos-common-3.8.0-SNAPSHOT.jar \
+  modules/pacos-theme/target/pacos-theme-3.8.0-SNAPSHOT.jar "$work/runtime/"
 (
   cd "$work"
   java -Xmx1g \
@@ -95,9 +95,9 @@ cp pacos-config/target/pacos-config-3.7.0.jar \
     -Dpacos.plugin.isolated-runtimes=proxy \
     -Dpacos.test.packaged.proxyJar="$PROXY_JAR" \
     -Dpacos.test.packaged.heap="$work/retained.hprof" \
-    -Dloader.path="$work/probe,$work/runtime/pacos-core-3.7.0.jar,$work/runtime/pacos-config-3.7.0.jar,$work/runtime/pacos-base-3.7.0.jar,$work/runtime/pacos-common-3.7.0.jar,$work/runtime/pacos-theme-3.7.0.jar" \
+    -Dloader.path="$work/probe,$work/runtime/pacos-core-3.8.0-SNAPSHOT.jar,$work/runtime/pacos-config-3.8.0-SNAPSHOT.jar,$work/runtime/pacos-base-3.8.0-SNAPSHOT.jar,$work/runtime/pacos-common-3.8.0-SNAPSHOT.jar,$work/runtime/pacos-theme-3.8.0-SNAPSHOT.jar" \
     -Dloader.main=org.pacos.core.PackagedPluginLifecycleProbe \
-    -jar "$work/runtime/engine-25.3.7.jar"
+    -jar "$work/runtime/engine-25.3.7-SNAPSHOT.jar"
 )
 ```
 
@@ -123,9 +123,9 @@ javac -cp "$browsercp" -d "$work/browser-probe" \
     -Dpacos.test.packaged.proxyJar="$PROXY_JAR" \
     -Dpacos.test.packaged.browser="$work/exchange" \
     -Dpacos.test.packaged.heap="$work/retained.hprof" \
-    -Dloader.path="$work/probe,$work/runtime/pacos-core-3.7.0.jar,$work/runtime/pacos-config-3.7.0.jar,$work/runtime/pacos-base-3.7.0.jar,$work/runtime/pacos-common-3.7.0.jar,$work/runtime/pacos-theme-3.7.0.jar" \
+    -Dloader.path="$work/probe,$work/runtime/pacos-core-3.8.0-SNAPSHOT.jar,$work/runtime/pacos-config-3.8.0-SNAPSHOT.jar,$work/runtime/pacos-base-3.8.0-SNAPSHOT.jar,$work/runtime/pacos-common-3.8.0-SNAPSHOT.jar,$work/runtime/pacos-theme-3.8.0-SNAPSHOT.jar" \
     -Dloader.main=org.pacos.core.PackagedPluginLifecycleProbe \
-    -jar "$work/runtime/engine-25.3.7.jar" >engine.log 2>&1 && wait "$browserpid"
+    -jar "$work/runtime/engine-25.3.7-SNAPSHOT.jar" >engine.log 2>&1 && wait "$browserpid"
 )
 ```
 

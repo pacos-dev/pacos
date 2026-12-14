@@ -62,6 +62,19 @@ public record AppArtifact(
         return builder.toString();
     }
 
+    /** Identifies an unresolved or timestamped Maven snapshot. */
+    public boolean isSnapshot() {
+        return version != null && (version.endsWith("-SNAPSHOT") || isTimestampedSnapshot());
+    }
+
+    public boolean isTimestampedSnapshot() {
+        return version != null && version.matches("[A-Za-z0-9][A-Za-z0-9._+-]*-\\d{8}\\.\\d{6}-\\d+");
+    }
+
+    public String baseVersion() {
+        return isTimestampedSnapshot() ? version.replaceFirst("-\\d{8}\\.\\d{6}-\\d+$", "-SNAPSHOT") : version;
+    }
+
     public AppArtifact forVersion(String newVersion) {
         return new AppArtifact(groupId, artifactName, newVersion);
     }
