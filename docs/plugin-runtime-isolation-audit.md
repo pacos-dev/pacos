@@ -684,3 +684,42 @@ focused run, including isolated factory and lifecycle collection checks,
 passed 64/64 with no skips (diagnostic soft-reference policy 0).
 See docs/issue-109-api-token-permissions-plan.md for scope, test evidence and
 release compatibility. No browser matrix was rerun for this change.
+
+## PacOS 3.8 engine-independent automation SPI — plugin migration
+
+The ApiNity, Database, MockServer, Automata and Kafka source consumers now
+implement org.pacos.base.automation rather than the retired camunda API.
+Stable block identifiers, form model types and persisted configuration are
+unchanged. MockServer cleanup and Automata dependency retirement use the
+same new SPI. The legacy base types remain deprecated compatibility
+classes, not a discovery fallback.
+
+The actual-plugin-contracts profile in Automata uses the migrated local
+plugin snapshots. Its real HTTP/JDBC/MockServer lifecycle tests now use
+SpringPluginRuntime discovery. A separate opt-in core integration test
+opens the four bundled ApiNity, Database, MockServer and Automata archives
+through the production IsolatedPluginRuntimeFactory with fresh temporary
+plugin databases. It asserts eight built-in/provider block types,
+MockServer cleanup discovery, shared SPI identity, registration through
+PluginResource, duplicate type protection, and retirement/replacement of
+ApiNity while Automata remains active. All 23 focused core tests passed
+(including the new bundled regression).
+
+Reproduce after building the four migrated artifacts with
+mvn -o -Pisolated-plugin-package -DskipTests -Dvaadin.skip=true clean package
+in each plugin repository. Copy the produced JARs to one directory as
+apinity.jar, database.jar, mockserver.jar and automata.jar, then run:
+
+```sh
+mvn -o -pl modules/pacos-core -am test \
+  -Dtest=AutomationSpiArtifactIntegrationTest,SpringPluginRuntimeTest,PluginResourceTest \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dpacos.test.automationSpi.bundles=/path/to/bundles
+```
+
+This tests real private Spring contexts and lifecycle discovery, not the
+complete browser session or a business scenario executed across four
+isolated classloaders. The business-chain tests use real HTTP/JDBC/mock
+resources in separate Spring contexts on the test classpath. Kafka is
+verified by its own tests but not by the packaged isolation regression.
+No production platform code, runtime policy or JVM setting was changed.
