@@ -1,8 +1,9 @@
 package org.pacos.base.event;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.pacos.base.mock.VaadinMock;
@@ -17,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class UISystemTest {
 
-    @InjectMocks
     private UISystem uiSystem;
 
     @Mock
@@ -35,6 +35,26 @@ class UISystemTest {
     @BeforeEach
     void init() {
         MockitoAnnotations.openMocks(this);
+        uiSystem = new UISystem(downloadManager, variableManager, windowManager,
+                applicationManager, shortcutManager, null);
+    }
+
+    @Test
+    void whenGetEditorTabLimitWithDefaultConstructorThenReturnDefault() {
+        assertEquals(25, uiSystem.getEditorTabLimit());
+    }
+
+    @Test
+    void whenGetEditorTabLimitThenReadCurrentSupplierAndNormalizeInvalidValue() {
+        var limit = new AtomicInteger(40);
+        var system = new UISystem(downloadManager, variableManager, windowManager,
+                applicationManager, shortcutManager, null, limit::get);
+
+        assertEquals(40, system.getEditorTabLimit());
+        limit.set(15);
+        assertEquals(15, system.getEditorTabLimit());
+        limit.set(0);
+        assertEquals(25, system.getEditorTabLimit());
     }
 
     @Test

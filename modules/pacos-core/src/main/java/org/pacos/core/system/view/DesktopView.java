@@ -116,7 +116,7 @@ public class DesktopView extends Div implements BeforeEnterObserver {
         ClipboardManagerImpl clipboardManager = new ClipboardManagerImpl();
         ApplicationManager applicationManager = new ApplicationManagerImpl();
         UISystem uiSystem = new UISystem(downloadManager, variableManager, windowManager,
-                applicationManager, shortcutManager, clipboardManager);
+                applicationManager, shortcutManager, clipboardManager, registry::getMaximumOpenEditorTabs);
         UserSession userSession = UserSession.getCurrent();
         userSession.setUiSystem(uiSystem);
 

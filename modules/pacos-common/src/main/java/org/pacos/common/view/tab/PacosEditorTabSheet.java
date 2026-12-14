@@ -16,6 +16,7 @@ import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -29,6 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.pacos.base.component.tab.EditorTabEvent.Origin;
 import org.pacos.base.component.tab.EditorTabEvent;
+import org.pacos.base.component.tab.EditorTabLimit;
 import org.pacos.base.component.tab.EditorTabSnapshot;
 import org.pacos.base.component.tab.EditorWorkspaceState;
 import org.pacos.base.component.tab.TabSheetState;
@@ -41,6 +43,7 @@ import org.pacos.base.component.tab.document.CloseContext;
 import org.pacos.base.component.tab.document.CloseDecision;
 import org.pacos.base.component.tab.document.EditorDocument;
 import org.pacos.base.component.tab.document.SaveResult;
+import org.pacos.base.utils.notification.NotificationUtils;
 import org.pacos.common.view.action.ActionBar;
 import org.pacos.common.view.action.ActionRegistry;
 import org.pacos.common.view.action.ComponentAction;
@@ -61,6 +64,8 @@ public final class PacosEditorTabSheet<K> extends Div {
     private final TabSheet sheet = new TabSheet();
     private final Div empty = new Div();
     private final transient EditorTabRegistry<K> entries = new EditorTabRegistry<>();
+    private final transient EditorTabRetention<K> retention = new EditorTabRetention<>();
+    private final transient IntSupplier tabLimit;
     private final Set<K> committedRemovals = new LinkedHashSet<>();
     private final List<Consumer<EditorTabEvent<K>>> listeners = new ArrayList<>();
     private final List<Consumer<EditorWorkspaceState<K>>> workspaceListeners = new ArrayList<>();
@@ -75,6 +80,7 @@ public final class PacosEditorTabSheet<K> extends Div {
     private transient Function<List<K>, CompletionStage<Boolean>> orderCommit =
             order -> CompletableFuture.completedFuture(true);
     private transient Supplier<CompletionStage<Boolean>> workspacePrepare = () -> CompletableFuture.completedFuture(true);
+    private transient Predicate<K> retentionProtection = key -> false;
     private transient BiFunction<K, K, CompletionStage<Boolean>> selectionCommit =
             (previous, next) -> CompletableFuture.completedFuture(true);
     private transient K selected;
@@ -100,7 +106,14 @@ public final class PacosEditorTabSheet<K> extends Div {
     public PacosEditorTabSheet(Executor executor,
             Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirmation,
             StandardActionPresentation presentation) {
+        this(executor, confirmation, presentation, EditorTabRetention::currentLimit);
+    }
+
+    PacosEditorTabSheet(Executor executor,
+            Function<List<EditorDocument<K>>, CompletionStage<CloseDecision>> confirmation,
+            StandardActionPresentation presentation, IntSupplier tabLimit) {
         Objects.requireNonNull(presentation, "presentation");
+        this.tabLimit = Objects.requireNonNull(tabLimit, "tabLimit");
         this.executor = Objects.requireNonNull(executor, "executor");
         this.confirmation = Objects.requireNonNull(confirmation, "confirmation");
         lifecycle = new EditorLifecycle<>(executor);
@@ -196,7 +209,13 @@ public final class PacosEditorTabSheet<K> extends Div {
         Map<String, K> restoredKeys = new HashMap<>();
         return restoreEntries(state.tabs(),
                 tab -> restorePersistedDocument(tab, resolver, restoredTab, restoredKeys),
-                () -> restoredKeys.get(state.selectedTabId()));
+                () -> restoredKeys.get(state.selectedTabId())).thenApplyAsync(restored -> {
+                    if (Boolean.TRUE.equals(restored) && !disposed) {
+                        retention.restoreOrder(state.accessOrder().stream()
+                                .map(restoredKeys::get).filter(Objects::nonNull).toList(), selected);
+                    }
+                    return restored;
+                }, executor);
     }
 
     private <T> CompletionStage<Boolean> restorePersistedDocument(TabState<T> tab,
@@ -301,6 +320,14 @@ public final class PacosEditorTabSheet<K> extends Div {
         lifecycle.setWorkspacePrepare(workspacePrepare);
     }
 
+    /** Protects domain-owned resources from automatic eviction, without changing manual close behavior. */
+    public void setRetentionProtection(Predicate<K> protection) {
+        if (isBusy()) {
+            throw new IllegalStateException("Cannot configure a running workspace");
+        }
+        retentionProtection = Objects.requireNonNull(protection, "protection");
+    }
+
     /** Sets the domain batch commit, executed before any headers are removed. */
     public void setCloseCommit(Function<List<EditorDocument<K>>, CompletionStage<Boolean>> commit) {
         Objects.requireNonNull(commit, COMMIT_PARAMETER);
@@ -385,15 +412,101 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (entries.containsKey(key)) {
             return select(key);
         }
+        return admitDocument(() -> document, decoration, document::dispose)
+                .exceptionally(error -> {
+                    LOG.warn("Could not open editor document", error);
+                    return false;
+                });
+    }
+
+    /**
+     * Admits a new document before invoking its factory. The factory runs on the
+     * owning UI executor while the workspace is reserved, after clean-only
+     * retention succeeds. It is never invoked on refusal, a busy or disposed
+     * workspace. Select existing keys with select instead. A factory failure
+     * completes the stage exceptionally; a registration or selection refusal
+     * returns false. The caller owns rollback of any domain changes made by the
+     * factory if registration fails.
+     */
+    public CompletionStage<Boolean> openNew(Supplier<? extends EditorDocument<K>> factory) {
+        Objects.requireNonNull(factory, "factory");
+        if (disposed || isBusy()) {
+            return CompletableFuture.completedFuture(false);
+        }
+        return admitDocument(factory, null, () -> {});
+    }
+
+    private CompletionStage<Boolean> admitDocument(Supplier<? extends EditorDocument<K>> factory,
+            Component decoration, Runnable onRefused) {
         transitioning = true;
         refresh();
-        return registerPreparedDocument(document, decoration, Origin.PROGRAMMATIC)
-                .handleAsync((opened, error) -> {
+        return makeRoomForDocument()
+                .handleAsync((available, error) -> retentionAccepted(available, error, onRefused), executor)
+                .thenComposeAsync(available -> available
+                        ? registerAdmittedDocument(factory, decoration, onRefused)
+                        : CompletableFuture.completedFuture(null), executor)
+                .whenCompleteAsync((key, error) -> {
                     transitioning = false;
                     refresh();
-                    return !disposed && error == null && Boolean.TRUE.equals(opened);
-                }, executor).thenComposeAsync(opened -> Boolean.TRUE.equals(opened) ? select(key)
+                }, executor)
+                .thenComposeAsync(key -> key != null && !disposed ? select(key)
                         : CompletableFuture.completedFuture(false), executor);
+    }
+
+    private boolean retentionAccepted(Boolean available, Throwable error, Runnable onRefused) {
+        if (error != null) {
+            LOG.warn("Could not apply editor tab retention", error);
+        }
+        if (!disposed && error == null && Boolean.TRUE.equals(available)) {
+            return true;
+        }
+        runCleanup(onRefused);
+        if (!disposed) {
+            NotificationUtils.info(error == null
+                    ? "Open tab limit reached. Save or close existing tabs before opening another document."
+                    : "Could not check the open tab limit. Try again.");
+        }
+        return false;
+    }
+
+    private CompletionStage<K> registerAdmittedDocument(Supplier<? extends EditorDocument<K>> factory,
+            Component decoration, Runnable onRefused) {
+        if (disposed) {
+            runCleanup(onRefused);
+            return CompletableFuture.completedFuture(null);
+        }
+        EditorDocument<K> document = Objects.requireNonNull(factory.get(), "document");
+        K key = Objects.requireNonNull(document.key(), "key");
+        if (entries.containsKey(key)) {
+            if (find(key).orElseThrow() != document) {
+                runCleanup(document::dispose);
+            }
+            throw new IllegalArgumentException("Document key is already open; select the existing tab");
+        }
+        return registerPreparedDocument(document, decoration, Origin.PROGRAMMATIC)
+                .thenApply(opened -> Boolean.TRUE.equals(opened) ? key : null);
+    }
+
+    private CompletionStage<Boolean> makeRoomForDocument() {
+        return CompletableFuture.completedFuture(true).thenComposeAsync(ignored -> {
+            int limit = EditorTabLimit.normalize(tabLimit.getAsInt());
+            if (keys().size() < limit) {
+                return CompletableFuture.completedFuture(!disposed);
+            }
+            return closeForRetention(keys().size() - limit + 1)
+                    .thenApplyAsync(result -> !disposed && keys().size() < limit, executor);
+        }, executor);
+    }
+
+    private CompletionStage<BatchResult<K>> closeForRetention(int maximum) {
+        Origin origin = Origin.PROGRAMMATIC;
+        return finish(lifecycle.closeCleanUpTo(documents(retention.oldestFirst()), maximum,
+                document -> isLive(document) && !retentionProtection.test(keyOfDocument(document)),
+                context -> commitClose(context, origin, false), this::keyOfDocument), origin);
+    }
+
+    List<K> accessOrder() {
+        return retention.oldestFirst();
     }
 
     private CompletionStage<Boolean> registerPreparedDocument(EditorDocument<K> document,
@@ -437,6 +550,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         try {
             menu = configureMenu(document, header);
             entries.put(key, new Entry<>(document, header, stateListener, menu));
+            retention.accessed(key);
             registered = true;
             EditorTabReordering.enable(header, (source, target) ->
                     reorder(keyOf(source), keyOf(target), Origin.DRAG_AND_DROP));
@@ -446,6 +560,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         } catch (RuntimeException exception) {
             if (registered) {
                 entries.remove(key);
+                retention.remove(key);
             }
             runCleanup(stateListener::remove);
             if (menu != null) {
@@ -472,6 +587,7 @@ public final class PacosEditorTabSheet<K> extends Div {
             return CompletableFuture.completedFuture(false);
         }
         if (Objects.equals(selected, key)) {
+            retention.accessed(key);
             return CompletableFuture.completedFuture(true);
         }
         transitioning = true;
@@ -643,6 +759,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (!entries.replaceKey(previous, replacement)) {
             return false;
         }
+        retention.replace(previous, replacement);
         if (Objects.equals(selected, previous)) {
             selected = replacement;
         }
@@ -884,6 +1001,7 @@ public final class PacosEditorTabSheet<K> extends Div {
             for (K key : keys) {
                 Entry<K> entry = entries.remove(key);
                 if (entry != null) {
+                    retention.remove(key);
                     if (persistence != null) {
                         persistence.forget(key);
                     }
@@ -927,6 +1045,9 @@ public final class PacosEditorTabSheet<K> extends Div {
     private void changeSelection(K key, Origin origin) {
         K previous = selected;
         selected = key;
+        if (!Objects.equals(previous, key)) {
+            retention.accessed(key);
+        }
         selectHeader(key);
         if (!Objects.equals(previous, key)) {
             emit(EditorTabEvent.Kind.SELECTION_CHANGED, key, previous, -1, -1, null, origin);

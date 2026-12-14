@@ -120,6 +120,72 @@ public final class EditorLifecycle<K> {
                         : completed(BatchResult.Status.CANCELLED, List.of()), executor));
     }
 
+    /**
+     * Prepares the workspace once, skips protected or vetoed candidates and commits
+     * up to the requested number as one clean-only close batch. Never saves or
+     * requests a discard decision.
+     */
+    public CompletionStage<BatchResult<K>> closeCleanUpTo(List<EditorDocument<K>> candidates, int maximum,
+            Predicate<EditorDocument<K>> stillOpen,
+            Function<CloseContext<K>, CompletionStage<CloseCommitResult>> commitClose,
+            Function<EditorDocument<K>, K> keyResolver) {
+        List<EditorDocument<K>> ordered = List.copyOf(candidates);
+        if (maximum < 1 || ordered.isEmpty()) {
+            return completed(BatchResult.Status.COMPLETED, List.of());
+        }
+        long token = generation + 1;
+        Predicate<EditorDocument<K>> valid = document -> generation == token
+                && stillOpen.test(document) && canRetainClose(document);
+        return run(List.of(), valid, ignored -> collectCleanCandidates(ordered, maximum, valid)
+                .thenComposeAsync(targets -> {
+                    List<EditorDocument<K>> current = targets.stream().filter(valid).toList();
+                    if (current.isEmpty()) {
+                        return completed(BatchResult.Status.CANCELLED, List.of());
+                    }
+                    return confirmAndClose(current,
+                            protectedDocuments -> CompletableFuture.completedFuture(CloseDecision.CANCEL),
+                            valid, commitClose, (document, result) -> result, keyResolver);
+                }, executor));
+    }
+
+    private boolean canRetainClose(EditorDocument<K> document) {
+        DocumentState state = document.state();
+        return document.canClose() && !state.requiresConfirmation() && !state.conflict();
+    }
+
+    private CompletionStage<List<EditorDocument<K>>> collectCleanCandidates(
+            List<EditorDocument<K>> candidates, int maximum, Predicate<EditorDocument<K>> valid) {
+        List<EditorDocument<K>> accepted = new ArrayList<>();
+        CompletionStage<Boolean> preparation = CompletableFuture.completedFuture(true);
+        for (EditorDocument<K> document : candidates) {
+            preparation = preparation.thenComposeAsync(ignored -> {
+                if (accepted.size() >= maximum) {
+                    accepted.removeIf(candidate -> !valid.test(candidate));
+                }
+                if (accepted.size() >= maximum || !valid.test(document)) {
+                    return CompletableFuture.completedFuture(false);
+                }
+                return prepareCleanCandidate(document, valid).thenApplyAsync(prepared -> {
+                    if (Boolean.TRUE.equals(prepared) && valid.test(document)) {
+                        accepted.add(document);
+                    }
+                    return prepared;
+                }, executor);
+            }, executor);
+        }
+        return preparation.thenApply(ignored -> List.copyOf(accepted));
+    }
+
+    private CompletionStage<Boolean> prepareCleanCandidate(EditorDocument<K> document,
+            Predicate<EditorDocument<K>> valid) {
+        return CompletableFuture.completedFuture(true)
+                .thenComposeAsync(ignored -> valid.test(document)
+                        ? document.prepare() : CompletableFuture.completedFuture(false), executor)
+                .thenComposeAsync(prepared -> Boolean.TRUE.equals(prepared) && valid.test(document)
+                        ? document.preClose() : CompletableFuture.completedFuture(false), executor)
+                .handleAsync((prepared, error) -> error == null && Boolean.TRUE.equals(prepared), executor);
+    }
+
     private CompletionStage<Boolean> prepareClose(List<EditorDocument<K>> targets,
             Predicate<EditorDocument<K>> valid) {
         CompletionStage<Boolean> preparation = CompletableFuture.completedFuture(true);

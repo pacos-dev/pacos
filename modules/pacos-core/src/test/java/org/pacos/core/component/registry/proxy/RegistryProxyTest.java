@@ -19,6 +19,25 @@ class RegistryProxyTest {
     private final RegistryProxy registryProxy = new RegistryProxy(registryService);
 
     @Test
+    void whenReadEditorTabLimitMissingOrMalformedThenUseDefault() {
+        when(registryService.readRegistry(RegistryName.MAXIMUM_OPEN_EDITOR_TABS))
+                .thenReturn(Optional.empty(), Optional.of("invalid"), Optional.of("0"), Optional.of("101"));
+
+        assertEquals(25, registryProxy.getMaximumOpenEditorTabs());
+        assertEquals(25, registryProxy.getMaximumOpenEditorTabs());
+        assertEquals(25, registryProxy.getMaximumOpenEditorTabs());
+        assertEquals(25, registryProxy.getMaximumOpenEditorTabs());
+    }
+
+    @Test
+    void whenReadValidEditorTabLimitThenReturnConfiguredValue() {
+        when(registryService.readRegistry(RegistryName.MAXIMUM_OPEN_EDITOR_TABS))
+                .thenReturn(Optional.of("55"));
+
+        assertEquals(55, registryProxy.getMaximumOpenEditorTabs());
+    }
+
+    @Test
     void whenSaveRegistryWithObjectThenDelegatesToService() {
         RegistryName registryName = RegistryName.INSTALLED;
         Object value = new Object();
