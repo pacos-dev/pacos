@@ -137,6 +137,29 @@ class TabSheetStateServiceIntegrationTest extends IntegrationTestContext {
     }
 
     @Test
+    void whenSaveAccessOrderThenPreserveItInStoredSnapshot() {
+        String json = """
+                {"tabs":[{"tabId":"one","data":"a"},{"tabId":"two","data":"b"}],
+                "selectedTabId":"one","accessOrder":["two","one"]}
+                """;
+
+        store.save(KEY, 1, json, null);
+
+        assertEquals(json, store.load(KEY).orElseThrow().json());
+    }
+
+    @Test
+    void whenSaveInvalidAccessOrderThenRejectWithoutPersisting() {
+        String json = """
+                {"tabs":[{"tabId":"one","data":"a"},{"tabId":"two","data":"b"}],
+                "selectedTabId":"one","accessOrder":["one","one"]}
+                """;
+
+        assertThrows(IllegalArgumentException.class, () -> store.save(KEY, 1, json, null));
+        assertTrue(store.load(KEY).isEmpty());
+    }
+
+    @Test
     void whenSaveInvalidEnvelopeThenReject() {
         assertThrows(IllegalArgumentException.class, () -> store.save(KEY, 1, "{}", null));
         assertTrue(store.load(KEY).isEmpty());

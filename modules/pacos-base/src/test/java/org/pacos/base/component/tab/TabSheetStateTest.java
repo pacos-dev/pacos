@@ -35,6 +35,25 @@ class TabSheetStateTest {
     }
 
     @Test
+    void whenCreateStateWithoutAccessOrderThenUseVisualOrder() {
+        var tabs = List.of(new TabState<>("one", "/a"), new TabState<>("two", "/b"));
+
+        var state = new TabSheetState<>(tabs, "one");
+
+        assertEquals(List.of("one", "two"), state.accessOrder());
+    }
+
+    @Test
+    void whenCreateStateWithDuplicateOrForeignAccessIdThenReject() {
+        var tabs = List.of(new TabState<>("one", "/a"), new TabState<>("two", "/b"));
+        var duplicate = List.of("one", "one");
+        var foreign = List.of("one", "unknown");
+
+        assertThrows(IllegalArgumentException.class, () -> new TabSheetState<>(tabs, "one", duplicate));
+        assertThrows(IllegalArgumentException.class, () -> new TabSheetState<>(tabs, "one", foreign));
+    }
+
+    @Test
     void whenCreateEmptyStateThenAllowNullSelection() {
         assertTrue(new TabSheetState<>(List.of(), null).tabs().isEmpty());
     }

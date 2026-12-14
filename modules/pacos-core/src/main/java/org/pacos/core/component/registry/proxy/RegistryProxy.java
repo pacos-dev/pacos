@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
+import org.pacos.base.component.tab.EditorTabLimit;
 import org.pacos.base.utils.TimeToStringUtils;
 import org.pacos.core.component.registry.service.RegistryName;
 import org.pacos.core.component.registry.service.RegistryService;
@@ -47,6 +48,18 @@ public class RegistryProxy {
 
     public String readRegistryOrDefault(RegistryName registryName, String defaultValue) {
         return registryService.readRegistry(registryName).orElse(defaultValue);
+    }
+
+    /** Reads the configured limit, falling back to the safe default for invalid values. */
+    public int getMaximumOpenEditorTabs() {
+        String value = readRegistryOrDefault(RegistryName.MAXIMUM_OPEN_EDITOR_TABS,
+                Integer.toString(EditorTabLimit.DEFAULT));
+        try {
+            return EditorTabLimit.normalize(Integer.parseInt(value));
+        } catch (NumberFormatException exception) {
+            LOG.warn("Invalid editor tab limit in the system registry");
+            return EditorTabLimit.DEFAULT;
+        }
     }
 
     public boolean isInstalled() {

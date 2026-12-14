@@ -5,6 +5,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
@@ -14,6 +17,7 @@ import com.vaadin.flow.shared.Registration;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.pacos.base.component.tab.EditorTabEvent;
+import org.pacos.base.event.UISystem;
 import org.pacos.base.component.tab.EditorTabSnapshot;
 import org.pacos.base.component.tab.EditorWorkspaceState;
 import org.pacos.base.component.tab.TabSheetStateKey;
@@ -1054,6 +1058,232 @@ class PacosEditorTabSheetTest {
 
             verify(store, never()).save(any(), eq(1), anyString(), any());
         }
+    }
+
+    @Test
+    void whenOpenNewDocumentAtLimitThenEvictLeastRecentlySelectedCleanTab() {
+        var sheet = limitedSheet(new AtomicInteger(3));
+        var one = document("one", false);
+        var two = document("two", false);
+        var three = document("three", false);
+        sheet.openOrSelect(one).toCompletableFuture().join();
+        sheet.openOrSelect(two).toCompletableFuture().join();
+        sheet.openOrSelect(three).toCompletableFuture().join();
+        sheet.select("one").toCompletableFuture().join();
+        sheet.reorder("two", "three").toCompletableFuture().join();
+
+        assertTrue(sheet.openOrSelect(document("four", false)).toCompletableFuture().join());
+
+        assertEquals(List.of("one", "three", "four"), sheet.keys());
+        verify(two).preClose();
+        verify(two).postClose();
+        verify(two).dispose();
+        verify(two, never()).save();
+        verify(one, never()).dispose();
+    }
+
+    @Test
+    void whenRestoreHundredTabsThenKeepAllUntilOpeningNewDocument() {
+        var sheet = limitedSheet(new AtomicInteger(25));
+        List<String> keys = IntStream.range(0, 100).mapToObj(Integer::toString).toList();
+        var store = mock(TabSheetStateStore.class);
+        var key = new TabSheetStateKey("test", "editor");
+        String entries = keys.stream().map(id -> "{\"tabId\":\"" + id
+                + "\",\"data\":\"" + id + "\"}").collect(Collectors.joining(","));
+        String json = "{\"tabs\":[" + entries + "],\"selectedTabId\":\"0\"}";
+        when(store.load(key)).thenReturn(Optional.of(new TabSheetStateSnapshot("revision", 1, json)));
+        assertTrue(sheet.enablePersistence(store, key, 1, String.class, (current, doc) -> Optional.of(current),
+                (id, value) -> Optional.of(document(value, false))).toCompletableFuture().join());
+
+        assertEquals(100, sheet.keys().size());
+        assertEquals("0", sheet.selectedKey());
+        sheet.select("99").toCompletableFuture().join();
+        assertEquals(100, sheet.keys().size());
+        var preparations = new AtomicInteger();
+        var committed = new AtomicInteger();
+        sheet.setWorkspacePrepare(() -> {
+            preparations.incrementAndGet();
+            return CompletableFuture.completedFuture(true);
+        });
+        sheet.setCloseContextCommit(context -> {
+            committed.incrementAndGet();
+            assertEquals(76, context.targets().size());
+            assertFalse(context.discardsChanges());
+            return CompletableFuture.completedFuture(true);
+        });
+
+        assertTrue(sheet.openOrSelect(document("new", false)).toCompletableFuture().join());
+        assertEquals(2, preparations.get());
+        assertEquals(1, committed.get());
+        assertEquals(25, sheet.keys().size());
+        assertTrue(sheet.keys().containsAll(List.of("0", "99", "new")));
+        assertFalse(sheet.keys().contains("1"));
+        assertFalse(sheet.keys().contains("76"));
+        assertTrue(sheet.keys().contains("77"));
+    }
+
+    @Test
+    void whenLimitIsLoweredThenCloseOnlyCleanTabsAndRejectNewDocumentIfStillOverLimit() {
+        var limit = new AtomicInteger(4);
+        var sheet = limitedSheet(limit);
+        var dirtyOne = document("dirty1", true);
+        var dirtyTwo = document("dirty2", true);
+        var clean = document("clean", false);
+        var conflict = document("conflict", false);
+        when(conflict.state()).thenReturn(new DocumentState(0, false, false, true, false));
+        sheet.openOrSelect(dirtyOne).toCompletableFuture().join();
+        sheet.openOrSelect(dirtyTwo).toCompletableFuture().join();
+        sheet.openOrSelect(clean).toCompletableFuture().join();
+        sheet.openOrSelect(conflict).toCompletableFuture().join();
+        limit.set(2);
+        var rejected = document("new", false);
+
+        assertEquals(4, sheet.keys().size());
+        assertFalse(sheet.openOrSelect(rejected).toCompletableFuture().join());
+
+        assertEquals(List.of("dirty1", "dirty2", "conflict"), sheet.keys());
+        verify(clean).dispose();
+        verify(dirtyOne, never()).dispose();
+        verify(dirtyTwo, never()).dispose();
+        verify(conflict, never()).dispose();
+        verify(rejected).dispose();
+        verify(rejected, never()).preOpen();
+        assertFalse(sheet.isBusy());
+    }
+
+    @Test
+    void whenAllRestoredTabsAreDirtyThenRejectNewDocumentWithoutClosingAny() {
+        var sheet = limitedSheet(new AtomicInteger(25));
+        List<String> keys = IntStream.range(0, 30).mapToObj(Integer::toString).toList();
+        assertTrue(sheet.restore(new EditorTabSnapshot<>(keys, "0"),
+                key -> Optional.of(document(key, true))).toCompletableFuture().join());
+        var rejected = document("new", false);
+
+        assertFalse(sheet.openOrSelect(rejected).toCompletableFuture().join());
+
+        assertEquals(keys, sheet.keys());
+        verify(rejected).dispose();
+        assertTrue(sheet.select("29").toCompletableFuture().join());
+        assertEquals(30, sheet.keys().size());
+    }
+
+    @Test
+    void whenCandidateVetoesCloseThenContinueWithNextCleanCandidate() {
+        var sheet = limitedSheet(new AtomicInteger(3));
+        var veto = document("veto", false);
+        var clean = document("clean", false);
+        var dirty = document("dirty", true);
+        when(veto.preClose()).thenReturn(CompletableFuture.completedFuture(false));
+        sheet.openOrSelect(veto).toCompletableFuture().join();
+        sheet.openOrSelect(clean).toCompletableFuture().join();
+        sheet.openOrSelect(dirty).toCompletableFuture().join();
+
+        assertTrue(sheet.openOrSelect(document("new", false)).toCompletableFuture().join());
+        assertEquals(List.of("veto", "dirty", "new"), sheet.keys());
+        verify(veto, never()).dispose();
+        verify(clean).dispose();
+    }
+
+    @Test
+    void whenCandidateBecomesDirtyDuringPreparationThenKeepItWithoutConfirmation() {
+        var sheet = limitedSheet(new AtomicInteger(2));
+        var edited = document("edited", false);
+        var clean = document("clean", false);
+        sheet.openOrSelect(edited).toCompletableFuture().join();
+        sheet.openOrSelect(clean).toCompletableFuture().join();
+        when(edited.prepare()).thenAnswer(invocation -> {
+            when(edited.state()).thenReturn(new DocumentState(1, true, false, false, false));
+            return CompletableFuture.completedFuture(true);
+        });
+
+        assertTrue(sheet.openOrSelect(document("new", false)).toCompletableFuture().join());
+        assertEquals(List.of("edited", "new"), sheet.keys());
+        verify(edited, never()).preClose();
+        verify(edited, never()).save();
+        verify(edited, never()).dispose();
+    }
+
+    @Test
+    void whenRetentionIsPendingThenRejectConcurrentAdmission() {
+        var sheet = limitedSheet(new AtomicInteger(1));
+        var existing = document("existing", false);
+        sheet.openOrSelect(existing).toCompletableFuture().join();
+        var pendingClose = new CompletableFuture<Boolean>();
+        when(existing.preClose()).thenReturn(pendingClose);
+        var first = sheet.openOrSelect(document("first", false)).toCompletableFuture();
+
+        assertTrue(sheet.isBusy());
+        assertFalse(first.isDone());
+        assertFalse(sheet.openOrSelect(document("second", false)).toCompletableFuture().join());
+        pendingClose.complete(true);
+
+        assertTrue(first.join());
+        assertEquals(List.of("first"), sheet.keys());
+        assertFalse(sheet.isBusy());
+    }
+
+    @Test
+    void whenRetentionCommitIsRejectedThenKeepExistingAndDisposeRejectedDocument() {
+        var sheet = limitedSheet(new AtomicInteger(1));
+        var existing = document("existing", false);
+        sheet.openOrSelect(existing).toCompletableFuture().join();
+        sheet.setCloseContextCommit(context -> CompletableFuture.completedFuture(false));
+        var rejected = document("new", false);
+
+        assertFalse(sheet.openOrSelect(rejected).toCompletableFuture().join());
+        assertEquals(List.of("existing"), sheet.keys());
+        verify(existing, never()).dispose();
+        verify(rejected).dispose();
+    }
+
+    @Test
+    void whenRestoreAccessOrderThenUseItInsteadOfVisualOrderForRetention() {
+        var sheet = limitedSheet(new AtomicInteger(3));
+        var store = mock(TabSheetStateStore.class);
+        var key = new TabSheetStateKey("test", "editor");
+        String json = """
+                {"tabs":[{"tabId":"one","data":"one"},{"tabId":"two","data":"two"},{"tabId":"three","data":"three"}],
+                "selectedTabId":"three","accessOrder":["two","one","three"]}
+                """;
+        when(store.load(key)).thenReturn(Optional.of(new TabSheetStateSnapshot("revision", 1, json)));
+        assertTrue(sheet.enablePersistence(store, key, 1, String.class, (current, doc) -> Optional.of(current),
+                (id, value) -> Optional.of(document(value, false))).toCompletableFuture().join());
+
+        assertTrue(sheet.openOrSelect(document("new", false)).toCompletableFuture().join());
+        assertEquals(List.of("one", "three", "new"), sheet.keys());
+        sheet.checkpointState();
+        var captured = ArgumentCaptor.forClass(String.class);
+        verify(store).save(eq(key), eq(1), captured.capture(), eq("revision"));
+        var persisted = ObjectMapperUtils.getMapper().readTree(captured.getValue());
+        assertEquals("one", persisted.get("accessOrder").get(0).stringValue());
+        assertEquals(persisted.get("selectedTabId"), persisted.get("accessOrder").get(2));
+    }
+
+    @Test
+    void whenSystemLimitChangesThenExistingWorkspaceUsesNewLimitOnNextOpen() {
+        var session = mock(VaadinSession.class);
+        var user = mock(UserSession.class);
+        var limit = new AtomicInteger(3);
+        var system = new UISystem(null, null, null, null, null, null, limit::get);
+        when(session.getAttribute(UserSession.class)).thenReturn(user);
+        when(user.getUISystem()).thenReturn(system);
+        try (var sessions = mockStatic(VaadinSession.class)) {
+            sessions.when(VaadinSession::getCurrent).thenReturn(session);
+            var sheet = sheet();
+            sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+            sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+            limit.set(1);
+            assertEquals(2, sheet.keys().size());
+
+            assertTrue(sheet.openOrSelect(document("three", false)).toCompletableFuture().join());
+            assertEquals(List.of("three"), sheet.keys());
+        }
+    }
+
+    private PacosEditorTabSheet<String> limitedSheet(AtomicInteger limit) {
+        return new PacosEditorTabSheet<>(Runnable::run,
+                documents -> CompletableFuture.completedFuture(CloseDecision.CANCEL),
+                PacosEditorTabSheet.StandardActionPresentation.HIDDEN, limit::get);
     }
 
     private TabSheet nativeSheet(PacosEditorTabSheet<String> sheet) {

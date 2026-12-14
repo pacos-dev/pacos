@@ -3,10 +3,12 @@ package org.pacos.common.view.tab;
 import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -168,7 +170,11 @@ final class EditorTabPersistenceBinding<K, T> {
         if (selectedId == null && !states.isEmpty()) {
             selectedId = states.getLast().tabId();
         }
-        return new TabSheetState<>(states, selectedId);
+        Set<String> persistedIds = new HashSet<>(states.stream().map(TabState::tabId).toList());
+        List<String> accessOrder = sheet.accessOrder().stream()
+                .map(tabIds::get).filter(Objects::nonNull)
+                .filter(persistedIds::contains).toList();
+        return new TabSheetState<>(states, selectedId, accessOrder);
     }
 
     private void remember(K documentKey, String tabId) {

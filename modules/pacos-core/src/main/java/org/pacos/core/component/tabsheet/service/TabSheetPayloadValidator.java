@@ -49,6 +49,20 @@ final class TabSheetPayloadValidator {
             }
             entries.add(new TabState<>(id.stringValue(), data));
         }
-        new TabSheetState<>(entries, selected.isNull() ? null : selected.stringValue());
+        JsonNode accessOrder = root.get("accessOrder");
+        List<String> order = null;
+        if (accessOrder != null && !accessOrder.isNull()) {
+            if (!accessOrder.isArray() || accessOrder.size() > TabSheetState.MAX_TABS) {
+                throw new IllegalArgumentException("Invalid tab access order");
+            }
+            order = new ArrayList<>();
+            for (JsonNode id : accessOrder) {
+                if (!id.isString()) {
+                    throw new IllegalArgumentException("Invalid tab access identifier");
+                }
+                order.add(id.stringValue());
+            }
+        }
+        new TabSheetState<>(entries, selected.isNull() ? null : selected.stringValue(), order);
     }
 }
