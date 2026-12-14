@@ -15,7 +15,6 @@ import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.isolation.ProxyArtifactRuntimeProbe;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.DispatcherServlet;
@@ -138,7 +137,6 @@ public final class ProxyArtifactRuntimeFixture implements ProxyArtifactRuntimePr
         }
     }
 
-    @Configuration(proxyBeanMethods = false)
     @EnableWebMvc
     public static class MvcConfiguration {
     }

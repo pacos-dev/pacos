@@ -5,11 +5,11 @@ import java.util.List;
 import java.util.Objects;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import org.pacos.base.component.tab.TabSheetState;
 import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.component.tab.TabState;
-import org.pacos.base.utils.ObjectMapperUtils;
 
 /** Validates the platform envelope without interpreting plugin data. */
 final class TabSheetPayloadValidator {
@@ -17,14 +17,14 @@ final class TabSheetPayloadValidator {
     private TabSheetPayloadValidator() {
     }
 
-    static void validate(int version, String json) {
+    static void validate(int version, String json, ObjectMapper mapper) {
         Objects.requireNonNull(json, "json");
         if (version < 1 || json.length() > TabSheetStateStore.MAX_JSON_LENGTH) {
             throw new IllegalArgumentException("Invalid tab sheet schema version or payload size");
         }
         JsonNode root;
         try {
-            root = ObjectMapperUtils.getMapper().readTree(json);
+            root = mapper.readTree(json);
         } catch (RuntimeException exception) {
             throw new IllegalArgumentException("Invalid tab sheet JSON", exception);
         }

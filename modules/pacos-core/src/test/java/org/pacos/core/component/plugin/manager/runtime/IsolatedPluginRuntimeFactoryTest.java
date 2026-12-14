@@ -29,6 +29,7 @@ import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
+import org.pacos.core.config.PacosJsonConfiguration;
 import org.pacos.plugin.probe.config.ContractBoundaryProbe;
 import org.pacos.plugin.probe.config.LegacyAutomationProbe;
 import org.springframework.context.support.GenericApplicationContext;
@@ -78,6 +79,7 @@ class IsolatedPluginRuntimeFactoryTest {
             host.getBeanFactory().registerSingleton("tabs", tabs);
             host.getBeanFactory().registerSingleton("workbench", workbench);
             host.getBeanFactory().registerSingleton("internal", new StringBuilder("internal"));
+            host.getBeanFactory().registerSingleton("pacosObjectMapper", new PacosJsonConfiguration().pacosObjectMapper());
             host.refresh();
             var factory = new IsolatedPluginRuntimeFactory(host);
 
@@ -117,6 +119,7 @@ class IsolatedPluginRuntimeFactoryTest {
         try (var host = new GenericApplicationContext()) {
             host.getEnvironment().setActiveProfiles("prod");
             host.getBeanFactory().registerSingleton("internal", new StringBuilder("internal"));
+            host.getBeanFactory().registerSingleton("pacosObjectMapper", new PacosJsonConfiguration().pacosObjectMapper());
             host.refresh();
             var servletContext = new MockServletContext();
             servletContext.setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, host);
@@ -180,6 +183,7 @@ class IsolatedPluginRuntimeFactoryTest {
             });
             host.getBeanFactory().registerSingleton("tabs", tabs);
             host.getBeanFactory().registerSingleton("internal", new StringBuilder("internal"));
+            host.getBeanFactory().registerSingleton("pacosObjectMapper", new PacosJsonConfiguration().pacosObjectMapper());
             host.refresh();
             var servletContext = new MockServletContext();
             servletContext.setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, host);

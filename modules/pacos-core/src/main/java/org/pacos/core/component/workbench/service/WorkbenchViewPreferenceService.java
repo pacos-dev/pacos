@@ -4,14 +4,15 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 import org.pacos.base.component.workbench.WorkbenchKey;
 import org.pacos.base.component.workbench.WorkbenchViewStateKey;
 import org.pacos.base.component.workbench.WorkbenchViewStateSnapshot;
 import org.pacos.base.session.UserSession;
-import org.pacos.base.utils.ObjectMapperUtils;
 import org.pacos.core.component.workbench.domain.WorkbenchViewPreference;
 import org.pacos.core.component.workbench.repository.WorkbenchViewPreferenceRepository;
 
@@ -21,11 +22,13 @@ class WorkbenchViewPreferenceService {
 
     private final WorkbenchViewPreferenceRepository viewRepository;
     private final WorkbenchPreferenceAccess access;
+    private final ObjectMapper mapper;
 
     WorkbenchViewPreferenceService(WorkbenchViewPreferenceRepository viewRepository,
-            WorkbenchPreferenceAccess access) {
+            WorkbenchPreferenceAccess access, @Qualifier("pacosObjectMapper") ObjectMapper mapper) {
         this.viewRepository = viewRepository;
         this.access = access;
+        this.mapper = mapper;
     }
 
     @Transactional(value = "coreTransactionManager", readOnly = true)
@@ -81,12 +84,12 @@ class WorkbenchViewPreferenceService {
      * Preferences are presentation data, not a document store. The generous limit
      * bounds accidental large captures and parsing cost before a transaction writes.
      */
-    private static void validatePayload(String json) {
+    private void validatePayload(String json) {
         if (json.length() > 262_144) {
             throw new IllegalArgumentException("View preferences must not exceed 256 Ki characters");
         }
         try {
-            var value = ObjectMapperUtils.getMapper().readTree(json);
+            var value = mapper.readTree(json);
             if (value == null || value.isMissingNode() || value.isNull()) {
                 throw new IllegalArgumentException("View preferences must contain a JSON value");
             }

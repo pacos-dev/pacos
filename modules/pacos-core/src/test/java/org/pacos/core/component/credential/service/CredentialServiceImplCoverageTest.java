@@ -31,7 +31,7 @@ import org.pacos.base.credential.CredentialAccessException;
 import org.pacos.base.credential.CredentialQuery;
 import org.pacos.base.credential.CredentialReference;
 import org.pacos.base.credential.ResolvedCredential;
-import org.pacos.base.utils.ObjectMapperUtils;
+import tools.jackson.databind.ObjectMapper;
 import org.pacos.core.component.credential.domain.CredentialAccessEntity;
 import org.pacos.core.component.credential.domain.CredentialEntity;
 import org.pacos.core.component.credential.domain.CredentialFileEntity;
@@ -45,6 +45,7 @@ import org.pacos.core.component.credential.security.CredentialFileStorage;
 import org.pacos.core.component.credential.security.StoredCredentialFile;
 import org.pacos.core.component.credential.security.VaultCryptography;
 import org.pacos.core.component.credential.security.VaultKeyProvider;
+import org.pacos.core.config.PacosJsonConfiguration;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -70,6 +71,7 @@ class CredentialServiceImplCoverageTest {
     @Mock
     private VaultKeyProvider keyProvider;
 
+    private final ObjectMapper mapper = new PacosJsonConfiguration().pacosObjectMapper();
     private CredentialServiceImpl service;
     private VaultCryptography cryptography;
 
@@ -85,7 +87,7 @@ class CredentialServiceImplCoverageTest {
                 new CredentialTypeRegistry(),
                 cryptography,
                 fileStorage,
-                10 * 1024 * 1024L);
+                10 * 1024 * 1024L, mapper);
     }
 
     private void stubMasterKey() {
@@ -102,7 +104,7 @@ class CredentialServiceImplCoverageTest {
         stubMasterKey();
         UUID id = UUID.randomUUID();
         CredentialEntity credential = credential(id, "basic-auth", "Production API", null);
-        CredentialValueCodec codec = new CredentialValueCodec(cryptography);
+        CredentialValueCodec codec = new CredentialValueCodec(cryptography, mapper);
         CredentialValueEntity username = new CredentialValueEntity();
         username.setCredential(credential);
         username.setFieldKey("username");
@@ -337,7 +339,7 @@ class CredentialServiceImplCoverageTest {
         assertEquals(CredentialFieldType.KEY_VALUE, scopesEntity.getFieldType());
         byte[] plaintext = cryptography.decrypt(scopesEntity.getEncryptedValue(),
                 (scopesEntity.getCredential().getId() + ":scopes:KEY_VALUE:value").getBytes(StandardCharsets.UTF_8));
-        assertEquals(scopes, ObjectMapperUtils.getMapper().readValue(plaintext,
+        assertEquals(scopes, mapper.readValue(plaintext,
                 new tools.jackson.core.type.TypeReference<Map<String, String>>() {}));
     }
 
@@ -681,7 +683,7 @@ class CredentialServiceImplCoverageTest {
         byte[] plaintext = switch (type) {
             case TEXT -> ((String) value).getBytes(StandardCharsets.UTF_8);
             case SECRET -> new String((char[]) value).getBytes(StandardCharsets.UTF_8);
-            case KEY_VALUE, BOOLEAN, NUMBER -> ObjectMapperUtils.getMapper().writeValueAsBytes(value);
+            case KEY_VALUE, BOOLEAN, NUMBER -> mapper.writeValueAsBytes(value);
             case FILE -> throw new IllegalArgumentException();
         };
         CredentialValueEntity entity = valueMetadata(credential, fieldKey);

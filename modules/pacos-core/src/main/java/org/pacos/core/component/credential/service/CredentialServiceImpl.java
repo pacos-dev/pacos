@@ -25,9 +25,11 @@ import org.pacos.core.component.credential.security.CredentialAccessPolicy;
 import org.pacos.core.component.credential.security.CredentialFileStorage;
 import org.pacos.core.component.credential.security.VaultCryptography;
 import org.pacos.core.component.security.domain.Role;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Coordinates credential use cases, authorization and persistence transactions.
@@ -61,6 +63,7 @@ public class CredentialServiceImpl implements CredentialVaultService {
      * @param typeRegistry supported credential type registry
      * @param cryptography Vault value cryptography
      * @param fileStorage encrypted file storage
+     * @param mapper platform-owned JSON mapper
      */
     public CredentialServiceImpl(
             CredentialRepository credentialRepository,
@@ -71,7 +74,8 @@ public class CredentialServiceImpl implements CredentialVaultService {
             CredentialTypeRegistry typeRegistry,
             VaultCryptography cryptography,
             CredentialFileStorage fileStorage,
-            @Value("${pacos.credential-vault.max-file-size-bytes:10485760}") long maxFileSizeBytes) {
+            @Value("${pacos.credential-vault.max-file-size-bytes:10485760}") long maxFileSizeBytes,
+            @Qualifier("pacosObjectMapper") ObjectMapper mapper) {
         this.credentialRepository = credentialRepository;
         this.valueRepository = valueRepository;
         this.fileRepository = fileRepository;
@@ -79,7 +83,7 @@ public class CredentialServiceImpl implements CredentialVaultService {
         this.accessPolicy = accessPolicy;
         this.typeRegistry = typeRegistry;
         this.payloadValidator = new CredentialPayloadValidator(valueRepository, fileRepository, maxFileSizeBytes);
-        this.valueCodec = new CredentialValueCodec(cryptography);
+        this.valueCodec = new CredentialValueCodec(cryptography, mapper);
         this.fileManager = new CredentialFileManager(fileRepository, fileStorage);
     }
 

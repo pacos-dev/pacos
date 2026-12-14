@@ -6,8 +6,10 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 import org.pacos.base.component.workbench.WorkbenchKey;
 import org.pacos.base.component.workbench.WorkbenchState;
@@ -16,7 +18,6 @@ import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.component.workbench.WorkbenchViewStateKey;
 import org.pacos.base.component.workbench.WorkbenchViewStateSnapshot;
 import org.pacos.base.session.UserSession;
-import org.pacos.base.utils.ObjectMapperUtils;
 import org.pacos.core.component.workbench.domain.WorkbenchPreference;
 import org.pacos.core.component.workbench.repository.WorkbenchPreferenceRepository;
 
@@ -33,12 +34,15 @@ public class WorkbenchPreferenceService implements WorkbenchStateStore {
 
     private final WorkbenchPreferenceRepository repository;
     private final WorkbenchPreferenceAccess access;
+    private final ObjectMapper mapper;
     private final WorkbenchViewPreferenceService viewPreferences;
 
     public WorkbenchPreferenceService(WorkbenchPreferenceRepository repository, WorkbenchPreferenceAccess access,
-            WorkbenchViewPreferenceService viewPreferences) {
+            WorkbenchViewPreferenceService viewPreferences,
+            @Qualifier("pacosObjectMapper") ObjectMapper mapper) {
         this.repository = repository;
         this.access = access;
+        this.mapper = mapper;
         this.viewPreferences = viewPreferences;
     }
 
@@ -62,7 +66,7 @@ public class WorkbenchPreferenceService implements WorkbenchStateStore {
         if (session.getUser().isGuestSession()) {
             return UUID.randomUUID().toString();
         }
-        String json = ObjectMapperUtils.getMapper().writeValueAsString(state);
+        String json = mapper.writeValueAsString(state);
         int userId = session.getUserId();
         access.lockOwner(userId);
         Optional<WorkbenchPreference> current = find(userId, key);
@@ -113,7 +117,7 @@ public class WorkbenchPreferenceService implements WorkbenchStateStore {
         WorkbenchState state = null;
         if (preference.getSchemaVersion() == SCHEMA_VERSION) {
             try {
-                state = ObjectMapperUtils.getMapper().readValue(preference.getLayoutJson(), WorkbenchState.class);
+                state = mapper.readValue(preference.getLayoutJson(), WorkbenchState.class);
             } catch (RuntimeException exception) {
                 LOG.warn("Could not decode workbench preferences; using defaults", exception);
             }

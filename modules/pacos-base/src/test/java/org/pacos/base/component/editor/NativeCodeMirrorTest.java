@@ -94,4 +94,17 @@ class NativeCodeMirrorTest {
 
         verify(listener).rangeSelect(new RangeSelect("selected code", 5, 10));
     }
+
+    @Test
+    void whenInitializeWithForeignScopeSubtypeThenSerializeOnlySharedScopeProperties() {
+        var scope = new Scope("test", 0, 'G', "#4642345") {
+            public String getPluginSpecificValue() {
+                return "must not be serialized";
+            }
+        };
+        var editor = new NativeCodeMirror(List.of(scope));
+
+        assertEquals("[{\"cssColor\":\"#4642345\",\"id\":0,\"name\":\"test\",\"scopeIcon\":\"G\",\"scopeName\":{\"name\":\"test\"}}]",
+                editor.getElement().getProperty("scope"));
+    }
 }

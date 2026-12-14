@@ -14,6 +14,7 @@ public class ContractBoundaryProbe {
 
     public ContractBoundaryProbe(ApplicationContext context, TabSheetStateStore store, ServletContext servletContext) {
         if (context.getParent() != null || context.containsBean("internal")
+                || context.containsBean("pacosObjectMapper")
                 || context.getBeanProvider(StringBuilder.class).getIfAvailable() != null) {
             throw new IllegalStateException("Host beans leaked into the private context");
         }
