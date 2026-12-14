@@ -135,7 +135,7 @@ final class PackagedPluginMatrix {
                     });
         }
         if ("proxy".equals(plugin.getArtifactName())) {
-            PackagedPluginLifecycleProbe.verifyActive(client, port, token);
+            PackagedPluginLifecycleProbe.verifyActive(context, client, port, token);
         }
         PackagedPluginLifecycleProbe.browserStep(browser, cycle, "ready", "opened");
         context.getBean(PluginManager.class).uninstallPlugin(plugin).get(120, TimeUnit.SECONDS);

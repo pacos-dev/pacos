@@ -38,6 +38,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockServletConfig;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.util.ServletRequestPathUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -243,8 +244,12 @@ class IsolatedPluginRuntimeFactoryTest {
             request.setServletPath("/plugin/proxy/server");
             request.setAttribute(ApiRequestAccess.ATTRIBUTE,
                     new ApiRequestAccess(true, false, "proxy.api.server.read"::equals));
+            var hostPath = ServletRequestPathUtils.parseAndCache(request);
+            var originalAttributes = Set.copyOf(Collections.list(request.getAttributeNames()));
             var response = new MockHttpServletResponse();
             assertTrue(owner.dispatch(request, response));
+            assertSame(hostPath, request.getAttribute(ServletRequestPathUtils.PATH_ATTRIBUTE));
+            assertEquals(originalAttributes, Set.copyOf(Collections.list(request.getAttributeNames())));
             assertEquals(200, response.getStatus(), response.getContentAsString());
             assertTrue(response.getContentAsString().contains("\"servers\":[]"), response.getContentAsString());
             owner.beginWindowShutdown();

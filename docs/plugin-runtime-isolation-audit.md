@@ -731,3 +731,53 @@ On RELEASE_3.8, the remaining session cleanup ordering allowed variable provider
 Reviewed the local Flow 25.3.9 sources and JAR bytecode. The Runnable overload of ReflectionCache.addClearAllAction can execute non-type-specific work, but no additional caller was found in the reviewed local Flow JARs; the existing class-specific eviction is unchanged. ComponentUtil.registerComponentClass is called by DevModeStartupListener for its startup component scan; no dynamic plugin registration path was found. This is source-level evidence, not a proof of absence of every development-mode heap root. No new framework overlays, private-field manipulation, global cache eviction or JVM production flags.
 
 Focused lifecycle/settings regression: 131/131 passed. Engine metadata/UI/Binder regression: 10/10 passed, including opt-in collection of four fixture and four actual Proxy component classloaders with a shared service under the default JVM policy. Full local engine reactor: 3329 tests, zero failures/errors, 30 skipped (including non-enabled experiments), BUILD SUCCESS. The live browser matrix with plugin-specific Settings pages open at retirement still needs to be rerun on this revision; this batch does not claim that result. No plugin repository changes or deployed environment changes.
+
+## Release 3.8 compatibility checkpoint — #148
+
+Platform source baseline 955929a1 plus the private request boundary fix in this change. Built the executable engine with the production profile and existing frontend assets (no frontend rebuild). Built all six in-scope plugin archives from git archive of the local HEAD in separate temporary directories, using the locally resolved 3.8.0-SNAPSHOT parent and BOM, Java 21, Maven offline, and `-Pisolated-plugin-package -DskipTests -Dvaadin.skip=true package dependency:tree`. Glogg includes the FileViewer reactor. All six builds and dependency trees succeeded; plugin unit tests were not run in these builds. No changes to the plugin repositories or local Maven installation. The compiler's cached pacos-base snapshot and tested reactor artifact have different hashes; this is a runtime compatibility check, not a byte-identical end-to-end rebuild of the dependency repository.
+
+| Plugin | Source commit | Bundled archive SHA-256 |
+| --- | --- | --- |
+| Proxy | 9641435795d773d9a50b961119d255162278f0c5 | f6d8d29c5b1dee26f6f37471ebc8bed64ab5e6b04c3cf50de8483bb7d07f56fa |
+| ApiNity | d44125f3354d5ed0f86717e9f0e51ebbbd7dea16 | 1f568b2ec5c50aa0e0bb2b401f2f3e3a7e6906fad69f0c8d31361d5d641550c3 |
+| Database | 36640efdceef824fcbaf16d2da2fd8609d827669 | 5c10e4e2fe2d308bcff2409d617ed78b1e9c4491d4b8e66b2898705ea798f563 |
+| Explorer | fb0ddb644a69e981d87a8cdc6158be7477931fed | b149065be6ad6d5c2e608e645176aca7fe99fc15ab2e97999477bc7e6a57569d |
+| Glogg | 5a0db670db223575115d6e73e4f9695c7269638a | f9d812573ce7e8ad6e42b81cc0dd0c4890c95e9d31323669d3fc5f099793912f |
+| MockServer | ccb9ca1dbad1477108d6e28313cf771ed9c7e279 | f39e0bf15de9a98560491686128bc4476ae3d2c3c930557e2f1a20ee87787513 |
+
+Tested engine SHA-256 51a0f5c0b0f7530dcfb892690903e98023f3466945cd701c18227b81c65203cd; core 87c44a0b643b8149c13492897c90c6c9bed833877b3e79b656fdfbb7109aaa6a. Cached compilation base 3986cf3382b8c34d4800d7ec1323dbdba14c4ef7bbe6e3bb55ff6253f01ee8d2; tested base 49eba1ea5b6e2850436abf6109e71c18e3fa39cb0ecfe86f9113032501c3fc46. Parent POM d721ee6492c52b59ef07310c7ffa5f7a52125bac6deee1026fffc2256ec4efdb; BOM POM a2062aad6d50577cc63804f94b2f5caecb37cf465629282adcaecf1e572337c4.
+
+### Packaged dependency inventory
+
+Compared distinct class names from plugin outer archives and META-INF/pacos/lib nested JARs with the executable engine's BOOT-INF/classes and BOOT-INF/lib plus separately packaged platform modules. Ignored META-INF versioned classes and module-info; applied the actual policy's package prefixes (shared precedence, private, then parent-first fallback). Counts are name intersections, not proof of byte-identical classes, effective linkage or reachability. Host inventory 57,174 class names and 60 service descriptor names.
+
+| Plugin | Nested JARs | Class names | Private overlap with host | Shared overlap | Shared names absent in host | Parent-first fallback overlap | Service names / overlap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Proxy | 53 | 12,987 | 12,702 | 0 | 0 | 0 | 10 / 10 |
+| ApiNity | 49 | 24,546 | 13,062 | 711 | 0 | 4,576 | 14 / 12 |
+| Database | 53 | 13,114 | 12,702 | 0 | 0 | 0 | 10 / 10 |
+| Explorer | 53 | 35,318 | 12,702 | 4,277 | 15,873 | 2,247 | 25 / 17 |
+| Glogg | 53 | 13,083 | 12,801 | 103 | 0 | 0 | 11 / 11 |
+| MockServer | 51 | 24,306 | 12,702 | 75 | 0 | 559 | 19 / 10 |
+
+All six production source trees have explicit imports of org.pacos.config.property.WorkingDir; no other org.pacos.core/config explicit imports were found in src/main/java. This does not exclude reflective references, fully qualified calls or transitive API exposure. Existing isolated factory exports and automation contracts remain unchanged.
+
+- Mandatory shared: base/common/theme/config APIs actually crossing the host boundary, Vaadin, Jakarta, SLF4J, Hibernate and Jackson 3 where their identity crosses the UI/ORM contract. Theme is presently resolved by parent-first fallback, not an explicit shared prefix; review before changing it.
+- Deliberately private: Spring stack, Flyway, Hikari, HSQLDB and selected Jackson 2 packages; the packaged overlap is expected. ApiNity Swagger is private by policy. JDBC driver descriptors require separate ownership review because java.sql.Driver is shared.
+- ApiNity: duplicated PacOS base/common and Jakarta/Jackson annotation classes; parent-first intersections include Apache Commons/Ant/HTTP and Reactor. Glogg duplicates common. MockServer fallback intersects Apache Commons/logging and jspecify. Do not blanket-switch these libraries child-first without checking API and service descriptor compatibility.
+- Explorer: optional compile-scope vaadin-dev is included by shading; the built archive contains 15,871 com.vaadin.copilot classes absent in the production host plus two Jackson 3 databind names absent in host. Shared-only policy will not load them locally. Dev-server/Copilot, Flow, Jackson and associated service descriptor duplication are packaging debt even though the tested UI opens successfully. Remove dev tooling from the distributable archive in a separately reviewed plugin change, not by making Vaadin private.
+- Remaining service descriptor overlaps include JDBC, logging configurators, Jackson modules, ServletContainerInitializer and (Explorer) Vaadin service initializers. Inventory alone cannot prove providers are safe or invoked; inspect actual provider entries and call sites before rollout.
+
+### Confirmed private REST boundary regression
+
+The first real packaged run started all six runtimes but failed when Proxy returned 403: the old probe had no grant under #109, and private Spring's DefaultRequestPath escaped through the delegated servlet request attributes. The host error DispatcherServlet then attempted to cast it to its own RequestPath (different classloader). PrivateServletRequest now snapshots non-Spring request attributes and keeps all mutations local, preserves the host's read-only ApiRequestAccess even when the host wrapper does not enumerate it, and supplies the private ServletContext. No changes to permission rules, HTTP routes, async policy, public SPI or shared-package selection. Regression covers host path-cache preservation, local mutation/removal, authorization attribute protection and actual isolated Proxy dispatch with a pre-existing host RequestPath. The packaged probe now explicitly persists and removes the read grant in its fresh test database, verifies 401/403/200/404 on real HTTP and does not change application grant policy.
+
+Full engine reactor: 3331 tests, zero failures/errors, 32 skipped, BUILD SUCCESS. Extra opt-in REST/factory regression: 10/10 including actual Proxy/Database archives and the existing Automata API fixture, using diagnostic soft-reference policy for factory GC. The factory default-policy run completed the functional assertions but retained one of four loaders within 30 seconds; diagnostic run passed all four.
+
+### Fresh packaged six-plugin browser matrix
+
+Two real Chromium sessions, fresh Single-mode loopback host, six freshly built archives. Default JVM policy: all six first-round functional restart cycles completed, no recurrence of the HTTP RequestPath ClassCastException, no browser page errors/HTTP 5xx. First GC checkpoint failed: four of six reclaimed, ApiNity and Explorer retained (cycles 2, 4); second round not run. Live heap reverse-graph inspection (non-exhaustive) found no strong root for the two retired loaders, but found soft-reference paths via host threads' Jackson 2 BufferRecycler and JavaBeans ClassInfo/ThreadGroupContext caches (Explorer FileInfoRow). No global cache clearing, JDK patch or production GC setting change. Repeat with diagnostic -XX:SoftRefLRUPolicyMSPerMB=0: both processes SUCCESS, 12/12 functional cycles, first 6/6 and final 12/12 retired loaders reclaimed with both sessions alive. Transient dynamic icon 404 responses are still logged by the probe.
+
+Local evidence directory /tmp/pacos-148-pinned.9yaxSw contains the six source revision files, build/dependency-tree logs and artifacts; fixed.KhZKIw contains default-policy logs, heap and root analysis, and diagnostic.* contains diagnostic run logs. Full test log /tmp/pacos-148-full.log; focused /tmp/pacos-148-rest-diagnostic.log. Heap stays local and is not committed.
+
+Recommendation: keep isolation opt-in. The real REST regression is repaired; six-plugin packaged coexistence and diagnostic unload are verified for these pins. Default-policy retention, packaging/service closure, actual active plugin Settings page retirement, Group-mode/mixed legacy-isolated acceptance, resource budgets and four-cycle-per-plugin verification remain open. No default rollout or broad dependency/pool changes before review. Kafka and Automata artifact acceptance remain outside this phase per #148 scope; the pre-existing Automata API regression is not acceptance of its full runtime.

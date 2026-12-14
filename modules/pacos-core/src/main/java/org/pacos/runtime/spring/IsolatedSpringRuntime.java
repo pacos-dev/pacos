@@ -11,7 +11,6 @@ import java.util.Set;
 import jakarta.servlet.ServletConfig;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.vaadin.flow.server.RequestHandler;
@@ -156,12 +155,7 @@ public final class IsolatedSpringRuntime implements InitializablePluginRuntime, 
 
     @Override
     public boolean dispatch(HttpServletRequest request, HttpServletResponse response) throws Exception {
-        var scopedRequest = new HttpServletRequestWrapper(request) {
-            @Override
-            public ServletContext getServletContext() {
-                return servletConfig.getServletContext();
-            }
-        };
+        var scopedRequest = new PrivateServletRequest(request, servletConfig.getServletContext());
         if (mapping().getHandler(scopedRequest) == null) {
             return false;
         }

@@ -13,6 +13,8 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.concurrent.TimeUnit;
 import java.util.jar.JarFile;
 import java.util.stream.IntStream;
@@ -20,6 +22,7 @@ import java.util.stream.IntStream;
 import com.sun.management.HotSpotDiagnosticMXBean;
 import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.internal.ComponentMetaData;
+import org.pacos.base.security.PermissionScope;
 import org.pacos.config.property.WorkingDir;
 import org.pacos.core.component.installer.service.InstallerService;
 import org.pacos.core.component.installer.settings.InstallationMode;
@@ -33,14 +36,21 @@ import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.service.PluginInstallService;
 import org.pacos.core.component.plugin.service.PluginService;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
+import org.pacos.core.component.security.repository.PermissionRepository;
 import org.pacos.core.component.token.dto.ApiTokenForm;
+import org.pacos.core.component.token.repository.ApiTokenRepository;
+import org.pacos.core.component.token.service.ApiPermissionCatalog;
 import org.pacos.core.component.token.service.ApiTokenService;
 import org.pacos.core.component.user.proxy.UserProxyService;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 public final class PackagedPluginLifecycleProbe {
 
     private static final String PROXY_PACKAGE = "org.pacos.plugin.proxy.";
+    private static final String TOKEN_NAME = "packaged-isolation-test";
+    private static final String PROXY_READ = "proxy.api.server.read";
 
     private PackagedPluginLifecycleProbe() {
     }
@@ -80,7 +90,7 @@ public final class PackagedPluginLifecycleProbe {
         require(registry.isInstalled(), "Installation was not persisted");
 
         var tokens = context.getBean(ApiTokenService.class);
-        var token = tokens.createToken(new ApiTokenForm("packaged-isolation-test", LocalDate.now().plusDays(1), false));
+        var token = tokens.createToken(new ApiTokenForm(TOKEN_NAME, LocalDate.now().plusDays(1), false));
         int port = Integer.parseInt(context.getEnvironment().getRequiredProperty("local.server.port"));
         String browserDirectory = System.getProperty("pacos.test.packaged.browser");
         Path browser = browserDirectory == null ? null : Path.of(browserDirectory);
@@ -127,7 +137,7 @@ public final class PackagedPluginLifecycleProbe {
                 "Plugin catalog entry not persisted");
         require(manager.startPlugin(plugin).get(120, TimeUnit.SECONDS), "Plugin startup failed");
         require(state.getState(plugin) == PluginStatusEnum.ON, "Plugin not ON");
-        WeakReference<ClassLoader> loader = verifyActive(client, port, token);
+        WeakReference<ClassLoader> loader = verifyActive(context, client, port, token);
         browserStep(browser, cycle, "ready", "opened");
         manager.uninstallPlugin(plugin).get(120, TimeUnit.SECONDS);
         require(!state.getPlugins().contains(plugin), "Plugin state retained");
@@ -156,7 +166,8 @@ public final class PackagedPluginLifecycleProbe {
         require(Files.exists(marker), "Browser acknowledgement missing: " + marker);
     }
 
-    static WeakReference<ClassLoader> verifyActive(HttpClient client, int port, String token) throws Exception {
+    static WeakReference<ClassLoader> verifyActive(ConfigurableApplicationContext context, HttpClient client, int port,
+                                                    String token) throws Exception {
         var config = PluginResource.getAllWindowConfig().stream()
                 .filter(candidate -> candidate.getClass().getName().startsWith(PROXY_PACKAGE)).findFirst().orElseThrow();
         ClassLoader loader = config.getClass().getClassLoader();
@@ -169,10 +180,36 @@ public final class PackagedPluginLifecycleProbe {
         require(denied.statusCode() == 401, "Expected unauthorized request");
         var authorized = HttpRequest.newBuilder(request.uri()).timeout(Duration.ofSeconds(15))
                 .header("Authorization", token).build();
+        setProxyGrant(context, false);
+        var forbidden = client.send(authorized, HttpResponse.BodyHandlers.discarding());
+        require(forbidden.statusCode() == 403, "Expected forbidden request without grant: " + forbidden.statusCode());
+        setProxyGrant(context, true);
         var response = client.send(authorized, HttpResponse.BodyHandlers.ofString());
         require(response.statusCode() == 200 && response.body().contains("\"servers\":[]"),
                 "Unexpected Proxy REST status: " + response.statusCode());
+        var missing = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/plugin/proxy/no-such-route"))
+                .timeout(Duration.ofSeconds(15)).header("Authorization", token).build();
+        require(client.send(missing, HttpResponse.BodyHandlers.discarding()).statusCode() == 404,
+                "Expected missing route");
         return new WeakReference<>(loader);
+    }
+
+    private static void setProxyGrant(ConfigurableApplicationContext context, boolean granted) {
+        var transaction = new TransactionTemplate(context.getBean("coreTransactionManager", PlatformTransactionManager.class));
+        transaction.executeWithoutResult(status -> {
+            var token = context.getBean(ApiTokenRepository.class).findForPermissionUpdate(TOKEN_NAME).orElseThrow();
+            if (!granted) {
+                token.replacePermissions(Set.of());
+                return;
+            }
+            require(context.getBean(ApiPermissionCatalog.class).activeKeys().contains(PROXY_READ),
+                    "Proxy permission is not active");
+            var permissions = context.getBean(PermissionRepository.class)
+                    .findAllByScopeOrderByCategoryAscKeyAsc(PermissionScope.API).stream()
+                    .filter(permission -> PROXY_READ.equals(permission.getKey())).collect(Collectors.toSet());
+            require(permissions.size() == 1, "Missing registered Proxy read permission");
+            token.replacePermissions(permissions);
+        });
     }
 
     static PluginDTO readPlugin(Path archive, String expectedName) throws Exception {
