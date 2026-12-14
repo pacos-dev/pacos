@@ -8,6 +8,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 import org.mockito.ArgumentCaptor;
@@ -48,10 +49,14 @@ public class VaadinMock {
     private static UI ui;
 
     public static UISystem mockSystem() {
-        return mockSystem(new UserDTO(2, "admin", 0));
+        return mockSystem(new UserDTO(2, "admin", 0), Set.of(UserSession.ROOT_ROLE));
     }
 
     public static UISystem mockSystem(UserDTO userDTO) {
+        return mockSystem(userDTO, userDTO.getId() == 2 ? Set.of(UserSession.ROOT_ROLE) : Set.of());
+    }
+
+    public static UISystem mockSystem(UserDTO userDTO, Set<Integer> roles) {
         CurrentInstance.clearAll();
 
         UI currentUi = Mockito.spy(new UI());
@@ -60,7 +65,7 @@ public class VaadinMock {
         doReturn(CompletableFuture.completedFuture(null)).when(currentUi).access(any());
         doReturn(Mockito.mock(Page.class)).when(currentUi).getPage();
 
-        UserSession currentUserSession = spy(new UserSession(userDTO));
+        UserSession currentUserSession = spy(new UserSession(userDTO, Set.of(), roles));
         VaadinMock.userSession = currentUserSession;
         VaadinSession currentVaadinSession = mockVaadinSession();
         VaadinMock.vaadinSession = currentVaadinSession;

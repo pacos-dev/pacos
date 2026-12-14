@@ -10,7 +10,6 @@ import org.pacos.base.session.UserSession;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.window.manager.WindowManager;
 import org.pacos.core.component.plugin.manager.PluginState;
-import org.pacos.core.component.security.domain.Role;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.settings.view.config.OnboardingWindowConfig;
 import org.pacos.core.component.user.proxy.UserProxyService;
@@ -76,7 +75,7 @@ class OnboardingWindowTest {
         UserSession session = mock(UserSession.class);
         UserDTO user = mock(UserDTO.class);
         when(session.getUser()).thenReturn(user);
-        when(user.isAdminSession()).thenReturn(true);
+        when(session.isAdminSession()).thenReturn(true);
 
         assertTrue(OnboardingWindow.isEligibleUser(session));
     }
@@ -86,7 +85,7 @@ class OnboardingWindowTest {
         UserSession session = mock(UserSession.class);
         UserDTO user = mock(UserDTO.class);
         when(session.getUser()).thenReturn(user);
-        when(session.hasRole(Role.ROOT_ROLE)).thenReturn(true);
+        when(session.isAdminSession()).thenReturn(true);
 
         assertTrue(OnboardingWindow.isEligibleUser(session));
     }
@@ -97,8 +96,7 @@ class OnboardingWindowTest {
         UserDTO user = mock(UserDTO.class);
         when(session.getUser()).thenReturn(user);
         when(user.isGuestSession()).thenReturn(false);
-        when(user.isAdminSession()).thenReturn(false);
-        when(session.hasRole(Role.ROOT_ROLE)).thenReturn(false);
+        when(session.isAdminSession()).thenReturn(false);
 
         assertFalse(OnboardingWindow.isEligibleUser(session));
     }
@@ -179,7 +177,7 @@ class OnboardingWindowTest {
         when(session.getUser()).thenReturn(user);
         when(session.getUserId()).thenReturn(7);
         when(user.isGuestSession()).thenReturn(false);
-        when(user.isAdminSession()).thenReturn(true);
+        when(session.isAdminSession()).thenReturn(true);
         return session;
     }
 

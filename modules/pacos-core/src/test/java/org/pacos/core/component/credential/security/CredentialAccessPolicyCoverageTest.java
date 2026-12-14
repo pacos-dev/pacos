@@ -10,6 +10,7 @@ import org.pacos.core.component.credential.service.CredentialAclPermission;
 import org.pacos.core.component.credential.service.CredentialPrincipalType;
 import org.pacos.core.component.credential.service.CredentialVisibility;
 import org.pacos.base.session.UserDTO;
+import org.pacos.base.session.UserSession;
 import org.pacos.core.component.credential.domain.CredentialAccessEntity;
 import org.pacos.core.component.credential.domain.CredentialEntity;
 import org.pacos.core.component.credential.repository.CredentialAccessRepository;
@@ -56,11 +57,35 @@ class CredentialAccessPolicyCoverageTest {
 
     @Test
     void whenAdminRequestsCredentialThenCanViewUseAndManage() {
-        CredentialAccessContext admin = CredentialAccessContext.forUser(UserDTO.ADMIN_ID);
+        CredentialAccessContext admin = CredentialAccessContext.forUser(99);
+        when(userRepository.findRoleIdsByUserId(99)).thenReturn(List.of(UserSession.ROOT_ROLE));
 
         assertTrue(policy.canView(credential, admin));
         assertTrue(policy.canUse(credential, admin));
         assertTrue(policy.canManage(credential, admin));
+    }
+
+    @Test
+    void whenHistoricalAdminIdHasNoRootRoleThenDenyPrivateCredentialAccess() {
+        CredentialAccessContext user = CredentialAccessContext.forUser(2);
+
+        assertFalse(policy.canView(credential, user));
+        assertFalse(policy.canManage(credential, user));
+        var snapshot = policy.loadViewAccess(user);
+        assertFalse(policy.canView(credential, user, snapshot));
+        assertFalse(policy.canManage(credential, user, snapshot));
+    }
+
+    @Test
+    void whenRootRoleIsPresentThenBulkAccessUsesRoleSnapshot() {
+        CredentialAccessContext root = CredentialAccessContext.forUser(99);
+        when(userRepository.findRoleIdsByUserId(99)).thenReturn(List.of(UserSession.ROOT_ROLE));
+
+        var snapshot = policy.loadViewAccess(root);
+
+        assertTrue(policy.canView(credential, root, snapshot));
+        assertTrue(policy.canManage(credential, root, snapshot));
+        verify(userRepository).findRoleIdsByUserId(99);
     }
 
     @Test

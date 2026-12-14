@@ -210,7 +210,7 @@ class TabSheetStateServiceIntegrationTest extends IntegrationTestContext {
         user.setPasswordHash("test");
         user = users.saveAndFlush(user);
         createdUsers.add(user.getId());
-        if (user.getId() == UserDTO.GUEST_ID || user.getId() == UserDTO.ADMIN_ID) {
+        if (user.getId() == UserDTO.GUEST_ID) {
             return createUser(login + "-authenticated");
         }
         return new UserDTO(user.getId(), user.getLogin(), null);

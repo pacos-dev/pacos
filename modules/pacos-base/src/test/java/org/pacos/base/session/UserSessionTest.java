@@ -114,8 +114,7 @@ class UserSessionTest {
 
     @Test
     void whenAdminSessionThenHasPermissionReturnsTrue() {
-        when(mockUser.isAdminSession()).thenReturn(true);
-        userSession = new UserSession(mockUser);
+        userSession = new UserSession(new UserDTO(99, "root", null), Set.of(), Set.of(UserSession.ROOT_ROLE));
         when(mockPermission.getKey()).thenReturn("test.permission");
 
         assertTrue(userSession.hasPermission(mockPermission));
@@ -123,15 +122,30 @@ class UserSessionTest {
 
     @Test
     void whenAdminChecksApiPermissionThenDenyUiAccess() {
-        when(mockUser.isAdminSession()).thenReturn(true);
+        userSession = new UserSession(new UserDTO(99, "root", null), Set.of(), Set.of(UserSession.ROOT_ROLE));
         when(mockPermission.getScope()).thenReturn(PermissionScope.API);
 
         assertFalse(userSession.hasPermission(mockPermission));
     }
 
     @Test
+    void whenUserHasHistoricalAdminIdWithoutRootRoleThenDenyPermission() {
+        userSession = new UserSession(new UserDTO(2, "ordinary", null));
+
+        assertFalse(userSession.isAdminSession());
+        assertFalse(userSession.hasPermission(mockPermission));
+    }
+
+    @Test
+    void whenGuestHasRootRoleThenDenyAdministrativeBypass() {
+        userSession = new UserSession(new UserDTO("guest"), Set.of(), Set.of(UserSession.ROOT_ROLE));
+
+        assertFalse(userSession.isAdminSession());
+        assertFalse(userSession.hasPermission(mockPermission));
+    }
+
+    @Test
     void whenPermissionConfiguredThenHasPermissionReturnsTrue() {
-        when(mockUser.isAdminSession()).thenReturn(false);
         when(mockPermission.getKey()).thenReturn("test.permission");
         PermissionName permissionName = new PermissionName("test.permission");
         userSession = new UserSession(mockUser, Set.of(permissionName));
@@ -141,7 +155,6 @@ class UserSessionTest {
 
     @Test
     void whenPermissionNotConfiguredThenHasPermissionReturnsFalse() {
-        when(mockUser.isAdminSession()).thenReturn(false);
         when(mockPermission.getKey()).thenReturn("test.permission");
         userSession = new UserSession(mockUser, Set.of());
 
@@ -150,7 +163,6 @@ class UserSessionTest {
 
     @Test
     void whenHasActionPermissionDeniedThenNotificationShownAndReturnsFalse() {
-        when(mockUser.isAdminSession()).thenReturn(false);
         when(mockPermission.getKey()).thenReturn("test.permission");
         userSession = new UserSession(mockUser, Set.of());
         try (MockedStatic<VaadinSession> mockedVaadinSession = Mockito.mockStatic(VaadinSession.class);
@@ -166,7 +178,6 @@ class UserSessionTest {
 
     @Test
     void whenHasActionPermissionAllowedThenNotificationNotShownAndReturnsTrue() {
-        when(mockUser.isAdminSession()).thenReturn(false);
         when(mockPermission.getKey()).thenReturn("test.permission");
         PermissionName permissionName = new PermissionName("test.permission");
         userSession = new UserSession(mockUser, Set.of(permissionName));

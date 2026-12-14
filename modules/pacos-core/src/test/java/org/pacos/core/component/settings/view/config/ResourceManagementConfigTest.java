@@ -1,5 +1,7 @@
 package org.pacos.core.component.settings.view.config;
 
+import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 import org.pacos.base.component.setting.SettingTabId;
 import org.pacos.base.session.UserDTO;
@@ -28,7 +30,7 @@ class ResourceManagementConfigTest {
         assertEquals("Resource Management", config.getTitle());
         assertArrayEquals(new String[]{"System"}, config.getGroup());
         assertEquals(30, config.getOrder());
-        assertTrue(config.shouldBeDisplayed(new UserSession(new UserDTO(2, "admin", null))));
+        assertTrue(config.shouldBeDisplayed(new UserSession(new UserDTO(7, "admin", null), Set.of(), Set.of(UserSession.ROOT_ROLE))));
         assertFalse(config.shouldBeDisplayed(new UserSession(new UserDTO("guest"))));
         assertTrue(config.getSearchIndex().contains("retention"));
         assertInstanceOf(ResourceManagementLayout.class, config.generateContent());

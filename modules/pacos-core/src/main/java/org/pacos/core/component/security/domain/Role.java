@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import org.hibernate.validator.constraints.Length;
+import org.pacos.base.session.UserSession;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -32,7 +33,8 @@ import lombok.Setter;
 @EqualsAndHashCode(of = { "label" })
 public class Role {
 
-    public static final Integer ROOT_ROLE = 2;
+    public static final Integer ROOT_ROLE = UserSession.ROOT_ROLE;
+    public static final String ROOT_ROLE_NAME = "ROLE_ROOT";
     public static final Integer GUEST_ROLE = 1;
 
     @Id

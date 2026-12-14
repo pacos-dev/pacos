@@ -57,14 +57,34 @@ public class UserService {
         user.setLogin(userForm.getLogin());
         user.setPasswordHash(userCredentialsService.hashPassword(userForm.getPassword()));
 
+        configureOnboardRoles(user);
+        user = saveUserAndConfigureAccount(user);
+        return new UserDTO(user.getId(), user.getLogin(), user.getVariableCollectionId());
+    }
+
+    /** Creates the special guest identity, even after a failed installation consumed sequence values. */
+    @Transactional("coreTransactionManager")
+    public UserDTO createGuestAccount(UserForm form) {
+        if (registryProxy.isInstalled() || !"guest".equals(form.getLogin())
+                || userServiceRepository.existsById(UserDTO.GUEST_ID)
+                || userServiceRepository.existsByLogin(form.getLogin())) {
+            throw new IllegalStateException("Guest account identity is unavailable");
+        }
+        // Advance the sequence before assigning its reserved first identity explicitly.
+        userServiceRepository.nextUserIdentity();
+        userServiceRepository.insertInitialAccount(UserDTO.GUEST_ID, form.getLogin(),
+                userCredentialsService.hashPassword(form.getPassword()));
+        User user = userServiceRepository.findById(UserDTO.GUEST_ID).orElseThrow();
+        configureDefaultDock(user);
+        return new UserDTO(user.getId(), user.getLogin(), user.getVariableCollectionId());
+    }
+
+    private void configureOnboardRoles(User user) {
         List<Integer> onboardRolesIds = registryProxy.readIntList(RegistryName.ONBOARD_ROLES);
         if (!onboardRolesIds.isEmpty()) {
             List<Role> onboardRoles = roleRepository.findAllById(onboardRolesIds);
             user.setRoles(new HashSet<>(onboardRoles));
         }
-
-        user = saveUserAndConfigureAccount(user);
-        return new UserDTO(user.getId(), user.getLogin(), user.getVariableCollectionId());
     }
 
     public boolean isValidCredentials(LoginForm loginForm) {
@@ -87,7 +107,11 @@ public class UserService {
 
     private User saveUserAndConfigureAccount(User user) {
         user = userServiceRepository.save(user);
+        configureDefaultDock(user);
+        return user;
+    }
 
+    private void configureDefaultDock(User user) {
         Optional<ActivatorConfig> config =
                 registryProxy.readRegistry(RegistryName.DEFAULT_DOCK_CONFIG, ActivatorConfig.class);
         if (config.isPresent()) {
@@ -96,7 +120,6 @@ public class UserService {
                 dockService.addActivator(activator, user.getId());
             }
         }
-        return user;
     }
 
     @Transactional("coreTransactionManager")

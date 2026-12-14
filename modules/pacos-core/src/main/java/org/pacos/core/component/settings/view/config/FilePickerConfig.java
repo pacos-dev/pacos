@@ -6,7 +6,6 @@ import org.pacos.base.component.setting.SettingTabId;
 import org.pacos.base.component.setting.SettingTabName;
 import org.pacos.base.session.UserSession;
 import org.pacos.core.component.filepicker.service.FilePickerPolicyService;
-import org.pacos.core.component.security.domain.Role;
 import org.pacos.core.component.security.service.RoleService;
 import org.pacos.core.component.settings.view.tab.FilePickerLayout;
 import org.springframework.stereotype.Component;
@@ -49,7 +48,7 @@ public class FilePickerConfig implements SettingTab {
 
     @Override
     public boolean shouldBeDisplayed(UserSession userSession) {
-        return userSession.getUser().isAdminSession() || userSession.hasRole(Role.ROOT_ROLE);
+        return userSession != null && userSession.isAdminSession();
     }
 
     @Override

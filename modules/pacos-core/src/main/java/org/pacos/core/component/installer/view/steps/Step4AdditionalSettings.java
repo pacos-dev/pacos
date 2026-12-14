@@ -1,6 +1,7 @@
 package org.pacos.core.component.installer.view.steps;
 
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -11,13 +12,21 @@ import org.pacos.base.utils.notification.NotificationUtils;
 import org.pacos.core.component.installer.settings.AdditionalSettings;
 import org.pacos.core.component.installer.view.InstallerView;
 import org.pacos.core.component.installer.view.steps.helper.BoxContent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Collects optional access, logging and automatic-update settings before installation. */
 @SuppressWarnings("squid:S110")
 public class Step4AdditionalSettings extends Box {
 
 
+    private static final Logger LOG = LoggerFactory.getLogger(Step4AdditionalSettings.class);
+    private static final String FAILURE_MESSAGE = "Installation could not be completed. Check the server logs and try again.";
+
     private final Binder<AdditionalSettings> binder;
+    private final Button backButton;
+    private final Button finishButton;
+    private boolean provisioning;
 
     public Step4AdditionalSettings(InstallerView installerView) {
         super(installerView, "Additional settings");
@@ -72,26 +81,47 @@ public class Step4AdditionalSettings extends Box {
                 .bind(AdditionalSettings::isAutoUpdateEnabled, AdditionalSettings::setAutoUpdateEnabled);
 
 
-        addBackBtn();
-        addNextBtn("Finish configuration");
+        backButton = addBackBtn();
+        finishButton = addNextBtn("Finish configuration");
     }
 
     @Override
     protected void nextBtnEvent() {
-        binder.writeBeanIfValid(installerView.getSettings().getAdditionalSettings());
-        try {
-            installerView.getInstallerService().configure(installerView.getSettings(), progress -> { });
-            VaadinSession.getCurrent().setAttribute(UserSession.class, null);
-            VaadinSession.getCurrent().close();
-            UI.getCurrent().navigate("");
-        } catch (Exception e) {
-            NotificationUtils.error(e.getMessage());
-            throw new IllegalStateException("Unable to complete PacOS installation", e);
+        if (provisioning || !binder.writeBeanIfValid(installerView.getSettings().getAdditionalSettings())) {
+            return;
         }
+        provisioning = true;
+        backButton.setEnabled(false);
+        finishButton.setEnabled(false);
+        boolean installed = false;
+        try {
+            installed = installerView.getInstallerService().configure(installerView.getSettings(), progress -> { });
+            if (!installed) {
+                LOG.warn("Installer reported incomplete provisioning");
+                NotificationUtils.error(FAILURE_MESSAGE);
+                return;
+            }
+        } catch (RuntimeException failure) {
+            LOG.error("Unable to complete PacOS installation", failure);
+            NotificationUtils.error(FAILURE_MESSAGE);
+            return;
+        } finally {
+            if (!installed) {
+                provisioning = false;
+                backButton.setEnabled(true);
+                finishButton.setEnabled(true);
+            }
+        }
+        VaadinSession.getCurrent().setAttribute(UserSession.class, null);
+        VaadinSession.getCurrent().close();
+        UI.getCurrent().navigate("");
     }
 
     @Override
     protected void backBtnEvent() {
+        if (provisioning) {
+            return;
+        }
         binder.writeBeanIfValid(installerView.getSettings().getAdditionalSettings());
         if (installerView.getSettings().getInstallationMode().isSingle()) {
             installerView.setView(new Step2ChooseInstallationMode(installerView));

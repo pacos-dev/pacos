@@ -9,7 +9,6 @@ import org.pacos.base.component.setting.SettingTabName;
 import org.pacos.base.session.UserDTO;
 import org.pacos.base.session.UserSession;
 import org.pacos.core.component.filepicker.service.FilePickerPolicyService;
-import org.pacos.core.component.security.domain.Role;
 import org.pacos.core.component.security.service.RoleService;
 import org.pacos.core.component.settings.view.tab.FilePickerLayout;
 
@@ -20,8 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class FilePickerConfigTest {
@@ -59,17 +56,16 @@ class FilePickerConfigTest {
     }
 
     @Test
-    void whenAdminSessionThenDisplayTabWithoutRoleLookup() {
+    void whenHistoricalAdminIdWithoutRootRoleThenHideTab() {
         when(session.getUser()).thenReturn(new UserDTO(2, "admin", 0));
 
-        assertTrue(config.shouldBeDisplayed(session));
-        verify(session, never()).hasRole(Role.ROOT_ROLE);
+        assertFalse(config.shouldBeDisplayed(session));
     }
 
     @Test
     void whenNonAdminHasRootRoleThenDisplayTab() {
         when(session.getUser()).thenReturn(new UserDTO(3, "user", 0));
-        when(session.hasRole(Role.ROOT_ROLE)).thenReturn(true);
+        when(session.isAdminSession()).thenReturn(true);
 
         assertTrue(config.shouldBeDisplayed(session));
     }

@@ -5,7 +5,6 @@ import org.pacos.base.component.tab.EditorTabLimit;
 import org.pacos.base.session.UserSession;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
-import org.pacos.core.component.security.domain.Role;
 import org.springframework.stereotype.Service;
 
 /** System configuration for live editor resource limits. */
@@ -23,8 +22,7 @@ public class ResourceManagementService {
     }
 
     public static boolean canManage(UserSession session) {
-        return session != null && session.getUser() != null && !session.getUser().isGuestSession()
-                && (session.getUser().isAdminSession() || session.hasRole(Role.ROOT_ROLE));
+        return session != null && session.isAdminSession();
     }
 
     /** Authorizes and persists a new system-wide limit without closing any tabs. */

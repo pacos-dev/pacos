@@ -9,7 +9,6 @@ import java.util.Objects;
 public class UserDTO implements Serializable {
 
     public static final int GUEST_ID = 1;
-    public static final int ADMIN_ID = 2;
 
     private final int id;
     private final String userName;
@@ -28,10 +27,6 @@ public class UserDTO implements Serializable {
 
     public boolean isGuestSession() {
         return id == GUEST_ID;
-    }
-
-    public boolean isAdminSession() {
-        return id == ADMIN_ID;
     }
 
     public void setVariableCollectionId(Integer variableCollectionId) {

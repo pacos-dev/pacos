@@ -34,10 +34,10 @@ class ResourceManagementServiceTest {
 
     @Test
     void whenCheckAccessThenAllowOnlyAdminAndRootUsers() {
-        assertTrue(ResourceManagementService.canManage(new UserSession(new UserDTO(2, "admin", null))));
+        assertTrue(ResourceManagementService.canManage(new UserSession(new UserDTO(7, "admin", null), Set.of(), Set.of(UserSession.ROOT_ROLE))));
         assertTrue(ResourceManagementService.canManage(new UserSession(new UserDTO(3, "root", null),
                 Set.of(), Set.of(Role.ROOT_ROLE))));
-        assertFalse(ResourceManagementService.canManage(new UserSession(new UserDTO(4, "user", null))));
+        assertFalse(ResourceManagementService.canManage(new UserSession(new UserDTO(2, "user", null))));
         assertFalse(ResourceManagementService.canManage(new UserSession(new UserDTO("guest"),
                 Set.of(), Set.of(Role.ROOT_ROLE))));
         assertFalse(ResourceManagementService.canManage(null));
@@ -46,7 +46,7 @@ class ResourceManagementServiceTest {
     @Test
     void whenAdminSavesValidLimitThenPersistValue() {
         var session = mock(VaadinSession.class);
-        when(session.getAttribute(UserSession.class)).thenReturn(new UserSession(new UserDTO(2, "admin", null)));
+        when(session.getAttribute(UserSession.class)).thenReturn(new UserSession(new UserDTO(7, "admin", null), Set.of(), Set.of(UserSession.ROOT_ROLE)));
         try (var sessions = mockStatic(VaadinSession.class)) {
             sessions.when(VaadinSession::getCurrent).thenReturn(session);
 
@@ -59,7 +59,7 @@ class ResourceManagementServiceTest {
     @Test
     void whenAdminSavesInvalidLimitThenRejectWithoutWriting() {
         var session = mock(VaadinSession.class);
-        when(session.getAttribute(UserSession.class)).thenReturn(new UserSession(new UserDTO(2, "admin", null)));
+        when(session.getAttribute(UserSession.class)).thenReturn(new UserSession(new UserDTO(7, "admin", null), Set.of(), Set.of(UserSession.ROOT_ROLE)));
         try (var sessions = mockStatic(VaadinSession.class)) {
             sessions.when(VaadinSession::getCurrent).thenReturn(session);
 

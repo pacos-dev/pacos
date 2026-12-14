@@ -1,5 +1,7 @@
 package org.pacos.core.component.settings.service;
 
+import java.util.Set;
+
 import com.vaadin.flow.internal.CurrentInstance;
 import com.vaadin.flow.server.VaadinSession;
 import org.config.IntegrationTestContext;
@@ -32,7 +34,7 @@ class ResourceManagementServiceIntegrationTest extends IntegrationTestContext {
         registry.delete(RegistryName.MAXIMUM_OPEN_EDITOR_TABS);
         assertEquals(25, service.maximumOpenTabs());
         var session = mock(VaadinSession.class);
-        when(session.getAttribute(UserSession.class)).thenReturn(new UserSession(new UserDTO(2, "admin", null)));
+        when(session.getAttribute(UserSession.class)).thenReturn(new UserSession(new UserDTO(7, "admin", null), Set.of(), Set.of(UserSession.ROOT_ROLE)));
         CurrentInstance.set(VaadinSession.class, session);
 
         service.saveMaximumOpenTabs(40);

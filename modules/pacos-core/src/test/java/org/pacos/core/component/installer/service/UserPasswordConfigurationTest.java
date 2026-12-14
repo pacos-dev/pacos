@@ -58,6 +58,7 @@ class UserPasswordConfigurationTest extends IntegrationTestContext {
         form.setLogin("user");
         form.setPassword("passwd");
         form.setRepeatPassword("passwd");
+        userProxyService.getUserService().createGuestAccount(new UserForm("guest", "random-guest", "random-guest"));
         userProxyService.createAccount(form);
 
         InstallerSettings settings = new InstallerSettings();
@@ -81,6 +82,7 @@ class UserPasswordConfigurationTest extends IntegrationTestContext {
         form.setLogin("admin");
         form.setPassword("passwd");
         form.setRepeatPassword("passwd");
+        userProxyService.getUserService().createGuestAccount(new UserForm("guest", "random-guest", "random-guest"));
         userProxyService.createAccount(form);
 
         InstallerSettings settings = new InstallerSettings();

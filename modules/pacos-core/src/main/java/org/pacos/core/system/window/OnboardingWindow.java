@@ -25,7 +25,6 @@ import org.pacos.core.component.menu.ApplicationsModal;
 import org.pacos.core.component.plugin.manager.PluginState;
 import org.pacos.core.component.plugin.view.config.AppStoreWindowConfig;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
-import org.pacos.core.component.security.domain.Role;
 import org.pacos.core.component.settings.view.config.OnboardingWindowConfig;
 import org.pacos.core.component.settings.view.config.SettingsConfig;
 import org.pacos.core.component.user.proxy.UserProxyService;
@@ -250,6 +249,6 @@ public class OnboardingWindow extends DesktopWindow {
         if (session == null || session.getUser() == null || session.getUser().isGuestSession()) {
             return false;
         }
-        return session.getUser().isAdminSession() || session.hasRole(Role.ROOT_ROLE);
+        return session.isAdminSession();
     }
 }

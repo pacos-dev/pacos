@@ -12,6 +12,7 @@ import org.pacos.base.exception.PacosException;
 import org.pacos.base.security.Permission;
 import org.pacos.base.security.PermissionName;
 import org.pacos.base.security.PermissionScope;
+import org.pacos.base.session.UserDTO;
 import org.pacos.core.component.security.domain.AppPermission;
 import org.pacos.core.component.security.domain.Role;
 import org.pacos.core.component.security.dto.AppPermissionConfig;
@@ -82,7 +83,7 @@ public class PermissionService {
     }
 
     public Set<PermissionName> loadUserPermission(int userId, Set<Integer> roleIds) {
-        if (roleIds.contains(Role.ROOT_ROLE)) {
+        if (userId != UserDTO.GUEST_ID && roleIds.contains(Role.ROOT_ROLE)) {
             return permissionRepository.findAll().stream()
                     .filter(p -> p.getScope() == PermissionScope.UI)
                     .map(p -> new PermissionName(p.getKey())).collect(Collectors.toSet());

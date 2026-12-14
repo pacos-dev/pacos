@@ -24,6 +24,8 @@ import com.vaadin.flow.server.VaadinSession;
  */
 public class UserSession implements SecurityManager, Serializable {
 
+    public static final int ROOT_ROLE = 2;
+
     /* Session owner */
     private final transient UserDTO user;
     /* User session data */
@@ -111,6 +113,11 @@ public class UserSession implements SecurityManager, Serializable {
         return roles.contains(roleId);
     }
 
+    /** Administrative privileges depend on role membership, never on a user ID. */
+    public boolean isAdminSession() {
+        return user != null && !user.isGuestSession() && hasRole(ROOT_ROLE);
+    }
+
     public Set<PermissionName> getPermissions() {
         return permissions;
     }
@@ -139,7 +146,7 @@ public class UserSession implements SecurityManager, Serializable {
 
     public boolean hasPermission(Permission permission) {
         UserDTO currentUser = getUser();
-        return permission.getScope() == PermissionScope.UI && currentUser != null && (currentUser.isAdminSession() || permissions.stream().anyMatch(e ->
+        return permission.getScope() == PermissionScope.UI && currentUser != null && (isAdminSession() || permissions.stream().anyMatch(e ->
                 e.key().equals(permission.getKey())));
     }
 }

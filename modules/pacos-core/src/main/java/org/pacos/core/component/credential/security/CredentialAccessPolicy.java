@@ -12,6 +12,7 @@ import org.pacos.core.component.credential.service.CredentialAclPermission;
 import org.pacos.core.component.credential.service.CredentialPrincipalType;
 import org.pacos.core.component.credential.service.CredentialVisibility;
 import org.pacos.base.session.UserDTO;
+import org.pacos.base.session.UserSession;
 import org.pacos.core.component.credential.domain.CredentialAccessEntity;
 import org.pacos.core.component.credential.domain.CredentialEntity;
 import org.pacos.core.component.credential.repository.CredentialAccessRepository;
@@ -129,7 +130,8 @@ public class CredentialAccessPolicy {
                     .map(access -> access.getCredential().getId())
                     .collect(Collectors.toSet()));
         }
-        return new CredentialViewAccess(context, credentialIds, manageableCredentialIds, true);
+        return new CredentialViewAccess(context, credentialIds, manageableCredentialIds, true,
+                userId != UserDTO.GUEST_ID && groupIds.contains(String.valueOf(UserSession.ROOT_ROLE)));
     }
 
     /**
@@ -156,7 +158,7 @@ public class CredentialAccessPolicy {
         }
         int userId = context.userId();
         return isOwner(credential, userId)
-                || isAdmin(userId)
+                || viewAccess.admin
                 || viewAccess.hasCredentialAccess(credential.getId())
                 || credential.getVisibility() == CredentialVisibility.SHARED && viewAccess.sharedVisible();
     }
@@ -212,7 +214,7 @@ public class CredentialAccessPolicy {
         }
         int userId = context.userId();
         return isOwner(credential, userId)
-                || isAdmin(userId)
+                || viewAccess.admin
                 || viewAccess.hasManageAccess(credential.getId());
     }
 
@@ -248,12 +250,19 @@ public class CredentialAccessPolicy {
         private final Set<String> credentialIds;
         private final Set<String> manageableCredentialIds;
         private final boolean sharedVisible;
+        private final boolean admin;
 
         private CredentialViewAccess(
                 CredentialAccessContext context,
                 Set<String> credentialIds,
                 Set<String> manageableCredentialIds,
                 boolean sharedVisible) {
+            this(context, credentialIds, manageableCredentialIds, sharedVisible, false);
+        }
+
+        private CredentialViewAccess(CredentialAccessContext context, Set<String> credentialIds,
+                Set<String> manageableCredentialIds, boolean sharedVisible, boolean admin) {
+            this.admin = admin;
             this.userId = context == null ? null : context.userId();
             this.pluginId = context == null ? null : context.pluginId();
             this.applicationId = context == null ? null : context.applicationId();
@@ -294,7 +303,7 @@ public class CredentialAccessPolicy {
         return credential.getOwnerUserId() == userId;
     }
 
-    private static boolean isAdmin(int userId) {
-        return userId == UserDTO.ADMIN_ID;
+    private boolean isAdmin(int userId) {
+        return userId != UserDTO.GUEST_ID && getUserRoleIds(userId).contains(String.valueOf(UserSession.ROOT_ROLE));
     }
 }

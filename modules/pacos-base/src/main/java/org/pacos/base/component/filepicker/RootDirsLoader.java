@@ -17,7 +17,6 @@ import org.pacos.base.session.UserSession;
 
 public final class RootDirsLoader {
 
-    private static final int ROOT_ROLE = 2;
     private static final AtomicReference<List<FilePickerRoot>> CONFIGURED_ROOTS = new AtomicReference<>(List.of());
 
     private RootDirsLoader() {
@@ -163,8 +162,7 @@ public final class RootDirsLoader {
         try {
             UserSession session = UserSession.getCurrent();
             return session == null ? new UserContext(Set.of(), false)
-                    : new UserContext(session.getRoles(), session.getUser() != null
-                    && (session.getUser().isAdminSession() || session.hasRole(ROOT_ROLE)));
+                    : new UserContext(session.getRoles(), session.isAdminSession());
         } catch (RuntimeException e) {
             return new UserContext(Set.of(), false);
         }
