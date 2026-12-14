@@ -7,6 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.session.UserSession;
@@ -92,10 +93,11 @@ public class WindowManagerImpl implements WindowManager, Serializable {
     @Override
     public <T extends WindowConfig> DesktopWindow showWindow(Class<T> clazz) throws WindowInitializingException {
         try {
-            var springContext = PluginResource.getModuleContextForWindowConfig(clazz);
-            var moduleConfig = springContext.getAutowireCapableBeanFactory().getBean(clazz);
+            var owner = PluginResource.findWindowOwner(clazz)
+                    .orElseThrow(() -> new IllegalStateException("Window configuration is unavailable: " + clazz.getName()));
+            var moduleConfig = owner.resolveWindowConfig(clazz);
 
-            return initializeAndShow(moduleConfig, springContext);
+            return initializeAndShow(moduleConfig, () -> owner.createWindow(moduleConfig));
         } catch (Exception e) {
             throw new WindowInitializingException(e);
         }
@@ -116,12 +118,8 @@ public class WindowManagerImpl implements WindowManager, Serializable {
         try {
             WindowConfig moduleConfig = context.getAutowireCapableBeanFactory().getBean(clazz);
 
-            DesktopWindow dw = manageExistingWindow(moduleConfig);
-            if (dw != null) {
-                return dw;
-            }
-
-            return initializeAndShow(moduleConfig, context);
+            return initializeAndShow(moduleConfig,
+                    () -> context.getAutowireCapableBeanFactory().createBean(moduleConfig.activatorClass()));
         } catch (Exception e) {
             throw new WindowInitializingException(e);
         }
@@ -241,7 +239,7 @@ public class WindowManagerImpl implements WindowManager, Serializable {
         return null;
     }
 
-    private <T extends WindowConfig> DesktopWindow initializeAndShow(T moduleConfig, ApplicationContext springContext) {
+    private DesktopWindow initializeAndShow(WindowConfig moduleConfig, Supplier<DesktopWindow> windowFactory) {
         requireWindowAvailable(moduleConfig);
         DesktopWindow dw = manageExistingWindow(moduleConfig);
         if (dw != null) {
@@ -251,7 +249,7 @@ public class WindowManagerImpl implements WindowManager, Serializable {
         DesktopWindow window = switch (moduleConfig) {
             case ModalWindowConfig config -> new ModalWindow(config);
             case WarningWindowConfig config -> new WarningWindow(config);
-            default -> springContext.getAutowireCapableBeanFactory().createBean(moduleConfig.activatorClass());
+            default -> windowFactory.get();
         };
         return showCreatedWindow(window);
     }

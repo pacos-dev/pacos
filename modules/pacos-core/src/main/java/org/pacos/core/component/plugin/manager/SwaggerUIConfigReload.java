@@ -1,10 +1,8 @@
 package org.pacos.core.component.plugin.manager;
 
 import java.util.HashSet;
-import java.util.Optional;
 
 import org.pacos.core.component.plugin.dto.PluginDTO;
-import org.pacos.core.component.plugin.manager.data.RequestMapping;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.springdoc.core.properties.AbstractSwaggerUiConfigProperties;
 import org.springdoc.core.properties.SwaggerUiConfigProperties;
@@ -43,20 +41,9 @@ public class SwaggerUIConfigReload {
     void addConfiguration(PluginDTO plugin) {
         PluginStatusEnum state = pluginState.getState(plugin);
         if (state != null && state.isOn()) {
-            Optional<RequestMapping> requestMapping =
-                    PluginResource.loadRequestMappingForPluginName(plugin.getArtifactName());
-            if (requestMapping.isPresent()) {
-                boolean apiDocConfigured =
-                        requestMapping.get().requestMappingInfoHandlerMapping().getHandlerMethods().keySet().stream()
-                                .filter(e -> !e.getPathPatternsCondition().getPatterns().isEmpty())
-                                .anyMatch(e -> e.getPathPatternsCondition()
-                                        .getFirstPattern()
-                                        .getPatternString()
-                                        .equals("/" + generateUrl(plugin)));
-                if (apiDocConfigured) {
-                    addDocumentation(plugin);
-                }
-            }
+            PluginResource.loadHttpEndpointForPluginName(plugin.getArtifactName())
+                    .filter(endpoint -> endpoint.exposesDocumentation("/" + generateUrl(plugin)))
+                    .ifPresent(endpoint -> addDocumentation(plugin));
         }
     }
 

@@ -15,7 +15,6 @@ import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.token.service.ApiTokenService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.web.servlet.HandlerExecutionChain;
 
 /**
  * The filter is responsible for redirecting traffic to the appropriate plugin
@@ -45,15 +44,14 @@ public class PluginRequestFilter implements Filter {
         }
 
         String pluginName = parts[2];
-        var requestMappingOpt = PluginResource.loadRequestMappingForPluginName(pluginName);
+        var endpoint = PluginResource.loadHttpEndpointForPluginName(pluginName);
         //redirect to default if plugin not found
-        if (requestMappingOpt.isEmpty()) {
+        if (endpoint.isEmpty()) {
             filterChain.doFilter(servletRequest, servletResponse);
             return;
         }
 
-        if (requestMappingOpt.get().requestMappingInfoHandlerMapping() == null
-                || requestMappingOpt.get().requestMappingHandlerAdapter() == null) {
+        if (!endpoint.get().configured()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND,
                     "Plugin does not have configured API: '" + pluginName + "'");
             return;
@@ -68,13 +66,8 @@ public class PluginRequestFilter implements Filter {
 
         PluginRequestWrapper wrappedRequest = new PluginRequestWrapper(request, originalPath);
         try {
-            HandlerExecutionChain handlerChain =
-                    requestMappingOpt.get().requestMappingInfoHandlerMapping().getHandler(wrappedRequest);
-            if (handlerChain != null) {
-                logger.trace("Forwarding request to plugin API {}", originalPath);
-                Object handler = handlerChain.getHandler();
-                requestMappingOpt.get().requestMappingHandlerAdapter().handle(wrappedRequest, response, handler);
-            } else {
+            logger.trace("Forwarding request to plugin API {}", originalPath);
+            if (!endpoint.get().dispatch(wrappedRequest, response)) {
                 filterChain.doFilter(servletRequest, servletResponse);
             }
         } catch (Exception e) {

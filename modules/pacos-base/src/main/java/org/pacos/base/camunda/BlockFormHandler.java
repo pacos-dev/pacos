@@ -51,7 +51,7 @@ public interface BlockFormHandler<T> {
         if (StringUtils.hasLength(modelJson)) {
             try {
                 if (!modelJson.equals("{}")) {
-                    return Optional.of(ObjectMapperUtils.getMapper().readValue(modelJson, beanClas()));
+                    return Optional.of(ObjectMapperUtils.getMapper(beanClas()).readValue(modelJson, beanClas()));
                 }
             } catch (Exception e) {
                 LOGGER.error(e.getMessage(),e);

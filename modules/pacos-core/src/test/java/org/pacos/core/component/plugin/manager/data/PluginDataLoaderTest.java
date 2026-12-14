@@ -7,6 +7,12 @@ import java.util.Map;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 
 import com.vaadin.flow.server.RequestHandler;
 import com.vaadin.flow.shared.Registration;
@@ -16,6 +22,10 @@ import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginListener;
 import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.base.window.config.WindowConfig;
+import org.pacos.base.window.DesktopWindow;
+import org.config.util.TestWindowConfig;
+import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
+import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.support.GenericApplicationContext;
@@ -24,8 +34,8 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import org.vaadin.addons.variablefield.provider.VariableProvider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.doThrow;
@@ -57,6 +67,149 @@ class PluginDataLoaderTest {
     }
 
     @Test
+    void whenCreatePluginDataFromRuntimeThenUseOnlyExportedContracts() {
+        var runtime = mock(PluginRuntime.class);
+        var window = mock(WindowConfig.class);
+        var setting = mock(SettingTab.class);
+        var variable = mock(VariableProvider.class);
+        var handler = mock(RequestHandler.class);
+        when(runtime.discoverExtensions()).thenReturn(new PluginExtensions(
+                Set.of(window), Set.of(setting), Set.of(variable), Set.of(handler)));
+
+        var data = new PluginDataLoader(runtime);
+
+        assertEquals(Set.of(window), data.getWindowConfigSet());
+        assertEquals(Set.of(setting), data.getSettingsTab());
+        assertEquals(Set.of(variable), data.getVariableProviders());
+        assertEquals(Set.of(handler), data.getRequestHandlers());
+        assertTrue(data.getPluginListeners().isEmpty());
+        assertThrows(IllegalStateException.class, data::context);
+        data.prepareForShutdown();
+        data.close();
+
+        verify(runtime).discoverExtensions();
+        verify(runtime).prepareForShutdown();
+        verify(runtime).close();
+        assertTrue(data.isWindowShutdown());
+    }
+
+    @Test
+    void whenWindowRuntimeIsStoppingThenRejectResolutionAndCreationUntilCancelled() {
+        var runtime = mock(PluginRuntime.class);
+        var config = new TestWindowConfig();
+        var window = mock(DesktopWindow.class);
+        when(runtime.discoverExtensions()).thenReturn(new PluginExtensions(
+                Set.of(config), Set.of(), Set.of(), Set.of()));
+        when(runtime.resolveWindowConfig(TestWindowConfig.class)).thenReturn(config);
+        when(runtime.createWindow(config)).thenReturn(window);
+        var data = new PluginDataLoader(runtime);
+        data.beginWindowShutdown();
+
+        assertThrows(IllegalStateException.class, () -> data.resolveWindowConfig(TestWindowConfig.class));
+        assertThrows(IllegalStateException.class, () -> data.createWindow(config));
+        verify(runtime, never()).resolveWindowConfig(TestWindowConfig.class);
+        verify(runtime, never()).createWindow(config);
+
+        data.cancelWindowShutdown();
+
+        assertSame(config, data.resolveWindowConfig(TestWindowConfig.class));
+        assertSame(window, data.createWindow(config));
+    }
+
+    @Test
+    void whenResolveForeignWindowThenRejectBeforeCallingRuntime() {
+        var runtime = mock(PluginRuntime.class);
+        var config = new TestWindowConfig();
+        when(runtime.discoverExtensions()).thenReturn(new PluginExtensions(
+                Set.of(), Set.of(), Set.of(), Set.of()));
+        var data = new PluginDataLoader(runtime);
+
+        assertThrows(IllegalArgumentException.class, () -> data.resolveWindowConfig(TestWindowConfig.class));
+        assertThrows(IllegalArgumentException.class, () -> data.createWindow(config));
+
+        verify(runtime, never()).resolveWindowConfig(TestWindowConfig.class);
+        verify(runtime, never()).createWindow(config);
+    }
+
+    @Test
+    void whenHttpRequestIsActiveThenShutdownVetoesUntilRequestCompletes() throws Exception {
+        var runtime = mock(PluginRuntime.class);
+        var endpoint = mock(PluginHttpEndpoint.class);
+        var request = new MockHttpServletRequest();
+        var response = new MockHttpServletResponse();
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        when(runtime.discoverExtensions()).thenReturn(new PluginExtensions(
+                Set.of(), Set.of(), Set.of(), Set.of()));
+        when(runtime.httpEndpoint()).thenReturn(endpoint);
+        when(endpoint.configured()).thenReturn(true);
+        when(endpoint.dispatch(request, response)).thenAnswer(invocation -> {
+            entered.countDown();
+            assertTrue(release.await(5, TimeUnit.SECONDS));
+            return true;
+        });
+        var data = new PluginDataLoader(runtime);
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            var result = worker.submit(() -> data.dispatch(request, response));
+            try {
+                assertTrue(entered.await(5, TimeUnit.SECONDS));
+                data.beginWindowShutdown();
+                assertThrows(IllegalStateException.class, data::prepareForShutdown);
+                assertThrows(IllegalStateException.class, data::close);
+                verify(runtime, never()).prepareForShutdown();
+                verify(runtime, never()).close();
+                var rejected = new MockHttpServletResponse();
+                assertTrue(data.dispatch(request, rejected));
+                assertEquals(503, rejected.getStatus());
+            } finally {
+                release.countDown();
+            }
+            assertTrue(result.get(5, TimeUnit.SECONDS));
+        }
+
+        data.prepareForShutdown();
+        data.close();
+
+        verify(runtime).prepareForShutdown();
+        verify(runtime).close();
+    }
+
+    @Test
+    void whenHttpDispatchFailsThenReleaseAdmissionForShutdown() throws Exception {
+        var runtime = mock(PluginRuntime.class);
+        var endpoint = mock(PluginHttpEndpoint.class);
+        var request = new MockHttpServletRequest();
+        var response = new MockHttpServletResponse();
+        when(runtime.discoverExtensions()).thenReturn(new PluginExtensions(
+                Set.of(), Set.of(), Set.of(), Set.of()));
+        when(runtime.httpEndpoint()).thenReturn(endpoint);
+        when(endpoint.configured()).thenReturn(true);
+        when(endpoint.dispatch(request, response)).thenThrow(new IllegalStateException("dispatch failed"));
+        var data = new PluginDataLoader(runtime);
+
+        assertThrows(IllegalStateException.class, () -> data.dispatch(request, response));
+        data.beginWindowShutdown();
+        data.prepareForShutdown();
+        data.close();
+
+        verify(runtime).prepareForShutdown();
+        verify(runtime).close();
+    }
+
+    @Test
+    void whenCreateExtensionSnapshotThenSourceChangesCannotModifyExports() {
+        var windows = new HashSet<WindowConfig>();
+        var window = mock(WindowConfig.class);
+        windows.add(window);
+        var snapshot = new PluginExtensions(windows, Set.of(), Set.of(), Set.of());
+
+        windows.clear();
+
+        assertEquals(Set.of(window), snapshot.windows());
+        assertThrows(UnsupportedOperationException.class, snapshot.windows()::clear);
+    }
+
+    @Test
     void whenCreatePluginDataThenContextIsSet() {
         assertEquals(context, pluginData.context());
     }
@@ -71,9 +224,8 @@ class PluginDataLoaderTest {
     }
 
     @Test
-    void whenGetRequestMappingThenReturnRequestMapping() {
-        assertNotNull(pluginData.getRequestMapping());
-        assertInstanceOf(RequestMapping.class, pluginData.getRequestMapping());
+    void whenRuntimeHasMvcMappingThenExposeConfiguredHttpEndpoint() {
+        assertTrue(pluginData.configured());
     }
 
     @Test

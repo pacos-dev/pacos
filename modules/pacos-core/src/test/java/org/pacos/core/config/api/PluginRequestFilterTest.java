@@ -73,7 +73,7 @@ class PluginRequestFilterTest {
     void whenPluginNotFoundThenCallNextFilter() throws IOException {
         when(request.getRequestURI()).thenReturn("/plugin/nonexistent");
         try (MockedStatic<PluginResource> pluginResourceMock = mockStatic(PluginResource.class)) {
-            pluginResourceMock.when(() -> PluginResource.loadRequestMappingForPluginName("nonexistent"))
+            pluginResourceMock.when(() -> PluginResource.loadHttpEndpointForPluginName("nonexistent"))
                     .thenReturn(Optional.empty());
             //when
             pluginRequestFilter.doFilter(request, response, filterChain);
@@ -86,13 +86,12 @@ class PluginRequestFilterTest {
 
     @Test
     void whenNpApiConfigurationThenReturnNotFound() throws Exception {
-        RequestMapping requestMapping = mock(RequestMapping.class);
+        RequestMapping requestMapping = new RequestMapping(handlerMapping, null);
         when(request.getRequestURI()).thenReturn("/plugin/test");
         try (MockedStatic<PluginResource> pluginResourceMock = mockStatic(PluginResource.class)) {
 
-            pluginResourceMock.when(() -> PluginResource.loadRequestMappingForPluginName("test"))
+            pluginResourceMock.when(() -> PluginResource.loadHttpEndpointForPluginName("test"))
                     .thenReturn(Optional.of(requestMapping));
-            when(requestMapping.requestMappingInfoHandlerMapping()).thenReturn(handlerMapping);
             when(handlerMapping.getHandler(any())).thenReturn(null);
 
             pluginRequestFilter.doFilter(request, response, filterChain);
@@ -103,15 +102,12 @@ class PluginRequestFilterTest {
 
     @Test
     void whenHandlerNotFoundThenCallNextFilter() throws Exception {
-        RequestMapping requestMapping = mock(RequestMapping.class);
-        when(requestMapping.requestMappingInfoHandlerMapping()).thenReturn(new RequestMappingHandlerMapping());
-        when(requestMapping.requestMappingHandlerAdapter()).thenReturn(new RequestMappingHandlerAdapter());
+        RequestMapping requestMapping = new RequestMapping(handlerMapping, handlerAdapter);
         when(request.getRequestURI()).thenReturn("/plugin/test");
         try (MockedStatic<PluginResource> pluginResourceMock = mockStatic(PluginResource.class)) {
 
-            pluginResourceMock.when(() -> PluginResource.loadRequestMappingForPluginName("test"))
+            pluginResourceMock.when(() -> PluginResource.loadHttpEndpointForPluginName("test"))
                     .thenReturn(Optional.of(requestMapping));
-            when(requestMapping.requestMappingInfoHandlerMapping()).thenReturn(handlerMapping);
             when(handlerMapping.getHandler(any())).thenReturn(null);
 
             pluginRequestFilter.doFilter(request, response, filterChain);
@@ -122,16 +118,14 @@ class PluginRequestFilterTest {
 
     @Test
     void whenHandlerExistsThenInvokeHandler() throws Exception {
-        RequestMapping requestMapping = mock(RequestMapping.class);
+        RequestMapping requestMapping = new RequestMapping(handlerMapping, handlerAdapter);
         Object handler = new Object();
 
         when(request.getRequestURI()).thenReturn("/plugin/test/some-api");
         try (MockedStatic<PluginResource> pluginResourceMock = mockStatic(PluginResource.class)) {
 
-            pluginResourceMock.when(() -> PluginResource.loadRequestMappingForPluginName("test"))
+            pluginResourceMock.when(() -> PluginResource.loadHttpEndpointForPluginName("test"))
                     .thenReturn(Optional.of(requestMapping));
-            when(requestMapping.requestMappingInfoHandlerMapping()).thenReturn(handlerMapping);
-            when(requestMapping.requestMappingHandlerAdapter()).thenReturn(handlerAdapter);
             when(handlerMapping.getHandler(any())).thenReturn(handlerExecutionChain);
             when(handlerExecutionChain.getHandler()).thenReturn(handler);
 
@@ -143,16 +137,14 @@ class PluginRequestFilterTest {
 
     @Test
     void whenErrorWhileInvokeHandlerThenReturn500() throws Exception {
-        RequestMapping requestMapping = mock(RequestMapping.class);
+        RequestMapping requestMapping = new RequestMapping(handlerMapping, handlerAdapter);
         Object handler = new Object();
 
         when(request.getRequestURI()).thenReturn("/plugin/test/some-api");
         try (MockedStatic<PluginResource> pluginResourceMock = mockStatic(PluginResource.class)) {
 
-            pluginResourceMock.when(() -> PluginResource.loadRequestMappingForPluginName("test"))
+            pluginResourceMock.when(() -> PluginResource.loadHttpEndpointForPluginName("test"))
                     .thenReturn(Optional.of(requestMapping));
-            when(requestMapping.requestMappingInfoHandlerMapping()).thenReturn(handlerMapping);
-            when(requestMapping.requestMappingHandlerAdapter()).thenReturn(handlerAdapter);
             when(handlerMapping.getHandler(any())).thenReturn(handlerExecutionChain);
             when(handlerExecutionChain.getHandler()).thenReturn(handler);
             doThrow(new Exception("Error msg")).when(handlerAdapter).handle(any(), any(), eq(handler));
@@ -165,15 +157,13 @@ class PluginRequestFilterTest {
 
     @Test
     void whenAuthorizationHeaderMissingThenReturnError() throws Exception {
-        RequestMapping requestMapping = mock(RequestMapping.class);
+        RequestMapping requestMapping = new RequestMapping(handlerMapping, handlerAdapter);
         when(request.getHeader("Authorization")).thenReturn(null);
         when(request.getRequestURI()).thenReturn("/plugin/test/some-api");
         try (MockedStatic<PluginResource> pluginResourceMock = mockStatic(PluginResource.class)) {
 
-            pluginResourceMock.when(() -> PluginResource.loadRequestMappingForPluginName("test"))
+            pluginResourceMock.when(() -> PluginResource.loadHttpEndpointForPluginName("test"))
                     .thenReturn(Optional.of(requestMapping));
-            when(requestMapping.requestMappingInfoHandlerMapping()).thenReturn(handlerMapping);
-            when(requestMapping.requestMappingHandlerAdapter()).thenReturn(handlerAdapter);
 
             pluginRequestFilter.doFilter(request, response, filterChain);
 
@@ -183,16 +173,14 @@ class PluginRequestFilterTest {
 
     @Test
     void whenTokenInvalidThenReturnError() throws Exception {
-        RequestMapping requestMapping = mock(RequestMapping.class);
+        RequestMapping requestMapping = new RequestMapping(handlerMapping, handlerAdapter);
         when(request.getHeader("Authorization")).thenReturn("token");
         when(tokenService.isValidToken("token")).thenReturn(false);
         when(request.getRequestURI()).thenReturn("/plugin/test/some-api");
         try (MockedStatic<PluginResource> pluginResourceMock = mockStatic(PluginResource.class)) {
 
-            pluginResourceMock.when(() -> PluginResource.loadRequestMappingForPluginName("test"))
+            pluginResourceMock.when(() -> PluginResource.loadHttpEndpointForPluginName("test"))
                     .thenReturn(Optional.of(requestMapping));
-            when(requestMapping.requestMappingInfoHandlerMapping()).thenReturn(handlerMapping);
-            when(requestMapping.requestMappingHandlerAdapter()).thenReturn(handlerAdapter);
 
             pluginRequestFilter.doFilter(request, response, filterChain);
 

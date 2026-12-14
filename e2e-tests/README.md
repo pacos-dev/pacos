@@ -67,3 +67,81 @@ The main Jenkins build skips E2E. If Jenkins explicitly runs the standalone modu
 failing Maven. Jenkins publishes those results separately without marking the build unstable. Local E2E runs still fail on test failures.
 
 The test class is isolated because application startup uses JVM-wide system properties and file-backed persistence.
+
+## Packaged engine: isolated Proxy lifecycle
+
+This opt-in probe runs the actual executable engine and separately packaged PacOS modules (the starter's `loader.path` layout), not the Spring test bootstrap. It initializes a fresh platform database on a random loopback port, persists a real API token and plugin catalog entries, verifies HTTP authorization and performs four install/uninstall cycles. It checks classloader reclamation while the platform is still running. No deployed environment is used.
+
+From the repository root, with Java 21 and an actual bundled Proxy archive built using the `isolated-plugin-package` profile:
+
+```bash
+export PROXY_JAR=/absolute/path/to/bundled/proxy.jar
+mvn -o -pl engine -am package -Pproduction -DskipTests -Dvaadin.skip=true -Dmdep.skip=true
+mvn -o -pl engine -am test-compile -Dvaadin.skip=true -Dmdep.skip=true
+
+work="$(mktemp -d)"
+mkdir -p "$work/probe/org/pacos/core" "$work/runtime"
+cp engine/target/test-classes/org/pacos/core/PackagedPlugin{LifecycleProbe,Matrix}.class "$work/probe/org/pacos/core/"
+cp engine/target/engine-25.3.7.jar "$work/runtime/"
+cp pacos-config/target/pacos-config-3.7.0.jar \
+  modules/pacos-core/target/pacos-core-3.7.0.jar \
+  modules/pacos-base/target/pacos-base-3.7.0.jar \
+  modules/pacos-common/target/pacos-common-3.7.0.jar \
+  modules/pacos-theme/target/pacos-theme-3.7.0.jar "$work/runtime/"
+(
+  cd "$work"
+  java -Xmx1g \
+    -DworkingDir="$work/working" \
+    -Dpacos.plugin.isolated-runtimes=proxy \
+    -Dpacos.test.packaged.proxyJar="$PROXY_JAR" \
+    -Dpacos.test.packaged.heap="$work/retained.hprof" \
+    -Dloader.path="$work/probe,$work/runtime/pacos-core-3.7.0.jar,$work/runtime/pacos-config-3.7.0.jar,$work/runtime/pacos-base-3.7.0.jar,$work/runtime/pacos-common-3.7.0.jar,$work/runtime/pacos-theme-3.7.0.jar" \
+    -Dloader.main=org.pacos.core.PackagedPluginLifecycleProbe \
+    -jar "$work/runtime/engine-25.3.7.jar"
+)
+```
+
+The commands reuse existing frontend build output; build the frontend normally first if the production bundle is missing. Use a fresh working directory on every run. The optional heap property writes a local live heap only on retention failure; it may contain test database or token information and should not be committed. A second diagnostic run with `-XX:SoftRefLRUPolicyMSPerMB=0` and a fresh working directory distinguishes reclaimable soft-cache retention from persistent retention. It does not change recommended production JVM settings. A browser session and UI-driven plugin download are not part of this probe.
+
+### Real browser sessions during the packaged lifecycle
+
+After preparing the fresh `work` directory and module artifacts as above (before launching the engine), run the opt-in browser companion in a separate JVM. Playwright Chromium must already be installed. The following uses the local Playwright 1.56.0 and Gson 2.13.2 artifacts used by the initial experiment.
+
+```bash
+browsercp="$(find "$HOME/.m2/repository/com/microsoft/playwright" -name '*-1.56.0.jar' | paste -sd: -):$HOME/.m2/repository/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar"
+mkdir -p "$work/browser-probe" "$work/exchange"
+javac -cp "$browsercp" -d "$work/browser-probe" \
+  e2e-tests/src/test/java/org/pacos/e2e/PackagedProxyBrowserProbe.java
+(
+  cd "$work"
+  java -cp "$work/browser-probe:$browsercp" org.pacos.e2e.PackagedProxyBrowserProbe "$work/exchange" >browser.log 2>&1 &
+  browserpid=$!
+  trap 'kill "$browserpid" 2>/dev/null || true' EXIT
+  java -Xmx1g -XX:SoftRefLRUPolicyMSPerMB=0 \
+    -DworkingDir="$work/working" \
+    -Dpacos.plugin.isolated-runtimes=proxy \
+    -Dpacos.test.packaged.proxyJar="$PROXY_JAR" \
+    -Dpacos.test.packaged.browser="$work/exchange" \
+    -Dpacos.test.packaged.heap="$work/retained.hprof" \
+    -Dloader.path="$work/probe,$work/runtime/pacos-core-3.7.0.jar,$work/runtime/pacos-config-3.7.0.jar,$work/runtime/pacos-base-3.7.0.jar,$work/runtime/pacos-common-3.7.0.jar,$work/runtime/pacos-theme-3.7.0.jar" \
+    -Dloader.main=org.pacos.core.PackagedPluginLifecycleProbe \
+    -jar "$work/runtime/engine-25.3.7.jar" >engine.log 2>&1 && wait "$browserpid"
+)
+```
+
+The two browser contexts use real, independent Vaadin sessions in Single installation mode. Each cycle opens Proxy, closes it manually, reopens it and opens the second session's window before uninstalling. Both windows must disappear. During the first three cycles the browser also verifies the launcher is absent and Settings remains usable. In the fourth cycle it deliberately does not reopen Applications before the GC check, so a stale closed menu cannot be accidentally refreshed away. The engine fails if any retired loader remains; the browser is kept alive through the check. The initial browser regression is intentionally red for retained classloaders (see the runtime isolation audit), while the four functional cycles complete. This probe does not run as part of ordinary Maven tests.
+
+### Six bundled plugins in the same live platform
+
+The browser companion also supports a matrix of Proxy, ApiNity, Database, Explorer, Glogg and MockServer. Build all six archives using the isolated-plugin-package profile, including the ApiNity-owned mapper and Explorer stylesheet-handler fixes. Put exactly one bundled archive per plugin into a fresh directory, and set PROXY_JAR to the Proxy archive in that directory.
+
+Use the same packaged-browser command above, with these changes:
+
+```bash
+export BUNDLES=/absolute/path/to/six/bundled/archives
+# Add to the engine JVM invocation:
+# -Dpacos.test.packaged.bundles="$BUNDLES"
+# -Dpacos.plugin.isolated-runtimes=proxy,apinity,database,explorer,glogg,mockserver
+```
+
+All six start before the first browser session opens. The server verifies distinct private Spring classloaders and uses the real install, catalog and uninstall services. The browser checks the appropriate visible content for each plugin, including Explorer's address header and ApiNity's empty-project view. It opens, closes and reopens the target, opens it in the second session, then verifies removal. Where another plugin remains active it opens/closes a survivor as well, except at the collection checkpoints. Browser exceptions, HTTP 5xx and failed stylesheet requests fail the probe; dynamic icon 4xx responses are logged separately. All six are restarted once and finally removed, with collection checks for six and twelve retired loaders respectively. The browser stays alive during both GC checks. The test data is a fresh Single-mode workspace, not a full business-feature acceptance suite. Optionally add the migrated Automata bundled archive to the same directory. Use a platform build containing the new AutomationPluginListener API and an Automata build against that API. Set `-Dpacos.plugin.isolated-runtimes=proxy,apinity,database,explorer,glogg,mockserver,automata`. The matrix detects Automata and runs it last in each round. The browser creates a temporary workspace through the actual chooser, checks the workbench, and verifies both windows disappear on uninstall. Collection checkpoints are then 7 and 14 retired loaders. The scenario-execution and external custom-form workflows are not covered by this browser probe.

@@ -1,6 +1,7 @@
 package org.pacos.core.component.plugin.manager;
 
 import java.net.MalformedURLException;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -14,6 +15,9 @@ import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.pacos.core.component.plugin.manager.data.PluginShutdownTimeout;
 import org.pacos.core.component.plugin.manager.data.PluginStatus;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
+import org.pacos.core.component.plugin.manager.runtime.SpringPluginRuntime;
+import org.pacos.core.component.plugin.manager.runtime.IsolatedPluginRuntimeFactory;
+import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
 import org.pacos.core.component.session.service.ServiceListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,6 +40,7 @@ public class PluginLifecycle {
     private volatile boolean platformClosing;
     private final ApplicationContext coreContext;
     private final PluginRuntimeFactory runtimeFactory;
+    private final IsolatedPluginRuntimeFactory isolatedRuntimeFactory;
     private final SwaggerUIConfigReload swaggerUIConfigReload;
     private final PluginState pluginState;
     private final PluginExtensionRegistry extensionRegistry = new PluginExtensionRegistry();
@@ -48,6 +53,7 @@ public class PluginLifecycle {
                            ApplicationContext coreContext, PluginState pluginState) {
         this.coreContext = coreContext;
         this.runtimeFactory = new PluginRuntimeFactory(coreContext);
+        this.isolatedRuntimeFactory = new IsolatedPluginRuntimeFactory(coreContext);
         this.swaggerUIConfigReload = swaggerUIConfigReload;
         this.pluginState = pluginState;
     }
@@ -193,7 +199,8 @@ public class PluginLifecycle {
                 changePluginStatus(plugin, PluginStatusEnum.OFF);
                 return CompletableFuture.completedFuture(false);
             }
-            jarPath = new PluginJar(plugin);
+            boolean isolated = usesIsolatedRuntime(plugin);
+            jarPath = isolated ? isolatedRuntimeFactory.archive(plugin) : new PluginJar(plugin);
             if (!jarPath.exists()) {
                 boolean missing = jarPath.isMissing();
                 LOG.error("Plugin JAR is {}: {}", missing ? "missing" : "unavailable", jarPath);
@@ -201,7 +208,7 @@ public class PluginLifecycle {
                 changePluginStatus(plugin, missing ? PluginStatusEnum.FILE_MISSING : PluginStatusEnum.ERROR);
                 return CompletableFuture.completedFuture(false);
             }
-            pluginData = initializePluginContext(plugin, jarPath);
+            pluginData = isolated ? initializeIsolatedRuntime(plugin, jarPath) : initializePluginContext(plugin, jarPath);
             extensionRegistry.register(pluginData);
 
             changePluginStatus(plugin, PluginStatusEnum.ON);
@@ -209,9 +216,37 @@ public class PluginLifecycle {
             ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALLED, plugin);
             LOG.info("Plugin {} started", plugin);
             return CompletableFuture.completedFuture(true);
+        } catch (LinkageError failure) {
+            handleStartupFailure(plugin, pluginData, jarPath, new IllegalStateException("Incompatible plugin runtime", failure));
+            return CompletableFuture.completedFuture(false);
         } catch (Exception failure) {
             handleStartupFailure(plugin, pluginData, jarPath, failure);
             return CompletableFuture.completedFuture(false);
+        }
+    }
+
+    private static boolean usesIsolatedRuntime(PluginDTO plugin) {
+        return Arrays.stream(System.getProperty("pacos.plugin.isolated-runtimes", "").split(","))
+                .map(String::strip).filter(name -> !name.isEmpty())
+                .anyMatch(name -> name.equals(plugin.getArtifactName()));
+    }
+
+    private PluginDataLoader initializeIsolatedRuntime(PluginDTO plugin, PluginJar jar) throws Exception {
+        retainedStartupContexts.put(plugin, new UnregisteredRuntime(jar));
+        try {
+            var runtime = isolatedRuntimeFactory.open(plugin, jar);
+            retainedStartupContexts.put(plugin, new UnregisteredRuntime(runtime));
+            runtime.initialize();
+            var data = getPluginResource().add(plugin, new PluginDataLoader(runtime));
+            retainedStartupContexts.remove(plugin);
+            return data;
+        } catch (Exception | LinkageError failure) {
+            try {
+                cleanupRetainedStartupContext(plugin);
+            } catch (RuntimeException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
         }
     }
 
@@ -308,28 +343,48 @@ public class PluginLifecycle {
 
     /** Tracks teardown of a refreshed but not yet discoverable plugin context. */
     private static final class UnregisteredRuntime {
-        private final ConfigurableApplicationContext context;
-        private final PluginJar jar;
+        private final Runnable prepare;
+        private final Runnable closeContext;
+        private final Runnable closeArchive;
         private final PluginShutdownTimeout shutdown = new PluginShutdownTimeout();
         private boolean prepared;
         private boolean contextClosed;
 
         private UnregisteredRuntime(ConfigurableApplicationContext context, PluginJar jar) {
-            this.context = context;
-            this.jar = jar;
+            var runtime = new SpringPluginRuntime(context, jar);
+            this.prepare = runtime::prepareForShutdown;
+            this.closeContext = runtime::closeContext;
+            this.closeArchive = runtime::closeArchive;
+        }
+
+        private UnregisteredRuntime(PluginRuntime runtime) {
+            this.prepare = runtime::prepareForShutdown;
+            this.closeContext = runtime::close;
+            this.closeArchive = null;
+        }
+
+        private UnregisteredRuntime(PluginJar jar) {
+            this.prepare = null;
+            this.closeContext = null;
+            this.closeArchive = jar::closeClassLoader;
         }
 
         private void finish() {
             if (!prepared) {
-                shutdown.run("retained plugin shutdown preparation",
-                        () -> PluginDataLoader.prepareContextForShutdown(context));
+                if (prepare != null) {
+                    shutdown.run("retained plugin shutdown preparation", prepare);
+                }
                 prepared = true;
             }
             if (!contextClosed) {
-                shutdown.run("retained plugin context close", context::close);
+                if (closeContext != null) {
+                    shutdown.run("retained plugin context close", closeContext);
+                }
                 contextClosed = true;
             }
-            shutdown.run("retained plugin classloader close", jar::closeClassLoader);
+            if (closeArchive != null) {
+                shutdown.run("retained plugin classloader close", closeArchive);
+            }
         }
     }
 

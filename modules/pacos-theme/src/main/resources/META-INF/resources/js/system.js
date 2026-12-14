@@ -11,7 +11,7 @@ function informBackendAboutWindowOnTopIfNeeded(overlay, dialog) {
 }
 
 window.monitorWindowOnFront = function(dialog){
-    const overlay = dialog.$.overlay;
+    const overlay = dialog?.$?.overlay;
     if (!overlay) return;
 
     if (overlay.__frontListenerInstalled) return;
@@ -36,7 +36,7 @@ window.monitorWindowOnFront = function(dialog){
  * @param dialog
  */
 window.cleanupWindowOnFront = function (dialog) {
-    const overlay = dialog?.$.overlay;
+    const overlay = dialog?.$?.overlay;
     if (!overlay) return;
 
     if (overlay.__frontListenerInstalled && overlay.__frontListenerHandler) {
@@ -60,7 +60,8 @@ window.cleanupWindowOnFront = function (dialog) {
  * The values match the workspace occupied by the top bar and left menu.
  */
 window.constrainDialogToWorkspace = function (dialog) {
-    const overlay = dialog?.$.overlay;
+    if (!dialog?.isConnected) return;
+    const overlay = dialog?.$?.overlay;
     const panel = overlay?.shadowRoot?.getElementById('overlay');
     if (!overlay || !panel) {
         requestAnimationFrame(() => window.constrainDialogToWorkspace(dialog));
@@ -120,7 +121,7 @@ window.constrainDialogToWorkspace = function (dialog) {
  * @param callback
  */
 window.bringToFront = function (dialog,callback) {
-    const overlay = dialog.$.overlay;
+    const overlay = dialog?.$?.overlay;
 
     if (overlay && callback) {
         informBackendAboutWindowOnTopIfNeeded(overlay, dialog);

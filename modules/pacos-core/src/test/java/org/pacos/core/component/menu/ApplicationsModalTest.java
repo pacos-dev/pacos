@@ -20,6 +20,7 @@ import org.pacos.core.component.plugin.manager.PluginState;
 
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.KeyDownEvent;
+import com.vaadin.flow.component.html.Div;
 
 class ApplicationsModalTest {
 
@@ -35,21 +36,15 @@ class ApplicationsModalTest {
 
     @Test
     void whenOpenApplicationModalThenResetFilters() {
-        //give
         this.modal.searchField.setValue("test");
-        //when
         this.modal.open();
-        //then
         assertEquals("", this.modal.searchField.getValue());
     }
 
     @Test
     void whenOpenApplicationModalThenMoveToFront() {
-        //give
         this.modal.searchField.setValue("test");
-        //when
         assertDoesNotThrow(()->this.modal.open());
-        //then
     }
 
     @Test
@@ -57,9 +52,7 @@ class ApplicationsModalTest {
         KeyDownEvent event = mock(KeyDownEvent.class);
         when(event.getKey()).thenReturn(Key.ENTER);
         this.modal.searchField.setValue("glogg");
-        //when
         this.modal.onKeyDownEvent(event);
-        //then
         verifyNoInteractions(UISystem.getCurrent().getWindowManager());
     }
 
@@ -69,10 +62,23 @@ class ApplicationsModalTest {
         when(event.getKey()).thenReturn(Key.ENTER);
         DesktopWindow window = mock(DesktopWindow.class);
         when(UISystem.getCurrent().getWindowManager().showWindow(TestWindowConfig.class)).thenReturn(window);
-        //when
         this.modal.onKeyDownEvent(event);
-        //then
         verify(window).open();
         verify(window).moveToFront();
+    }
+
+    @Test
+    void whenCloseApplicationModalThenReleaseTilesAndRejectStaleKeyboardAction() {
+        var event = mock(KeyDownEvent.class);
+        when(event.getKey()).thenReturn(Key.ENTER);
+
+        modal.close();
+        modal.searchField.setValue("test");
+        modal.onKeyDownEvent(event);
+
+        assertEquals(0, modal.getChildren()
+                .filter(component -> component instanceof Div)
+                .flatMap(component -> component.getChildren()).count());
+        verifyNoInteractions(UISystem.getCurrent().getWindowManager());
     }
 }
