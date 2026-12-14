@@ -6,6 +6,7 @@ import org.config.util.TestWindow;
 import org.config.util.TestWindowConfig;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
+import org.pacos.base.session.UserDTO;
 import org.pacos.base.session.UserSession;
 import org.pacos.core.component.dock.dto.DockConfigurationDTO;
 import org.pacos.core.component.dock.proxy.DockServiceProxy;
@@ -15,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -121,5 +123,29 @@ class OsDockElementTest {
         element.openOrHideWindowOnUserClickEvent();
         //then
         verify(UISystem.getCurrent().getWindowManager()).showOrHideAlreadyCreatedWindow(testWindow, false);
+    }
+
+    @Test
+    void whenGuestStoresOrRemovesActivatorThenDoNotChangeSharedConfiguration() {
+        VaadinMock.mockSystem(new UserDTO("Guest 1"), Set.of());
+        OsDockElement element = new OsDockElement(osDock, windowConfig, configurationDTO, dockServiceProxy);
+
+        element.storeActivator(true);
+        element.storeActivator(false);
+
+        assertFalse(element.canStoreActivator());
+        assertSame(configurationDTO, element.getUserConfig());
+        verifyNoInteractions(dockServiceProxy);
+    }
+
+    @Test
+    void whenRegisteredUserWithoutRootRoleStoresActivatorThenPersistPersonalization() {
+        VaadinMock.mockSystem(new UserDTO(3, "registered", null), Set.of());
+        OsDockElement element = new OsDockElement(osDock, windowConfig, null, dockServiceProxy);
+
+        element.storeActivator(true);
+
+        assertTrue(element.canStoreActivator());
+        verify(dockServiceProxy).addActivator(windowConfig.activatorClass().getSimpleName(), 3);
     }
 }

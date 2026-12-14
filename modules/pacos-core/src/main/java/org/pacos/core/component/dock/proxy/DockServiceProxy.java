@@ -3,6 +3,7 @@ package org.pacos.core.component.dock.proxy;
 import java.util.List;
 
 import lombok.AllArgsConstructor;
+import org.pacos.base.session.UserDTO;
 import org.pacos.core.component.dock.domain.DockConfiguration;
 import org.pacos.core.component.dock.dto.DockConfigurationDTO;
 import org.pacos.core.component.dock.service.DockService;
@@ -19,6 +20,7 @@ public class DockServiceProxy {
     }
 
     public DockConfigurationDTO addActivator(String activatorClassName, int userId) {
+        requirePersonalizationAllowed(userId);
         return map(dockService.addActivator(activatorClassName, userId));
     }
 
@@ -31,6 +33,17 @@ public class DockServiceProxy {
     }
 
     public void removeActivator(String simpleName, int userId) {
+        requirePersonalizationAllowed(userId);
         dockService.removeActivator(simpleName, userId);
+    }
+
+    /**
+     * The reserved Guest identity has shared installer-provisioned defaults,
+     * but anonymous sessions must not personalize those defaults.
+     */
+    private static void requirePersonalizationAllowed(int userId) {
+        if (userId == UserDTO.GUEST_ID) {
+            throw new IllegalStateException("Guest sessions cannot persist Dock personalization");
+        }
     }
 }

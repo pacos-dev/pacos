@@ -4,14 +4,17 @@ import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.pacos.base.session.UserDTO;
 import org.pacos.core.component.dock.domain.DockConfiguration;
 import org.pacos.core.component.dock.dto.DockConfigurationDTO;
 import org.pacos.core.component.dock.service.DockService;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class DockServiceProxyTest {
@@ -67,5 +70,19 @@ class DockServiceProxyTest {
         dockServiceProxy.removeActivator("Activator1", 123);
 
         verify(dockServiceMock, times(1)).removeActivator("Activator1", 123);
+    }
+
+    @Test
+    void whenGuestAddsActivatorThenDoNotPersistPersonalization() {
+        assertThrows(IllegalStateException.class,
+                () -> dockServiceProxy.addActivator("Activator1", UserDTO.GUEST_ID));
+        verifyNoInteractions(dockServiceMock);
+    }
+
+    @Test
+    void whenGuestRemovesActivatorThenPreserveSharedDefaults() {
+        assertThrows(IllegalStateException.class,
+                () -> dockServiceProxy.removeActivator("Activator1", UserDTO.GUEST_ID));
+        verifyNoInteractions(dockServiceMock);
     }
 }

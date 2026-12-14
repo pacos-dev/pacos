@@ -19,12 +19,13 @@ public class OsDockElementContextMenu extends ContextMenu {
 
         addItem("Open", e -> osDockElement.openOrHideWindowOnUserClickEvent());
 
-        if (config.isApplication() && osDockElement.getModuleConfig().isApplication()) {
-                addItem(new CheckboxUtils("Store activator",
-                        osElement.isStored(),
-                        e -> osDockElement.storeActivator(e.getValue())).withStyle("color", "white")
-                        .withStyle("margin-left", "-23px"));
-            }
+        if (config.isApplication() && osDockElement.getModuleConfig().isApplication()
+                && osDockElement.canStoreActivator()) {
+            addItem(new CheckboxUtils("Store activator",
+                    osElement.isStored(),
+                    e -> osDockElement.storeActivator(e.getValue())).withStyle("color", "white")
+                    .withStyle("margin-left", "-23px"));
+        }
 
         menuClose = addItem("Close", e -> osDockElement.close());
         setTarget(osDockElement);

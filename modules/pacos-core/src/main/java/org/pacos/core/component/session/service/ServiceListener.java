@@ -6,7 +6,6 @@ import com.vaadin.flow.server.RequestHandler;
 import com.vaadin.flow.server.ServiceInitEvent;
 import com.vaadin.flow.server.VaadinRequest;
 import com.vaadin.flow.server.VaadinResponse;
-import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinServiceInitListener;
 import com.vaadin.flow.server.VaadinSession;
 import com.vaadin.flow.shared.Registration;
@@ -117,8 +116,7 @@ public class ServiceListener implements VaadinServiceInitListener {
             return completion;
         }
         try {
-            VaadinService service = session.getService();
-            service.getExecutor().execute(() -> service.ensureAccessQueuePurged(session));
+            SessionAccessWakeup.wake(session);
         } catch (RuntimeException exception) {
             if (session.getPendingAccessQueue().remove(access)) {
                 completion.completeExceptionally(exception);
@@ -306,8 +304,7 @@ public class ServiceListener implements VaadinServiceInitListener {
                         }
                     }
                 }));
-                VaadinService service = session.getService();
-                service.getExecutor().execute(() -> service.ensureAccessQueuePurged(session));
+                SessionAccessWakeup.wake(session);
             } catch (RuntimeException exception) {
                 LOG.error("Failed to schedule {} for Vaadin session {}", operation, session, exception);
             }
@@ -319,7 +316,9 @@ public class ServiceListener implements VaadinServiceInitListener {
         try {
             UserSessionService.destroyUserSession();
         } finally {
-            allSessions.remove(VaadinSession.getCurrent());
+            VaadinSession session = VaadinSession.getCurrent();
+            allSessions.remove(session);
+            SessionAccessWakeup.forget(session);
         }
     }
 
