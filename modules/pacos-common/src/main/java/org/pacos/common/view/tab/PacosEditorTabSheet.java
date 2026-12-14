@@ -80,6 +80,7 @@ public final class PacosEditorTabSheet<K> extends Div {
     private transient Function<List<K>, CompletionStage<Boolean>> orderCommit =
             order -> CompletableFuture.completedFuture(true);
     private transient Supplier<CompletionStage<Boolean>> workspacePrepare = () -> CompletableFuture.completedFuture(true);
+    private transient Predicate<K> retentionProtection = key -> false;
     private transient BiFunction<K, K, CompletionStage<Boolean>> selectionCommit =
             (previous, next) -> CompletableFuture.completedFuture(true);
     private transient K selected;
@@ -319,6 +320,14 @@ public final class PacosEditorTabSheet<K> extends Div {
         lifecycle.setWorkspacePrepare(workspacePrepare);
     }
 
+    /** Protects domain-owned resources from automatic eviction, without changing manual close behavior. */
+    public void setRetentionProtection(Predicate<K> protection) {
+        if (isBusy()) {
+            throw new IllegalStateException("Cannot configure a running workspace");
+        }
+        retentionProtection = Objects.requireNonNull(protection, "protection");
+    }
+
     /** Sets the domain batch commit, executed before any headers are removed. */
     public void setCloseCommit(Function<List<EditorDocument<K>>, CompletionStage<Boolean>> commit) {
         Objects.requireNonNull(commit, COMMIT_PARAMETER);
@@ -403,33 +412,79 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (entries.containsKey(key)) {
             return select(key);
         }
+        return admitDocument(() -> document, decoration, document::dispose)
+                .exceptionally(error -> {
+                    LOG.warn("Could not open editor document", error);
+                    return false;
+                });
+    }
+
+    /**
+     * Admits a new document before invoking its factory. The factory runs on the
+     * owning UI executor while the workspace is reserved, after clean-only
+     * retention succeeds. It is never invoked on refusal, a busy or disposed
+     * workspace. Select existing keys with select instead. A factory failure
+     * completes the stage exceptionally; a registration or selection refusal
+     * returns false. The caller owns rollback of any domain changes made by the
+     * factory if registration fails.
+     */
+    public CompletionStage<Boolean> openNew(Supplier<? extends EditorDocument<K>> factory) {
+        Objects.requireNonNull(factory, "factory");
+        if (disposed || isBusy()) {
+            return CompletableFuture.completedFuture(false);
+        }
+        return admitDocument(factory, null, () -> {});
+    }
+
+    private CompletionStage<Boolean> admitDocument(Supplier<? extends EditorDocument<K>> factory,
+            Component decoration, Runnable onRefused) {
         transitioning = true;
         refresh();
         return makeRoomForDocument()
-                .handleAsync((available, error) -> {
-                    if (error != null) {
-                        LOG.warn("Could not apply editor tab retention", error);
-                    }
-                    if (disposed || error != null || !Boolean.TRUE.equals(available)) {
-                        runCleanup(document::dispose);
-                        if (!disposed) {
-                            NotificationUtils.info(error == null
-                                    ? "Open tab limit reached. Save or close existing tabs before opening another document."
-                                    : "Could not check the open tab limit. Try again.");
-                        }
-                        return false;
-                    }
-                    return true;
-                }, executor)
+                .handleAsync((available, error) -> retentionAccepted(available, error, onRefused), executor)
                 .thenComposeAsync(available -> available
-                        ? registerPreparedDocument(document, decoration, Origin.PROGRAMMATIC)
-                        : CompletableFuture.completedFuture(false), executor)
-                .handleAsync((opened, error) -> {
+                        ? registerAdmittedDocument(factory, decoration, onRefused)
+                        : CompletableFuture.completedFuture(null), executor)
+                .whenCompleteAsync((key, error) -> {
                     transitioning = false;
                     refresh();
-                    return !disposed && error == null && Boolean.TRUE.equals(opened);
-                }, executor).thenComposeAsync(opened -> Boolean.TRUE.equals(opened) ? select(key)
+                }, executor)
+                .thenComposeAsync(key -> key != null && !disposed ? select(key)
                         : CompletableFuture.completedFuture(false), executor);
+    }
+
+    private boolean retentionAccepted(Boolean available, Throwable error, Runnable onRefused) {
+        if (error != null) {
+            LOG.warn("Could not apply editor tab retention", error);
+        }
+        if (!disposed && error == null && Boolean.TRUE.equals(available)) {
+            return true;
+        }
+        runCleanup(onRefused);
+        if (!disposed) {
+            NotificationUtils.info(error == null
+                    ? "Open tab limit reached. Save or close existing tabs before opening another document."
+                    : "Could not check the open tab limit. Try again.");
+        }
+        return false;
+    }
+
+    private CompletionStage<K> registerAdmittedDocument(Supplier<? extends EditorDocument<K>> factory,
+            Component decoration, Runnable onRefused) {
+        if (disposed) {
+            runCleanup(onRefused);
+            return CompletableFuture.completedFuture(null);
+        }
+        EditorDocument<K> document = Objects.requireNonNull(factory.get(), "document");
+        K key = Objects.requireNonNull(document.key(), "key");
+        if (entries.containsKey(key)) {
+            if (find(key).orElseThrow() != document) {
+                runCleanup(document::dispose);
+            }
+            throw new IllegalArgumentException("Document key is already open; select the existing tab");
+        }
+        return registerPreparedDocument(document, decoration, Origin.PROGRAMMATIC)
+                .thenApply(opened -> Boolean.TRUE.equals(opened) ? key : null);
     }
 
     private CompletionStage<Boolean> makeRoomForDocument() {
@@ -446,7 +501,7 @@ public final class PacosEditorTabSheet<K> extends Div {
     private CompletionStage<BatchResult<K>> closeForRetention(int maximum) {
         Origin origin = Origin.PROGRAMMATIC;
         return finish(lifecycle.closeCleanUpTo(documents(retention.oldestFirst()), maximum,
-                this::isLive,
+                document -> isLive(document) && !retentionProtection.test(keyOfDocument(document)),
                 context -> commitClose(context, origin, false), this::keyOfDocument), origin);
     }
 

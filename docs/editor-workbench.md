@@ -55,15 +55,19 @@ fallback, with the selected tab most recent. Restoration still creates all
 available documents within the existing persisted-state safety limit. Domain
 draft persistence is not changed.
 
-The new document is not registered if retention cannot make room. Its adapter
-is disposed on a retention refusal. Consumer code must check the asynchronous
-open result before treating the new document as selected, and reconcile any
-pre-existing domain-side admission or selection on refusal. The platform cannot
-roll back changes performed by a plugin before it calls openOrSelect. In
-particular, Database's independently persisted SQL workspace currently opens
-its domain tab before the shared sheet; that integration needs explicit
-admission/rollback verification before production rollout. No plugin repository
-is changed by this platform feature. Per-session aggregate limits remain out
+For consumers with domain-side creation or persistence, use
+`openNew(Supplier<? extends EditorDocument<K>>)`. The supplier is invoked
+only after successful retention, on the owning UI executor with admission
+reserved. It must create a new identity; select existing documents with
+`select`. A busy/disposed workspace or retention refusal never invokes the
+supplier. Factory exceptions complete the stage exceptionally. If a factory
+commits domain data but UI registration subsequently fails, the consumer
+must reconcile the domain state. The original eager `openOrSelect` method
+remains available for side-effect-free adapters.
+
+Consumers may register `setRetentionProtection` for domain resources that
+must not be evicted automatically (such as active JDBC sessions). This is
+independent of manual close rules. Per-session aggregate limits remain out
 of scope.
 
 ## Window integration

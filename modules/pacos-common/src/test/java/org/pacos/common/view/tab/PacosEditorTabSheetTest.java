@@ -1280,6 +1280,101 @@ class PacosEditorTabSheetTest {
         }
     }
 
+    @Test
+    void whenOpenNewIsRefusedThenNeverInvokeFactory() {
+        var sheet = limitedSheet(new AtomicInteger(1));
+        sheet.openOrSelect(document("dirty", true)).toCompletableFuture().join();
+        var invoked = new AtomicInteger();
+
+        assertFalse(sheet.openNew(() -> {
+            invoked.incrementAndGet();
+            return document("new", false);
+        }).toCompletableFuture().join());
+
+        assertEquals(0, invoked.get());
+        assertEquals(List.of("dirty"), sheet.keys());
+    }
+
+    @Test
+    void whenRetentionIsAsynchronousThenReserveAdmissionUntilFactoryExecutes() {
+        var sheet = limitedSheet(new AtomicInteger(1));
+        var existing = document("old", false);
+        sheet.openOrSelect(existing).toCompletableFuture().join();
+        var pending = new CompletableFuture<Boolean>();
+        when(existing.preClose()).thenReturn(pending);
+        var invoked = new AtomicInteger();
+        var result = sheet.openNew(() -> {
+            assertTrue(sheet.isBusy());
+            assertTrue(sheet.keys().isEmpty());
+            invoked.incrementAndGet();
+            return document("new", false);
+        }).toCompletableFuture();
+
+        assertFalse(result.isDone());
+        assertEquals(0, invoked.get());
+        assertFalse(sheet.openNew(() -> {
+            invoked.incrementAndGet();
+            return document("other", false);
+        }).toCompletableFuture().join());
+        pending.complete(true);
+
+        assertTrue(result.join());
+        assertEquals(1, invoked.get());
+        assertEquals(List.of("new"), sheet.keys());
+        assertFalse(sheet.isBusy());
+    }
+
+    @Test
+    void whenOpenNewFactoryThrowsThenReleaseWorkspaceReservation() {
+        var sheet = limitedSheet(new AtomicInteger(1));
+        var result = sheet.openNew(() -> {
+            throw new IllegalStateException("creation failed");
+        }).toCompletableFuture();
+
+        assertTrue(result.isCompletedExceptionally());
+        assertFalse(sheet.isBusy());
+        assertTrue(sheet.openNew(() -> document("next", false)).toCompletableFuture().join());
+    }
+
+    @Test
+    void whenDisposeDuringRetentionThenDoNotInvokeNewDocumentFactory() {
+        var sheet = limitedSheet(new AtomicInteger(1));
+        var existing = document("old", false);
+        sheet.openOrSelect(existing).toCompletableFuture().join();
+        var pending = new CompletableFuture<Boolean>();
+        when(existing.preClose()).thenReturn(pending);
+        var invoked = new AtomicInteger();
+        var result = sheet.openNew(() -> {
+            invoked.incrementAndGet();
+            return document("new", false);
+        }).toCompletableFuture();
+
+        sheet.dispose();
+        pending.complete(true);
+
+        assertFalse(result.join());
+        assertEquals(0, invoked.get());
+        assertTrue(sheet.keys().isEmpty());
+    }
+
+    @Test
+    void whenDomainProtectsCleanTabThenSkipRetentionButAllowManualClose() {
+        var sheet = limitedSheet(new AtomicInteger(1));
+        sheet.openOrSelect(document("connected", false)).toCompletableFuture().join();
+        sheet.setRetentionProtection("connected"::equals);
+        var invoked = new AtomicInteger();
+
+        assertFalse(sheet.openNew(() -> {
+            invoked.incrementAndGet();
+            return document("new", false);
+        }).toCompletableFuture().join());
+
+        assertEquals(0, invoked.get());
+        assertEquals(List.of("connected"), sheet.keys());
+        assertEquals(BatchResult.Status.COMPLETED, sheet.close("connected").toCompletableFuture().join().status());
+        assertTrue(sheet.openNew(() -> document("new", false)).toCompletableFuture().join());
+    }
+
     private PacosEditorTabSheet<String> limitedSheet(AtomicInteger limit) {
         return new PacosEditorTabSheet<>(Runnable::run,
                 documents -> CompletableFuture.completedFuture(CloseDecision.CANCEL),
