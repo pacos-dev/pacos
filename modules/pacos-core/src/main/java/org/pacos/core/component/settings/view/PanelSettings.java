@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import org.pacos.base.component.NoContent;
@@ -220,7 +221,7 @@ public class PanelSettings extends DesktopWindow {
             SettingTab settingTab = menuNode.entity();
             if (settingTab == null) {
                 showCategoryPlaceholder();
-            } else {
+            } else if (menuGrid.containsNode(menuNode)) {
                 SettingPageLayout tabLayout = contentMap.computeIfAbsent(menuNode, this::createPage);
                 tabLayout.addThemeName(PacosLayoutVariant.SURFACE.getVariantName());
                 tabLayout.setSizeFull();
@@ -258,32 +259,53 @@ public class PanelSettings extends DesktopWindow {
     }
 
     protected void removeTab() {
-        Set<String> allowedIds = loadAllowedSettingTabs().stream()
-                .map(SettingTab::getId).collect(Collectors.toSet());
+        List<SettingTab> allowed = loadAllowedSettingTabs();
+        Set<String> allowedIds = allowed.stream().map(SettingTab::getId).collect(Collectors.toSet());
+        removeTabs(tab -> !allowedIds.contains(tab.getId()), allowed);
+    }
+
+    /**
+     * Releases only settings belonging to the retiring activation while its
+     * context is still open. Called under the owning session lock.
+     */
+    public void removePluginTabs(Set<SettingTab> retiringTabs) {
+        Predicate<SettingTab> retiring = tab -> retiringTabs.stream().anyMatch(candidate -> candidate == tab);
+        List<SettingTab> allowed = loadAllowedSettingTabs().stream().filter(retiring.negate()).toList();
+        removeTabs(retiring, allowed);
+    }
+
+    private void removeTabs(Predicate<SettingTab> retiring, List<SettingTab> allowed) {
         List<MenuNode> removedPages = contentMap.keySet().stream()
-                .filter(node -> !allowedIds.contains(node.entity().getId())).toList();
+                .filter(node -> retiring.test(node.entity())).toList();
+        if (closePending && !removedPages.isEmpty()) {
+            throw new IllegalStateException("Settings close is still pending");
+        }
         boolean selectedRemoved = menuGrid.getSelectedItems().stream()
-                .anyMatch(node -> node.entity() != null && !allowedIds.contains(node.entity().getId()));
+                .anyMatch(node -> node.entity() != null && retiring.test(node.entity()));
         removedPages.forEach(this::releasePage);
         if (selectedRemoved) {
+            menuGrid.deselectAll();
             showEmptyContent();
         }
-        reloadSettingMenu();
+        menuGrid.reload(allowed);
         if (selectedRemoved) {
             menuGrid.selectFirstItem();
         }
     }
 
     private void releasePage(MenuNode node) {
-        Registration registration = pageStateRegistrations.remove(node);
+        Registration registration = pageStateRegistrations.get(node);
         if (registration != null) {
             registration.remove();
+            pageStateRegistrations.remove(node);
         }
-        menuGrid.setTabModified(node.entity().getId(), false);
-        SettingPageLayout page = contentMap.remove(node);
+        SettingPageLayout page = contentMap.get(node);
         if (page != null) {
             page.dispose();
+            page.removeFromParent();
+            contentMap.remove(node);
         }
+        menuGrid.setTabModified(node.entity().getId(), false);
     }
 
     void reloadSettingMenu() {

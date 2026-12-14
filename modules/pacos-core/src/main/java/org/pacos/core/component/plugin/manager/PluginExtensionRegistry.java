@@ -19,6 +19,7 @@ public class PluginExtensionRegistry {
 
     public void notifyWindowsRemoved(PluginDataLoader pluginData) {
         ServiceListener.closePluginWindows(pluginData.getWindowConfigSet());
+        ServiceListener.removePluginSettings(pluginData.getSettingsTab());
     }
 
     public void register(PluginDataLoader pluginData) {
