@@ -52,19 +52,34 @@ public class ServiceListener implements VaadinServiceInitListener {
     }
 
     public static void notifyAll(ModuleEvent event, Object value) {
-        enqueueForSessions("notify UI systems about " + event, session -> {
-            UserSession userSession = session.getAttribute(UserSession.class);
-            if (userSession == null) {
-                return;
-            }
-
-            userSession.getUISystems().forEach(uiSystem -> {
-                try {
-                    uiSystem.notify(event, value);
-                } catch (RuntimeException exception) {
-                    LOG.error("Failed to notify UI system about {} for Vaadin session {}", event, session, exception);
+        for (VaadinSession session : allSessions) {
+            try {
+                if (!SessionPluginNotifications.enqueue(session, event, value,
+                        notification -> notifySession(session, notification.event(), notification.value()))) {
+                    SessionPluginNotifications.enqueueOrdered(session,
+                            new FutureAccess(session, () -> notifySession(session, event, value)));
                 }
-            });
+                SessionAccessWakeup.wake(session);
+            } catch (RuntimeException exception) {
+                LOG.error("Failed to schedule notification about {} for Vaadin session {}", event, session, exception);
+            }
+        }
+    }
+
+    private static void notifySession(VaadinSession session, ModuleEvent event, Object value) {
+        if (!allSessions.contains(session)) {
+            return;
+        }
+        UserSession userSession = session.getAttribute(UserSession.class);
+        if (userSession == null) {
+            return;
+        }
+        userSession.getUISystems().forEach(uiSystem -> {
+            try {
+                uiSystem.notify(event, value);
+            } catch (RuntimeException exception) {
+                LOG.error("Failed to notify UI system about {} for Vaadin session {}", event, session, exception);
+            }
         });
     }
 
@@ -116,7 +131,7 @@ public class ServiceListener implements VaadinServiceInitListener {
         FutureAccess access = new FutureAccess(session,
                 () -> completeSessionCleanup(session, cleanup, completion));
         try {
-            session.getPendingAccessQueue().add(access);
+            SessionPluginNotifications.enqueueOrdered(session, access);
         } catch (RuntimeException exception) {
             completion.completeExceptionally(exception);
             return completion;
@@ -346,7 +361,7 @@ public class ServiceListener implements VaadinServiceInitListener {
             try {
                 // VaadinSession.access can drain the queue on the publishing thread. Enqueue first
                 // to preserve FIFO order, then let Vaadin's executor wake an idle session.
-                session.getPendingAccessQueue().add(new FutureAccess(session, () -> {
+                SessionPluginNotifications.enqueueOrdered(session, new FutureAccess(session, () -> {
                     if (allSessions.contains(session)) {
                         try {
                             action.accept(session);
@@ -369,6 +384,7 @@ public class ServiceListener implements VaadinServiceInitListener {
         } finally {
             VaadinSession session = VaadinSession.getCurrent();
             allSessions.remove(session);
+            SessionPluginNotifications.forget(session);
             SessionAccessWakeup.forget(session);
         }
     }

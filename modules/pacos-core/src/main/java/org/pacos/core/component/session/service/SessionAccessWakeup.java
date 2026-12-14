@@ -2,6 +2,8 @@ package org.pacos.core.component.session.service;
 
 import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinSession;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -25,7 +27,7 @@ import org.springframework.stereotype.Component;
 class SessionAccessWakeup {
 
     private static final Logger LOG = LoggerFactory.getLogger(SessionAccessWakeup.class);
-    private static final Set<VaadinSession> pending = ConcurrentHashMap.newKeySet();
+    private static final Set<VaadinSession> pending = new LinkedHashSet<>();
     private static final Set<VaadinSession> scheduled = ConcurrentHashMap.newKeySet();
 
     private final ScheduledExecutorService retryExecutor = Executors.newSingleThreadScheduledExecutor(
@@ -45,9 +47,15 @@ class SessionAccessWakeup {
     }
 
     static void wake(VaadinSession session) {
-        pending.add(session);
+        synchronized (pending) {
+            pending.add(session);
+        }
+        tryWake(session);
+    }
+
+    private static boolean tryWake(VaadinSession session) {
         if (!scheduled.add(session)) {
-            return;
+            return true;
         }
         try {
             VaadinService service = session.getService();
@@ -61,10 +69,12 @@ class SessionAccessWakeup {
         } catch (RejectedExecutionException exception) {
             scheduled.remove(session);
             LOG.debug("Session wakeup deferred: {}", exception.getMessage());
+            return false;
         } catch (RuntimeException exception) {
             scheduled.remove(session);
             throw exception;
         }
+        return true;
     }
 
     /**
@@ -72,18 +82,34 @@ class SessionAccessWakeup {
      * for a session lock on the scheduler or on the publishing thread.
      */
     void retryPendingAccess() {
-        for (VaadinSession session : pending) {
+        List<VaadinSession> snapshot;
+        synchronized (pending) {
+            snapshot = List.copyOf(pending);
+        }
+        for (VaadinSession session : snapshot) {
+            // Rotate attempted sessions to the tail. On rejection the next
+            // retry starts with sessions that have not yet had a turn.
+            synchronized (pending) {
+                if (!pending.remove(session)) {
+                    continue;
+                }
+                pending.add(session);
+            }
             try {
                 if (!ServiceListener.allSessions.contains(session)) {
                     forget(session);
                     continue;
                 }
                 if (session.getPendingAccessQueue().isEmpty()) {
-                    pending.remove(session);
-                }
-                // Recheck after removal: a publisher may have queued work concurrently.
-                if (!session.getPendingAccessQueue().isEmpty()) {
-                    wake(session);
+                    synchronized (pending) {
+                        pending.remove(session);
+                    }
+                    // Recheck after removal: a publisher may have queued work concurrently.
+                    if (!session.getPendingAccessQueue().isEmpty()) {
+                        wake(session);
+                    }
+                } else if (!tryWake(session)) {
+                    break;
                 }
             } catch (RuntimeException exception) {
                 LOG.warn("Could not retry pending access for Vaadin session {}", session, exception);
@@ -92,7 +118,9 @@ class SessionAccessWakeup {
     }
 
     static void forget(VaadinSession session) {
-        pending.remove(session);
+        synchronized (pending) {
+            pending.remove(session);
+        }
         scheduled.remove(session);
     }
 }

@@ -53,13 +53,16 @@ import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.plugin.manager.PluginState;
 import org.pacos.core.component.plugin.manager.SwaggerUIConfigReload;
 import org.pacos.core.component.plugin.manager.data.PluginStatus;
+import org.pacos.core.component.plugin.manager.data.PluginShutdownTimeout;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.service.PluginDownloadService;
+import org.pacos.core.component.plugin.service.PluginDownloadState;
 import org.pacos.core.component.plugin.service.PluginInstallService;
 import org.pacos.core.component.plugin.service.PluginService;
 import org.pacos.core.component.plugin.service.PluginUpdateService;
 import org.pacos.core.component.plugin.service.PluginVersionChecker;
 import org.pacos.core.component.plugin.service.data.PluginsToUpdate;
+import org.pacos.core.component.plugin.view.plugin.DownloadPluginStatus;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
 import org.pacos.core.component.settings.view.PanelSettings;
@@ -110,7 +113,10 @@ class ServiceListenerTest {
 
     @AfterEach
     void tearDown() {
-        ServiceListener.allSessions.forEach(SessionAccessWakeup::forget);
+        ServiceListener.allSessions.forEach(session -> {
+            SessionPluginNotifications.forget(session);
+            SessionAccessWakeup.forget(session);
+        });
         ServiceListener.allSessions.clear();
         CurrentInstance.clearAll();
     }
@@ -889,4 +895,149 @@ class ServiceListenerTest {
         drainSessionQueue(session);
         verify(UISystem.getCurrent()).notify(ModuleEvent.PLUGIN_INSTALLED, null);
     }
+
+    @Test
+    void whenProgressEventsBurstThenKeepOneQueuedBatchAndDeliverLatestDistinctStates() {
+        VaadinSession session = VaadinSession.getCurrent();
+        ServiceListener.addVaadinSession(session);
+        PluginDTO plugin = databasePlugin("3.0");
+        PluginDTO otherVersion = databasePlugin("3.1");
+        PluginStatus shutdown = new PluginStatus(plugin, PluginStatusEnum.SHUTDOWN);
+        PluginStatus on = new PluginStatus(plugin, PluginStatusEnum.ON);
+        PluginStatus other = new PluginStatus(otherVersion, PluginStatusEnum.ON);
+        PluginDownloadState downloading = new PluginDownloadState(plugin, DownloadPluginStatus.DOWNLOADING);
+        PluginDownloadState finished = new PluginDownloadState(plugin, DownloadPluginStatus.FINISHED);
+
+        for (int i = 0; i < 1_000; i++) {
+            ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED, shutdown);
+            ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED, on);
+            ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED, other);
+            ServiceListener.notifyAll(ModuleEvent.PLUGIN_DOWNLOAD_STATE_CHANGED, downloading);
+            ServiceListener.notifyAll(ModuleEvent.PLUGIN_DOWNLOAD_STATE_CHANGED, finished);
+        }
+
+        assertEquals(1, session.getPendingAccessQueue().size());
+        assertEquals(1, wakeups.size());
+        drainSessionQueue(session);
+
+        var order = inOrder(UISystem.getCurrent());
+        order.verify(UISystem.getCurrent()).notify(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED, shutdown);
+        order.verify(UISystem.getCurrent()).notify(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED, on);
+        order.verify(UISystem.getCurrent()).notify(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED, other);
+        order.verify(UISystem.getCurrent()).notify(ModuleEvent.PLUGIN_DOWNLOAD_STATE_CHANGED, downloading);
+        order.verify(UISystem.getCurrent()).notify(ModuleEvent.PLUGIN_DOWNLOAD_STATE_CHANGED, finished);
+        order.verifyNoMoreInteractions();
+    }
+
+    @Test
+    void whenProgressEventsRepeatAcrossLifecycleBarrierThenPreserveOrderedNotifications() {
+        VaadinSession session = VaadinSession.getCurrent();
+        ServiceListener.addVaadinSession(session);
+        PluginDTO plugin = databasePlugin("3.0");
+        PluginStatus shutdown = new PluginStatus(plugin, PluginStatusEnum.SHUTDOWN);
+        PluginStatus on = new PluginStatus(plugin, PluginStatusEnum.ON);
+
+        ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED, shutdown);
+        ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED, on);
+        ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED, shutdown);
+        ServiceListener.notifyAll(ModuleEvent.PLUGIN_UNINSTALLED, plugin);
+        ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED, on);
+        ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED, on);
+        ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALLED, plugin);
+
+        assertEquals(4, session.getPendingAccessQueue().size());
+        drainSessionQueue(session);
+
+        var order = inOrder(UISystem.getCurrent());
+        order.verify(UISystem.getCurrent()).notify(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED, on);
+        order.verify(UISystem.getCurrent()).notify(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED, shutdown);
+        order.verify(UISystem.getCurrent()).notify(ModuleEvent.PLUGIN_UNINSTALLED, plugin);
+        order.verify(UISystem.getCurrent()).notify(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED, on);
+        order.verify(UISystem.getCurrent()).notify(ModuleEvent.PLUGIN_INSTALLED, plugin);
+        order.verifyNoMoreInteractions();
+    }
+
+    @Test
+    void whenWindowShutdownTimesOutThenRetryJoinsOriginalSessionCleanup() throws Exception {
+        VaadinSession session = VaadinSession.getCurrent();
+        UserSession user = mock(UserSession.class);
+        UI ui = mock(UI.class);
+        UISystem system = mock(UISystem.class);
+        WindowManager manager = mock(WindowManager.class);
+        WindowConfig config = mock(WindowConfig.class);
+        when(session.getAttribute(UserSession.class)).thenReturn(user);
+        when(user.getUISystemEntries()).thenReturn(Map.of(ui, system));
+        when(system.getWindowManager()).thenReturn(manager);
+        when(manager.getAllInitializedWindows()).thenReturn(List.of());
+        when(session.getService().getExecutor()).thenReturn((Executor) command -> {
+            throw new RejectedExecutionException("Executor saturated");
+        });
+        ServiceListener.addVaadinSession(session);
+
+        String property = "pacos.plugin.shutdown-timeout-ms";
+        String previous = System.getProperty(property);
+        var shutdown = new PluginShutdownTimeout();
+        Runnable close = () -> ServiceListener.closePluginWindows(Set.of(config));
+        try {
+            System.setProperty(property, "100");
+            var failure = assertThrows(IllegalStateException.class, () -> shutdown.run("window shutdown", close));
+            assertTrue(failure.getMessage().contains("Timed out"));
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+            while (session.getPendingAccessQueue().isEmpty() && System.nanoTime() < deadline) {
+                Thread.sleep(10);
+            }
+            assertEquals(1, session.getPendingAccessQueue().size());
+            assertThrows(IllegalStateException.class, () -> shutdown.run("window shutdown", close));
+            assertEquals(1, session.getPendingAccessQueue().size());
+            verify(manager, never()).closeAllInstances(config);
+
+            when(session.getService().getExecutor()).thenReturn((Executor) wakeups::add);
+            new SessionAccessWakeup().retryPendingAccess();
+            drainSessionQueue(session);
+
+            System.setProperty(property, "3000");
+            shutdown.run("window shutdown", close);
+            verify(manager).closeAllInstances(config);
+            assertTrue(session.getPendingAccessQueue().isEmpty());
+        } finally {
+            drainSessionQueue(session);
+            if (previous == null) {
+                System.clearProperty(property);
+            } else {
+                System.setProperty(property, previous);
+            }
+        }
+    }
+
+
+    @Test
+    void whenExecutorRemainsSaturatedThenRetryRotatesAcrossWaitingSessions() {
+        List<VaadinSession> sessions = new ArrayList<>();
+        List<VaadinSession> attempts = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            VaadinSession session = mock(VaadinSession.class);
+            VaadinService service = mock(VaadinService.class);
+            when(session.getService()).thenReturn(service);
+            when(session.getPendingAccessQueue()).thenReturn(new ConcurrentLinkedQueue<>());
+            when(service.getExecutor()).thenReturn((Executor) command -> {
+                attempts.add(session);
+                throw new RejectedExecutionException("Executor saturated");
+            });
+            sessions.add(session);
+            ServiceListener.addVaadinSession(session);
+        }
+        ServiceListener.notifyAll(ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED,
+                new PluginStatus(databasePlugin("3.0"), PluginStatusEnum.ON));
+        assertEquals(sessions, attempts);
+        attempts.clear();
+
+        var retry = new SessionAccessWakeup();
+        for (int i = 0; i < sessions.size(); i++) {
+            retry.retryPendingAccess();
+        }
+
+        assertEquals(sessions, attempts);
+        sessions.forEach(ServiceListenerTest::drainSessionQueue);
+    }
+
 }

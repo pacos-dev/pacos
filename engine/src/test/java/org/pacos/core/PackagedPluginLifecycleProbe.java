@@ -105,6 +105,11 @@ public final class PackagedPluginLifecycleProbe {
         var retired = new ArrayList<WeakReference<ClassLoader>>();
         PluginDTO plugin = readPlugin(sourceJar, "proxy");
         try {
+            String stressJar = System.getProperty("pacos.test.packaged.sessionStressJar");
+            if (stressJar != null) {
+                PackagedSessionStressProbe.run(context, sourceJar, Path.of(stressJar), browser);
+                return;
+            }
             String bundles = System.getProperty("pacos.test.packaged.bundles");
             if (bundles != null) {
                 PackagedPluginMatrix.run(context, Path.of(bundles), browser, client, port, token.token());

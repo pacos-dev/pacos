@@ -79,7 +79,7 @@ public final class PackagedProxyBrowserProbe {
         }
     }
 
-    private static void configure(Page page, List<String> errors) {
+    static void configure(Page page, List<String> errors) {
         page.setDefaultTimeout(TIMEOUT.toMillis());
         page.setViewportSize(1440, 1000);
         page.onPageError(error -> {
@@ -102,11 +102,11 @@ public final class PackagedProxyBrowserProbe {
         });
     }
 
-    private static Locator applications(Page page) {
+    static Locator applications(Page page) {
         return page.locator(".menu-system vaadin-button").filter(new Locator.FilterOptions().setHasText("Applications"));
     }
 
-    private static Locator header(Page page, String title) {
+    static Locator header(Page page, String title) {
         var headers = page.locator(".pacos-window-header");
         if ("Explorer".equals(title)) {
             return headers.filter(new Locator.FilterOptions().setHas(page.locator(".header-address")));
@@ -116,13 +116,13 @@ public final class PackagedProxyBrowserProbe {
                 page.locator(".header-label").filter(new Locator.FilterOptions().setHasText(text))));
     }
 
-    private static Locator findApplication(Page page, String title) {
+    static Locator findApplication(Page page, String title) {
         applications(page).click();
         page.locator(".applications-modal vaadin-text-field.search-filter input").fill(title);
         return page.locator(".applications-modal span.title").filter(new Locator.FilterOptions().setHasText(title));
     }
 
-    private static void openPlugin(Page page, String title, Path workspace) {
+    static void openPlugin(Page page, String title, Path workspace) {
         findApplication(page, title).click();
         if ("Automata".equals(title)) {
             page.locator(".w-menu-bar:visible, .pacos-workbench:visible").first().waitFor();
@@ -165,18 +165,18 @@ public final class PackagedProxyBrowserProbe {
         page.locator(".pacos-workbench:visible").first().waitFor();
     }
 
-    private static void closeWindow(Page page, String title) {
+    static void closeWindow(Page page, String title) {
         header(page, title).locator(".btn-close").click();
         awaitWindowRemoved(page, title);
     }
 
-    private static void requireNoErrors(List<String> errors) {
+    static void requireNoErrors(List<String> errors) {
         if (!errors.isEmpty()) {
             throw new IllegalStateException("Browser failures: " + errors);
         }
     }
 
-    private static void awaitWindowRemoved(Page page, String title) {
+    static void awaitWindowRemoved(Page page, String title) {
         header(page, title).waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN));
     }
 
@@ -189,7 +189,7 @@ public final class PackagedProxyBrowserProbe {
         header(page, "Settings").waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN));
     }
 
-    private static void await(Path marker) throws Exception {
+    static void await(Path marker) throws Exception {
         long deadline = System.nanoTime() + Duration.ofSeconds(150).toNanos();
         while (Files.notExists(marker) && System.nanoTime() < deadline) {
             Thread.sleep(100);

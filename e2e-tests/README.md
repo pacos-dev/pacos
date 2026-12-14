@@ -81,7 +81,7 @@ mvn -o -pl engine -am test-compile -Dvaadin.skip=true -Dmdep.skip=true
 
 work="$(mktemp -d)"
 mkdir -p "$work/probe/org/pacos/core" "$work/runtime"
-cp engine/target/test-classes/org/pacos/core/PackagedPlugin{LifecycleProbe,Matrix}.class "$work/probe/org/pacos/core/"
+cp engine/target/test-classes/org/pacos/core/Packaged{PluginLifecycleProbe,PluginMatrix,SessionStressProbe}.class "$work/probe/org/pacos/core/"
 cp engine/target/engine-25.3.7-SNAPSHOT.jar "$work/runtime/"
 cp pacos-config/target/pacos-config-3.8.0-SNAPSHOT.jar \
   modules/pacos-core/target/pacos-core-3.8.0-SNAPSHOT.jar \
@@ -145,3 +145,23 @@ export BUNDLES=/absolute/path/to/six/bundled/archives
 ```
 
 All six start before the first browser session opens. The server verifies distinct private Spring classloaders and uses the real install, catalog and uninstall services. The browser checks the appropriate visible content for each plugin, including Explorer's address header and ApiNity's empty-project view. It opens, closes and reopens the target, opens it in the second session, then verifies removal. Where another plugin remains active it opens/closes a survivor as well, except at the collection checkpoints. Browser exceptions, HTTP 5xx and failed stylesheet requests fail the probe; dynamic icon 4xx responses are logged separately. All six are restarted once and finally removed, with collection checks for six and twelve retired loaders respectively. The browser stays alive during both GC checks. The test data is a fresh Single-mode workspace, not a full business-feature acceptance suite. Optionally add the migrated Automata bundled archive to the same directory. Use a platform build containing the new AutomationPluginListener API and an Automata build against that API. Set `-Dpacos.plugin.isolated-runtimes=proxy,apinity,database,explorer,glogg,mockserver,automata`. The matrix detects Automata and runs it last in each round. The browser creates a temporary workspace through the actual chooser, checks the workbench, and verifies both windows disappear on uninstall. Collection checkpoints are then 7 and 14 retired loaders. The scenario-execution and external custom-form workflows are not covered by this browser probe.
+
+
+### Session executor saturation and plugin lifecycle (#161)
+
+Use the same fresh packaged-engine/browser setup with the actual Proxy and Database archives. Compile both browser probe classes:
+
+```bash
+export DATABASE_JAR=/absolute/path/to/bundled/database.jar
+javac -cp "$browsercp" -d "$work/browser-probe" \
+  e2e-tests/src/test/java/org/pacos/e2e/PackagedProxyBrowserProbe.java \
+  e2e-tests/src/test/java/org/pacos/e2e/PackagedSessionStressBrowserProbe.java
+# In the browser JVM command, replace the main class with:
+# org.pacos.e2e.PackagedSessionStressBrowserProbe
+# In the engine JVM command, add:
+# -Dpacos.test.packaged.sessionStressJar="$DATABASE_JAR"
+# -Dpacos.plugin.isolated-runtimes=proxy,database
+# Do not pass pacos.test.packaged.bundles.
+```
+
+The test stages both plugins, initializes 24 independent Chromium contexts and disconnects them (four with a Database window), then opens Database in eight other live contexts. Half the live clients minimize Database; all keep its launcher search open. The server deliberately fills all ten workers and twenty queue slots of the existing VaadinTaskExecutor using test-only latch tasks, confirms rejection, initiates lifecycle shutdown, and releases the blockers after one second in SHUTDOWN. Two stop/restart cycles and a final uninstall must succeed, including Hikari/context shutdown, catalog/archive removal on uninstall, disappearance and reappearance of the launcher tile without reopening the modal, and a working Proxy survivor. Both processes must report SUCCESS. No change to production executor sizes or JVM settings. Run again without the isolation-selection property to exercise legacy runtime mode. The test uses a fresh Single-mode environment and does not cover every desktop component or prove an absolute bound for all Vaadin access tasks.
