@@ -8,7 +8,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -19,7 +18,7 @@ import java.util.function.Supplier;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Focusable;
 import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.page.PendingJavaScriptResult;
+import com.vaadin.flow.component.UIDetachedException;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.editor.Editor;
@@ -28,6 +27,7 @@ import com.vaadin.flow.function.ValueProvider;
 import com.vaadin.flow.data.provider.ListDataProvider;
 import com.vaadin.flow.shared.Registration;
 import com.vaadin.flow.component.icon.VaadinIcon;
+import org.pacos.base.event.UISystem;
 import org.pacos.base.utils.notification.NotificationUtils;
 
 /**
@@ -57,7 +57,6 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
     private long pasteGeneration;
     private transient GridClipboardCodec<T> clipboardCodec;
     private transient Predicate<List<T>> pasteHandler = this::appendRows;
-    private static final int MAX_CLIPBOARD_LENGTH = 2000;
     private static final String TEXT_INPUT_EXPRESSION = "event.composedPath().some(node => node instanceof HTMLElement && "
             + "(node.matches('input,textarea,[contenteditable=true],vaadin-text-field,"
             + "vaadin-text-area,vaadin-password-field,vaadin-number-field') || node.isContentEditable))";
@@ -346,26 +345,29 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
             return false;
         }
         UI ui = getUI().orElseThrow();
-        CompletableFuture<Boolean> written = new CompletableFuture<>();
+        CompletableFuture<Void> written;
         try {
-            getElement().executeJs(
-                    "return Promise.resolve().then(() => navigator.clipboard.writeText($0))"
-                            + ".then(() => true, () => false)", clipboardCodec.encode(values))
-                    .then(Boolean.class, written::complete);
+            written = UISystem.getCurrent().getClipboardManager().writeClipboard(clipboardCodec.encode(values));
         } catch (RuntimeException exception) {
             NotificationUtils.error("Could not copy rows to clipboard");
             return false;
         }
-        written.orTimeout(5, TimeUnit.SECONDS).whenComplete((success, error) ->
-                ui.access(() -> notifyCopyResult(ui, values.size(), success, error)));
+        int count = values.size();
+        written.whenComplete((ignored, error) -> {
+            try {
+                ui.access(() -> notifyCopyResult(ui, count, error));
+            } catch (UIDetachedException detached) {
+                // The originating UI is no longer available.
+            }
+        });
         return true;
     }
 
-    private void notifyCopyResult(UI ui, int count, Boolean success, Throwable error) {
+    private void notifyCopyResult(UI ui, int count, Throwable error) {
         if (!isAttached() || getUI().orElse(null) != ui) {
             return;
         }
-        if (error == null && Boolean.TRUE.equals(success)) {
+        if (error == null) {
             NotificationUtils.success(count == 1 ? "Row copied to clipboard"
                     : count + " rows copied to clipboard");
         } else {
@@ -388,13 +390,13 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         CompletableFuture<Boolean> outcome = new CompletableFuture<>();
         CompletableFuture<String> read;
         try {
-            read = readClipboard();
+            read = UISystem.getCurrent().getClipboardManager().readClipboard();
         } catch (RuntimeException exception) {
             pastePending = false;
             return CompletableFuture.failedFuture(exception);
         }
         PasteRequest<T> context = new PasteRequest<>(ui, token, request, codec, handler, explicitCommand, outcome);
-        read.orTimeout(5, TimeUnit.SECONDS).whenComplete((value, error) -> {
+        read.whenComplete((value, error) -> {
             try {
                 ui.access(() -> completePaste(context, value, error));
             } catch (RuntimeException exception) {
@@ -433,16 +435,6 @@ public final class PacosEditableGrid<T, K> extends Grid<T> {
         } catch (RuntimeException exception) {
             request.outcome().completeExceptionally(exception);
         }
-    }
-
-    private CompletableFuture<String> readClipboard() {
-        CompletableFuture<String> result = new CompletableFuture<>();
-        PendingJavaScriptResult pending = getElement().executeJs(
-                "return navigator.clipboard.readText().then(value => {"
-                        + "if (value.length > $0) throw new Error('Clipboard content exceeds limit');"
-                        + "return value; });", MAX_CLIPBOARD_LENGTH);
-        pending.then(String.class, result::complete);
-        return result;
     }
 
     /** Adds parsed rows as one validated identity batch and emits each successful addition. */
