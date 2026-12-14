@@ -17,7 +17,7 @@ import javax.sql.DataSource;
 
 import com.zaxxer.hikari.HikariDataSource;
 import org.flywaydb.core.Flyway;
-import org.pacos.base.camunda.ExecutableBlock;
+import org.pacos.base.automation.ExecutableBlock;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.base.window.DesktopWindow;

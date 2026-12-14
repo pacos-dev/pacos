@@ -3,8 +3,8 @@ package org.pacos.core.component.plugin.manager.isolation.contracts;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import org.pacos.base.camunda.ExecutableBlock;
-import org.pacos.base.camunda.ProcessVariableManager;
+import org.pacos.base.automation.ExecutableBlock;
+import org.pacos.base.automation.ProcessVariableManager;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.component.tab.TabSheetStateKey;
 import org.pacos.base.component.tab.TabSheetStateStore;

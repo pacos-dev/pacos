@@ -1,6 +1,11 @@
 package org.pacos.base.camunda;
 
-/** Provides block results, process variables and transaction-scoped resource compensation. */
+/**
+ * Provides block results, process variables and transaction-scoped resource compensation.
+ * @deprecated Retained for source and binary linkage compatibility only; unsupported by PacOS runtime since 3.8.
+ * Use {@link org.pacos.base.automation.ProcessVariableManager}. Scheduled for removal in 4.0.
+ */
+@Deprecated(since = "3.8.0", forRemoval = true)
 public interface ProcessVariableManager {
 
     Object getVariable(String name);

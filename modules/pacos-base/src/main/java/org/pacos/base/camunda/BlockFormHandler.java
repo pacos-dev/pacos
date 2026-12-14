@@ -12,6 +12,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.util.StringUtils;
 import org.vaadin.addons.variablefield.data.Scope;
 
+/**
+ * @deprecated Retained for source and binary linkage compatibility only; unsupported by PacOS runtime since 3.8.
+ * Use {@link org.pacos.base.automation.BlockFormHandler}. Scheduled for removal in 4.0.
+ */
+@Deprecated(since = "3.8.0", forRemoval = true)
 public interface BlockFormHandler<T> {
 
     Logger LOGGER = LoggerFactory.getLogger(BlockFormHandler.class);

@@ -5,7 +5,10 @@ import java.util.UUID;
 /**
  * Lifecycle contract for automation consumers. The activation identity is
  * independent of Spring and changes on each installation/start cycle.
+ * @deprecated Retained for source and binary linkage compatibility only; unsupported by PacOS runtime since 3.8.
+ * Use {@link org.pacos.base.automation.AutomationPluginListener}. Scheduled for removal in 4.0.
  */
+@Deprecated(since = "3.8.0", forRemoval = true)
 public interface AutomationPluginListener {
 
     void pluginInitialized(UUID activationId, AutomationExtensions extensions);

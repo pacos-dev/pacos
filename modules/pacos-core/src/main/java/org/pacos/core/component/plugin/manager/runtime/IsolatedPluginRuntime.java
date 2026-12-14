@@ -9,8 +9,8 @@ import java.util.UUID;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import org.pacos.base.camunda.AutomationExtensions;
-import org.pacos.base.camunda.AutomationPluginListener;
+import org.pacos.base.automation.AutomationExtensions;
+import org.pacos.base.automation.AutomationPluginListener;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.PluginRequestHandler;

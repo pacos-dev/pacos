@@ -1,9 +1,18 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
+import java.util.List;
+import java.util.Set;
+
 import org.junit.jupiter.api.Test;
+import org.pacos.base.automation.AutomationExecutionListener;
+import org.pacos.base.automation.AutomationExtensions;
+import org.pacos.base.automation.AutomationPluginListener;
+import org.pacos.base.automation.ExecutableBlock;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.support.GenericApplicationContext;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -56,5 +65,36 @@ class SpringPluginRuntimeTest {
         var order = inOrder(context, jar);
         order.verify(context).close();
         order.verify(jar, times(2)).closeClassLoader();
+    }
+
+    @Test
+    void whenDiscoverAutomationExtensionsThenIgnoreLegacyCamundaBeans() {
+        try (var context = new GenericApplicationContext()) {
+            LegacyAutomationFixture.register(context);
+            context.refresh();
+            var runtime = new SpringPluginRuntime(context, null);
+
+            assertEquals(new AutomationExtensions(List.of(), List.of()), runtime.discoverAutomationExtensions());
+            assertEquals(Set.of(), runtime.automationListeners());
+        }
+    }
+
+    @Test
+    void whenDiscoverMixedAutomationBeansThenReturnOnlySupportedContract() {
+        try (var context = new GenericApplicationContext()) {
+            LegacyAutomationFixture.register(context);
+            var block = mock(ExecutableBlock.class);
+            var cleanup = mock(AutomationExecutionListener.class);
+            var consumer = mock(AutomationPluginListener.class);
+            context.getBeanFactory().registerSingleton("block", block);
+            context.getBeanFactory().registerSingleton("cleanup", cleanup);
+            context.getBeanFactory().registerSingleton("consumer", consumer);
+            context.refresh();
+            var runtime = new SpringPluginRuntime(context, null);
+
+            assertEquals(new AutomationExtensions(List.of(block), List.of(cleanup)),
+                    runtime.discoverAutomationExtensions());
+            assertEquals(Set.of(consumer), runtime.automationListeners());
+        }
     }
 }

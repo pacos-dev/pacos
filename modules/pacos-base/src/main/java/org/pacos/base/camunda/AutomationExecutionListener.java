@@ -7,7 +7,10 @@ package org.pacos.base.camunda;
  * Implementations must be idempotent and thread-safe and report cleanup failures.
  * The engine coordinates outstanding work and unregisters implementations before
  * closing their plugin context.
+ * @deprecated Retained for source and binary linkage compatibility only; unsupported by PacOS runtime since 3.8.
+ * Use {@link org.pacos.base.automation.AutomationExecutionListener}. Scheduled for removal in 4.0.
  */
+@Deprecated(since = "3.8.0", forRemoval = true)
 @FunctionalInterface
 public interface AutomationExecutionListener {
 

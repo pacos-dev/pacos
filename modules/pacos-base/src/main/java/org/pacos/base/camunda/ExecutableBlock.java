@@ -5,6 +5,11 @@ import java.util.Objects;
 
 import org.vaadin.addons.variablefield.data.Scope;
 
+/**
+ * @deprecated Retained for source and binary linkage compatibility only; unsupported by PacOS runtime since 3.8.
+ * Use {@link org.pacos.base.automation.ExecutableBlock}. Scheduled for removal in 4.0.
+ */
+@Deprecated(since = "3.8.0", forRemoval = true)
 public interface ExecutableBlock<T> {
 
     BlockMetadata basicData();

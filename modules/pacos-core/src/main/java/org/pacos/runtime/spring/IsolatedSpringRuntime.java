@@ -15,10 +15,10 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.vaadin.flow.server.RequestHandler;
-import org.pacos.base.camunda.AutomationExecutionListener;
-import org.pacos.base.camunda.AutomationExtensions;
-import org.pacos.base.camunda.AutomationPluginListener;
-import org.pacos.base.camunda.ExecutableBlock;
+import org.pacos.base.automation.AutomationExecutionListener;
+import org.pacos.base.automation.AutomationExtensions;
+import org.pacos.base.automation.AutomationPluginListener;
+import org.pacos.base.automation.ExecutableBlock;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginDependencyShutdownPreparation;
 import org.pacos.base.listener.PluginListener;

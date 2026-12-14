@@ -1,6 +1,6 @@
 # Engine-independent automation SPI
 
-The public plugin SPI is located in `org.pacos.base.automation` in pacos-base. It is intentionally independent of the automation engine. The original `org.pacos.base.camunda` SPI remains unchanged and is not an alias or parent of the new SPI.
+The public plugin SPI is located in `org.pacos.base.automation` in pacos-base. It is intentionally independent of the automation engine. The original `org.pacos.base.camunda` SPI is retained with its original signatures, deprecated since 3.8.0 and scheduled for removal in 4.0. It is not an alias or parent of the new SPI. PacOS 3.8 discovers only the new SPI in both runtime modes; old automation implementations are not registered or invoked.
 
 ## Contract
 
@@ -11,8 +11,15 @@ The public plugin SPI is located in `org.pacos.base.automation` in pacos-base. I
 - AutomationExecutionListener releases resources by execution identity and compensates individually registered resources. Callbacks are idempotent and thread-safe; cleanup failures must be surfaced.
 - PacosBoundaryError signals a business error by code independently of the scenario engine.
 
-## Scope of this change
+## Activation lifecycle
 
-The new SPI is additive. There is no adapter, dual discovery, runtime registration, dependency or version change, persistence migration or plugin migration. Existing plugins still compile against and use the original SPI. No existing scenario IDs or block type values change. The native engine remains responsible for discovery, admission, leases, variable validation and publication, retry, cancellation, compensation and cleanup.
+- AutomationExtensions is an immutable snapshot of the executable blocks and cleanup callbacks owned by one plugin activation.
+- AutomationPluginListener receives initialization, dependency shutdown preparation and removal notifications keyed by activation UUID, without exposing Spring contexts.
+- Dependency shutdown preparation may veto unload until execution leases, callbacks and forms are drained. Repeated preparation/removal must be safe.
+- BlockFormHandler decodes configuration with a mapper owned by the model class, not the global host mapper.
 
-A separate migration must coordinate the native engine and extension plugins, preserve registered block type values, verify classloader identity and plugin pre-unload behavior, and run cross-plugin contract tests before retiring the old SPI. Do not register both SPI versions for the same block type without an explicit collision policy.
+## Migration for 3.8
+
+The old Camunda package is retained for source and binary linkage compatibility only. There is no adapter or dual registration. Migrate imports to org.pacos.base.automation, rename camundaDelegateName() to blockType() without changing returned identifiers, and beanClas() to beanClass(). Migrate automation lifecycle listeners and extension snapshots to the new package as well. Existing scenario identifiers and JSON schemas do not need to change.
+
+Plugins must be rebuilt against the 3.8 API to expose blocks or receive automation lifecycle/cleanup callbacks. The old package is scheduled for deletion in 4.0. The native engine remains responsible for discovery, admission, leases, variable validation and publication, retry, cancellation, compensation and cleanup.

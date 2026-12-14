@@ -4,11 +4,11 @@ import java.util.List;
 
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.data.binder.Binder;
-import org.pacos.base.camunda.BlockFormHandler;
-import org.pacos.base.camunda.BlockMetadata;
-import org.pacos.base.camunda.ExecutableBlock;
-import org.pacos.base.camunda.ProcessVariableManager;
-import org.pacos.base.camunda.ResultVariable;
+import org.pacos.base.automation.BlockFormHandler;
+import org.pacos.base.automation.BlockMetadata;
+import org.pacos.base.automation.ExecutableBlock;
+import org.pacos.base.automation.ProcessVariableManager;
+import org.pacos.base.automation.ResultVariable;
 import org.vaadin.addons.variablefield.data.Scope;
 
 public final class ProbeBlock implements ExecutableBlock<Void> {
@@ -36,7 +36,7 @@ public final class ProbeBlock implements ExecutableBlock<Void> {
         }
 
         @Override
-        public String camundaDelegateName() {
+        public String blockType() {
             return "isolationProbe";
         }
 
@@ -54,7 +54,7 @@ public final class ProbeBlock implements ExecutableBlock<Void> {
     public static final class Form implements BlockFormHandler<Void> {
 
         @Override
-        public Class<Void> beanClas() {
+        public Class<Void> beanClass() {
             return Void.class;
         }
 

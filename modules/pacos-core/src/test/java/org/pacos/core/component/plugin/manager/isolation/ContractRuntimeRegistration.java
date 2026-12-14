@@ -2,8 +2,8 @@ package org.pacos.core.component.plugin.manager.isolation;
 
 import java.util.Objects;
 
-import org.pacos.base.camunda.ExecutableBlock;
-import org.pacos.base.camunda.ProcessVariableManager;
+import org.pacos.base.automation.ExecutableBlock;
+import org.pacos.base.automation.ProcessVariableManager;
 
 final class ContractRuntimeRegistration {
 

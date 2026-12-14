@@ -9,10 +9,10 @@ import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.pacos.base.camunda.AutomationExecutionListener;
-import org.pacos.base.camunda.AutomationExtensions;
-import org.pacos.base.camunda.AutomationPluginListener;
-import org.pacos.base.camunda.ExecutableBlock;
+import org.pacos.base.automation.AutomationExecutionListener;
+import org.pacos.base.automation.AutomationExtensions;
+import org.pacos.base.automation.AutomationPluginListener;
+import org.pacos.base.automation.ExecutableBlock;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.window.config.WindowConfig;

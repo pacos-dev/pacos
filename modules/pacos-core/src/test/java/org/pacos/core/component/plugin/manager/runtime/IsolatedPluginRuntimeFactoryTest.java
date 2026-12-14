@@ -30,6 +30,7 @@ import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.pacos.plugin.probe.config.ContractBoundaryProbe;
+import org.pacos.plugin.probe.config.LegacyAutomationProbe;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -161,11 +162,14 @@ class IsolatedPluginRuntimeFactoryTest {
                 output.closeEntry();
                 separator = resource.indexOf('/', separator + 1);
             }
-            output.putNextEntry(new JarEntry(resource));
-            try (var input = ContractBoundaryProbe.class.getResourceAsStream("/" + resource)) {
-                input.transferTo(output);
+            for (Class<?> type : List.of(ContractBoundaryProbe.class, LegacyAutomationProbe.class)) {
+                String classResource = type.getName().replace('.', '/') + ".class";
+                output.putNextEntry(new JarEntry(classResource));
+                try (var input = type.getResourceAsStream("/" + classResource)) {
+                    input.transferTo(output);
+                }
+                output.closeEntry();
             }
-            output.closeEntry();
         }
         try (var host = new GenericApplicationContext()) {
             var tabs = mock(TabSheetStateStore.class);
@@ -185,6 +189,10 @@ class IsolatedPluginRuntimeFactoryTest {
             var runtime = open(factory, plugin, new MockServletConfig(servletContext, "probe"));
             try {
                 assertFalse(runtime.httpEndpoint().configured());
+                var automation = runtime.discoverAutomationExtensions();
+                assertTrue(automation.blocks().isEmpty());
+                assertEquals(1, automation.cleanupListeners().size());
+                automation.cleanupListeners().getFirst().executionTerminated("probe");
                 verify(tabs).load(key);
                 assertSame(originalLoader, Thread.currentThread().getContextClassLoader());
                 assertEquals(Boolean.TRUE, servletContext.getAttribute("host-only"));

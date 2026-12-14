@@ -2,8 +2,8 @@ package org.pacos.core.component.plugin.manager.isolation;
 
 import java.util.List;
 
-import org.pacos.base.camunda.ExecutableBlock;
-import org.pacos.base.camunda.ProcessVariableManager;
+import org.pacos.base.automation.ExecutableBlock;
+import org.pacos.base.automation.ProcessVariableManager;
 import org.pacos.base.component.setting.SettingTab;
 
 public interface ContractRuntimeProbe extends AutoCloseable {
