@@ -8,6 +8,7 @@ import java.util.Set;
 
 import org.pacos.base.exception.PacosException;
 import org.pacos.base.security.Permission;
+import org.pacos.base.security.PermissionScope;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
@@ -84,7 +85,10 @@ public final class PluginPermissionDiscovery {
 
         if (candidate.isEnum() && Permission.class.isAssignableFrom(candidate)) {
             for (Object enumValue : candidate.getEnumConstants()) {
-                permissions.add(PermissionDefinition.copyOf((Permission) enumValue));
+                Permission permission = (Permission) enumValue;
+                if (permission.getScope() == PermissionScope.UI || candidate.getClassLoader() == classLoader) {
+                    permissions.add(PermissionDefinition.copyOf(permission));
+                }
             }
         }
     }

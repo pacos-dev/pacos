@@ -12,7 +12,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.pacos.core.component.plugin.manager.PluginResource;
-import org.pacos.core.component.token.service.ApiTokenService;
+import org.pacos.core.component.plugin.manager.runtime.ApiRequestAccess;
+import org.pacos.core.component.token.service.ApiAuthorizationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,10 +24,10 @@ import org.slf4j.LoggerFactory;
 public class PluginRequestFilter implements Filter {
 
     private static final Logger logger = LoggerFactory.getLogger(PluginRequestFilter.class);
-    private final ApiTokenService tokenService;
+    private final ApiAuthorizationService authorization;
 
-    public PluginRequestFilter(ApiTokenService tokenService) {
-        this.tokenService = tokenService;
+    public PluginRequestFilter(ApiAuthorizationService authorization) {
+        this.authorization = authorization;
     }
 
     @Override
@@ -44,10 +45,9 @@ public class PluginRequestFilter implements Filter {
         }
 
         String pluginName = parts[2];
-        var endpoint = PluginResource.loadHttpEndpointForPluginName(pluginName);
-        //redirect to default if plugin not found
+        var endpoint = PluginResource.loadHttpEndpointForDispatch(pluginName);
         if (endpoint.isEmpty()) {
-            filterChain.doFilter(servletRequest, servletResponse);
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
         }
 
@@ -56,23 +56,26 @@ public class PluginRequestFilter implements Filter {
                     "Plugin does not have configured API: '" + pluginName + "'");
             return;
         }
-        if (!originalPath.endsWith("/v3/api-docs")) {
-            String authToken = ((HttpServletRequest) servletRequest).getHeader("Authorization");
-            if (authToken == null || !tokenService.isValidToken(authToken)) {
+        try {
+            boolean documentation = originalPath.equals("/plugin/" + pluginName + "/v3/api-docs")
+                    && ("GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod()));
+            var principal = authorization.authenticate(request.getHeader("Authorization")).orElse(null);
+            if (principal == null && !documentation) {
                 response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
                 return;
             }
-        }
-
-        PluginRequestWrapper wrappedRequest = new PluginRequestWrapper(request, originalPath);
-        try {
-            logger.trace("Forwarding request to plugin API {}", originalPath);
+            var access = new ApiRequestAccess(principal != null, documentation,
+                    permission -> authorization.isAuthorized(principal, endpoint.get().activationId(), pluginName, permission));
+            var wrappedRequest = new PluginRequestWrapper(request, originalPath, access);
+            logger.trace("Forwarding request to plugin API {}", pluginName);
             if (!endpoint.get().dispatch(wrappedRequest, response)) {
-                filterChain.doFilter(servletRequest, servletResponse);
+                response.sendError(HttpServletResponse.SC_NOT_FOUND);
             }
         } catch (Exception e) {
-            logger.error(e.getMessage(), e);
-            response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, e.getMessage());
+            logger.error("Plugin API dispatch failed for {} ({})", pluginName, e.getClass().getName());
+            if (!response.isCommitted()) {
+                response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            }
         }
     }
 

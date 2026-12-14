@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.pacos.base.security.Permission;
 import org.pacos.core.component.security.service.PermissionService;
+import org.pacos.core.component.token.service.ApiPermissionCatalog;
 import org.pacos.core.component.plugin.manager.runtime.PermissionDefinition;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivation;
 import org.pacos.core.component.plugin.manager.runtime.PluginPermissionDiscovery;
@@ -68,7 +69,7 @@ class PluginAppPermissionListenersTest {
             Set<PermissionDefinition> perms = Set.of(PermissionDefinition.copyOf(TestPermission.A), PermissionDefinition.copyOf(TestPermission.B));
             mocked.when(() -> PluginPermissionDiscovery.scan(classLoader)).thenReturn(perms);
 
-            var listener = new PluginPermissionsListeners(context, permissionService);
+            var listener = new PluginPermissionsListeners(context, permissionService, new ApiPermissionCatalog());
             var activation = new PluginActivation(UUID.randomUUID(), "org.pacos.plugin", "test", "1");
             listener.initialized(activation, Set.of(PermissionDefinition.copyOf(TestPermission.A)));
             verify(permissionService).resolvePermissionDefinition(Set.of(PermissionDefinition.copyOf(TestPermission.A)));

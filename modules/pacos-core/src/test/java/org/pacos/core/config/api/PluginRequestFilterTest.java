@@ -1,190 +1,182 @@
 package org.pacos.core.config.api;
 
-import java.io.IOException;
 import java.util.Optional;
+import java.util.Set;
 
 import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.MockedStatic;
-import org.mockito.MockitoAnnotations;
+import org.pacos.base.api.PublicApiDocumentation;
+import org.pacos.base.api.RequiresApiPermission;
 import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.plugin.manager.data.RequestMapping;
-import org.pacos.core.component.token.service.ApiTokenService;
+import org.pacos.core.component.token.dto.ApiPrincipal;
+import org.pacos.core.component.token.service.ApiAuthorizationService;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerExecutionChain;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
-import static org.mockito.Mockito.any;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class PluginRequestFilterTest {
 
-    @Mock
-    private HttpServletRequest request;
-
-    @Mock
-    private HttpServletResponse response;
-
-    @Mock
-    private FilterChain filterChain;
-
-    @Mock
-    private RequestMappingHandlerMapping handlerMapping;
-
-    @Mock
-    private RequestMappingHandlerAdapter handlerAdapter;
-
-    @Mock
-    private HandlerExecutionChain handlerExecutionChain;
-
-    @Mock
-    private ApiTokenService tokenService;
-
-    @InjectMocks
-    private PluginRequestFilter pluginRequestFilter;
+    private static final String API = "/plugin/test/read";
+    private static final String DOCS = "/plugin/test/v3/api-docs";
+    private static final String READ = "test.api.read";
+    private final ApiAuthorizationService auth = mock(ApiAuthorizationService.class);
+    private final RequestMappingHandlerMapping mapping = mock(RequestMappingHandlerMapping.class);
+    private final RequestMappingHandlerAdapter adapter = mock(RequestMappingHandlerAdapter.class);
+    private final PluginRequestFilter filter = new PluginRequestFilter(auth);
+    private final RequestMapping endpoint = new RequestMapping(mapping, adapter);
+    private final ApiPrincipal principal = new ApiPrincipal("test", Set.of(READ));
+    private final FilterChain next = mock(FilterChain.class);
 
     @BeforeEach
-    void setUp() {
-        MockitoAnnotations.openMocks(this);
-        when(request.getHeader("Authorization")).thenReturn("api- token");
-        when(tokenService.isValidToken("api- token")).thenReturn(true);
+    void prepare() {
+        when(auth.authenticate("valid")).thenReturn(Optional.of(principal));
     }
 
     @Test
-    void whenInvalidUrlThenReturnNotFound() throws IOException, ServletException {
-        when(request.getRequestURI()).thenReturn("/plugin/");
-        pluginRequestFilter.doFilter(request, response, filterChain);
-        verify(response).sendError(HttpServletResponse.SC_NOT_FOUND);
+    void whenCredentialMissingOrInvalidThenRejectBeforeHandlerLookup() throws Exception {
+        assertEquals(401, request("GET", API, null).getStatus());
+        assertEquals(401, request("GET", API, "invalid").getStatus());
+        verifyNoInteractions(mapping, adapter);
     }
 
     @Test
-    void whenPluginNotFoundThenCallNextFilter() throws IOException {
-        when(request.getRequestURI()).thenReturn("/plugin/nonexistent");
-        try (MockedStatic<PluginResource> pluginResourceMock = mockStatic(PluginResource.class)) {
-            pluginResourceMock.when(() -> PluginResource.loadHttpEndpointForPluginName("nonexistent"))
-                    .thenReturn(Optional.empty());
-            //when
-            pluginRequestFilter.doFilter(request, response, filterChain);
-            //then
-            verify(filterChain).doFilter(request, response);
-        } catch (ServletException e) {
-            throw new RuntimeException(e);
+    void whenPermissionGrantedThenInvokeSelectedMethodWithoutAsync() throws Exception {
+        var handler = select("read");
+        when(auth.isAuthorized(principal, null, "test", READ)).thenReturn(true);
+        doAnswer(call -> {
+            assertFalse(call.<HttpServletRequest>getArgument(0).isAsyncSupported());
+            call.<HttpServletResponse>getArgument(1).setStatus(204);
+            return null;
+        }).when(adapter).handle(any(), any(), eq(handler));
+
+        assertEquals(204, request("GET", API, "valid").getStatus());
+        verify(adapter).handle(any(), any(), eq(handler));
+    }
+
+    @Test
+    void whenGrantMissingThenDoNotInvokeHandler() throws Exception {
+        select("read");
+
+        assertEquals(403, request("GET", API, "valid").getStatus());
+        verifyNoInteractions(adapter);
+    }
+
+    @Test
+    void whenHandlerUnclassifiedThenDenyEvenAuthenticatedClient() throws Exception {
+        select("unclassified");
+
+        assertEquals(403, request("GET", API, "valid").getStatus());
+        verifyNoInteractions(adapter);
+    }
+
+    @Test
+    void whenExactDocumentationGetOrHeadThenAllowAnonymousMarkedMethod() throws Exception {
+        var handler = select("documentation");
+
+        assertEquals(200, request("GET", DOCS, null).getStatus());
+        assertEquals(200, request("HEAD", DOCS, null).getStatus());
+        verify(adapter, times(2)).handle(any(), any(), eq(handler));
+    }
+
+    @Test
+    void whenDocumentationSuffixOrMethodDiffersThenRequireAuthentication() throws Exception {
+        assertEquals(401, request("GET", "/plugin/test/other/v3/api-docs", null).getStatus());
+        assertEquals(401, request("POST", DOCS, null).getStatus());
+        verifyNoInteractions(adapter);
+    }
+
+    @Test
+    void whenExactDocumentationPathMapsProtectedHandlerThenDoNotBypass() throws Exception {
+        select("read");
+
+        assertEquals(401, request("GET", DOCS, null).getStatus());
+        assertEquals(403, request("GET", DOCS, "valid").getStatus());
+        verifyNoInteractions(adapter);
+    }
+
+    @Test
+    void whenHandlerMissingThenReturn404WithoutFallback() throws Exception {
+        assertEquals(404, request("GET", API, "valid").getStatus());
+        verifyNoInteractions(adapter, next);
+    }
+
+    @Test
+    void whenPluginMissingThenReturn404WithoutFallback() throws Exception {
+        var request = new MockHttpServletRequest("GET", "/plugin/unknown/read");
+        var response = new MockHttpServletResponse();
+        try (var resources = mockStatic(PluginResource.class)) {
+            resources.when(() -> PluginResource.loadHttpEndpointForDispatch("unknown")).thenReturn(Optional.empty());
+
+            filter.doFilter(request, response, next);
+
+            assertEquals(404, response.getStatus());
+            verifyNoInteractions(next, adapter);
         }
     }
 
     @Test
-    void whenNpApiConfigurationThenReturnNotFound() throws Exception {
-        RequestMapping requestMapping = new RequestMapping(handlerMapping, null);
-        when(request.getRequestURI()).thenReturn("/plugin/test");
-        try (MockedStatic<PluginResource> pluginResourceMock = mockStatic(PluginResource.class)) {
+    void whenHandlerFailsThenReturnGenericError() throws Exception {
+        var handler = select("read");
+        when(auth.isAuthorized(principal, null, "test", READ)).thenReturn(true);
+        doThrow(new IllegalStateException("private credential")).when(adapter).handle(any(), any(), eq(handler));
 
-            pluginResourceMock.when(() -> PluginResource.loadHttpEndpointForPluginName("test"))
-                    .thenReturn(Optional.of(requestMapping));
-            when(handlerMapping.getHandler(any())).thenReturn(null);
+        var response = request("GET", API, "valid");
 
-            pluginRequestFilter.doFilter(request, response, filterChain);
-
-            verify(response).sendError(HttpServletResponse.SC_NOT_FOUND, "Plugin does not have configured API: 'test'");
-        }
+        assertEquals(500, response.getStatus());
+        assertFalse(String.valueOf(response.getErrorMessage()).contains("private credential"));
     }
 
-    @Test
-    void whenHandlerNotFoundThenCallNextFilter() throws Exception {
-        RequestMapping requestMapping = new RequestMapping(handlerMapping, handlerAdapter);
-        when(request.getRequestURI()).thenReturn("/plugin/test");
-        try (MockedStatic<PluginResource> pluginResourceMock = mockStatic(PluginResource.class)) {
-
-            pluginResourceMock.when(() -> PluginResource.loadHttpEndpointForPluginName("test"))
-                    .thenReturn(Optional.of(requestMapping));
-            when(handlerMapping.getHandler(any())).thenReturn(null);
-
-            pluginRequestFilter.doFilter(request, response, filterChain);
-
-            verify(filterChain).doFilter(request, response);
-        }
+    private HandlerMethod select(String method) throws Exception {
+        var handler = new HandlerMethod(new Controller(), Controller.class.getMethod(method));
+        when(mapping.getHandler(any())).thenReturn(new HandlerExecutionChain(handler));
+        return handler;
     }
 
-    @Test
-    void whenHandlerExistsThenInvokeHandler() throws Exception {
-        RequestMapping requestMapping = new RequestMapping(handlerMapping, handlerAdapter);
-        Object handler = new Object();
-
-        when(request.getRequestURI()).thenReturn("/plugin/test/some-api");
-        try (MockedStatic<PluginResource> pluginResourceMock = mockStatic(PluginResource.class)) {
-
-            pluginResourceMock.when(() -> PluginResource.loadHttpEndpointForPluginName("test"))
-                    .thenReturn(Optional.of(requestMapping));
-            when(handlerMapping.getHandler(any())).thenReturn(handlerExecutionChain);
-            when(handlerExecutionChain.getHandler()).thenReturn(handler);
-
-            pluginRequestFilter.doFilter(request, response, filterChain);
-
-            verify(handlerAdapter).handle(any(), any(), eq(handler));
+    private MockHttpServletResponse request(String method, String path, String token) throws Exception {
+        var request = new MockHttpServletRequest(method, path);
+        if (token != null) {
+            request.addHeader("Authorization", token);
         }
+        var response = new MockHttpServletResponse();
+        try (var resources = mockStatic(PluginResource.class)) {
+            resources.when(() -> PluginResource.loadHttpEndpointForDispatch("test")).thenReturn(Optional.of(endpoint));
+            filter.doFilter(request, response, next);
+        }
+        return response;
     }
 
-    @Test
-    void whenErrorWhileInvokeHandlerThenReturn500() throws Exception {
-        RequestMapping requestMapping = new RequestMapping(handlerMapping, handlerAdapter);
-        Object handler = new Object();
+    public static class Controller {
 
-        when(request.getRequestURI()).thenReturn("/plugin/test/some-api");
-        try (MockedStatic<PluginResource> pluginResourceMock = mockStatic(PluginResource.class)) {
-
-            pluginResourceMock.when(() -> PluginResource.loadHttpEndpointForPluginName("test"))
-                    .thenReturn(Optional.of(requestMapping));
-            when(handlerMapping.getHandler(any())).thenReturn(handlerExecutionChain);
-            when(handlerExecutionChain.getHandler()).thenReturn(handler);
-            doThrow(new Exception("Error msg")).when(handlerAdapter).handle(any(), any(), eq(handler));
-
-            pluginRequestFilter.doFilter(request, response, filterChain);
-
-            verify(response).sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Error msg");
+        @RequiresApiPermission(READ)
+        public void read() {
         }
-    }
 
-    @Test
-    void whenAuthorizationHeaderMissingThenReturnError() throws Exception {
-        RequestMapping requestMapping = new RequestMapping(handlerMapping, handlerAdapter);
-        when(request.getHeader("Authorization")).thenReturn(null);
-        when(request.getRequestURI()).thenReturn("/plugin/test/some-api");
-        try (MockedStatic<PluginResource> pluginResourceMock = mockStatic(PluginResource.class)) {
-
-            pluginResourceMock.when(() -> PluginResource.loadHttpEndpointForPluginName("test"))
-                    .thenReturn(Optional.of(requestMapping));
-
-            pluginRequestFilter.doFilter(request, response, filterChain);
-
-            verify(response).sendError(HttpServletResponse.SC_UNAUTHORIZED);
+        public void unclassified() {
         }
-    }
 
-    @Test
-    void whenTokenInvalidThenReturnError() throws Exception {
-        RequestMapping requestMapping = new RequestMapping(handlerMapping, handlerAdapter);
-        when(request.getHeader("Authorization")).thenReturn("token");
-        when(tokenService.isValidToken("token")).thenReturn(false);
-        when(request.getRequestURI()).thenReturn("/plugin/test/some-api");
-        try (MockedStatic<PluginResource> pluginResourceMock = mockStatic(PluginResource.class)) {
-
-            pluginResourceMock.when(() -> PluginResource.loadHttpEndpointForPluginName("test"))
-                    .thenReturn(Optional.of(requestMapping));
-
-            pluginRequestFilter.doFilter(request, response, filterChain);
-
-            verify(response).sendError(HttpServletResponse.SC_UNAUTHORIZED);
+        @PublicApiDocumentation
+        public void documentation() {
         }
     }
 }

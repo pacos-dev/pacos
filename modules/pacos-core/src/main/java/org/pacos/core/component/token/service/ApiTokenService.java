@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.pacos.base.api.AccessToken;
 import org.pacos.base.exception.PacosException;
+import org.pacos.core.component.token.ApiPermissions;
 import org.pacos.core.component.token.domain.ApiToken;
 import org.pacos.core.component.token.domain.ApiTokenStatus;
 import org.pacos.core.component.token.dto.ApiTokenDTO;
@@ -26,6 +27,24 @@ public class ApiTokenService {
 
     public List<ApiTokenDTO> findAll() {
         return apiTokenRepository.findAllByOrderByNameAsc().stream().map(ApiTokenDTOMapper::map).toList();
+    }
+
+    @Transactional("coreTransactionManager")
+    public AccessToken createManagedToken(ApiTokenForm form) {
+        TokenManagementAccess.require(ApiPermissions.GENERATE_TOKEN);
+        return createToken(form);
+    }
+
+    @Transactional("coreTransactionManager")
+    public void revokeManagedToken(String name) {
+        TokenManagementAccess.require(ApiPermissions.REVOKE_TOKEN);
+        revokeToken(name);
+    }
+
+    @Transactional("coreTransactionManager")
+    public void removeManagedToken(String name) {
+        TokenManagementAccess.require(ApiPermissions.REMOVE_TOKEN);
+        removeToken(name);
     }
 
     @Transactional("coreTransactionManager")

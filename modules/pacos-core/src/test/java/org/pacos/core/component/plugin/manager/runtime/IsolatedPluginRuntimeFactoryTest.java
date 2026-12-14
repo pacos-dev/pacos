@@ -241,6 +241,8 @@ class IsolatedPluginRuntimeFactoryTest {
             assertSame(window, owner.resolveWindowConfig(window.getClass()));
             var request = new MockHttpServletRequest(config.getServletContext(), "GET", "/plugin/proxy/server");
             request.setServletPath("/plugin/proxy/server");
+            request.setAttribute(ApiRequestAccess.ATTRIBUTE,
+                    new ApiRequestAccess(true, false, "proxy.api.server.read"::equals));
             var response = new MockHttpServletResponse();
             assertTrue(owner.dispatch(request, response));
             assertEquals(200, response.getStatus(), response.getContentAsString());

@@ -16,6 +16,7 @@ import org.mockito.Mockito;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.security.Permission;
 import org.pacos.base.security.PermissionName;
+import org.pacos.base.security.PermissionScope;
 import org.pacos.base.utils.notification.NotificationUtils;
 
 import com.vaadin.flow.component.UI;
@@ -36,6 +37,7 @@ class UserSessionTest {
         mockUI = mock(UI.class);
         mockUISystem = mock(UISystem.class);
         mockPermission = mock(Permission.class);
+        when(mockPermission.getScope()).thenReturn(PermissionScope.UI);
 
         when(mockUser.getId()).thenReturn(123);
         when(mockUser.getUserName()).thenReturn("testUser");
@@ -117,6 +119,14 @@ class UserSessionTest {
         when(mockPermission.getKey()).thenReturn("test.permission");
 
         assertTrue(userSession.hasPermission(mockPermission));
+    }
+
+    @Test
+    void whenAdminChecksApiPermissionThenDenyUiAccess() {
+        when(mockUser.isAdminSession()).thenReturn(true);
+        when(mockPermission.getScope()).thenReturn(PermissionScope.API);
+
+        assertFalse(userSession.hasPermission(mockPermission));
     }
 
     @Test

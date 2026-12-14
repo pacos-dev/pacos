@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.security.Permission;
 import org.pacos.base.security.PermissionName;
+import org.pacos.base.security.PermissionScope;
 import org.pacos.base.security.SecurityManager;
 import org.pacos.base.utils.notification.NotificationUtils;
 
@@ -138,7 +139,7 @@ public class UserSession implements SecurityManager, Serializable {
 
     public boolean hasPermission(Permission permission) {
         UserDTO currentUser = getUser();
-        return currentUser != null && (currentUser.isAdminSession() || permissions.stream().anyMatch(e ->
+        return permission.getScope() == PermissionScope.UI && currentUser != null && (currentUser.isAdminSession() || permissions.stream().anyMatch(e ->
                 e.key().equals(permission.getKey())));
     }
 }

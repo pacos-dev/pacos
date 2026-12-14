@@ -672,3 +672,15 @@ ObjectMapperUtils.getMapper() remains for linkage compatibility, deprecated sinc
 Glogg's legacy tab-state import now receives a qualified Spring singleton gloggObjectMapper from its owning window, with a separate TypeFactory and unchanged persistence format. Plugin commit d649fd2 on feature/isolated-runtime-migration; clean verify with coverage-create-reports passed 93 Glogg and 56 FileViewer tests, Glogg line coverage 84.81%, new configuration 100% line coverage. ApiNity and Automata already use context-owned mappers.
 
 Platform focused regression: 178/178 tests, no failures or skips, including credential codecs, native editor, real persisted workbench/tab-state concurrency, mapper bean ownership/default candidate selection, isolated runtime export boundaries, HTTP isolation and supported private Spring persistence experiments. Diagnostic soft-reference policy used for opt-in collection checks. Three explicitly registered experiment test configurations no longer declare themselves as component-scan candidates; the previous broad integration test scan unintentionally imported their MVC/JPA/executor setup. The partial-private-Spring-Data-only JPA experiment fails with CrudMethodMetadata not visible from app classloader on both the unmodified RELEASE_3.8 baseline and this change; excluded only from the focused successful run, not disabled in source. The fully private Spring stack experiment passed. Logs /tmp/pacos-release38-mapper-final.log, /tmp/pacos-mapper-baseline2.log, /tmp/pacos-glogg-json-isolation-verify.log. No browser matrix rerun or deployment for this refactoring.
+
+
+## Scoped HTTP authorization regression — #109
+
+The earlier opt-in HTTP experiment is superseded by the bundled regression
+enabled with -Dpacos.test.apiSecurity.bundles=/path/to/bundles (proxy.jar,
+database.jar, automata.jar). Both runtime types enforce authorization on the
+selected handler using activation-owned scalar permission keys. The final
+focused run, including isolated factory and lifecycle collection checks,
+passed 64/64 with no skips (diagnostic soft-reference policy 0).
+See docs/issue-109-api-token-permissions-plan.md for scope, test evidence and
+release compatibility. No browser matrix was rerun for this change.

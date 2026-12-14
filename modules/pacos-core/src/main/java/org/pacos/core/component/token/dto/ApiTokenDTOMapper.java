@@ -9,7 +9,6 @@ public final class ApiTokenDTOMapper {
 
     public static ApiTokenDTO map(ApiToken apiToken) {
         return new ApiTokenDTO(apiToken.getName(),
-                apiToken.getToken(),
                 apiToken.getExpiredOn(),
                 apiToken.getExpiredOn() == null, apiToken.getStatus());
     }

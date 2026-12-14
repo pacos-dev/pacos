@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.core.env.Environment;
@@ -56,12 +57,13 @@ public class CoreContextConfiguration {
     @Bean
     public JpaVendorAdapter databaseJpaVendorAdapter() {
         HibernateJpaVendorAdapter vendorAdapter = new HibernateJpaVendorAdapter();
-        vendorAdapter.setGenerateDdl(true);
+        vendorAdapter.setGenerateDdl(false);
         vendorAdapter.setShowSql(true);
         return vendorAdapter;
     }
 
     @Bean("coreEntityManagerFactory")
+    @DependsOn("coreFlyWayMigration")
     public LocalContainerEntityManagerFactoryBean coreEntityManagerFactory(DataSource dataSource,
             JpaVendorAdapter databaseJpaVendorAdapter) {
         LocalContainerEntityManagerFactoryBean container = new LocalContainerEntityManagerFactoryBean();
@@ -71,7 +73,7 @@ public class CoreContextConfiguration {
         Properties jpaProperties = new Properties();
         //Disable logging of all generated sql
         jpaProperties.setProperty("hibernate.show_sql", "false");
-        jpaProperties.setProperty("hibernate.hbm2ddl.auto", "create-drop");
+        jpaProperties.setProperty("hibernate.hbm2ddl.auto", "none");
 
         container.setJpaProperties(jpaProperties);
         return container;

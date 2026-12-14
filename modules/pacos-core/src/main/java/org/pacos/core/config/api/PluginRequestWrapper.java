@@ -1,6 +1,10 @@
 package org.pacos.core.config.api;
 
+import jakarta.servlet.AsyncContext;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import org.pacos.core.component.plugin.manager.runtime.ApiRequestAccess;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 
 /**
@@ -9,9 +13,15 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
  */
 public class PluginRequestWrapper extends HttpServletRequestWrapper {
     private final String newPath;
+    private final ApiRequestAccess access;
 
     public PluginRequestWrapper(HttpServletRequest request, String newPath) {
+        this(request, newPath, null);
+    }
+
+    public PluginRequestWrapper(HttpServletRequest request, String newPath, ApiRequestAccess access) {
         super(request);
+        this.access = access;
         this.newPath = newPath;
     }
 
@@ -23,6 +33,26 @@ public class PluginRequestWrapper extends HttpServletRequestWrapper {
     @Override
     public String getServletPath() {
         return getRewrittenServletPath();
+    }
+
+    @Override
+    public Object getAttribute(String name) {
+        return ApiRequestAccess.ATTRIBUTE.equals(name) ? access : super.getAttribute(name);
+    }
+
+    @Override
+    public boolean isAsyncSupported() {
+        return false;
+    }
+
+    @Override
+    public AsyncContext startAsync() {
+        throw new IllegalStateException("Plugin API requests must complete synchronously");
+    }
+
+    @Override
+    public AsyncContext startAsync(ServletRequest request, ServletResponse response) {
+        throw new IllegalStateException("Plugin API requests must complete synchronously");
     }
 
     private String getRewrittenServletPath() {

@@ -222,6 +222,17 @@ public class PluginResource {
                 .findFirst();
     }
 
+    /** Dispatch admission also sees stopping activations so they can return 503. */
+    public static Optional<PluginHttpEndpoint> loadHttpEndpointForDispatch(String pluginName) {
+        if (pluginResource == null) {
+            return Optional.empty();
+        }
+        var matching = pluginResource.pluginDataMap.entrySet().stream()
+                .filter(entry -> entry.getKey().getArtifactName().equals(pluginName))
+                .map(entry -> (PluginHttpEndpoint) entry.getValue()).limit(2).toList();
+        return matching.size() == 1 ? Optional.of(matching.getFirst()) : Optional.empty();
+    }
+
     /**
      * Combine plugin data with core data
      */

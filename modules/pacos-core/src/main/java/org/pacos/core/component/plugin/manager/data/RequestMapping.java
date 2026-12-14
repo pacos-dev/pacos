@@ -3,7 +3,11 @@ package org.pacos.core.component.plugin.manager.data;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.pacos.base.api.PublicApiDocumentation;
+import org.pacos.base.api.RequiresApiPermission;
+import org.pacos.core.component.plugin.manager.runtime.ApiRequestAccess;
 import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 
@@ -33,7 +37,17 @@ public record RequestMapping(RequestMappingInfoHandlerMapping requestMappingInfo
         if (chain == null) {
             return false;
         }
-        requestMappingHandlerAdapter.handle(request, response, chain.getHandler());
+        Object handler = chain.getHandler();
+        var permission = handler instanceof HandlerMethod method
+                ? method.getMethodAnnotation(RequiresApiPermission.class) : null;
+        boolean documentation = handler instanceof HandlerMethod method
+                && method.hasMethodAnnotation(PublicApiDocumentation.class);
+        int status = ApiRequestAccess.status(request, permission == null ? null : permission.value(), documentation);
+        if (status != HttpServletResponse.SC_OK) {
+            response.sendError(status);
+            return true;
+        }
+        requestMappingHandlerAdapter.handle(request, response, handler);
         return true;
     }
 }

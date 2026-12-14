@@ -198,6 +198,7 @@ public class PluginDataLoader implements PluginHttpEndpoint {
         return legacyNotifications.listeners();
     }
 
+    @Override
     public UUID activationId() {
         return activationId;
     }

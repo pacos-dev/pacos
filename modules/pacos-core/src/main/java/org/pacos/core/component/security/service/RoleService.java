@@ -1,11 +1,12 @@
 package org.pacos.core.component.security.service;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.pacos.base.exception.PacosException;
+import org.pacos.base.security.PermissionScope;
 import org.pacos.core.component.security.domain.Role;
 import org.pacos.core.component.security.dto.RoleDTO;
 import org.pacos.core.component.security.dto.RoleMapper;
@@ -65,7 +66,9 @@ public class RoleService {
                 copy.setLabel(copy.getLabel().substring(0, 254));
             }
             copy.setDescription(roleDTO.getDescription());
-            copy.setAppPermissions(new HashSet<>(role.getAppPermissions()));
+            copy.setAppPermissions(role.getAppPermissions().stream()
+                    .filter(permission -> permission.getScope() == PermissionScope.UI)
+                    .collect(Collectors.toSet()));
             roleRepository.save(copy);
         });
     }

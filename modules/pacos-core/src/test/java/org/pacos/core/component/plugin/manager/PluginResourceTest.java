@@ -340,6 +340,7 @@ class PluginResourceTest {
 
         assertFalse(PluginResource.loadAvailableSettingTabs(session).contains(setting));
         assertTrue(PluginResource.loadHttpEndpointForPluginName("test-plugin").isEmpty());
+        assertEquals(data, PluginResource.loadHttpEndpointForDispatch("test-plugin").orElseThrow());
 
         data.cancelWindowShutdown();
         assertTrue(PluginResource.loadAvailableSettingTabs(session).contains(setting));

@@ -15,6 +15,8 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.vaadin.flow.server.RequestHandler;
+import org.pacos.base.api.PublicApiDocumentation;
+import org.pacos.base.api.RequiresApiPermission;
 import org.pacos.base.automation.AutomationExecutionListener;
 import org.pacos.base.automation.AutomationExtensions;
 import org.pacos.base.automation.AutomationPluginListener;
@@ -25,6 +27,7 @@ import org.pacos.base.listener.PluginListener;
 import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
+import org.pacos.core.component.plugin.manager.runtime.ApiRequestAccess;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivationListener;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivationShutdownPreparation;
 import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
@@ -33,7 +36,10 @@ import org.pacos.core.component.plugin.manager.runtime.InitializablePluginRuntim
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.context.support.ServletContextScope;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.DispatcherServlet;
+import org.springframework.web.servlet.HandlerExecutionChain;
+import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.vaadin.addons.variablefield.provider.VariableProvider;
@@ -59,7 +65,32 @@ public final class IsolatedSpringRuntime implements InitializablePluginRuntime, 
         this.pluginName = pluginName;
         this.profiles = profiles.clone();
         this.services = Map.copyOf(services);
-        dispatcher = new DispatcherServlet(context);
+        dispatcher = new DispatcherServlet(context) {
+            @Override
+            protected HandlerExecutionChain getHandler(HttpServletRequest request) throws Exception {
+                HandlerExecutionChain chain = super.getHandler(request);
+                if (chain != null) {
+                    chain.addInterceptor(0, new HandlerInterceptor() {
+                        @Override
+                        public boolean preHandle(HttpServletRequest incoming, HttpServletResponse response,
+                                                 Object handler) throws Exception {
+                            var permission = handler instanceof HandlerMethod method
+                                    ? method.getMethodAnnotation(RequiresApiPermission.class) : null;
+                            boolean documentation = handler instanceof HandlerMethod method
+                                    && method.hasMethodAnnotation(PublicApiDocumentation.class);
+                            int status = ApiRequestAccess.status(incoming,
+                                    permission == null ? null : permission.value(), documentation);
+                            if (status != HttpServletResponse.SC_OK) {
+                                response.sendError(status);
+                                return false;
+                            }
+                            return true;
+                        }
+                    });
+                }
+                return chain;
+            }
+        };
         dispatcher.setPublishContext(false);
     }
 

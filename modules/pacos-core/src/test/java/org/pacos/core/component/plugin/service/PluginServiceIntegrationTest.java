@@ -25,7 +25,7 @@ class PluginServiceIntegrationTest extends IntegrationTestContext {
     @Test
     void whenRemovePluginThenPluginIsRemoved() {
         //given
-        AppPlugin plugin = new AppPlugin("test", "test", "test");
+        AppPlugin plugin = plugin("test", "test", "test");
         pacosPluginRepository.save(plugin);
 
         PluginDTO dto = PacosPluginDTOMapper.map(plugin);
@@ -38,7 +38,7 @@ class PluginServiceIntegrationTest extends IntegrationTestContext {
     @Test
     void whenEnablePluginThenUpdateEntry() {
         //given
-        AppPlugin plugin = new AppPlugin("test", "test", "test");
+        AppPlugin plugin = plugin("test", "test", "test");
         plugin.setDisabled(true);
         pacosPluginRepository.save(plugin);
         PluginDTO dto = PacosPluginDTOMapper.map(plugin);
@@ -51,7 +51,7 @@ class PluginServiceIntegrationTest extends IntegrationTestContext {
     @Test
     void whenDisablePluginThenUpdateEntry() {
         //given
-        AppPlugin plugin = new AppPlugin("test", "test", "test");
+        AppPlugin plugin = plugin("test", "test", "test");
         pacosPluginRepository.save(plugin);
         PluginDTO dto = PacosPluginDTOMapper.map(plugin);
         //when
@@ -63,8 +63,8 @@ class PluginServiceIntegrationTest extends IntegrationTestContext {
     @Test
     void whenFindAllThenReturnAllPlugins() {
         //given
-        AppPlugin plugin = new AppPlugin("test", "test", "1.0");
-        AppPlugin plugin2 = new AppPlugin("org", "pacos", "1.1");
+        AppPlugin plugin = plugin("test", "test", "1.0");
+        AppPlugin plugin2 = plugin("org", "pacos", "1.1");
         pacosPluginRepository.save(plugin);
         pacosPluginRepository.save(plugin2);
         //when
@@ -75,7 +75,7 @@ class PluginServiceIntegrationTest extends IntegrationTestContext {
 
     @Test
     void whenDisableIncompatiblePluginThenPluginIsDisabled() {
-        AppPlugin plugin = new AppPlugin("test", "test", "1.0");
+        AppPlugin plugin = plugin("test", "test", "1.0");
         pacosPluginRepository.save(plugin);
         //when
         pacosPluginRepository.disableAllPluginsWhereVersionIsNotLike("2.%");
@@ -87,7 +87,7 @@ class PluginServiceIntegrationTest extends IntegrationTestContext {
 
     @Test
     void whenDisableIncompatiblePluginThenPluginIsEnabled() {
-        AppPlugin plugin = new AppPlugin("test", "test", "1.0");
+        AppPlugin plugin = plugin("test", "test", "1.0");
         pacosPluginRepository.save(plugin);
         //when
         pacosPluginRepository.disableAllPluginsWhereVersionIsNotLike("1.%");
@@ -99,13 +99,13 @@ class PluginServiceIntegrationTest extends IntegrationTestContext {
 
     @Test
     void whenFindByDisabledThenReturnAllEnabledPlugins() {
-        AppPlugin plugin = new AppPlugin("test", "test", "1.0");
+        AppPlugin plugin = plugin("test", "test", "1.0");
         plugin.setDisabled(true);
         pacosPluginRepository.save(plugin);
-        plugin = new AppPlugin("test", "test2", "1.1");
+        plugin = plugin("test", "test2", "1.1");
         plugin.setDisabled(false);
         pacosPluginRepository.save(plugin);
-        plugin = new AppPlugin("test", "test3", "1.1");
+        plugin = plugin("test", "test3", "1.1");
         plugin.setDisabled(false);
         pacosPluginRepository.save(plugin);
         //when
@@ -117,4 +117,9 @@ class PluginServiceIntegrationTest extends IntegrationTestContext {
     }
 
 
+    private AppPlugin plugin(String groupId, String artifactId, String version) {
+        AppPlugin plugin = new AppPlugin(groupId, artifactId, version);
+        plugin.setName(artifactId);
+        return plugin;
+    }
 }

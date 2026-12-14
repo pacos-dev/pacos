@@ -8,7 +8,6 @@ import org.pacos.core.component.token.domain.ApiTokenStatus;
 public record ApiTokenDTO(
 
         String name,
-        String token,
         LocalDate expiredOn,
         boolean neverExpired,
         ApiTokenStatus status

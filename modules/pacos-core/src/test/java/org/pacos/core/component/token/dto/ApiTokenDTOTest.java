@@ -12,29 +12,29 @@ class ApiTokenDTOTest {
 
     @Test
     void whenGetHashTokenThenReturnStaticValue() {
-        ApiTokenDTO dto = new ApiTokenDTO("test", "token", null, true, ApiTokenStatus.ACTIVE);
+        ApiTokenDTO dto = new ApiTokenDTO("test", null, true, ApiTokenStatus.ACTIVE);
         //then
         assertEquals("*******************", dto.getHashToken());
     }
 
     @Test
     void whenNeverExpiredThenReturnNever() {
-        ApiTokenDTO dto = new ApiTokenDTO("test", "token", null, true, ApiTokenStatus.ACTIVE);
+        ApiTokenDTO dto = new ApiTokenDTO("test", null, true, ApiTokenStatus.ACTIVE);
         //then
         assertEquals("never", dto.getExpiredValue());
     }
 
     @Test
     void whenNeverExpiredSetToFalseThenReturnDate() {
-        ApiTokenDTO dto = new ApiTokenDTO("test", "token", LocalDate.of(2026, 12, 12), false, ApiTokenStatus.ACTIVE);
+        ApiTokenDTO dto = new ApiTokenDTO("test", LocalDate.of(2026, 12, 12), false, ApiTokenStatus.ACTIVE);
         //then
         assertEquals("2026-12-12", dto.getExpiredValue());
     }
 
     @Test
     void whenEqualsWithTheSameNameThenReturnTrue() {
-        ApiTokenDTO dto = new ApiTokenDTO("test", "token", LocalDate.of(2026, 12, 12), false, ApiTokenStatus.ACTIVE);
-        ApiTokenDTO dto2 = new ApiTokenDTO("test", "token", null, true, ApiTokenStatus.ACTIVE);
+        ApiTokenDTO dto = new ApiTokenDTO("test", LocalDate.of(2026, 12, 12), false, ApiTokenStatus.ACTIVE);
+        ApiTokenDTO dto2 = new ApiTokenDTO("test", null, true, ApiTokenStatus.ACTIVE);
         //then
         assertEquals(dto2, dto);
         assertEquals(dto2.hashCode(), dto.hashCode());
@@ -42,15 +42,15 @@ class ApiTokenDTOTest {
 
     @Test
     void whenEqualsWithDiffClassThenReturnFalse() {
-        ApiTokenDTO dto = new ApiTokenDTO("test", "token", LocalDate.of(2026, 12, 12), false, ApiTokenStatus.ACTIVE);
+        ApiTokenDTO dto = new ApiTokenDTO("test", LocalDate.of(2026, 12, 12), false, ApiTokenStatus.ACTIVE);
         //then
         assertNotEquals("ASD", dto);
     }
 
     @Test
     void whenEqualsWithDifferentNameThenReturnFalse() {
-        ApiTokenDTO dto = new ApiTokenDTO("test", "token", LocalDate.of(2026, 12, 12), false, ApiTokenStatus.ACTIVE);
-        ApiTokenDTO dto2 = new ApiTokenDTO("test2", "token", null, true, ApiTokenStatus.ACTIVE);
+        ApiTokenDTO dto = new ApiTokenDTO("test", LocalDate.of(2026, 12, 12), false, ApiTokenStatus.ACTIVE);
+        ApiTokenDTO dto2 = new ApiTokenDTO("test2", null, true, ApiTokenStatus.ACTIVE);
         //then
         assertNotEquals(dto2, dto);
         assertNotEquals(dto2.hashCode(), dto.hashCode());

@@ -9,6 +9,7 @@ import org.pacos.base.session.UserSession;
 import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.core.component.security.SystemPermissions;
 import org.pacos.core.component.token.service.ApiTokenService;
+import org.pacos.core.component.token.service.ApiTokenPermissionService;
 import org.pacos.core.component.token.view.ApiConfigTabLayout;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -25,7 +26,7 @@ class ApiTokenTabConfigTest {
     @BeforeEach
     void setUp() {
         ApiTokenService tokenService = mock(ApiTokenService.class);
-        config = new ApiTokenTabConfig(tokenService);
+        config = new ApiTokenTabConfig(tokenService, mock(ApiTokenPermissionService.class));
         VaadinMock.mockSystem();
     }
 
