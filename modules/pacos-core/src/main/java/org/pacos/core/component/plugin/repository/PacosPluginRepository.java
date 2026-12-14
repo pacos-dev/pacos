@@ -17,7 +17,7 @@ public interface PacosPluginRepository extends JpaRepository<AppPlugin, String> 
     Optional<AppPlugin> findByGroupIdAndArtifactNameAndDisabled(String groupId, String artifactName, boolean disabled);
     List<AppPlugin> findByArtifactNameAndGroupId(String artifactName, String groupId);
 
-    @Modifying(clearAutomatically = true)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update AppPlugin p SET p.disabled=true WHERE p.version not like :majorVersion")
     void disableAllPluginsWhereVersionIsNotLike(@Param("majorVersion") String majorVersion);
 

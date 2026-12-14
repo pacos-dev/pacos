@@ -87,7 +87,11 @@ public class ModuleJDBCService extends AbstractArtifactJDBC {
         return "APP_MODULE";
     }
 
-    private static void replaceActiveModules(List<AppArtifact> modules, Connection connection) throws SQLException {
+    /**
+     * Replaces the active module records using a caller-owned transaction.
+     * The caller is responsible for committing or rolling back and closing the connection.
+     */
+    public static void replaceActiveModules(List<AppArtifact> modules, Connection connection) throws SQLException {
         try (PreparedStatement deactivate = connection.prepareStatement(DEACTIVATE_MODULES);
              PreparedStatement preparedStatement = connection.prepareStatement(INSERT_MODULE)) {
             deactivate.executeUpdate();

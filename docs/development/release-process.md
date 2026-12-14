@@ -67,6 +67,36 @@ For a manual release, run the same `deploy-file@deploy-json` execution after ver
 from the repository clients use. Validate the panel update with a 3.6.0 starter before publishing the manifest.
 Clients on 3.6.0 fetch the latest manifest, so any later manifest offered to them must still support the transition.
 
+### PacOS 3.8.0 upgrade from 3.6.0 and 3.7.0
+
+Keep the development SNAPSHOT manifest separate from the public release
+bootstrap manifest. The candidate [release manifest](../../pacos-config/modules-release.json)
+uses the published 3.7.0 modules plus the 3.8.0 upgrade bridge. The bridge
+uses the legacy engine's interfaces before Spring starts, stages all target
+modules, commits their configuration and SYSTEM_VERSION together, and
+executes HSQLDB CHECKPOINT before exiting. No user intervention or starter
+replacement is required once the legacy updater has activated the bridge.
+
+Before promoting the release:
+- Align the final platform/bridge coordinates with 3.8.0 and the engine
+  coordinate with the bridge's [target manifest](../../pacos-upgrade-bridge/src/main/resources/META-INF/pacos/upgrade-target.json).
+  The candidate engine coordinate is 25.3.8; 25.3.7 is already published
+  and must not be overwritten. Keep SNAPSHOT coordinates unchanged until
+  the release version bump.
+- Deploy all target JARs and the bridge before switching the public
+  module manifest. At the stable release cut use modules-release.json
+  as modules.json and select the release repository in deploy-json.
+  Do not publish the bridge bootstrap manifest in the SNAPSHOT repository.
+- Verify upgrades from unmodified 3.6.0 and 3.7.0 starters through the
+  existing scheduler and manual update panel. Verify fresh stable
+  installation too, plus recovery after interruption of artifact staging.
+- Verify the actual engine JAR and loader.path, durable active module rows,
+  Flyway migration, existing login and no repeated update offer.
+- If the old updater fails to activate the bridge at all, the bridge
+  cannot repair that state. Successful repeated tests do not guarantee
+  recovery from every legacy process-kill timing. Preserve the release
+  gate until the legacy activation and retry behavior have been assessed.
+
 ## 5. Deployment
 
 - Verify backup, migration compatibility and rollback plan.

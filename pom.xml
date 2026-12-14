@@ -15,6 +15,7 @@
         <module>pacos-bom</module>
         <module>pacos-plugin-parent</module>
         <module>pacos-config</module>
+        <module>pacos-upgrade-bridge</module>
         <module>modules</module>
         <module>starter</module>
         <module>engine</module>
