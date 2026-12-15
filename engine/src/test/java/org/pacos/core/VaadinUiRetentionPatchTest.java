@@ -15,7 +15,7 @@ class VaadinUiRetentionPatchTest {
 
     @Test
     void whenLoadUiRetentionClassesThenUseEnginePatchesForReviewedFlowVersion() {
-        assertEquals("25.3.9", ComponentUtil.class.getPackage().getImplementationVersion());
+        assertEquals("25.4.0", ComponentUtil.class.getPackage().getImplementationVersion());
         var engine = Application.class.getProtectionDomain().getCodeSource().getLocation();
         assertEquals(engine, UIInternals.class.getProtectionDomain().getCodeSource().getLocation());
         assertEquals(engine, JacksonCodec.class.getProtectionDomain().getCodeSource().getLocation());

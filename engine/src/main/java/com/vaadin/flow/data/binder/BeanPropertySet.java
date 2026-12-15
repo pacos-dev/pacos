@@ -13,7 +13,7 @@
  * License for the specific language governing permissions and limitations under
  * the License.
  */
-// PacOS patch for Flow 25.3.9: bind property metadata to the bean class lifetime.
+// PacOS patch for Flow 25.4.0: bind property metadata to the bean class lifetime.
 package com.vaadin.flow.data.binder;
 
 import java.beans.IntrospectionException;

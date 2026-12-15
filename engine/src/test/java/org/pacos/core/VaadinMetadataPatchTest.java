@@ -51,7 +51,7 @@ class VaadinMetadataPatchTest {
 
     @Test
     void whenLoadComponentMetadataThenUseEnginePatchForReviewedFlowVersion() {
-        assertEquals("25.3.9", ComponentUtil.class.getPackage().getImplementationVersion(),
+        assertEquals("25.4.0", ComponentUtil.class.getPackage().getImplementationVersion(),
                 "Review or remove the engine ComponentMetaData patch when Flow changes");
         assertEquals(Application.class.getProtectionDomain().getCodeSource().getLocation(),
                 ComponentMetaData.class.getProtectionDomain().getCodeSource().getLocation());

@@ -71,7 +71,7 @@ public final class PackagedPluginLifecycleProbe {
         require(ComponentMetaData.class.getProtectionDomain().getCodeSource().getLocation()
                 .equals(Application.class.getProtectionDomain().getCodeSource().getLocation()), "Engine overlay not loaded");
         require(ComponentUtil.class.getProtectionDomain().getCodeSource().getLocation().toString()
-                .contains("flow-server-25.3.9.jar"), "Expected reviewed Flow version");
+                .contains("flow-server-25.4.0.jar"), "Expected reviewed Flow version");
 
         try (var context = Application.getSpringApplication().run("--server.address=127.0.0.1", "--server.port=0",
                 "--spring.profiles.active=prod", "--vaadin.productionMode=true", "--vaadin.launch-browser=false",
