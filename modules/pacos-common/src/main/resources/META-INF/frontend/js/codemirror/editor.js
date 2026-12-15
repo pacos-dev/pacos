@@ -1,211 +1,241 @@
-import {Compartment, EditorState} from "@codemirror/state"
-import {xmlLanguage} from "@codemirror/lang-xml"
-import {jsonLanguage} from "@codemirror/lang-json"
-import {htmlLanguage} from "@codemirror/lang-html"
-import {javascriptLanguage} from "@codemirror/lang-javascript"
-import {javaLanguage} from "@codemirror/lang-java"
-import {StandardSQL} from "@codemirror/lang-sql"
+import {Compartment, EditorState} from "@codemirror/state";
+import {HighlightStyle, syntaxHighlighting} from "@codemirror/language";
+import {xmlLanguage} from "@codemirror/lang-xml";
+import {jsonLanguage} from "@codemirror/lang-json";
+import {htmlLanguage} from "@codemirror/lang-html";
+import {javascriptLanguage} from "@codemirror/lang-javascript";
+import {javaLanguage} from "@codemirror/lang-java";
+import {StandardSQL} from "@codemirror/lang-sql";
+import {tags} from "@lezer/highlight";
 import {html, LitElement} from "lit";
 import {EditorView} from "@codemirror/view";
 import {basicSetup} from "codemirror";
-import {autocompletion} from '@codemirror/autocomplete';
+import {autocompletion} from "@codemirror/autocomplete";
 
+const pacosHighlightStyle = HighlightStyle.define([
+    {tag: tags.meta, color: "var(--pacos-editor-comment, light-dark(#808080, #7a8b78))"},
+    {tag: tags.link, textDecoration: "underline"},
+    {tag: tags.heading, textDecoration: "underline", fontWeight: "bold"},
+    {tag: tags.emphasis, fontStyle: "italic"},
+    {tag: tags.strong, fontWeight: "bold"},
+    {tag: tags.strikethrough, textDecoration: "line-through"},
+    {tag: tags.keyword, color: "var(--pacos-editor-keyword, light-dark(#0033b3, #cf8e6d))"},
+    {tag: [tags.atom, tags.bool, tags.number, tags.literal],
+        color: "var(--pacos-editor-number, light-dark(#1750eb, #2aacb8))"},
+    {tag: [tags.string, tags.regexp, tags.escape, tags.special(tags.string)],
+        color: "var(--pacos-editor-string, light-dark(#067d17, #6aab73))"},
+    {tag: [tags.variableName, tags.definition(tags.variableName), tags.local(tags.variableName)],
+        color: "var(--pacos-editor-variable, currentColor)"},
+    {tag: [tags.function(tags.variableName), tags.function(tags.propertyName)],
+        color: "var(--pacos-editor-function, light-dark(#00627a, #56a8f5))"},
+    {tag: [tags.propertyName, tags.attributeName, tags.typeName, tags.className, tags.namespace, tags.tagName],
+        color: "var(--pacos-editor-property, light-dark(#871094, #c77dbb))"},
+    {tag: tags.comment, color: "var(--pacos-editor-comment, light-dark(#808080, #7a8b78))"},
+    {tag: tags.invalid, color: "var(--pacos-color-error, #e53935)"}
+]);
+
+const editorSizing = EditorView.theme({"&": {height: "100%"}});
+
+/**
+ * Shared PacOS editor. Retains the light-DOM host for existing theme integration;
+ * the CodeMirror view is mounted in its actual document or enclosing shadow root.
+ */
 export class MyNativeCodeEditor extends LitElement {
 
     static get properties() {
         return {
             value: String,
-            ident: String,
             lang: String,
-            editor: {type: EditorView},
-            language: {type: Compartment},
             completition: {type: Array},
-            scope: {type: Array},
-        }
+            scope: {type: Array}
+        };
     }
 
     constructor() {
         super();
         this.value = "";
-        this.internalUpdate = false; // prevent loop on update
+        this.language = new Compartment();
+        this.editor = undefined;
+        this.detachedState = undefined;
     }
 
     createRenderRoot() {
-        this.ident = "code" + Date.now();
         return this;
     }
 
-    attributeChangedCallback(name, oldValue, newValue) {
-        if (name === 'completition') {
-            this.completition = newValue;
+    render() {
+        return html`<div data-pacos-editor-host style="width:100%;height:100%"></div>`;
+    }
+
+    connectedCallback() {
+        super.connectedCallback();
+        if (this.hasUpdated) {
+            this.mountEditor();
         }
     }
 
-    render() {
-        return html`
-            <style>
-                .ͼ1.cm-editor {
-                    height: 100%;
-                }
-            </style>
-            <div id="${this.ident}" style="width:100%;height:100%"></div>`;
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        // Synchronous DOM moves must not destroy the live editor or its undo history.
+        queueMicrotask(() => {
+            if (!this.isConnected && this.editor) {
+                this.detachedState = this.editor.state;
+                this.editor.destroy();
+                this.editor = undefined;
+            }
+        });
     }
 
     firstUpdated() {
-        this.language = new Compartment();
-        const element = document.getElementById(this.ident);
-        const parent = document.createElement("div");
-        document.body.append(parent);
-
-        const vModal = document.querySelector('v-modal');
-
+        const vModal = document.querySelector("v-modal");
         if (vModal) {
             vModal.initializeScope(this.scope);
-        } else {
-            console.error('Variable modal dont exists. Cant initialize variables');
         }
-
-        const extensions = [basicSetup,
-            this.language.of(this.getLang()),
-            autocompletion(),
-            this.getLang().data.of({
-                autocomplete: (editor) => this.myCompletions(editor, this.scope, this.completition)
-            }),
-            EditorView.updateListener.of((v) => {
-                if (v.docChanged) {
-                    this.internalUpdate = true;
-                    this.value = v.state.doc.toString();
-                    this.dispatchEvent(new CustomEvent("value-changed", {
-                        detail: {value: this.value},
-                        bubbles: true, composed: true
-                    }));
-                }
-            })]
-
-        this.editor = new EditorView({
-            state: EditorState.create({
-                doc: this.value,
-                extensions: extensions,
-            }),
-            parent: parent
-        });
-
-        document.body.removeChild(parent);
-        element.appendChild(parent.childNodes[0]);
+        this.mountEditor();
     }
 
-
-    /** Calculate completitions based on current scope and completitions received from the backend**/
-    myCompletions(context, scopes, completions) {
-        let word = context.matchBefore(/\w*/)
-        if (word.from === word.to && !context.explicit) {
-            return null
+    mountEditor() {
+        const host = this.querySelector("[data-pacos-editor-host]");
+        if (!this.isConnected || !host) {
+            return;
+        }
+        const root = host.getRootNode();
+        if (this.editor) {
+            this.editor.setRoot(root);
+            this.editor.requestMeasure();
+            return;
         }
 
-        let newArray = [];
-        if (scopes) {
+        // Preserve the document, selection and undo history if Vaadin reattaches this instance.
+        const state = this.detachedState
+            ? this.restoreState()
+            : EditorState.create({
+                doc: this.value || "",
+                extensions: [
+                    basicSetup,
+                    this.language.of(this.languageExtensions()),
+                    autocompletion(),
+                    syntaxHighlighting(pacosHighlightStyle),
+                    editorSizing,
+                    EditorView.updateListener.of(update => this.publishValue(update))
+                ]
+            });
+        this.editor = new EditorView({state, parent: host, root});
+        this.detachedState = undefined;
+    }
+
+    restoreState() {
+        const state = this.detachedState;
+        const value = this.value || "";
+        const changes = state.doc.toString() === value
+            ? undefined
+            : {from: 0, to: state.doc.length, insert: value};
+        return state.update({
+            changes,
+            effects: this.language.reconfigure(this.languageExtensions())
+        }).state;
+    }
+
+    languageExtensions() {
+        const language = this.getLang();
+        return [
+            language,
+            language.data.of({
+                autocomplete: context => this.myCompletions(context, this.scope, this.completition)
+            })
+        ];
+    }
+
+    publishValue(update) {
+        if (!update.docChanged) {
+            return;
+        }
+        const value = update.state.doc.toString();
+        if (value !== this.value) {
+            this.value = value;
+            this.dispatchEvent(new CustomEvent("value-changed", {
+                detail: {value},
+                bubbles: true,
+                composed: true
+            }));
+        }
+    }
+
+    /** Combines existing static suggestions with the current PacOS variable scope. */
+    myCompletions(context, scopes, completions) {
+        const word = context.matchBefore(/\w*/);
+        if (!word || (word.from === word.to && !context.explicit)) {
+            return null;
+        }
+        const options = [];
+        if (scopes && window.variableStorage) {
             for (const scope of scopes) {
-                if(!window.variableStorage){
-                    console.error("variable storage is not defined");
-                    return;
-                }
                 const variables = window.variableStorage.getForScope(scope.id + "#" + scope.name);
                 for (const variable of variables) {
-                    const newItem = {
+                    options.push({
                         label: variable.name,
                         apply: "{{" + variable.name + "}}",
                         type: "variable",
                         info: "Current value: " + variable.value() + " -- " + variable.description
-                    };
-                    newArray.push(newItem);
+                    });
                 }
             }
         }
-
         if (completions) {
-            newArray = newArray.concat(completions);
+            options.push(...completions);
         }
-        return {
-            from: word.from,
-            options: newArray
-        }
+        return {from: word.from, options};
     }
 
-    setEditorValue(v) {
-        if (typeof v == "undefined") {
-            v = "";
-        }
-        if (typeof this.editor == "undefined") {
+    setEditorValue(value) {
+        const text = value ?? "";
+        if (!this.editor) {
+            this.value = text;
             return;
         }
-        this.editor.update([{changes: {from: 0, to: this.editor.state.doc.length, insert: v}}]);
+        if (this.editor.state.doc.toString() !== text) {
+            this.editor.dispatch({changes: {from: 0, to: this.editor.state.doc.length, insert: text}});
+        }
     }
 
     getLang() {
-        if (this.lang === 'XML') {
-            return xmlLanguage;
-        } else if (this.lang === 'JSON') {
-            return jsonLanguage;
-        } else if (this.lang === 'HTML') {
-            return htmlLanguage;
-        } else if (this.lang === 'JAVASCRIPT') {
-            return javascriptLanguage;
-        } else if (this.lang === 'JAVA') {
-            return javaLanguage;
-        } else if (this.lang === 'SQL') {
-            return StandardSQL.language;
+        switch (this.lang) {
+            case "XML": return xmlLanguage;
+            case "HTML": return htmlLanguage;
+            case "JAVASCRIPT": return javascriptLanguage;
+            case "JAVA": return javaLanguage;
+            case "SQL": return StandardSQL.language;
+            default: return jsonLanguage;
         }
-        return jsonLanguage;
     }
 
     updated(changedProperties) {
         super.updated(changedProperties);
         if (changedProperties.has("value") && this.editor) {
-            if (this.internalUpdate) {
-                this.internalUpdate = false; // ignore update
-                return;
-            }
-            // console.log('value  updated :(' + changedProperties.get('value'))
-            this.editor.dispatch({
-                changes: {from: 0, to: this.editor.state.doc.length, insert: this.value || ""}
-            });
+            this.setEditorValue(this.value);
         }
     }
 
-    //@Server -> @Client
     setLanguage(value) {
         this.lang = value;
-        if (!this.editor) {
-            return;
+        if (this.editor) {
+            this.editor.dispatch({effects: this.language.reconfigure(this.languageExtensions())});
         }
-
-        this.editor.dispatch({
-            effects: this.language.reconfigure(this.getLang())
-        })
     }
 
-
-    //@Server -> @Client
     setValueFromServer(value) {
         this.setEditorValue(value);
     }
 
-    //@Server -> @Client ->@Server
     getCodeFromClient() {
-        return this.editor.state.doc.toString();
+        return this.editor?.state.doc.toString() ?? this.value ?? "";
     }
 
-
-    //@Server -> @Client ->@Server
     getValueWithRangeSelection() {
-        let result = [];
-        result.push(this.editor.state.doc.toString());
-
-        let range = this.editor.state.selection.ranges.at(0);
-        result.push(range.from);
-        result.push(range.to);
-        return result;
+        const value = this.getCodeFromClient();
+        const range = (this.editor?.state ?? this.detachedState)?.selection.main;
+        return [value, Math.min(range?.from ?? 0, value.length), Math.min(range?.to ?? 0, value.length)];
     }
 }
 
-customElements.define('native-code-editor', MyNativeCodeEditor);
+customElements.define("native-code-editor", MyNativeCodeEditor);
