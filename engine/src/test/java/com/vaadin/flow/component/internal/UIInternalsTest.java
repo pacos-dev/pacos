@@ -257,7 +257,7 @@ class UIInternalsTest {
         var state = new RouterState(new Location("new"), RouteParameters.empty(), List.of(), null);
         internals.updateRouterState(state);
         assertSame(signal, internals.getRouterStateSignal());
-        assertSame(state, signal.get());
+        assertSame(state, signal.peek());
     }
 
     @Test
@@ -286,19 +286,19 @@ class UIInternalsTest {
         verify(first).close();
         verify(registration).remove();
         assertSame(second, internals.getGeolocationClient());
-        assertEquals(GeolocationAvailability.UNKNOWN, internals.getGeolocationAvailabilitySignal().get());
+        assertEquals(GeolocationAvailability.UNKNOWN, internals.getGeolocationAvailabilitySignal().peek());
     }
 
     @Test
     void whenUpdateBrowserCapabilitiesThenPublishLatestValues() {
         internals.setWebShareSupport(WebShareSupport.UNKNOWN);
-        assertEquals(WebShareSupport.UNKNOWN, internals.getWebShareSupportSignalReadOnly().get());
+        assertEquals(WebShareSupport.UNKNOWN, internals.getWebShareSupportSignalReadOnly().peek());
         internals.setWakeLockAvailability(WakeLockAvailability.UNKNOWN);
-        assertEquals(WakeLockAvailability.UNKNOWN, internals.getWakeLockAvailabilitySignalReadOnly().get());
+        assertEquals(WakeLockAvailability.UNKNOWN, internals.getWakeLockAvailabilitySignalReadOnly().peek());
         internals.setWakeLockActive(true);
-        assertEquals(Boolean.TRUE, internals.getWakeLockActiveSignalReadOnly().get());
+        assertEquals(Boolean.TRUE, internals.getWakeLockActiveSignalReadOnly().peek());
         internals.setWakeLockActive(false);
-        assertEquals(Boolean.FALSE, internals.getWakeLockActiveSignalReadOnly().get());
+        assertEquals(Boolean.FALSE, internals.getWakeLockActiveSignalReadOnly().peek());
     }
 
     @Test
@@ -306,13 +306,13 @@ class UIInternalsTest {
         var signal = internals.getScreenOrientationSignalReadOnly();
         internals.setScreenOrientationFromClient("portrait-primary", "90");
         var expected = new ScreenOrientationData(ScreenOrientationType.fromClientValue("portrait-primary"), 90);
-        assertEquals(expected, signal.get());
+        assertEquals(expected, signal.peek());
         internals.setScreenOrientationFromClient("invalid", "180");
-        assertEquals(expected, signal.get());
+        assertEquals(expected, signal.peek());
         internals.setScreenOrientationFromClient(null, null);
-        assertEquals(expected, signal.get());
+        assertEquals(expected, signal.peek());
         internals.setScreenOrientationFromClient("landscape-primary", "invalid");
-        assertEquals(new ScreenOrientationData(ScreenOrientationType.fromClientValue("landscape-primary"), 0), signal.get());
+        assertEquals(new ScreenOrientationData(ScreenOrientationType.fromClientValue("landscape-primary"), 0), signal.peek());
     }
 
     @Test
