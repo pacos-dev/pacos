@@ -47,7 +47,7 @@ class EditorTabReorderingTest {
         var third = header();
         var strip = new Div(first, second, third);
 
-        EditorTabReordering.move(first, 0, 2);
+        assertTrue(EditorTabReordering.move(first, 0, 2));
 
         assertEquals(second, strip.getChildren().toList().get(0));
         assertEquals(third, strip.getChildren().toList().get(1));
@@ -61,11 +61,22 @@ class EditorTabReorderingTest {
         var third = header();
         var strip = new Div(first, second, third);
 
-        EditorTabReordering.move(third, 2, 0);
+        assertTrue(EditorTabReordering.move(third, 2, 0));
 
         assertEquals(third, strip.getChildren().toList().get(0));
         assertEquals(first, strip.getChildren().toList().get(1));
         assertEquals(second, strip.getChildren().toList().get(2));
+    }
+
+    @Test
+    void whenMoveDetachedHeaderThenRejectWithoutChangingOrder() {
+        var first = header();
+        var second = header();
+        var strip = new Div(first, second);
+        first.removeFromParent();
+
+        assertFalse(EditorTabReordering.move(first, 0, 1));
+        assertEquals(java.util.List.of(second), strip.getChildren().toList());
     }
 
     private EditorTabHeader header() {
