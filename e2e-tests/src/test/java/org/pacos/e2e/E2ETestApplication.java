@@ -1,7 +1,6 @@
 package org.pacos.e2e;
 
 import com.vaadin.flow.spring.annotation.EnableVaadin;
-import com.vaadin.flow.theme.Theme;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.scheduling.annotation.EnableAsync;
 
@@ -16,6 +15,5 @@ import org.springframework.scheduling.annotation.EnableAsync;
 @SpringBootApplication(scanBasePackages = {"org.pacos.core.config", "org.pacos.plugin.*.config"})
 @EnableVaadin(value = {"org.pacos.core", "org.pacos.base", "org.pacos.plugin.*"})
 @EnableAsync
-@Theme("desktop")
 class E2ETestApplication {
 }

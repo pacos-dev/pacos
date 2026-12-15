@@ -7,6 +7,8 @@ import org.pacos.config.property.PropertyName;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Isolated("Shares JVM-wide system properties or other global test resources; keep isolated during parallel runs.")
 class AppRepositoryTest {
@@ -53,6 +55,24 @@ class AppRepositoryTest {
         AppRepository repository = AppRepository.moduleRepo();
         //then
         assertEquals("test_url",repository.url());
+    }
+
+    @Test
+    void whenCheckDefaultRepositoryWithTrailingSlashesThenDisallowSnapshots() {
+        var repository = new AppRepository("default", AppRepository.DEFAULT_MODULE_REPOSITORY_URL + "///");
+        assertFalse(repository.allowsAutomaticSnapshotSelection());
+    }
+
+    @Test
+    void whenCheckMissingRepositoryUrlThenDisallowSnapshots() {
+        assertFalse(new AppRepository("missing", null).allowsAutomaticSnapshotSelection());
+        assertFalse(new AppRepository("blank", " ").allowsAutomaticSnapshotSelection());
+    }
+
+    @Test
+    void whenCheckAlternateRepositoryThenAllowSnapshots() {
+        var repository = new AppRepository("snapshot", "https://example.test/snapshots///");
+        assertTrue(repository.allowsAutomaticSnapshotSelection());
     }
 
     @Test

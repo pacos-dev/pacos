@@ -1,6 +1,10 @@
 package org.pacos.base.event;
 
 import java.io.Serializable;
+import java.util.Objects;
+import java.util.function.IntSupplier;
+
+import org.pacos.base.component.tab.EditorTabLimit;
 
 import org.pacos.base.session.UserSession;
 import org.pacos.base.window.DesktopWindow;
@@ -21,6 +25,7 @@ public class UISystem extends SystemEvent<EventType> implements Serializable {
     private final ShortcutManager shortcutManager;
     private final DownloadManager downloadManager;
     private final ClipboardManager clipboardManager;
+    private final transient IntSupplier editorTabLimit;
 
     public UISystem(DownloadManager downloadLink,
                     VariableManager variableManager,
@@ -28,6 +33,15 @@ public class UISystem extends SystemEvent<EventType> implements Serializable {
                     ApplicationManager applicationManager,
                     ShortcutManager shortcutManager,
                     ClipboardManager clipboardManager) {
+        this(downloadLink, variableManager, windowManager, applicationManager, shortcutManager,
+                clipboardManager, () -> EditorTabLimit.DEFAULT);
+    }
+
+    public UISystem(DownloadManager downloadLink, VariableManager variableManager,
+                    WindowManager windowManager, ApplicationManager applicationManager,
+                    ShortcutManager shortcutManager, ClipboardManager clipboardManager,
+                    IntSupplier editorTabLimit) {
+        this.editorTabLimit = Objects.requireNonNull(editorTabLimit, "editorTabLimit");
         this.downloadManager = downloadLink;
         this.variableManager = variableManager;
         this.windowManager = windowManager;
@@ -36,6 +50,12 @@ public class UISystem extends SystemEvent<EventType> implements Serializable {
         this.clipboardManager = clipboardManager;
     }
 
+
+    /** Reads the current system limit; no workspace or plugin references are stored here. */
+    public int getEditorTabLimit() {
+        return editorTabLimit == null ? EditorTabLimit.DEFAULT
+                : EditorTabLimit.normalize(editorTabLimit.getAsInt());
+    }
 
     /** Requests navigation to a settings page in this UI. */
     public void openSettings(String tabId) {

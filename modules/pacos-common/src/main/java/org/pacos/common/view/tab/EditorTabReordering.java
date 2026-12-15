@@ -32,8 +32,13 @@ final class EditorTabReordering {
         return strip != null && strip.equals(target.getElement().getParent());
     }
 
-    static void move(EditorTabHeader source, int from, int to) {
+    static boolean move(EditorTabHeader source, int from, int to) {
         Element header = source.getElement();
-        header.getParent().insertChild(from < to ? to + 1 : to, header);
+        Element parent = header.getParent();
+        if (parent == null) {
+            return false;
+        }
+        parent.insertChild(from < to ? to + 1 : to, header);
+        return true;
     }
 }

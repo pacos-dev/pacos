@@ -20,6 +20,17 @@ public interface UserRepository extends JpaRepository<User, Integer> {
 
     boolean existsByLogin(String userName);
 
+    @Query(value = "VALUES (NEXT VALUE FOR APP_USER_SEQ)", nativeQuery = true)
+    int nextUserIdentity();
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO APP_USER (ID, LOGIN, PASSWORD_HASH, ONBOARDING_DISMISSED)
+            VALUES (:id, :login, :passwordHash, false)
+            """, nativeQuery = true)
+    void insertInitialAccount(@Param("id") int id, @Param("login") String login,
+            @Param("passwordHash") String passwordHash);
+
     /** Serializes preference writes for an owner, including the first insert. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.id = :userId")

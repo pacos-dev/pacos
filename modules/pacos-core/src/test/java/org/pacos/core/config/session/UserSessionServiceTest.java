@@ -94,18 +94,18 @@ class UserSessionServiceTest {
     @Test
     void whenInitializeSessionWithValidCredentialsAndKnownUserThenCreateSession() {
         LoginForm loginForm = new LoginForm("admin", "password");
-        UserDTO user = new UserDTO(UserDTO.ADMIN_ID, "admin", 0);
+        UserDTO user = new UserDTO(2, "admin", 0);
         when(userProxyService.isValidCredentials(loginForm)).thenReturn(true);
         when(vaadinSession.getAttribute(UserSession.class)).thenReturn(null, new UserSession(user));
         when(userProxyService.loadUserByLogin("admin")).thenReturn(Optional.of(user));
-        when(userProxyService.loadUserRoles(UserDTO.ADMIN_ID)).thenReturn(Set.of(3));
-        when(userProxyService.loadUserPermissions(UserDTO.ADMIN_ID, Set.of(3))).thenReturn(Set.of());
+        when(userProxyService.loadUserRoles(2)).thenReturn(Set.of(3));
+        when(userProxyService.loadUserPermissions(2, Set.of(3))).thenReturn(Set.of());
 
         assertTrue(service.initializeSession(loginForm));
 
         verify(vaadinSession).setAttribute(eq(UserSession.class), any(UserSession.class));
-        verify(userProxyService).loadUserRoles(UserDTO.ADMIN_ID);
-        verify(userProxyService).loadUserPermissions(UserDTO.ADMIN_ID, Set.of(3));
+        verify(userProxyService).loadUserRoles(2);
+        verify(userProxyService).loadUserPermissions(2, Set.of(3));
     }
 
     @Test
@@ -150,28 +150,42 @@ class UserSessionServiceTest {
     }
 
     @Test
-    void whenIsLogInCalledWithoutSessionAndSingleUserModeEnabledThenCreateAdminSession() {
-        UserDTO admin = new UserDTO(UserDTO.ADMIN_ID, "admin", 0);
+    void whenIsLogInCalledInSingleModeWithRootAccountThenCreateAdminSession() {
+        UserDTO admin = new UserDTO(99, "admin", 0);
         when(vaadinSession.getAttribute(UserSession.class)).thenReturn(null);
         when(userProxyService.isSingleUserMode()).thenReturn(true);
         when(userProxyService.loadUserByLogin("admin")).thenReturn(Optional.of(admin));
-        when(userProxyService.loadUserRoles(UserDTO.ADMIN_ID)).thenReturn(Set.of());
-        when(userProxyService.loadUserPermissions(UserDTO.ADMIN_ID, Set.of())).thenReturn(Set.of());
+        when(userProxyService.loadUserRoles(99)).thenReturn(Set.of(UserSession.ROOT_ROLE));
+        when(userProxyService.loadUserPermissions(99, Set.of(UserSession.ROOT_ROLE))).thenReturn(Set.of());
 
         assertTrue(UserSessionService.isLogIn(userProxyService));
 
-        verify(vaadinSession).setAttribute(eq(UserSession.class), any(UserSession.class));
-        verify(userProxyService).loadUserRoles(UserDTO.ADMIN_ID);
-        verify(userProxyService).loadUserPermissions(UserDTO.ADMIN_ID, Set.of());
+        var captor = ArgumentCaptor.forClass(UserSession.class);
+        verify(vaadinSession).setAttribute(eq(UserSession.class), captor.capture());
+        assertTrue(captor.getValue().isAdminSession());
+        verify(userProxyService).loadUserRoles(99);
     }
 
     @Test
-    void whenIsLogInCalledInSingleUserModeWithoutAdminAccountThenReturnTrueWithoutCreatingSession() {
+    void whenIsLogInCalledInSingleModeWithoutRootRoleThenDenyAutomaticLogin() {
+        when(vaadinSession.getAttribute(UserSession.class)).thenReturn(null);
+        when(userProxyService.isSingleUserMode()).thenReturn(true);
+        when(userProxyService.loadUserByLogin("admin")).thenReturn(Optional.of(new UserDTO(2, "admin", 0)));
+        when(userProxyService.loadUserRoles(2)).thenReturn(Set.of());
+
+        assertFalse(UserSessionService.isLogIn(userProxyService));
+
+        verify(vaadinSession, never()).setAttribute(eq(UserSession.class), any(UserSession.class));
+        verify(userProxyService, never()).loadUserPermissions(anyInt(), anySet());
+    }
+
+    @Test
+    void whenIsLogInCalledInSingleModeWithoutAdminAccountThenReturnFalseWithoutCreatingSession() {
         when(vaadinSession.getAttribute(UserSession.class)).thenReturn(null);
         when(userProxyService.isSingleUserMode()).thenReturn(true);
         when(userProxyService.loadUserByLogin("admin")).thenReturn(Optional.empty());
 
-        assertTrue(UserSessionService.isLogIn(userProxyService));
+        assertFalse(UserSessionService.isLogIn(userProxyService));
 
         verify(vaadinSession, never()).setAttribute(eq(UserSession.class), any(UserSession.class));
         verify(userProxyService, never()).loadUserRoles(anyInt());
@@ -181,7 +195,7 @@ class UserSessionServiceTest {
     @Test
     void whenIsLogInCalledWithExistingSessionThenReturnTrue() {
         when(vaadinSession.getAttribute(UserSession.class))
-                .thenReturn(new UserSession(new UserDTO(UserDTO.ADMIN_ID, "admin", 0)));
+                .thenReturn(new UserSession(new UserDTO(2, "admin", 0)));
 
         assertTrue(UserSessionService.isLogIn(userProxyService));
 

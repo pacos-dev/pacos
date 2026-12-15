@@ -27,6 +27,13 @@ class VersionUpdateResultTest {
     }
 
     @Test
+    void whenCandidateIsOlderThanInstalledSnapshotThenDoNotUpdate() {
+        assertFalse(new SystemUpdateResult("3.8.0-20261214.120000-10", "3.8.0-20261214.120000-9").isToUpdate());
+        assertFalse(new SystemUpdateResult("3.8.0-20261214.120000-10", "3.7.1").isToUpdate());
+        assertTrue(new SystemUpdateResult("3.8.0-20261214.120000-9", "3.8.0-20261214.120000-10").isToUpdate());
+    }
+
+    @Test
     void whenPreviousAndCurrentVersionDifferentThenIsToUpdateTrue() {
         SystemUpdateResult result = new SystemUpdateResult("1.0", "2.0");
         assertTrue(result.isToUpdate());

@@ -10,17 +10,23 @@ import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.WaitForSelectorState;
 import com.vaadin.flow.server.VaadinSession;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.jar.JarFile;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.MethodOrderer;
@@ -44,6 +50,7 @@ import org.pacos.core.component.installer.settings.InstallationMode;
 import org.pacos.core.component.installer.settings.InstallerSettings;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.PluginManager;
+import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.plugin.manager.PluginState;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.service.PluginInstallService;
@@ -60,6 +67,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -479,6 +487,111 @@ class InstallerContextE2ETest {
         assertFalse(pluginState.getPlugins().contains(plugin), "Uninstalled plugin should disappear from runtime Applications");
         assertTrue(pluginService.findByArtifactNameAndGroupId("skeleton", "org.pacos.plugin").isEmpty(),
                 "Uninstalled plugin should be removed from the persistent catalog");
+    }
+
+    @Test
+    @Order(7)
+    @EnabledIfSystemProperty(named = "pacos.e2e.proxyJar", matches = ".+")
+    @DisabledIfSystemProperty(named = "pacos.e2e.browser", matches = "true")
+    void whenProxyIsInstalledAndUninstalledFourTimesThenAllClassLoadersBecomeCollectible() throws Exception {
+        Path sourceJar = Path.of(System.getProperty("pacos.e2e.proxyJar")).toAbsolutePath().normalize();
+        assertTrue(Files.isRegularFile(sourceJar), "Provide an actual packaged Proxy JAR");
+        PluginDTO plugin = readProxyArtifact(sourceJar);
+
+        if (!registryProxy.isInstalled()) {
+            InstallerSettings settings = new InstallerSettings();
+            settings.setInstallationMode(InstallationMode.SINGLE);
+            settings.getAdditionalSettings().setAutoUpdateEnabled(false);
+            settings.getAdditionalSettings().setSendingErrorLogAllowed(false);
+            assertTrue(installerService.configure(settings, ignored -> { }));
+        }
+
+        logStep("Proxy artifact: " + sourceJar + "; SHA-256: " + sha256(sourceJar));
+        logStep("JVM: " + Runtime.version() + "; host revision: "
+                + System.getProperty("pacos.e2e.hostRevision", "not supplied")
+                + "; Proxy revision: " + System.getProperty("pacos.e2e.proxyRevision", "not supplied"));
+        logStep("Isolated working directory: " + tempDir);
+        assertTrue(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()).isEmpty());
+
+        List<WeakReference<ClassLoader>> loaders = new ArrayList<>();
+        for (int cycle = 1; cycle <= 4; cycle++) {
+            loaders.add(installStartAndUninstallProxy(sourceJar, plugin));
+            logStep("Completed Proxy unload cycle " + cycle);
+        }
+
+        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (loaders.stream().anyMatch(reference -> !reference.refersTo(null))
+                && System.nanoTime() < deadline) {
+            System.gc();
+            Thread.sleep(100);
+        }
+
+        List<Integer> retainedCycles = new ArrayList<>();
+        for (int i = 0; i < loaders.size(); i++) {
+            if (!loaders.get(i).refersTo(null)) {
+                retainedCycles.add(i + 1);
+            }
+        }
+        assertTrue(retainedCycles.isEmpty(), () -> "Old Proxy classloaders retained after bounded GC observation: "
+                + retainedCycles + "; PID=" + ProcessHandle.current().pid()
+                + "; capture live heap and inspect strong paths to GC roots");
+    }
+
+    private WeakReference<ClassLoader> installStartAndUninstallProxy(Path sourceJar, PluginDTO plugin) throws Exception {
+        Path target = WorkingDir.getLibPath().resolve(plugin.toArtifact().getJarPath());
+        Files.createDirectories(target.getParent());
+        Files.copy(sourceJar, target);
+        pluginInstallService.savePlugin(plugin);
+        assertTrue(pluginManager.startPlugin(plugin).get(PLUGIN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS),
+                "Proxy startup failed");
+        assertEquals(PluginStatusEnum.ON, pluginState.getState(plugin));
+
+        WeakReference<ClassLoader> loader = capturePluginClassLoader(plugin);
+        assertTrue(pluginManager.stopPlugin(plugin).get(PLUGIN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS),
+                "Proxy shutdown failed");
+        assertEquals(PluginStatusEnum.OFF, pluginState.getState(plugin));
+        pluginManager.uninstallPlugin(plugin).get(PLUGIN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+        assertFalse(pluginState.getPlugins().contains(plugin));
+        assertTrue(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()).isEmpty());
+        assertFalse(Files.exists(target), "Uninstall must delete the installed archive");
+        return loader;
+    }
+
+    private static WeakReference<ClassLoader> capturePluginClassLoader(PluginDTO plugin) {
+        PluginResource resource = (PluginResource) ReflectionTestUtils.getField(PluginResource.class, "pluginResource");
+        assertNotNull(resource);
+        var data = resource.get(plugin);
+        assertNotNull(data);
+        ClassLoader loader = data.context().getClassLoader();
+        assertNotNull(loader);
+        assertFalse(loader == PluginResource.class.getClassLoader(), "Expected an independent plugin classloader");
+        return new WeakReference<>(loader);
+    }
+
+    private static PluginDTO readProxyArtifact(Path sourceJar) throws IOException {
+        try (JarFile jar = new JarFile(sourceJar.toFile())) {
+            var attributes = jar.getManifest().getMainAttributes();
+            assertEquals("org.pacos.plugin", attributes.getValue("Implementation-Group"));
+            assertEquals("proxy", attributes.getValue("Implementation-Title"));
+            String version = attributes.getValue("Implementation-Version");
+            assertNotNull(version);
+            assertFalse(version.isBlank());
+            PluginDTO plugin = new PluginDTO();
+            plugin.setGroupId("org.pacos.plugin");
+            plugin.setArtifactName("proxy");
+            plugin.setVersion(version);
+            plugin.setName("Proxy E2E");
+            plugin.setAuthor("PacOS E2E");
+            return plugin;
+        }
+    }
+
+    private static String sha256(Path path) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (var stream = new DigestInputStream(Files.newInputStream(path), digest)) {
+            stream.transferTo(java.io.OutputStream.nullOutputStream());
+        }
+        return HexFormat.of().formatHex(digest.digest());
     }
 
     private static Page newBrowserPage(Browser browser) {

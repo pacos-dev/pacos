@@ -28,10 +28,10 @@ class AccessTokenTest {
     }
 
     @Test
-    void testToString() {
+    void whenConvertTokenToStringThenRedactSecret() {
         AccessToken accessToken = new AccessToken("API", "123456");
 
-        String expectedString = "AccessToken[name=API, token=123456]";
+        String expectedString = "AccessToken[name=API, token=REDACTED]";
         assertEquals(expectedString, accessToken.toString());
     }
 }

@@ -30,6 +30,46 @@ openOrSelect reuses the already registered document for a key. The caller should
 
 For navigation-only workspaces such as Explorer, setEmptyDocumentFactory can reopen a default directory after closing the final tab. The prefix actions remain available when no tabs exist. requestWorkspaceClose bypasses the default factory and should be used for final window shutdown.
 
+### Open-tab retention (#144)
+
+Settings → System → Resource Management provides a system-wide limit (default
+25, allowed range 1–100) for each independent PacosEditorTabSheet. Only the
+administrator or root role can change it. The limit is read on a new document
+open, not on selection of an existing document, changing the setting, or
+restoration. A restored workspace can temporarily exceed the limit.
+
+On new admission the sheet makes room for the incoming document using least
+recently used order, independent of header reordering. The platform prepares the
+workspace once and validates each candidate through the existing prepare,
+canClose and preClose hooks. Dirty, recoverable, conflicting and vetoed
+documents are excluded; clean read-only documents are eligible. The accepted
+candidates are closed in a single guarded domain close commit. No save or discard
+confirmation is issued. If not enough candidates can close, the available clean
+tabs are still closed and the new open is rejected. For example, 100 clean
+restored tabs at limit 25 require closing 76 to admit one more; 30 dirty tabs
+are retained and block new opens.
+
+TabSheetState persists the independent oldest-to-newest accessOrder by tab ID.
+Older stored envelopes without that property use visual order as the initial
+fallback, with the selected tab most recent. Restoration still creates all
+available documents within the existing persisted-state safety limit. Domain
+draft persistence is not changed.
+
+For consumers with domain-side creation or persistence, use
+`openNew(Supplier<? extends EditorDocument<K>>)`. The supplier is invoked
+only after successful retention, on the owning UI executor with admission
+reserved. It must create a new identity; select existing documents with
+`select`. A busy/disposed workspace or retention refusal never invokes the
+supplier. Factory exceptions complete the stage exceptionally. If a factory
+commits domain data but UI registration subsequently fails, the consumer
+must reconcile the domain state. The original eager `openOrSelect` method
+remains available for side-effect-free adapters.
+
+Consumers may register `setRetentionProtection` for domain resources that
+must not be evicted automatically (such as active JDBC sessions). This is
+independent of manual close rules. Per-session aggregate limits remain out
+of scope.
+
 ## Window integration
 
 Create a single EditorWindowBinding per owner and supply the active sheet. Route the owner's interactive close command to requestClose; do not override DesktopWindow.close to asynchronously veto manager shutdown. On definitive teardown call binding.close and sheet.dispose. Temporary detach/minimize is not disposal. Do not register another handler for the same save shortcut in that window. PanelVariable routes interactive close to requestWorkspaceClose and definitive teardown to dispose; its existing owner shortcuts dispatch to the active editor. External plugin windows have not been rewired.

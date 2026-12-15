@@ -1,7 +1,11 @@
 package org.pacos.core.component.variable.service;
 
 import org.config.IntegrationTestContext;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.pacos.base.session.UserDTO;
+import org.pacos.core.component.user.domain.User;
+import org.pacos.core.component.user.repository.UserRepository;
 import org.pacos.core.component.variable.domain.UserVariable;
 import org.pacos.core.component.variable.domain.UserVariableCollection;
 import org.pacos.core.component.variable.dto.UserVariableCollectionDTO;
@@ -23,11 +27,29 @@ class UserVariableCollectionServiceTest extends IntegrationTestContext {
     @Autowired
     private UserVariableRepository userVariableRepository;
 
+    @Autowired
+    private UserRepository users;
+    private int userId;
+
+    @BeforeEach
+    void prepareUser() {
+        User user = new User();
+        user.setLogin("variable-test");
+        user.setPasswordHash("test");
+        userId = users.saveAndFlush(user).getId();
+        if (userId == UserDTO.GUEST_ID) {
+            User registered = new User();
+            registered.setLogin("variable-registered-test");
+            registered.setPasswordHash("test");
+            userId = users.saveAndFlush(registered).getId();
+        }
+    }
+
     @Test
     void whenGetForUserThenInitializeDefaultCollections() {
         assertEquals(0, collectionRepository.count());
         //when
-        List<UserVariableCollection> defaultCollections = userVariableCollectionService.getForUser(1);
+        List<UserVariableCollection> defaultCollections = userVariableCollectionService.getForUser(userId);
         //then
         assertTrue(defaultCollections.stream().anyMatch(UserVariableCollection::isGlobal));
         assertTrue(defaultCollections.stream().anyMatch(c -> !c.isGlobal()));
@@ -35,11 +57,11 @@ class UserVariableCollectionServiceTest extends IntegrationTestContext {
 
     @Test
     void whenGetForUserThenInitializeGlobalCollection() {
-        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().userId(1).name("test").build();
+        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().userId(userId).name("test").build();
         //when
         userVariableCollectionService.save(collectionDTO);
         //and
-        List<UserVariableCollection> collections = userVariableCollectionService.getForUser(1);
+        List<UserVariableCollection> collections = userVariableCollectionService.getForUser(userId);
         //then
         assertTrue(collections.stream().anyMatch(UserVariableCollection::isGlobal));
         assertTrue(collections.stream().anyMatch(c -> c.getName().equals(collectionDTO.getName())));
@@ -48,7 +70,7 @@ class UserVariableCollectionServiceTest extends IntegrationTestContext {
 
     @Test
     void whenSaveExistingCollectionThenUpdateFields() {
-        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().userId(1).name("test").build();
+        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().userId(userId).name("test").build();
         collectionDTO = userVariableCollectionService.save(collectionDTO);
         //when
         collectionDTO.setName("test2");
@@ -60,7 +82,7 @@ class UserVariableCollectionServiceTest extends IntegrationTestContext {
 
     @Test
     void whenDeleteExistingCollectionThenDeleteAlsoVariables() {
-        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().userId(1).name("test").build();
+        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().userId(userId).name("test").build();
         collectionDTO = userVariableCollectionService.save(collectionDTO);
         UserVariable variable = new UserVariable();
         variable.setName("test");
@@ -75,7 +97,7 @@ class UserVariableCollectionServiceTest extends IntegrationTestContext {
 
     @Test
     void whenCloneThenDuplicateCollectionAndVariables() {
-        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().userId(1).name("test").build();
+        UserVariableCollectionDTO collectionDTO = UserVariableCollectionDTO.builder().userId(userId).name("test").build();
         collectionDTO = userVariableCollectionService.save(collectionDTO);
         UserVariable variable = new UserVariable();
         variable.setName("test");

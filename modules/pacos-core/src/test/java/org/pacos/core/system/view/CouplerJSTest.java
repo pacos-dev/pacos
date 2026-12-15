@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
+import org.pacos.common.view.clipboard.ClipboardActions;
 
 import java.io.Serializable;
 
@@ -41,17 +42,11 @@ class CouplerJSTest {
     }
 
     @Test
-    void whenPasteToClipboardThenExecuteJsForClipboard() {
-        // given
-        String clipboardValue = "Test Clipboard Value";
-        UI.setCurrent(mockUI);
-        // when
-        PacosJS.pasteToClipboard(clipboardValue);
+    void whenPasteToClipboardThenDelegateToSharedClipboardAction() {
+        try (var clipboard = mockStatic(ClipboardActions.class)) {
+            PacosJS.pasteToClipboard("Test Clipboard Value");
 
-        // then
-        verify(mockPage, times(1)).executeJs(
-                contains("navigator.clipboard.writeText($0)"),
-                eq(clipboardValue)
-        );
+            clipboard.verify(() -> ClipboardActions.copy("Test Clipboard Value", "Copied to clipboard"));
+        }
     }
 }

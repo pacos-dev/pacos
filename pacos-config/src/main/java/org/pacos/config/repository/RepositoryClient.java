@@ -1,15 +1,25 @@
 package org.pacos.config.repository;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
 import tools.jackson.dataformat.xml.XmlMapper;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.stream.Stream;
 
+import org.apache.maven.artifact.versioning.ComparableVersion;
+
+import org.pacos.config.property.ApplicationProperties;
+import org.pacos.config.property.PropertyName;
+import org.pacos.config.property.WorkingDir;
 import org.pacos.config.repository.data.AppArtifact;
 import org.pacos.config.repository.data.AppRepository;
 import org.pacos.config.repository.data.AppRepositoryArtifact;
@@ -19,6 +29,7 @@ import org.pacos.config.repository.info.Plugin;
 import org.pacos.config.repository.info.PluginInfo;
 import org.pacos.config.repository.metadata.Metadata;
 import org.pacos.config.repository.metadata.MetadataLoader;
+import org.pacos.config.repository.metadata.Versioning;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,17 +46,44 @@ public final class RepositoryClient {
     }
 
     public static ModuleConfiguration loadModule() throws DependencyResolverException {
-        String latestVersion = loadLatestVersion();
-        return getModuleConfiguration(latestVersion);
+        String requested = ApplicationProperties.get().getProperty(PropertyName.VERSION.getPropertyName());
+        if (requested != null && requested.endsWith("-SNAPSHOT")) {
+            return getModuleConfiguration(requested);
+        }
+        return getModuleConfiguration(loadLatestVersion());
     }
 
     private static String loadLatestVersion() {
-        AppRepository pacosRepository = AppRepository.moduleRepo();
-        LOG.info("Loading latest module version from '{}'", AppRepository.moduleRepo());
-        AppRepositoryArtifact repositoryArtifact = new AppRepositoryArtifact(MODULE_ARTIFACT, pacosRepository);
-        Metadata metadata = MetadataLoader.loadMetadata(repositoryArtifact);
-        LOG.info("Found release module version '{}'", metadata.versioning().release());
-        return metadata.versioning().release();
+        AppRepository repository = AppRepository.moduleRepo();
+        LOG.info("Loading latest module version from '{}'", repository);
+        Metadata metadata = MetadataLoader.loadMetadata(new AppRepositoryArtifact(MODULE_ARTIFACT, repository));
+        String version = selectLatestVersion(metadata.versioning(), repository.allowsAutomaticSnapshotSelection());
+        LOG.info("Found module version '{}'", version);
+        return version;
+    }
+
+    /**
+     * Prefer releases in mixed repositories. A configured alternate snapshot-only
+     * repository is an explicit opt-in to the latest development version.
+     * The production repository never selects a snapshot implicitly.
+     */
+    static String selectLatestVersion(Versioning versioning, boolean allowSnapshots) {
+        String release = versioning.release();
+        if (release != null && !release.isBlank() && !MODULE_ARTIFACT.forVersion(release).isSnapshot()) {
+            return release;
+        }
+        List<String> versions = versioning.versions() == null || versioning.versions().version() == null
+                ? List.of() : versioning.versions().version();
+        List<String> candidates = Stream.concat(versions.stream(), Stream.of(versioning.latest()))
+                .filter(value -> value != null && !value.isBlank())
+                .distinct()
+                .toList();
+        if (allowSnapshots && !candidates.isEmpty()
+                && candidates.stream().allMatch(value -> value.endsWith("-SNAPSHOT"))) {
+            return candidates.stream().max(Comparator.comparing(ComparableVersion::new)).orElseThrow();
+        }
+        throw new DependencyResolverException("No release available in configured repository. "
+                + "Select a snapshot-only repository or explicitly specify a SNAPSHOT version.");
     }
 
     public static ModuleConfiguration getModuleConfiguration(String latestVersion) {
@@ -54,8 +92,44 @@ public final class RepositoryClient {
         }
         LOG.info("Download pacos in version {}", latestVersion);
         AppArtifact newestArtifact = MODULE_ARTIFACT.forVersion(latestVersion);
-        AppRepositoryArtifact appRepositoryArtifact = new AppRepositoryArtifact(newestArtifact, AppRepository.moduleRepo());
-        return fetchModuleConfiguration(appRepositoryArtifact.getFileUrl("json"));
+        AppRepository repository = AppRepository.moduleRepo();
+        if (newestArtifact.isSnapshot()) {
+            return fetchSnapshotConfiguration(newestArtifact, repository);
+        }
+        AppRepositoryArtifact appRepositoryArtifact = new AppRepositoryArtifact(newestArtifact, repository);
+        ModuleConfiguration configuration = fetchModuleConfiguration(appRepositoryArtifact.getFileUrl("json"));
+        if (configuration != null && (MODULE_ARTIFACT.forVersion(configuration.version()).isSnapshot()
+                || configuration.modules() != null && configuration.modules().stream().anyMatch(AppArtifact::isSnapshot))) {
+            throw new DependencyResolverException("Snapshot builds require an explicit SNAPSHOT version");
+        }
+        return configuration;
+    }
+
+    private static ModuleConfiguration fetchSnapshotConfiguration(AppArtifact requested, AppRepository repository) {
+        AppArtifact resolved = PomDependencyResolver.resolveSnapshot(requested, repository, "json");
+        LOG.warn("Installing or checking non-release PacOS build {}", resolved.version());
+        try {
+            var path = WorkingDir.getLibPath().resolve(resolved.getDirPath()).resolve(resolved.getFileName("json"));
+            ModuleConfiguration manifest = new Gson().fromJson(Files.readString(path), ModuleConfiguration.class);
+            if (manifest == null || !requested.baseVersion().equals(manifest.version())
+                    || manifest.modules() == null || manifest.modules().isEmpty()) {
+                throw new DependencyResolverException("Snapshot manifest does not describe the requested base version " + requested.baseVersion());
+            }
+            var names = new HashSet<String>();
+            for (AppArtifact module : manifest.modules()) {
+                if (module == null || !"org.pacos".equals(module.groupId())
+                        || !names.add(module.artifactName())) {
+                    throw new DependencyResolverException("Invalid or duplicate module in snapshot manifest");
+                }
+                module.getJarFileName();
+            }
+            if (!names.contains("engine")) {
+                throw new DependencyResolverException("Snapshot manifest does not contain the PacOS engine");
+            }
+            return new ModuleConfiguration(resolved.version(), List.copyOf(manifest.modules()));
+        } catch (IOException | JsonParseException | IllegalArgumentException failure) {
+            throw new DependencyResolverException("Cannot read resolved snapshot manifest " + resolved, failure);
+        }
     }
 
     public static List<Plugin> loadPluginList(AppRepository repository) {

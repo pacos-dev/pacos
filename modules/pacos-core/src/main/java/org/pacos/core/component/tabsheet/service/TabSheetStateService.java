@@ -6,8 +6,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.vaadin.flow.server.VaadinSession;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 import org.pacos.base.component.tab.TabSheetStateKey;
 import org.pacos.base.component.tab.TabSheetStateSnapshot;
@@ -23,10 +25,13 @@ public class TabSheetStateService implements TabSheetStateStore {
 
     private final TabSheetPreferenceRepository repository;
     private final UserRepository users;
+    private final ObjectMapper mapper;
 
-    public TabSheetStateService(TabSheetPreferenceRepository repository, UserRepository users) {
+    public TabSheetStateService(TabSheetPreferenceRepository repository, UserRepository users,
+            @Qualifier("pacosObjectMapper") ObjectMapper mapper) {
         this.repository = repository;
         this.users = users;
+        this.mapper = mapper;
     }
 
     @Override
@@ -45,7 +50,7 @@ public class TabSheetStateService implements TabSheetStateStore {
     public String save(TabSheetStateKey key, int schemaVersion, String json, String expectedRevision) {
         UserSession session = requireSession();
         Objects.requireNonNull(key, "key");
-        TabSheetPayloadValidator.validate(schemaVersion, json);
+        TabSheetPayloadValidator.validate(schemaVersion, json, mapper);
         if (session.getUser().isGuestSession()) {
             return UUID.randomUUID().toString();
         }

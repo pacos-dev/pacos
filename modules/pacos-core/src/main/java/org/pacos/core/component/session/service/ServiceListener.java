@@ -6,7 +6,6 @@ import com.vaadin.flow.server.RequestHandler;
 import com.vaadin.flow.server.ServiceInitEvent;
 import com.vaadin.flow.server.VaadinRequest;
 import com.vaadin.flow.server.VaadinResponse;
-import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinServiceInitListener;
 import com.vaadin.flow.server.VaadinSession;
 import com.vaadin.flow.shared.Registration;
@@ -21,12 +20,14 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.function.Consumer;
 
+import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.base.window.manager.VariableManager;
 import org.pacos.base.window.manager.WindowManager;
+import org.pacos.core.component.settings.view.PanelSettings;
 import org.pacos.core.config.session.UserSessionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,19 +52,34 @@ public class ServiceListener implements VaadinServiceInitListener {
     }
 
     public static void notifyAll(ModuleEvent event, Object value) {
-        enqueueForSessions("notify UI systems about " + event, session -> {
-            UserSession userSession = session.getAttribute(UserSession.class);
-            if (userSession == null) {
-                return;
-            }
-
-            userSession.getUISystems().forEach(uiSystem -> {
-                try {
-                    uiSystem.notify(event, value);
-                } catch (RuntimeException exception) {
-                    LOG.error("Failed to notify UI system about {} for Vaadin session {}", event, session, exception);
+        for (VaadinSession session : allSessions) {
+            try {
+                if (!SessionPluginNotifications.enqueue(session, event, value,
+                        notification -> notifySession(session, notification.event(), notification.value()))) {
+                    SessionPluginNotifications.enqueueOrdered(session,
+                            new FutureAccess(session, () -> notifySession(session, event, value)));
                 }
-            });
+                SessionAccessWakeup.wake(session);
+            } catch (RuntimeException exception) {
+                LOG.error("Failed to schedule notification about {} for Vaadin session {}", event, session, exception);
+            }
+        }
+    }
+
+    private static void notifySession(VaadinSession session, ModuleEvent event, Object value) {
+        if (!allSessions.contains(session)) {
+            return;
+        }
+        UserSession userSession = session.getAttribute(UserSession.class);
+        if (userSession == null) {
+            return;
+        }
+        userSession.getUISystems().forEach(uiSystem -> {
+            try {
+                uiSystem.notify(event, value);
+            } catch (RuntimeException exception) {
+                LOG.error("Failed to notify UI system about {} for Vaadin session {}", event, session, exception);
+            }
         });
     }
 
@@ -79,62 +95,72 @@ public class ServiceListener implements VaadinServiceInitListener {
         if (configurations.isEmpty()) {
             return;
         }
+        awaitSessionCleanup("Plugin windows did not close before context shutdown",
+                session -> closePluginWindowsInSession(session, configurations));
+    }
+
+    /**
+     * The teardown worker waits for all owning sessions. Queued and running
+     * cleanups remain owned by the teardown cursor even if its caller times out.
+     */
+    private static void awaitSessionCleanup(String failureMessage, Consumer<VaadinSession> cleanup) {
         List<VaadinSession> sessions = List.copyOf(allSessions);
         VaadinSession current = VaadinSession.getCurrent();
         boolean ownsSessionLock = current != null && current.hasLock();
         if (ownsSessionLock && sessions.stream().anyMatch(session -> session != current)) {
-            throw new IllegalStateException("Plugin windows must be closed by the lifecycle worker");
+            throw new IllegalStateException("Plugin session cleanup must run on the lifecycle worker");
         }
         List<CompletableFuture<Void>> completions = new ArrayList<>();
         for (VaadinSession session : sessions) {
             if (ownsSessionLock && session == current) {
-                closePluginWindowsInSession(session, configurations);
+                cleanup.accept(session);
                 continue;
             }
-            completions.add(schedulePluginWindowClose(session, configurations));
+            completions.add(scheduleSessionCleanup(session, cleanup));
         }
         try {
             CompletableFuture.allOf(completions.toArray(CompletableFuture[]::new)).join();
         } catch (CompletionException exception) {
-            throw new IllegalStateException("Plugin windows did not close before context shutdown", exception.getCause());
+            throw new IllegalStateException(failureMessage, exception.getCause());
         }
     }
 
-    /**
-     * Queues cleanup under the target session lock and exposes its completion to the
-     * shutdown worker. If scheduling fails, acknowledge failure only when the
-     * queued task was removed before execution; otherwise await its actual result.
-     */
-    private static CompletableFuture<Void> schedulePluginWindowClose(
-            VaadinSession session, Set<WindowConfig> configurations) {
+    private static CompletableFuture<Void> scheduleSessionCleanup(
+            VaadinSession session, Consumer<VaadinSession> cleanup) {
         CompletableFuture<Void> completion = new CompletableFuture<>();
         FutureAccess access = new FutureAccess(session,
-                () -> completePluginWindowClose(session, configurations, completion));
+                () -> completeSessionCleanup(session, cleanup, completion));
         try {
-            session.getPendingAccessQueue().add(access);
+            SessionPluginNotifications.enqueueOrdered(session, access);
         } catch (RuntimeException exception) {
             completion.completeExceptionally(exception);
             return completion;
         }
+        // The session may have been destroyed after taking the session snapshot.
+        // If it has already dequeued the task, let that task acknowledge cleanup.
+        if (!allSessions.contains(session)) {
+            if (session.getPendingAccessQueue().remove(access)) {
+                completion.complete(null);
+            }
+            return completion;
+        }
         try {
-            VaadinService service = session.getService();
-            service.getExecutor().execute(() -> service.ensureAccessQueuePurged(session));
+            SessionAccessWakeup.wake(session);
         } catch (RuntimeException exception) {
             if (session.getPendingAccessQueue().remove(access)) {
                 completion.completeExceptionally(exception);
             } else {
-                LOG.warn("Could not wake session for plugin window shutdown; awaiting dequeued task", exception);
+                LOG.warn("Could not wake session for plugin shutdown; awaiting dequeued task", exception);
             }
         }
         return completion;
     }
 
-    /** Completes the acknowledgement only after the session's managed windows are closed. */
-    private static void completePluginWindowClose(VaadinSession session,
-            Set<WindowConfig> configurations, CompletableFuture<Void> completion) {
+    private static void completeSessionCleanup(VaadinSession session,
+            Consumer<VaadinSession> cleanup, CompletableFuture<Void> completion) {
         try {
             if (allSessions.contains(session)) {
-                closePluginWindowsInSession(session, configurations);
+                cleanup.accept(session);
             }
             completion.complete(null);
         } catch (RuntimeException exception) {
@@ -142,7 +168,7 @@ public class ServiceListener implements VaadinServiceInitListener {
         } finally {
             if (!completion.isDone()) {
                 completion.completeExceptionally(new IllegalStateException(
-                        "Session window cleanup terminated without acknowledgement"));
+                        "Session cleanup terminated without acknowledgement"));
             }
         }
     }
@@ -167,6 +193,36 @@ public class ServiceListener implements VaadinServiceInitListener {
                         throw new IllegalStateException("Plugin window could not be closed");
                     }
                     system.notify(ModuleEvent.MODULE_REMOVED, configuration);
+                }
+            });
+        } finally {
+            UI.setCurrent(previous);
+        }
+    }
+
+    public static void removePluginSettings(Set<SettingTab> tabs) {
+        if (tabs.isEmpty()) {
+            return;
+        }
+        awaitSessionCleanup("Plugin settings did not detach before context shutdown",
+                session -> removePluginSettingsInSession(session, tabs));
+    }
+
+    private static void removePluginSettingsInSession(VaadinSession session, Set<SettingTab> tabs) {
+        UserSession user = session.getAttribute(UserSession.class);
+        if (user == null) {
+            return;
+        }
+        UI previous = UI.getCurrent();
+        try {
+            user.getUISystemEntries().forEach((ui, system) -> {
+                UI.setCurrent(ui);
+                WindowManager manager = system.getWindowManager();
+                if (manager != null) {
+                    manager.getAllInitializedWindows().stream()
+                            .filter(PanelSettings.class::isInstance)
+                            .map(PanelSettings.class::cast)
+                            .forEach(panel -> panel.removePluginTabs(tabs));
                 }
             });
         } finally {
@@ -228,27 +284,36 @@ public class ServiceListener implements VaadinServiceInitListener {
     }
 
     /**
-     * Releases providers from every retained desktop, including invisible and
-     * temporarily detached UIs. The session queue already owns the session lock;
-     * UI.access would reject detached UIs and unnecessarily defer the cleanup.
+     * Releases providers from every retained desktop before closing their plugin
+     * context. Runs on the teardown worker and preserves the session queue order,
+     * including previously queued provider registrations.
      */
     public static void removeVariableProviders(Set<VariableProvider> variableProviders) {
         if (variableProviders.isEmpty()) {
             return;
         }
-        enqueueForSessions("remove variable providers", session -> {
-            UserSession userSession = session.getAttribute(UserSession.class);
-            if (userSession == null) {
-                return;
-            }
+        awaitSessionCleanup("Plugin variable providers did not detach before context shutdown",
+                session -> removeVariableProvidersInSession(session, variableProviders));
+    }
 
-            userSession.getUISystemEntries().forEach((ui, system) ->
-                    removeVariableProvidersFromUi(session, ui, system, variableProviders));
-        });
+    private static void removeVariableProvidersInSession(VaadinSession session,
+            Set<VariableProvider> variableProviders) {
+        UserSession userSession = session.getAttribute(UserSession.class);
+        if (userSession == null) {
+            return;
+        }
+        List<RuntimeException> failures = new ArrayList<>();
+        userSession.getUISystemEntries().forEach((ui, system) ->
+                removeVariableProvidersFromUi(session, ui, system, variableProviders, failures));
+        if (!failures.isEmpty()) {
+            IllegalStateException failure = new IllegalStateException("Variable provider cleanup failed");
+            failures.forEach(failure::addSuppressed);
+            throw failure;
+        }
     }
 
     private static void removeVariableProvidersFromUi(VaadinSession session, UI ui, UISystem system,
-            Set<VariableProvider> variableProviders) {
+            Set<VariableProvider> variableProviders, List<RuntimeException> failures) {
         UI previous = UI.getCurrent();
         try {
             VaadinSession owner = ui.getSession();
@@ -261,26 +326,30 @@ public class ServiceListener implements VaadinServiceInitListener {
             UI.setCurrent(attached ? ui : null);
             VariableManager variableManager = system.getVariableManager();
             if (variableManager != null) {
-                variableProviders.forEach(provider -> removeVariableProvider(variableManager, provider));
+                removeProviders(variableManager, variableProviders, failures);
             }
 
-            // A detached desktop may be restored later. Its server-side manager
-            // still needs cleanup, but pushing to a missing client is unnecessary.
+            // Detached desktops still need server-side cleanup, but no client push.
             if (attached && ui.isVisible()) {
                 pushAfterProviderRemoval(ui);
             }
         } catch (RuntimeException exception) {
+            failures.add(exception);
             LOG.error("Failed to remove variable providers from UI {}", ui, exception);
         } finally {
             UI.setCurrent(previous);
         }
     }
 
-    private static void removeVariableProvider(VariableManager manager, VariableProvider provider) {
-        try {
-            manager.removeProvider(provider);
-        } catch (RuntimeException exception) {
-            LOG.error("Failed to remove variable provider from a UI", exception);
+    private static void removeProviders(VariableManager variableManager, Set<VariableProvider> providers,
+            List<RuntimeException> failures) {
+        for (VariableProvider provider : providers) {
+            try {
+                variableManager.removeProvider(provider);
+            } catch (RuntimeException exception) {
+                failures.add(exception);
+                LOG.error("Failed to remove variable provider from a UI", exception);
+            }
         }
     }
 
@@ -297,7 +366,7 @@ public class ServiceListener implements VaadinServiceInitListener {
             try {
                 // VaadinSession.access can drain the queue on the publishing thread. Enqueue first
                 // to preserve FIFO order, then let Vaadin's executor wake an idle session.
-                session.getPendingAccessQueue().add(new FutureAccess(session, () -> {
+                SessionPluginNotifications.enqueueOrdered(session, new FutureAccess(session, () -> {
                     if (allSessions.contains(session)) {
                         try {
                             action.accept(session);
@@ -306,8 +375,7 @@ public class ServiceListener implements VaadinServiceInitListener {
                         }
                     }
                 }));
-                VaadinService service = session.getService();
-                service.getExecutor().execute(() -> service.ensureAccessQueuePurged(session));
+                SessionAccessWakeup.wake(session);
             } catch (RuntimeException exception) {
                 LOG.error("Failed to schedule {} for Vaadin session {}", operation, session, exception);
             }
@@ -319,7 +387,10 @@ public class ServiceListener implements VaadinServiceInitListener {
         try {
             UserSessionService.destroyUserSession();
         } finally {
-            allSessions.remove(VaadinSession.getCurrent());
+            VaadinSession session = VaadinSession.getCurrent();
+            allSessions.remove(session);
+            SessionPluginNotifications.forget(session);
+            SessionAccessWakeup.forget(session);
         }
     }
 

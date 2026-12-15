@@ -38,15 +38,16 @@ public class Step3SetAdminPassword extends Box {
         PasswordField password = new PasswordField("Password");
         PasswordField repeatPassword = new PasswordField("Repeat password");
         this.binder = new Binder<>();
-        binder.setBean(installerView.getSettings().getAccountData());
 
-        String errorMessage = "Max allowed length is 255";
+        String errorMessage = "Max allowed length is 200";
         binder.forField(login)
                 .asRequired()
+                .withValidator(value -> !value.isBlank() && !"guest".equalsIgnoreCase(value), "Choose a non-reserved login")
                 .withValidator(new StringLengthValidator(errorMessage, 0, 200))
                 .bind(UserForm::getLogin, UserForm::setLogin);
         binder.forField(password)
                 .asRequired()
+                .withValidator(value -> !value.isBlank(), "Password is required")
                 .withValidator(new StringLengthValidator(errorMessage, 0, 200))
                 .bind(UserForm::getPassword, UserForm::setPassword);
 
@@ -60,7 +61,7 @@ public class Step3SetAdminPassword extends Box {
                     }
                     return ValidationResult.ok();
                 })
-                .bind(UserForm::getPassword, UserForm::setPassword);
+                .bind(UserForm::getRepeatPassword, UserForm::setRepeatPassword);
 
 
         password.setValueChangeMode(ValueChangeMode.EAGER);
@@ -83,13 +84,15 @@ public class Step3SetAdminPassword extends Box {
 
         addBackBtn();
 
+        binder.readBean(installerView.getSettings().getAccountData());
         nextButton.setEnabled(binder.isValid());
     }
 
     @Override
     protected void nextBtnEvent() {
-        binder.writeBeanIfValid(installerView.getSettings().getAccountData());
-        installerView.setView(new Step4AdditionalSettings(installerView));
+        if (binder.writeBeanIfValid(installerView.getSettings().getAccountData())) {
+            installerView.setView(new Step4AdditionalSettings(installerView));
+        }
 
     }
 

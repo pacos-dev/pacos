@@ -1,7 +1,7 @@
 package org.pacos.core.system.service;
 
-import javax.sql.DataSource;
-import org.pacos.config.jdbc.ModuleJDBCService;
+import java.util.List;
+import org.pacos.config.repository.data.AppArtifact;
 import org.pacos.config.repository.DependencyResolverException;
 import org.pacos.config.repository.PomDependencyResolver;
 import org.pacos.config.repository.data.ModuleConfiguration;
@@ -21,15 +21,15 @@ public class SystemUpdateService {
     private static final Logger LOG = LoggerFactory.getLogger(SystemUpdateService.class);
 
     private final RegistryProxy registryProxy;
-    private final DataSource dataSource;
+    private final SystemUpdatePersistence updatePersistence;
     private final PluginProxy pluginProxy;
 
 
     @Autowired
-    public SystemUpdateService(PluginProxy pluginProxy, DataSource dataSource) {
+    public SystemUpdateService(PluginProxy pluginProxy, SystemUpdatePersistence updatePersistence) {
         this.registryProxy = pluginProxy.getRegistryProxy();
         this.pluginProxy = pluginProxy;
-        this.dataSource = dataSource;
+        this.updatePersistence = updatePersistence;
     }
 
     @Transactional("coreTransactionManager")
@@ -38,12 +38,16 @@ public class SystemUpdateService {
         if (systemUpdateResult.isToUpdate()) {
             LOG.info("Updating system...");
             registryProxy.saveRegistry(RegistryName.AVAILABLE_SYSTEM_VERSION, systemConfiguration.version());
-            PomDependencyResolver.resolve(systemConfiguration.modules());
+            List<AppArtifact> modules = systemConfiguration.modules();
+            if (modules.stream().anyMatch(AppArtifact::isSnapshot)) {
+                modules = PomDependencyResolver.resolveModules(modules);
+            } else {
+                PomDependencyResolver.resolve(modules);
+            }
 
             registryProxy.saveRegistry(RegistryName.SYSTEM_VERSION, systemConfiguration.version());
             pluginProxy.getPluginService().disablePluginWithDifferentMajorVersion(new SemanticVersion(systemConfiguration.version()));
-            ModuleJDBCService jdbcService = new ModuleJDBCService(dataSource);
-            jdbcService.saveModuleConfiguration(systemConfiguration.modules());
+            updatePersistence.replaceModules(modules);
         }
         return systemUpdateResult;
     }

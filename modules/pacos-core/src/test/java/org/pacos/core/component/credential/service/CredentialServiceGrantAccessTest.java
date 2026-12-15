@@ -17,6 +17,7 @@ import org.pacos.core.component.credential.security.CredentialAccessPolicy;
 import org.pacos.core.component.credential.security.CredentialFileStorage;
 import org.pacos.core.component.credential.security.VaultCryptography;
 import org.pacos.core.component.credential.security.VaultKeyProvider;
+import org.pacos.core.config.PacosJsonConfiguration;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -164,7 +165,7 @@ class CredentialServiceGrantAccessTest {
     private CredentialServiceImpl service() {
         return new CredentialServiceImpl(
                 credentialRepository, valueRepository, fileRepository, accessRepository, accessPolicy,
-                new CredentialTypeRegistry(), new VaultCryptography(keyProvider), fileStorage, 1024);
+                new CredentialTypeRegistry(), new VaultCryptography(keyProvider), fileStorage, 1024, new PacosJsonConfiguration().pacosObjectMapper());
     }
 
     private static CredentialEntity credential(UUID id) {

@@ -3,10 +3,8 @@ package org.pacos.core.component.variable.event.user;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
-import org.pacos.base.utils.notification.NotificationUtils;
+import org.pacos.common.view.clipboard.ClipboardActions;
 import org.pacos.core.component.variable.dto.UserVariableDTO;
-import org.pacos.core.system.view.PacosJS;
 
 import static org.mockito.Mockito.mockStatic;
 
@@ -14,11 +12,10 @@ class PasteToClipboardSelectedVariablesTest {
 
     @Test
     void whenVariablesAreEmptyThenDoNotModifyClipboard() {
-        try (MockedStatic<PacosJS> mock = mockStatic(PacosJS.class)) {
-            //when
+        try (var clipboard = mockStatic(ClipboardActions.class)) {
             PasteToClipboardSelectedVariables.fireEvent(Set.of());
-            //then
-            mock.verifyNoInteractions();
+
+            clipboard.verifyNoInteractions();
         }
     }
 
@@ -28,13 +25,10 @@ class PasteToClipboardSelectedVariablesTest {
         dto.setName("test");
         dto.setInitialValue("test");
 
-
-        try (MockedStatic<PacosJS> mock = mockStatic(PacosJS.class);
-             MockedStatic<NotificationUtils> not = mockStatic(NotificationUtils.class)) {
-            //when
+        try (var clipboard = mockStatic(ClipboardActions.class)) {
             PasteToClipboardSelectedVariables.fireEvent(Set.of(dto));
-            //then
-            mock.verify(() -> PacosJS.pasteToClipboard("\"test\":\"test\""));
+
+            clipboard.verify(() -> ClipboardActions.copy("\"test\":\"test\"", "Copied 1 variables to Clipboard"));
         }
     }
 }

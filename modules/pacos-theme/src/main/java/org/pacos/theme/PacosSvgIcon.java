@@ -38,6 +38,7 @@ public enum PacosSvgIcon {
     HELP("circle-question-mark.svg"),
     EDIT("pencil.svg"),
     LOCK("lock.svg"),
+    SHIELD("shield.svg"),
     SUN("sun.svg"),
     MOON("moon.svg"),
     MAXIMIZE("maximize.svg"),

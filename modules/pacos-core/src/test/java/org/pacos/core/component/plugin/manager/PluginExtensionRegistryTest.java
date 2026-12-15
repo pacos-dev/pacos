@@ -8,6 +8,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
+import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.RequestHandlerRegistration;
@@ -43,14 +44,17 @@ class PluginExtensionRegistryTest {
     }
 
     @Test
-    void whenNotifyWindowsRemovedThenEveryWindowIsNotified() {
+    void whenNotifyWindowsRemovedThenWindowsAndSettingsAreReleased() {
         PluginDataLoader pluginData = mock(PluginDataLoader.class);
         WindowConfig windowConfig = mock(WindowConfig.class);
+        SettingTab settingTab = mock(SettingTab.class);
         when(pluginData.getWindowConfigSet()).thenReturn(Set.of(windowConfig));
+        when(pluginData.getSettingsTab()).thenReturn(Set.of(settingTab));
 
         try (MockedStatic<ServiceListener> serviceListener = mockStatic(ServiceListener.class)) {
             new PluginExtensionRegistry().notifyWindowsRemoved(pluginData);
             serviceListener.verify(() -> ServiceListener.closePluginWindows(Set.of(windowConfig)));
+            serviceListener.verify(() -> ServiceListener.removePluginSettings(Set.of(settingTab)));
         }
     }
 

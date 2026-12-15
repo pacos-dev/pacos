@@ -19,14 +19,6 @@ public class RegistryConfiguration {
 
     @Transactional("coreTransactionManager")
     public void configure(InstallerSettings installerSettings) {
-        registryProxy.delete(RegistryName.SINGLE_MODE);
-        registryProxy.delete(RegistryName.REGISTRATION_PANEL);
-        registryProxy.delete(RegistryName.LOG_PERMISSION);
-        registryProxy.delete(RegistryName.GUEST_MODE);
-        registryProxy.delete(RegistryName.INSTALLED);
-        registryProxy.delete(RegistryName.AUTO_UPDATE_ENABLED);
-
-
         registryProxy.saveRegistry(RegistryName.SINGLE_MODE, installerSettings.getInstallationMode().isSingle());
         registryProxy.saveRegistry(RegistryName.REGISTRATION_PANEL, installerSettings.getAdditionalSettings().isRegistrationEnabled());
         registryProxy.saveRegistry(RegistryName.LOG_PERMISSION, installerSettings.getAdditionalSettings().isSendingErrorLogAllowed());
@@ -35,6 +27,10 @@ public class RegistryConfiguration {
         if (registryProxy.readRegistry(RegistryName.AUTO_UPDATE_PLUGIN_ENABLED).isEmpty()) {
             registryProxy.saveRegistry(RegistryName.AUTO_UPDATE_PLUGIN_ENABLED, true);
         }
+    }
+
+    public boolean isInstalled() {
+        return registryProxy.isInstalled();
     }
 
     public void markAsInstalled() {

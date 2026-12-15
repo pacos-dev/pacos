@@ -100,7 +100,7 @@ class ApiTokenFormLayoutTest {
         //when
         layout.saveTokenEvent();
         //then
-        verify(tokenService).createToken(new ApiTokenForm("test", null, true));
+        verify(tokenService).createManagedToken(new ApiTokenForm("test", null, true));
     }
 
     @Test
@@ -110,7 +110,7 @@ class ApiTokenFormLayoutTest {
         layout.getFormBinder().getExpires().setValue(null);
         layout.getFormBinder().getNeverExpires().setValue(true);
         PacosException pacosException = new PacosException("Token with that name already exists");
-        when(tokenService.createToken(any())).thenThrow(pacosException);
+        when(tokenService.createManagedToken(any())).thenThrow(pacosException);
 
         try (MockedStatic<NotificationUtils> mockedStatic = mockStatic(NotificationUtils.class)) {
             //when

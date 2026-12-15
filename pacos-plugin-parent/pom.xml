@@ -7,21 +7,21 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.1</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
     <groupId>org.pacos</groupId>
     <artifactId>pacos-plugin-parent</artifactId>
-    <version>3.7.0</version>
+    <version>3.8.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>PacOS Plugin Parent</name>
     <description>Shared dependency, compiler and packaging conventions for PacOS plugins.</description>
 
     <properties>
         <java.version>21</java.version>
-        <pacos.version>3.7.0</pacos.version>
-        <vaadin.version>25.3.7</vaadin.version>
+        <pacos.version>3.8.0-SNAPSHOT</pacos.version>
+        <vaadin.version>25.4.0</vaadin.version>
         <lombok.version>1.18.46</lombok.version>
         <jacoco.plugin.version>0.8.10</jacoco.plugin.version>
         <argLine/>
@@ -211,4 +211,32 @@
             </plugins>
         </pluginManagement>
     </build>
+    <profiles>
+        <profile>
+            <id>isolated-plugin-package</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>package-private-runtime-libraries</id>
+                                <phase>prepare-package</phase>
+                                <goals>
+                                    <goal>copy-dependencies</goal>
+                                </goals>
+                                <configuration>
+                                    <includeScope>provided</includeScope>
+                                    <includeGroupIds>org.springframework,org.springframework.boot,org.springframework.data,org.aopalliance,org.flywaydb,org.hsqldb,com.zaxxer,com.fasterxml.jackson.core,com.fasterxml.jackson.dataformat,com.fasterxml.jackson.datatype</includeGroupIds>
+                                    <excludeArtifactIds>jackson-annotations,spring-boot-loader</excludeArtifactIds>
+                                    <outputDirectory>${project.build.outputDirectory}/META-INF/pacos/lib</outputDirectory>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

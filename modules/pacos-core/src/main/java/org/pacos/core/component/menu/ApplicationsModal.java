@@ -29,7 +29,7 @@ import org.pacos.theme.TopMenuClass;
 public class ApplicationsModal extends Dialog {
 
 
-    private transient Set<WindowConfig> applications;
+    private transient Set<WindowConfig> applications = Set.of();
     private final Div board;
     private final ApplicationsModal dialog;
     final TextField searchField;
@@ -57,7 +57,11 @@ public class ApplicationsModal extends Dialog {
         searchField.setValueChangeMode(ValueChangeMode.EAGER);
         searchField.focus();
         searchField.setWidthFull();
-        searchField.addValueChangeListener(e -> displayApplicationList());
+        searchField.addValueChangeListener(e -> {
+            if (isOpened()) {
+                displayApplicationList();
+            }
+        });
         searchField.addKeyDownListener(this::onKeyDownEvent);
 
         add(searchField);
@@ -67,6 +71,12 @@ public class ApplicationsModal extends Dialog {
         add(board);
         setTop("19px");
         setLeft("34px");
+        addOpenedChangeListener(event -> {
+            if (!event.isOpened()) {
+                releaseApplications();
+            }
+        });
+        addDetachListener(event -> releaseApplications());
         UISystem.getCurrent().subscribeOnAttached(this, ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED, e -> asyncReloadApplications());
     }
 
@@ -77,6 +87,9 @@ public class ApplicationsModal extends Dialog {
     }
 
     private void runFirstOnList(String filters) {
+        if (!isOpened()) {
+            return;
+        }
         applications.stream().filter(e -> e.title().toLowerCase().contains(filters.toLowerCase()))
                 .findFirst().ifPresent(e -> onClickListener(e, dialog));
     }
@@ -137,8 +150,16 @@ public class ApplicationsModal extends Dialog {
         super.open();
     }
 
+    private void releaseApplications() {
+        applications = Set.of();
+        board.removeAll();
+    }
+
     private void asyncReloadApplications() {
         this.getUI().ifPresent(ui -> ui.access(() -> {
+            if (!isOpened()) {
+                return;
+            }
             this.applications = PluginResource.getAppWindowConfigForUser(userSession);
             displayApplicationList();
             ui.push();

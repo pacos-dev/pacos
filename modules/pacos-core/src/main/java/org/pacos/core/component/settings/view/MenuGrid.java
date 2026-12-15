@@ -205,6 +205,10 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
         return search.state().resultCount();
     }
 
+    boolean containsNode(MenuNode node) {
+        return menuData.contains(node);
+    }
+
     void reload(List<SettingTab> settingTabs) {
         menuData.reload(settingTabs);
         if (getSearchQuery().isBlank()) {

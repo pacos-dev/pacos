@@ -5,11 +5,11 @@ import java.util.List;
 import java.util.Objects;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import org.pacos.base.component.tab.TabSheetState;
 import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.component.tab.TabState;
-import org.pacos.base.utils.ObjectMapperUtils;
 
 /** Validates the platform envelope without interpreting plugin data. */
 final class TabSheetPayloadValidator {
@@ -17,14 +17,14 @@ final class TabSheetPayloadValidator {
     private TabSheetPayloadValidator() {
     }
 
-    static void validate(int version, String json) {
+    static void validate(int version, String json, ObjectMapper mapper) {
         Objects.requireNonNull(json, "json");
         if (version < 1 || json.length() > TabSheetStateStore.MAX_JSON_LENGTH) {
             throw new IllegalArgumentException("Invalid tab sheet schema version or payload size");
         }
         JsonNode root;
         try {
-            root = ObjectMapperUtils.getMapper().readTree(json);
+            root = mapper.readTree(json);
         } catch (RuntimeException exception) {
             throw new IllegalArgumentException("Invalid tab sheet JSON", exception);
         }
@@ -37,6 +37,11 @@ final class TabSheetPayloadValidator {
                 || selected == null || (!selected.isNull() && !selected.isString())) {
             throw new IllegalArgumentException("Invalid tab sheet envelope");
         }
+        new TabSheetState<>(readEntries(tabs), selected.isNull() ? null : selected.stringValue(),
+                readAccessOrder(root.get("accessOrder")));
+    }
+
+    private static List<TabState<JsonNode>> readEntries(JsonNode tabs) {
         List<TabState<JsonNode>> entries = new ArrayList<>();
         for (JsonNode tab : tabs) {
             if (!tab.isObject()) {
@@ -49,6 +54,23 @@ final class TabSheetPayloadValidator {
             }
             entries.add(new TabState<>(id.stringValue(), data));
         }
-        new TabSheetState<>(entries, selected.isNull() ? null : selected.stringValue());
+        return entries;
+    }
+
+    private static List<String> readAccessOrder(JsonNode accessOrder) {
+        List<String> order = null;
+        if (accessOrder != null && !accessOrder.isNull()) {
+            if (!accessOrder.isArray() || accessOrder.size() > TabSheetState.MAX_TABS) {
+                throw new IllegalArgumentException("Invalid tab access order");
+            }
+            order = new ArrayList<>();
+            for (JsonNode id : accessOrder) {
+                if (!id.isString()) {
+                    throw new IllegalArgumentException("Invalid tab access identifier");
+                }
+                order.add(id.stringValue());
+            }
+        }
+        return order;
     }
 }

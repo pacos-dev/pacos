@@ -1,5 +1,8 @@
 package org.pacos.core.component.installer.service;
 
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import org.pacos.base.session.UserDTO;
 import org.pacos.core.component.dock.service.DockService;
 import org.pacos.core.component.settings.view.PanelSettings;
@@ -20,8 +23,17 @@ public class DockConfiguration {
 
     @Transactional("coreTransactionManager")
     public void configure(UserDTO user) {
-        dockService.addActivator(PanelSettings.class.getSimpleName(), user.getId());
-        dockService.addActivator(PanelVariable.class.getSimpleName(), user.getId());
+        Set<String> existing = dockService.findByUserIdOrderByOrderNum(user.getId()).stream()
+                .map(configuration -> configuration.getActivatorClass())
+                .collect(Collectors.toSet());
+        addMissingActivator(existing, PanelSettings.class.getSimpleName(), user.getId());
+        addMissingActivator(existing, PanelVariable.class.getSimpleName(), user.getId());
+    }
+
+    private void addMissingActivator(Set<String> existing, String activator, int userId) {
+        if (existing.add(activator)) {
+            dockService.addActivator(activator, userId);
+        }
     }
 
 }

@@ -6,6 +6,7 @@ import org.pacos.base.component.setting.SettingTabName;
 import org.pacos.base.session.UserSession;
 import org.pacos.core.component.security.SystemPermissions;
 import org.pacos.core.component.token.service.ApiTokenService;
+import org.pacos.core.component.token.service.ApiTokenPermissionService;
 import org.pacos.core.component.token.view.ApiConfigTabLayout;
 import org.springframework.stereotype.Component;
 
@@ -13,9 +14,11 @@ import org.springframework.stereotype.Component;
 public class ApiTokenTabConfig implements SettingTab {
 
     private final ApiTokenService tokenService;
+    private final ApiTokenPermissionService permissionService;
 
-    public ApiTokenTabConfig(ApiTokenService tokenService) {
+    public ApiTokenTabConfig(ApiTokenService tokenService, ApiTokenPermissionService permissionService) {
         this.tokenService = tokenService;
+        this.permissionService = permissionService;
     }
 
     @Override
@@ -25,7 +28,7 @@ public class ApiTokenTabConfig implements SettingTab {
 
     @Override
     public SettingPageLayout generateContent() {
-        return new ApiConfigTabLayout(tokenService);
+        return new ApiConfigTabLayout(tokenService, permissionService);
     }
 
     @Override

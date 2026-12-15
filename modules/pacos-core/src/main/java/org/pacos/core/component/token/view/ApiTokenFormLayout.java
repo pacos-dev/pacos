@@ -72,7 +72,7 @@ public class ApiTokenFormLayout extends HorizontalLayout {
         if (!formBinder.validate().hasErrors()) {
             try {
                 ApiTokenForm tokenForm = formBinder.writeRecord();
-                AccessToken accessToken = tokenService.createToken(tokenForm);
+                AccessToken accessToken = tokenService.createManagedToken(tokenForm);
 
                 tokenField.setValue(accessToken.token());
                 tokenField.setVisible(true);

@@ -108,7 +108,14 @@ public class OsDockElement extends HtmlContainer implements ClickNotifier<OsDock
         return dockConfig;
     }
 
+    boolean canStoreActivator() {
+        return !UserSession.getCurrent().getUser().isGuestSession();
+    }
+
     void storeActivator(boolean value) {
+        if (!canStoreActivator()) {
+            return;
+        }
         if (value) {
             this.dockConfig = dockServiceProxy
                     .addActivator(config.activatorClass().getSimpleName(), UserSession.getCurrent().getUserId());

@@ -13,7 +13,6 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.pacos.base.session.ShortUserDTO;
-import org.pacos.base.session.UserDTO;
 import org.pacos.core.component.user.proxy.UserProxyService;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -56,8 +55,7 @@ class UserAccountsTabLayoutTest {
     void whenCreateEditRolesButtonForAdminThenButtonIsDisabled() {
         //given
         Button button = new Button();
-        ShortUserDTO adminUser = mock(ShortUserDTO.class);
-        when(adminUser.id()).thenReturn(UserDTO.ADMIN_ID);
+        ShortUserDTO adminUser = new ShortUserDTO(99, "root", List.of("ROLE_ROOT"));
 
         //when
         layout.createEditRolesButton(button, adminUser);
@@ -71,8 +69,7 @@ class UserAccountsTabLayoutTest {
     void whenCreateEditRolesButtonForRegularUserThenButtonIsEnabled() {
         //given
         Button button = new Button();
-        ShortUserDTO regularUser = mock(ShortUserDTO.class);
-        when(regularUser.id()).thenReturn(999);
+        ShortUserDTO regularUser = new ShortUserDTO(2, "user", List.of());
 
         //when
         layout.createEditRolesButton(button, regularUser);

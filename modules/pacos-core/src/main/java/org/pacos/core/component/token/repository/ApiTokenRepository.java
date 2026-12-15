@@ -2,10 +2,14 @@ package org.pacos.core.component.token.repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
+
+import jakarta.persistence.LockModeType;
 
 import org.pacos.core.component.token.domain.ApiToken;
 import org.pacos.core.component.token.domain.ApiTokenStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,6 +19,18 @@ import org.springframework.stereotype.Repository;
 public interface ApiTokenRepository extends JpaRepository<ApiToken, String> {
 
     List<ApiToken> findAllByOrderByNameAsc();
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM ApiToken t WHERE t.name = :name")
+    Optional<ApiToken> findForPermissionUpdate(@Param("name") String name);
+
+    @Query("""
+            SELECT DISTINCT a FROM ApiToken a LEFT JOIN FETCH a.permissions
+            WHERE a.token = :token AND a.status = :status
+             AND (a.expiredOn > :currentDate OR a.expiredOn IS NULL)
+            """)
+    Optional<ApiToken> findActiveWithPermissions(@Param("token") String credential,
+            @Param("currentDate") LocalDate now, @Param("status") ApiTokenStatus status);
 
     @Modifying(clearAutomatically = true)
     @Query("UPDATE ApiToken SET status=:status WHERE name=:name")

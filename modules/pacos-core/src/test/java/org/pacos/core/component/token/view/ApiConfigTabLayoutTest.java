@@ -11,6 +11,7 @@ import org.pacos.base.utils.component.TabSheetUtils;
 import org.pacos.core.component.token.domain.ApiTokenStatus;
 import org.pacos.core.component.token.dto.ApiTokenDTO;
 import org.pacos.core.component.token.service.ApiTokenService;
+import org.pacos.core.component.token.service.ApiTokenPermissionService;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,6 +22,7 @@ import static org.mockito.Mockito.when;
 class ApiConfigTabLayoutTest {
 
     private ApiTokenService tokenService;
+    private final ApiTokenPermissionService permissionService = mock(ApiTokenPermissionService.class);
 
     @BeforeEach
     void setUp() {
@@ -32,18 +34,18 @@ class ApiConfigTabLayoutTest {
     void whenInitializeTabLayoutThenNoExceptionOnEmptyTokenList() {
         when(tokenService.findAll()).thenReturn(List.of());
         //then
-        assertDoesNotThrow(() -> new ApiConfigTabLayout(tokenService));
+        assertDoesNotThrow(() -> new ApiConfigTabLayout(tokenService, permissionService));
     }
 
     @Test
     void whenInitializeTabLayoutThenNoExceptionOnFilledTokenList() {
         when(tokenService.findAll()).thenReturn(
                 List.of(
-                        new ApiTokenDTO("test", "token", null, true, ApiTokenStatus.ACTIVE),
-                        new ApiTokenDTO("test2", "token", LocalDate.now(), false, ApiTokenStatus.REVOKED)
+                        new ApiTokenDTO("test", null, true, ApiTokenStatus.ACTIVE),
+                        new ApiTokenDTO("test2", LocalDate.now(), false, ApiTokenStatus.REVOKED)
                 ));
         //then
-        assertDoesNotThrow(() -> new ApiConfigTabLayout(tokenService));
+        assertDoesNotThrow(() -> new ApiConfigTabLayout(tokenService, permissionService));
     }
 
     @Test
@@ -55,7 +57,7 @@ class ApiConfigTabLayoutTest {
     @Test
     void whenInitializeTabLayoutThenGridTabIsSelected() {
         when(tokenService.findAll()).thenReturn(List.of());
-        var layout = new ApiConfigTabLayout(tokenService);
+        var layout = new ApiConfigTabLayout(tokenService, permissionService);
         TabSheetUtils tabs = layout.getChildren()
                 .filter(TabSheetUtils.class::isInstance)
                 .map(TabSheetUtils.class::cast)

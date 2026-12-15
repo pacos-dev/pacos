@@ -8,6 +8,7 @@ import com.vaadin.flow.shared.Registration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
@@ -30,10 +31,13 @@ import org.springframework.context.ApplicationContext;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -197,6 +201,65 @@ class PanelSettingsTest {
 
         verify(registration).remove();
         verify(page).dispose();
+    }
+
+    @Test
+    void whenPluginTabsRetireThenDetachOnlyOwnedPagesAndKeepOtherSettings() {
+        var first = page();
+        var second = page();
+        var panel = panelWithPages(Map.of("First", first, "Second", second));
+        var grid = (MenuGrid) panel.getMenuGrid();
+        var retiring = grid.getNodeByName("First").entity();
+        panel.selectTab("Second");
+        panel.selectTab("First");
+
+        panel.removePluginTabs(Set.of(retiring));
+        panel.removePluginTabs(Set.of(retiring));
+
+        verify(first).dispose();
+        verify(second, never()).dispose();
+        assertTrue(first.getParent().isEmpty());
+        assertEquals(Set.of("Second"), grid.itemNames());
+        assertTrue(second.getParent().isPresent());
+    }
+
+    @Test
+    void whenRetiringSettingsDisposeFailsThenRetainPageForRetry() {
+        var page = page();
+        var panel = panelWithPages(Map.of("First", page));
+        var grid = (MenuGrid) panel.getMenuGrid();
+        var retiring = Set.of(grid.getNodeByName("First").entity());
+        doThrow(new IllegalStateException("Disposal failed")).doNothing().when(page).dispose();
+
+        assertThrows(IllegalStateException.class, () -> panel.removePluginTabs(retiring));
+        assertTrue(page.getParent().isPresent());
+        assertEquals(Set.of("First"), grid.itemNames());
+
+        panel.removePluginTabs(retiring);
+
+        verify(page, times(2)).dispose();
+        assertTrue(page.getParent().isEmpty());
+        assertTrue(grid.itemNames().isEmpty());
+    }
+
+    @Test
+    void whenSettingsCloseIsPendingThenDoNotRetirePageUntilDecisionCompletes() {
+        var page = page();
+        var panel = panelWithPages(Map.of("First", page));
+        var grid = (MenuGrid) panel.getMenuGrid();
+        var retiring = Set.of(grid.getNodeByName("First").entity());
+        var decision = new CompletableFuture<Boolean>();
+        doReturn(decision).when(page).requestPageClose();
+
+        requestClose(panel);
+        assertThrows(IllegalStateException.class, () -> panel.removePluginTabs(retiring));
+        verify(page, never()).dispose();
+
+        decision.complete(false);
+        panel.removePluginTabs(retiring);
+
+        verify(page).dispose();
+        assertFalse(grid.itemNames().contains("First"));
     }
 
     @Test

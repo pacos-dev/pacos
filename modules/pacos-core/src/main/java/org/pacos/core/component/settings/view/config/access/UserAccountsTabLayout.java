@@ -4,8 +4,8 @@ import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.theme.PacosSvgIcon;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.ShortUserDTO;
-import org.pacos.base.session.UserDTO;
 import org.pacos.base.window.shortcut.ShortcutType;
+import org.pacos.core.component.security.domain.Role;
 import org.pacos.core.component.user.proxy.UserProxyService;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
@@ -52,7 +52,7 @@ public class UserAccountsTabLayout extends SettingPageLayout {
     void createEditRolesButton(Button button, ShortUserDTO user) {
         button.setText(ROLES);
         button.setIcon(PacosSvgIcon.EDIT.create());
-        if (user.id() == UserDTO.ADMIN_ID) {
+        if (user.roleNames().contains(Role.ROOT_ROLE_NAME)) {
             button.setEnabled(false);
         } else {
             button.addClickListener(e -> modifyUserPermissionsEvent(user));

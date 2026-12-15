@@ -11,7 +11,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import org.pacos.base.component.setting.SettingTab;
-import org.pacos.base.listener.PluginDependencyShutdownPreparation;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.window.FileOpenAllowed;
 import org.pacos.base.window.config.FileExtensionHandler;
@@ -19,7 +18,9 @@ import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
-import org.pacos.core.component.plugin.manager.data.RequestMapping;
+import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
+import org.pacos.core.component.plugin.manager.runtime.PermissionDefinition;
+import org.pacos.core.component.plugin.manager.runtime.PluginActivation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
@@ -53,33 +54,14 @@ public class PluginResource {
      * removal notifications retain their existing best-effort behavior.
      */
     public void prepareDependentsForShutdown(PluginDataLoader target) {
-        ApplicationContext targetContext = target.context();
-        List<ApplicationContext> consumers = new ArrayList<>();
-        consumers.add(coreData.context());
-        pluginDataMap.values().stream()
-                .filter(data -> data != target)
-                .map(PluginDataLoader::context)
-                .forEach(consumers::add);
+        var activation = pluginDataMap.entrySet().stream()
+                .filter(entry -> entry.getValue() == target)
+                .findFirst().map(entry -> activation(entry.getKey(), target))
+                .orElseThrow(() -> new IllegalStateException("Target activation is not registered"));
         List<RuntimeException> failures = new ArrayList<>();
-        for (ApplicationContext consumer : consumers) {
-            if (consumer == targetContext) {
-                continue;
-            }
-            try {
-                consumer.getBeansOfType(PluginDependencyShutdownPreparation.class).entrySet().stream()
-                        .sorted(Map.Entry.comparingByKey())
-                        .forEach(entry -> {
-                            try {
-                                entry.getValue().prepareForDependencyShutdown(targetContext);
-                            } catch (RuntimeException failure) {
-                                failures.add(new IllegalStateException(
-                                        "Dependency preparation failed: " + entry.getKey(), failure));
-                            }
-                        });
-            } catch (RuntimeException discoveryFailure) {
-                failures.add(discoveryFailure);
-            }
-        }
+        failures.addAll(coreData.prepareDependency(target, activation));
+        pluginDataMap.values().stream().filter(data -> data != target)
+                .forEach(data -> failures.addAll(data.prepareDependency(target, activation)));
         if (!failures.isEmpty()) {
             var failure = new IllegalStateException("Plugin dependency shutdown preparation failed");
             failures.forEach(failure::addSuppressed);
@@ -88,63 +70,82 @@ public class PluginResource {
     }
 
     public void remove(PluginDTO plugin) {
-        PluginDataLoader removedPlugin = pluginDataMap.get(plugin);
-        if (removedPlugin == null) {
+        PluginDataLoader removed = pluginDataMap.get(plugin);
+        if (removed == null) {
             return;
         }
-        //Inform all plugins about removed plugin
-        pluginDataMap.values()
-                .forEach(e -> e.getPluginListeners()
-                        .forEach(l -> {
-                            try {
-                                l.pluginRemoved(removedPlugin.context());
-                            } catch (Exception ex) {
-                                LOG.error("Error while inform existing plugins about removed plugin context", ex);
-                            }
-                        }));
-        //Inform core listeners about removed plugin
-        coreData.getPluginListeners().forEach(l ->
-                {
-                    try {
-                        l.pluginRemoved(removedPlugin.context());
-                    } catch (Exception e) {
-                        LOG.error("Error while inform core about removed plugin context", e);
-                    }
-                }
-        );
-        pluginDataMap.remove(plugin, removedPlugin);
+        var activation = activation(plugin, removed);
+        pluginDataMap.values().forEach(data -> notifyRemoved(data, removed, activation));
+        notifyRemoved(coreData, removed, activation);
+        pluginDataMap.remove(plugin, removed);
     }
 
-    public PluginDataLoader add(PluginDTO plugin, ApplicationContext pluginContext,
-            PluginJar pluginJar) {
-        PluginDataLoader pluginData = new PluginDataLoader(pluginContext, pluginJar);
-        //Inform all already installed plugins about new plugin context
-        pluginDataMap.values().stream().filter(e -> !e.isWindowShutdown()).forEach(e -> e.getPluginListeners().forEach(l -> {
-            try {
-                l.pluginInitialized(pluginContext);
-            } catch (Exception ex) {
-                LOG.error("Error while inform existing plugins about new plugin context", ex);
-            }
-        }));
-        //Inform new plugin context about already installed plugins
-        pluginData.getPluginListeners().forEach(l ->
-                pluginDataMap.values().stream().filter(data -> !data.isWindowShutdown()).forEach(installedPlugin -> {
-                    try {
-                        l.pluginInitialized(installedPlugin.context());
-                    } catch (Exception ex) {
-                        LOG.error("Error while inform currently installed plugin about existing plugin context", ex);
-                    }
-                }));
-        //Inform core listeners about new context plugin
-        coreData.getPluginListeners().forEach(l -> {
-            try {
-                l.pluginInitialized(pluginContext);
-            } catch (Exception ex) {
-                LOG.error("Error while inform currently installed plugin about existing plugin context", ex);
-            }
-        });
+    public PluginDataLoader add(PluginDTO plugin, ApplicationContext pluginContext, PluginJar pluginJar) {
+        return add(plugin, new PluginDataLoader(pluginContext, pluginJar));
+    }
+
+    public PluginDataLoader add(PluginDTO plugin, PluginDataLoader pluginData) {
+        var activation = activation(plugin, pluginData);
+        Set<PermissionDefinition> permissions = permissionsForNotification(pluginData, coreData,
+                pluginDataMap.values());
+        pluginDataMap.values().stream().filter(data -> !data.isWindowShutdown())
+                .forEach(data -> notifyInitialized(data, pluginData, activation, permissions));
+        pluginDataMap.entrySet().stream().filter(entry -> !entry.getValue().isWindowShutdown())
+                .forEach(entry -> notifyInitialized(pluginData, entry.getValue(),
+                        activation(entry.getKey(), entry.getValue()),
+                        permissionsForNotification(entry.getValue(), pluginData, List.of())));
+        notifyInitialized(coreData, pluginData, activation, permissions);
         pluginDataMap.put(plugin, pluginData);
         return pluginData;
+    }
+
+    private static PluginActivation activation(PluginDTO plugin, PluginDataLoader data) {
+        return new PluginActivation(data.activationId(), plugin.getGroupId(), plugin.getArtifactName(), plugin.getVersion());
+    }
+
+    private static Set<PermissionDefinition> permissionsForNotification(PluginDataLoader target, PluginDataLoader consumer,
+                                                                       Iterable<PluginDataLoader> additionalConsumers) {
+        if (consumer.activationListeners().isEmpty()) {
+            boolean interested = false;
+            for (var candidate : additionalConsumers) {
+                if (!candidate.isWindowShutdown() && !candidate.activationListeners().isEmpty()) {
+                    interested = true;
+                    break;
+                }
+            }
+            if (!interested) {
+                return Set.of();
+            }
+        }
+        try {
+            return target.discoverPermissions();
+        } catch (RuntimeException failure) {
+            LOG.error("Permission discovery failed for activation {}", target.activationId(), failure);
+            return Set.of();
+        }
+    }
+
+    private static void notifyInitialized(PluginDataLoader consumer, PluginDataLoader target,
+                                          PluginActivation activation, Set<PermissionDefinition> permissions) {
+        consumer.notifyInitialized(target);
+        consumer.activationListeners().forEach(listener -> {
+            try {
+                listener.initialized(activation, permissions);
+            } catch (Exception failure) {
+                LOG.error("Activation initialization notification failed", failure);
+            }
+        });
+    }
+
+    private static void notifyRemoved(PluginDataLoader consumer, PluginDataLoader target, PluginActivation activation) {
+        consumer.notifyRemoved(target);
+        consumer.activationListeners().forEach(listener -> {
+            try {
+                listener.removed(activation);
+            } catch (Exception failure) {
+                LOG.error("Activation removal notification failed", failure);
+            }
+        });
     }
 
     public static Set<SettingTab> loadAvailableSettingTabs(UserSession session) {
@@ -201,26 +202,35 @@ public class PluginResource {
     }
 
     public static ApplicationContext loadContextForWindowConfig(Class<?> clazz) {
-        for (PluginDataLoader windowConfig : getAllData()) {
-            if (windowConfig.isWindowShutdown()) {
-                continue;
-            }
-            for (WindowConfig config : windowConfig.getWindowConfigSet()) {
-                if (config.getClass().equals(clazz)) {
-                    return windowConfig.context();
-                }
-            }
-        }
-        return null;
+        return findWindowOwner(clazz).map(PluginDataLoader::context).orElse(null);
     }
 
-    public static Optional<RequestMapping> loadRequestMappingForPluginName(String pluginName) {
+    public static Optional<PluginDataLoader> findWindowOwner(Class<?> configType) {
+        return getAllData().stream()
+                .filter(data -> !data.isWindowShutdown())
+                .filter(data -> data.getWindowConfigSet().stream()
+                        .anyMatch(config -> config.getClass().equals(configType)))
+                .findFirst();
+    }
+
+    public static Optional<PluginHttpEndpoint> loadHttpEndpointForPluginName(String pluginName) {
         return pluginResource.pluginDataMap.entrySet()
                 .stream()
                 .filter(e -> e.getKey().getArtifactName().equals(pluginName))
                 .filter(e -> !e.getValue().isWindowShutdown())
-                .map(e -> e.getValue().getRequestMapping())
+                .map(e -> (PluginHttpEndpoint) e.getValue())
                 .findFirst();
+    }
+
+    /** Dispatch admission also sees stopping activations so they can return 503. */
+    public static Optional<PluginHttpEndpoint> loadHttpEndpointForDispatch(String pluginName) {
+        if (pluginResource == null) {
+            return Optional.empty();
+        }
+        var matching = pluginResource.pluginDataMap.entrySet().stream()
+                .filter(entry -> entry.getKey().getArtifactName().equals(pluginName))
+                .map(entry -> (PluginHttpEndpoint) entry.getValue()).limit(2).toList();
+        return matching.size() == 1 ? Optional.of(matching.getFirst()) : Optional.empty();
     }
 
     /**

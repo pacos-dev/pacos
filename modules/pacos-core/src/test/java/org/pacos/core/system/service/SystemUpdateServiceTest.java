@@ -1,9 +1,5 @@
 package org.pacos.core.system.service;
 
-import javax.sql.DataSource;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
 import java.util.List;
 
 import org.config.ProxyMock;
@@ -23,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -42,23 +37,20 @@ class SystemUpdateServiceTest {
     private RegistryProxy registryProxy;
     private SystemUpdateService systemUpdateService;
     private PluginProxy pluginProxy;
-    private DataSource dataSource;
+    private SystemUpdatePersistence updatePersistence;
 
     @BeforeEach
     void setUp() {
         pluginProxy = ProxyMock.pluginProxyMock();
         registryProxy = pluginProxy.getRegistryProxy();
-        dataSource = mock(DataSource.class);
-        systemUpdateService = new SystemUpdateService(pluginProxy, dataSource);
+        updatePersistence = mock(SystemUpdatePersistence.class);
+        systemUpdateService = new SystemUpdateService(pluginProxy, updatePersistence);
         when(registryProxy.readRegistryOrDefault(RegistryName.SYSTEM_VERSION, INSTALLED_VERSION))
                 .thenReturn(INSTALLED_VERSION);
     }
 
     @Test
-    void whenUpdateSystemThenDisableOldPluginsAndCommitModuleConfiguration() throws SQLException {
-        Connection connection = mock(Connection.class);
-        when(dataSource.getConnection()).thenReturn(connection);
-        when(connection.prepareStatement(anyString())).thenAnswer(invocation -> mock(PreparedStatement.class));
+    void whenUpdateSystemThenDisableOldPluginsAndReplaceModuleConfiguration() {
 
         try (MockedStatic<PomDependencyResolver> resolver = mockStatic(PomDependencyResolver.class)) {
             assertTrue(systemUpdateService.updateSystem(UPDATE).isToUpdate());
@@ -68,7 +60,7 @@ class SystemUpdateServiceTest {
         verify(registryProxy).saveRegistry(RegistryName.AVAILABLE_SYSTEM_VERSION, NEW_VERSION);
         verify(registryProxy).saveRegistry(RegistryName.SYSTEM_VERSION, NEW_VERSION);
         verify(pluginProxy.getPluginService()).disablePluginWithDifferentMajorVersion(new SemanticVersion(NEW_VERSION));
-        verify(connection).commit();
+        verify(updatePersistence).replaceModules(UPDATE.modules());
     }
 
     @Test
@@ -79,7 +71,7 @@ class SystemUpdateServiceTest {
 
         verify(registryProxy).readRegistryOrDefault(RegistryName.SYSTEM_VERSION, INSTALLED_VERSION);
         verifyNoMoreInteractions(registryProxy);
-        verifyNoInteractions(dataSource, pluginProxy.getPluginService());
+        verifyNoInteractions(updatePersistence, pluginProxy.getPluginService());
     }
 
     @Test
@@ -96,6 +88,6 @@ class SystemUpdateServiceTest {
         calls.verify(registryProxy).readRegistryOrDefault(RegistryName.SYSTEM_VERSION, INSTALLED_VERSION);
         calls.verify(registryProxy).saveRegistry(RegistryName.AVAILABLE_SYSTEM_VERSION, NEW_VERSION);
         verifyNoMoreInteractions(registryProxy);
-        verifyNoInteractions(dataSource, pluginProxy.getPluginService());
+        verifyNoInteractions(updatePersistence, pluginProxy.getPluginService());
     }
 }

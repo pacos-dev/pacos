@@ -48,10 +48,19 @@ class PermissionServiceTest {
         AppPermission second = permission("user.write");
         when(permissionRepository.findAll()).thenReturn(List.of(first, second));
 
-        Set<PermissionName> result = permissionService.loadUserPermission(1, Set.of(Role.ROOT_ROLE));
+        Set<PermissionName> result = permissionService.loadUserPermission(99, Set.of(Role.ROOT_ROLE));
 
         assertEquals(Set.of(new PermissionName("user.read"), new PermissionName("user.write")), result);
         verify(permissionRepository).findAll();
+    }
+
+    @Test
+    void whenGuestHasRootRoleThenDoNotGrantAdministrativePermissions() {
+        when(permissionRepository.findAllByUserId(1)).thenReturn(Set.of("guest.read"));
+
+        assertEquals(Set.of(new PermissionName("guest.read")),
+                permissionService.loadUserPermission(1, Set.of(Role.ROOT_ROLE)));
+        verify(permissionRepository).findAllByUserId(1);
     }
 
     @Test

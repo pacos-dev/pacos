@@ -19,6 +19,7 @@ import org.pacos.core.component.credential.security.CredentialAccessPolicy;
 import org.pacos.core.component.credential.security.CredentialFileStorage;
 import org.pacos.core.component.credential.security.VaultCryptography;
 import org.pacos.core.component.credential.security.VaultKeyProvider;
+import org.pacos.core.config.PacosJsonConfiguration;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -69,7 +70,7 @@ class CredentialServiceImplTest {
                 new CredentialTypeRegistry(),
                 cryptography,
                 fileStorage,
-                10 * 1024 * 1024L);
+                10 * 1024 * 1024L, new PacosJsonConfiguration().pacosObjectMapper());
     }
 
     private void stubMasterKey() {

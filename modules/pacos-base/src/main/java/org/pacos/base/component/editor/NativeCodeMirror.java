@@ -8,6 +8,7 @@ import org.pacos.base.utils.ObjectMapperUtils;
 import org.vaadin.addons.variablefield.data.Scope;
 import tools.jackson.databind.node.ArrayNode;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -47,9 +48,18 @@ public class NativeCodeMirror extends AbstractSinglePropertyField<NativeCodeMirr
     public NativeCodeMirror(List<Scope> scopes) {
         this();
         if (scopes != null) {
-            ArrayNode scopeArray = ObjectMapperUtils.getMapper().valueToTree(scopes);
+            List<Scope> neutralScopes = new ArrayList<>(scopes.size());
+            for (Scope scope : scopes) {
+                neutralScopes.add(copyScope(scope));
+            }
+            ArrayNode scopeArray = ObjectMapperUtils.getMapper(Scope.class).valueToTree(neutralScopes);
             getElement().setPropertyJson("scope", scopeArray);
         }
+    }
+
+    private static Scope copyScope(Scope scope) {
+        return scope == null ? null : new Scope(scope.getName(), scope.getId(),
+                scope.getScopeIcon(), scope.getCssColor());
     }
 
     /**

@@ -12,4 +12,8 @@ public interface Permission {
     String getCategory();
 
     String getDescription();
+
+    default PermissionScope getScope() {
+        return PermissionScope.UI;
+    }
 }

@@ -1,6 +1,7 @@
 package org.pacos.core.system.view;
 
 import com.vaadin.flow.component.UI;
+import org.pacos.common.view.clipboard.ClipboardActions;
 
 import java.time.Instant;
 
@@ -15,11 +16,7 @@ public final class PacosJS {
     }
 
     public static void pasteToClipboard(String value) {
-        UI.getCurrent().getPage().executeJs("""
-                  navigator.clipboard.writeText($0)
-                .catch(err => console.error('Error writing text to clipboard', err));
-                """, value
-        );
+        ClipboardActions.copy(value, "Copied to clipboard");
     }
 
     private static void enableDragAndDropForDockElem() {

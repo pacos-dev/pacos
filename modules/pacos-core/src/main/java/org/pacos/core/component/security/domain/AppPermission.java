@@ -4,6 +4,8 @@ import org.hibernate.validator.constraints.Length;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -12,6 +14,8 @@ import jakarta.persistence.Table;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
+import org.pacos.base.security.Permission;
+import org.pacos.base.security.PermissionScope;
 
 @Entity
 @Table(name = "APP_PERMISSION")
@@ -39,15 +43,20 @@ public class AppPermission {
     @Length(max = 2000)
     private String description;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "permission_scope", nullable = false)
+    private PermissionScope scope = PermissionScope.UI;
+
     public AppPermission() {
         //empty for jpa
     }
 
-    public AppPermission(org.pacos.base.security.Permission e) {
+    public AppPermission(Permission e) {
         key = e.getKey();
         label = e.getLabel();
         category = e.getCategory();
         description = e.getDescription();
+        scope = e.getScope();
     }
 
 }

@@ -53,6 +53,25 @@ class UserServiceTest {
     }
 
     @Test
+    void whenGuestChangesActiveCollectionThenDoNotPersistSelection() {
+        UserDTO guest = new UserDTO("Guest 1");
+        guest.setVariableCollectionId(12);
+
+        userService.updateVariableCollection(guest);
+
+        verify(userServiceRepository, never()).saveVariableCollection(UserDTO.GUEST_ID, 12);
+    }
+
+    @Test
+    void whenRegisteredUserChangesActiveCollectionThenPersistSelection() {
+        UserDTO user = new UserDTO(3, "registered", 12);
+
+        userService.updateVariableCollection(user);
+
+        verify(userServiceRepository).saveVariableCollection(3, 12);
+    }
+
+    @Test
     void whenOnboardingIsDismissedThenReturnTrue() {
         when(userServiceRepository.existsByIdAndOnboardingDismissedTrue(7)).thenReturn(true);
 

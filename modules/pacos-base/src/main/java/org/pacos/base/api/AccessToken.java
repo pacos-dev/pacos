@@ -8,4 +8,9 @@ package org.pacos.base.api;
  */
 public record AccessToken(String name, String token) {
 
+    @Override
+    public String toString() {
+        return "AccessToken[name=" + name + ", token=REDACTED]";
+    }
+
 }

@@ -35,8 +35,15 @@ public class UserSessionService {
     public static boolean isLogIn(UserProxyService proxyService) {
         boolean logIn = VaadinSession.getCurrent().getAttribute(UserSession.class) != null;
         if (!logIn && proxyService.isSingleUserMode()) {
-            Optional<UserDTO> userDTO = proxyService.loadUserByLogin("admin");
-            createSessionForUser(userDTO, proxyService);
+            Optional<UserDTO> admin = proxyService.loadUserByLogin("admin");
+            if (admin.isEmpty() || admin.get().isGuestSession()) {
+                return false;
+            }
+            Set<Integer> roles = proxyService.loadUserRoles(admin.get().getId());
+            if (!roles.contains(UserSession.ROOT_ROLE)) {
+                return false;
+            }
+            createSessionForUser(admin.get(), roles, proxyService);
             return true;
         }
         return logIn;
@@ -128,13 +135,16 @@ public class UserSessionService {
 
     private static void createSessionForUser(Optional<UserDTO> userDTO, UserProxyService userProxyService) {
         if (userDTO.isPresent()) {
-            int userId = userDTO.get().getId();
-            Set<Integer> userRoles = userProxyService.loadUserRoles(userId);
-            Set<PermissionName> userPermissions = userProxyService.loadUserPermissions(userId, userRoles);
-            UserSession userSession = new UserSession(userDTO.get(), userPermissions, userRoles);
-            VaadinSession.getCurrent().setAttribute(UserSession.class, userSession);
-            LOG.debug("Session initialized for user {}", userDTO);
+            UserDTO user = userDTO.get();
+            createSessionForUser(user, userProxyService.loadUserRoles(user.getId()), userProxyService);
         }
+    }
+
+    private static void createSessionForUser(UserDTO user, Set<Integer> roles, UserProxyService proxyService) {
+        Set<PermissionName> permissions = proxyService.loadUserPermissions(user.getId(), roles);
+        UserSession session = new UserSession(user, permissions, roles);
+        VaadinSession.getCurrent().setAttribute(UserSession.class, session);
+        LOG.debug("Session initialized for user {}", user);
     }
 
     public boolean initializeSession(LoginForm loginForm) {

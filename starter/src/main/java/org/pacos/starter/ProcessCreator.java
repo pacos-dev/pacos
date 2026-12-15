@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.pacos.config.process.StarterRecoveryService;
+import org.pacos.config.property.PropertyName;
 import org.pacos.config.property.WorkingDir;
 
 public class ProcessCreator {
@@ -41,7 +42,8 @@ public class ProcessCreator {
             commands.add("-Dloader.path=" + classpath);
         }
 
-        for (String arg : args) {
+        List<String> effectiveArguments = moduleSelectionArguments(args);
+        for (String arg : effectiveArguments) {
             if (arg.startsWith("-D")) {
                 commands.add(arg);
             } else {
@@ -54,7 +56,7 @@ public class ProcessCreator {
             commands.add("-D" + StarterRecoveryService.STARTER_JAR_PROPERTY + "=" + starterJar);
             commands.add("-D" + StarterRecoveryService.STARTER_PID_PROPERTY + "=" + ProcessHandle.current().pid());
             String encodedArguments = Base64.getUrlEncoder().withoutPadding().encodeToString(
-                    String.join(String.valueOf((char) 0), args).getBytes(StandardCharsets.UTF_8));
+                    String.join(String.valueOf((char) 0), effectiveArguments).getBytes(StandardCharsets.UTF_8));
             commands.add("-D" + StarterRecoveryService.STARTER_ARGS_PROPERTY + "=" + encodedArguments);
         }
 
@@ -68,6 +70,21 @@ public class ProcessCreator {
         Map<String, String> env = processBuilder.environment();
         env.putAll(System.getenv());
         return processBuilder;
+    }
+
+    /** Preserve effective repository selection for the engine and for starter recovery. */
+    private static List<String> moduleSelectionArguments(List<String> args) {
+        List<String> effective = new ArrayList<>(args);
+        for (PropertyName property : List.of(PropertyName.MODULE_LIST_REPO_URL, PropertyName.VERSION)) {
+            String name = property.getPropertyName();
+            String value = System.getProperty(name);
+            if (value != null) {
+                effective.removeIf(argument -> argument.startsWith(name + "=")
+                        || argument.startsWith("-D" + name + "="));
+                effective.add("-D" + name + "=" + value);
+            }
+        }
+        return effective;
     }
 
     static String getProfile(List<String> args) {

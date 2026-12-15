@@ -1,9 +1,12 @@
 package org.pacos.core.system.service.data;
 
+import org.pacos.core.system.service.SemanticVersion;
+
 public record SystemUpdateResult(String previousVersion, String currentVersion) {
 
     public boolean isToUpdate() {
-        return previousVersion != null && currentVersion != null && !currentVersion.equals(previousVersion);
+        return previousVersion != null && currentVersion != null
+                && new SemanticVersion(currentVersion).isNewestThan(new SemanticVersion(previousVersion));
     }
 
     public String updateResult() {

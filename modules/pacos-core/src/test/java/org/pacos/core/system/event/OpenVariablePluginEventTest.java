@@ -19,9 +19,7 @@ class OpenVariablePluginEventTest {
         VaadinMock.mockSystem();
         RegistryProxy proxy = mock(RegistryProxy.class);
         VariablePlugin pluginProxy = mock(VariablePlugin.class);
-        //when
         OpenVariablePluginEvent.fireEvent(UISystem.getCurrent(), pluginProxy, proxy);
-        //then
         verify(pluginProxy).open();
     }
 
@@ -30,11 +28,9 @@ class OpenVariablePluginEventTest {
     void whenUserIsGuestAndRegistrationIsAllowedThenOpenRegistrationPanel() {
         VaadinMock.mockSystem(new UserDTO("guest"));
         RegistryProxy proxy = mock(RegistryProxy.class);
-        VariablePlugin pluginProxy = mock(VariablePlugin.class);
         doReturn(true).when(proxy).isRegistrationPanelEnabled();
-        //when
-        OpenVariablePluginEvent.fireEvent(UISystem.getCurrent(), pluginProxy, proxy);
-        //then
+
+        OpenVariablePluginEvent.fireEvent(UISystem.getCurrent(), null, proxy);
         verify(UISystem.getCurrent().getWindowManager()).showWindow(UserGuestSessionConfig.class);
     }
 
@@ -43,10 +39,9 @@ class OpenVariablePluginEventTest {
         VaadinMock.mockSystem(new UserDTO("guest"));
         RegistryProxy proxy = mock(RegistryProxy.class);
         doReturn(false).when(proxy).isRegistrationPanelEnabled();
-        VariablePlugin pluginProxy = mock(VariablePlugin.class);
-        //when
-        OpenVariablePluginEvent.fireEvent(UISystem.getCurrent(), pluginProxy, proxy);
-        //then
+
+        OpenVariablePluginEvent.fireEvent(UISystem.getCurrent(), null, proxy);
+
         verifyNoInteractions(UISystem.getCurrent().getWindowManager());
     }
 }

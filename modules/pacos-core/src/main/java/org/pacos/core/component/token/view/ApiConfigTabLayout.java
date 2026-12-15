@@ -6,6 +6,8 @@ import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.utils.component.InfoBox;
 import org.pacos.base.utils.component.TabSheetUtils;
 import org.pacos.base.window.shortcut.ShortcutType;
+import org.pacos.base.window.DesktopWindow;
+import org.pacos.core.component.token.service.ApiTokenPermissionService;
 import org.pacos.core.component.token.service.ApiTokenService;
 
 public class ApiConfigTabLayout extends SettingPageLayout {
@@ -14,16 +16,19 @@ public class ApiConfigTabLayout extends SettingPageLayout {
     private static final String TOKEN_LIST = "API Tokens";
     private static final String INFO = """
             The token is used by the API provided by the current system configuration.
-            It's required as an authorization header for any request.
+            Protected API operations require a valid token in the Authorization header and the corresponding permission.
+            New tokens have no API permissions. Use Manage permissions in the token table to grant or revoke access.
             The API documentation is refreshed each time the configuration of running plugins is changed.
             API swagger documentation can be found here:
             """;
 
-    public ApiConfigTabLayout(ApiTokenService tokenService) {
+    private final ApiTokenGridView tokenListView;
+
+    public ApiConfigTabLayout(ApiTokenService tokenService, ApiTokenPermissionService permissionService) {
         setSizeFull();
         configureInfoBox();
 
-        ApiTokenGridView tokenListView = new ApiTokenGridView(tokenService);
+        tokenListView = new ApiTokenGridView(tokenService, permissionService);
         ApiTokenFormLayout tokenFormLayout = new ApiTokenFormLayout(tokenService, tokenListView);
 
         TabSheetUtils tabs = new TabSheetUtils()
@@ -48,6 +53,11 @@ public class ApiConfigTabLayout extends SettingPageLayout {
 
         add(infoBox);
         setFlexShrink(0, infoBox);
+    }
+
+    @Override
+    public void setWindowOwner(DesktopWindow owner) {
+        tokenListView.setWindowOwner(owner);
     }
 
     @Override
