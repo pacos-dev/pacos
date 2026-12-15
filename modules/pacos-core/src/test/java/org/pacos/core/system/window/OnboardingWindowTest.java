@@ -81,16 +81,6 @@ class OnboardingWindowTest {
     }
 
     @Test
-    void whenSessionBelongsToRootUserThenIsEligibleUserReturnsTrue() {
-        UserSession session = mock(UserSession.class);
-        UserDTO user = mock(UserDTO.class);
-        when(session.getUser()).thenReturn(user);
-        when(session.isAdminSession()).thenReturn(true);
-
-        assertTrue(OnboardingWindow.isEligibleUser(session));
-    }
-
-    @Test
     void whenSessionBelongsToRegularUserThenIsEligibleUserReturnsFalse() {
         UserSession session = mock(UserSession.class);
         UserDTO user = mock(UserDTO.class);

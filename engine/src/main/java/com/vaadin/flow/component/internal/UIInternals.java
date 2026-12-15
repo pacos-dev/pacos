@@ -1342,8 +1342,8 @@ public class UIInternals implements Serializable {
                 .map(com.vaadin.flow.component.dependency.JavaScript::value).filter(src -> !UrlUtil.isExternal(src))
                 .toList());
         jsDeps.addAll(dependencies.getJsModules().stream()
-                .map(dep -> dep.value()).filter(src -> !UrlUtil.isExternal(src))
-                .collect(Collectors.toList()));
+                .map(com.vaadin.flow.component.dependency.JsModule::value).filter(src -> !UrlUtil.isExternal(src))
+                .toList());
 
         if (!jsDeps.isEmpty()) {
             maybeWarnAboutDependencies(componentClass, jsDeps);
