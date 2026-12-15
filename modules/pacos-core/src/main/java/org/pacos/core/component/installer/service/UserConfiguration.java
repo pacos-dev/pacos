@@ -19,6 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class UserConfiguration {
 
+    private static final String ADMIN = "admin";
+    private static final String GUEST = "guest";
+
     private final UserProxyService userProxyService;
 
     @Autowired
@@ -30,12 +33,12 @@ public class UserConfiguration {
     @Transactional("coreTransactionManager")
     public UserDTO configure(InstallerSettings installerSettings) {
         boolean single = installerSettings.getInstallationMode().isSingle();
-        UserForm admin = single ? new UserForm("admin", "admin", "admin") : installerSettings.getAccountData();
+        UserForm admin = single ? new UserForm(ADMIN, ADMIN, ADMIN) : installerSettings.getAccountData();
         validateAdmin(admin, single);
         String guestPassword = UUID.randomUUID().toString();
-        UserDTO guest = userProxyService.loadUserByLogin("guest").orElseGet(
+        UserDTO guest = userProxyService.loadUserByLogin(GUEST).orElseGet(
                 () -> userProxyService.getUserService().createGuestAccount(
-                        new UserForm("guest", guestPassword, guestPassword)));
+                        new UserForm(GUEST, guestPassword, guestPassword)));
         if (guest.getId() != UserDTO.GUEST_ID) {
             throw new IllegalStateException("Guest account has an unexpected reserved identity");
         }
@@ -56,7 +59,7 @@ public class UserConfiguration {
     private static void validateAdmin(UserForm form, boolean single) {
         String login = form.getLogin();
         String password = form.getPassword();
-        if (login == null || login.isBlank() || login.length() > 200 || "guest".equalsIgnoreCase(login)
+        if (login == null || login.isBlank() || login.length() > 200 || GUEST.equalsIgnoreCase(login)
                 || (!single && (password == null || password.isBlank() || password.length() > 200
                 || !password.equals(form.getRepeatPassword())))) {
             throw new IllegalArgumentException("Invalid initial administrator configuration");

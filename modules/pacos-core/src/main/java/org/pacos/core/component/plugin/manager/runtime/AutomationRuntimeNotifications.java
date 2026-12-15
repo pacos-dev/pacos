@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import org.pacos.base.automation.AutomationExtensions;
+import org.pacos.base.automation.AutomationPluginListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -28,11 +30,7 @@ public final class AutomationRuntimeNotifications {
             }
             var extensions = target.runtime.discoverAutomationExtensions();
             for (var listener : listeners) {
-                try {
-                    listener.pluginInitialized(target.activationId, extensions);
-                } catch (RuntimeException failure) {
-                    LOG.error("Automation registration failed for activation {}", target.activationId, failure);
-                }
+                notifyInitialized(listener, target.activationId, extensions);
             }
         } catch (RuntimeException failure) {
             LOG.error("Automation extension discovery failed for activation {}", target.activationId, failure);
@@ -42,11 +40,7 @@ public final class AutomationRuntimeNotifications {
     public void removed(AutomationRuntimeNotifications target) {
         try {
             for (var listener : runtime.automationListeners()) {
-                try {
-                    listener.pluginRemoved(target.activationId);
-                } catch (RuntimeException failure) {
-                    LOG.error("Automation removal notification failed for activation {}", target.activationId, failure);
-                }
+                notifyRemoved(listener, target.activationId);
             }
         } catch (RuntimeException failure) {
             LOG.error("Automation removal discovery failed", failure);
@@ -57,16 +51,34 @@ public final class AutomationRuntimeNotifications {
         List<RuntimeException> failures = new ArrayList<>();
         try {
             for (var listener : runtime.automationListeners()) {
-                try {
-                    listener.prepareForDependencyShutdown(target.activationId);
-                } catch (RuntimeException failure) {
-                    failures.add(new IllegalStateException("Automation dependency shutdown failed for activation "
-                            + target.activationId, failure));
-                }
+                prepareListener(listener, target.activationId, failures);
             }
         } catch (RuntimeException failure) {
             failures.add(failure);
         }
         return failures;
+    }
+    private static void notifyInitialized(AutomationPluginListener listener, UUID activationId, AutomationExtensions extensions) {
+        try {
+            listener.pluginInitialized(activationId, extensions);
+        } catch (RuntimeException failure) {
+            LOG.error("Automation registration failed for activation {}", activationId, failure);
+        }
+    }
+
+    private static void notifyRemoved(AutomationPluginListener listener, UUID activationId) {
+        try {
+            listener.pluginRemoved(activationId);
+        } catch (RuntimeException failure) {
+            LOG.error("Automation removal notification failed for activation {}", activationId, failure);
+        }
+    }
+
+    private static void prepareListener(AutomationPluginListener listener, UUID activationId, List<RuntimeException> failures) {
+        try {
+            listener.prepareForDependencyShutdown(activationId);
+        } catch (RuntimeException failure) {
+            failures.add(new IllegalStateException("Automation dependency shutdown failed for activation " + activationId, failure));
+        }
     }
 }

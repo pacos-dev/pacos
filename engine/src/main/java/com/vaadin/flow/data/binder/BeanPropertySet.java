@@ -299,7 +299,7 @@ public class BeanPropertySet<T> implements PropertySet<T> {
             if (getClass() != obj.getClass()) {
                 return false;
             }
-            InstanceKey other = (InstanceKey) obj;
+            InstanceKey<?> other = (InstanceKey<?>) obj;
             if (checkNestedDefinitions != other.checkNestedDefinitions) {
                 return false;
             }
@@ -396,16 +396,13 @@ public class BeanPropertySet<T> implements PropertySet<T> {
             return;
         }
         Map<String, PropertyDefinition<T, ?>> moreProps = new HashMap<>();
-        for (String parentPropertyKey : parentDefinitions.keySet()) {
-            PropertyDefinition<T, ?> parentProperty = parentDefinitions
-                    .get(parentPropertyKey);
+        for (var entry : parentDefinitions.entrySet()) {
+            String parentPropertyKey = entry.getKey();
+            PropertyDefinition<T, ?> parentProperty = entry.getValue();
             Class<?> type = parentProperty.getType();
-            if (type.getPackage() == null || type.isEnum()) {
-                continue;
-            }
-            String packageName = type.getPackage().getName();
-            if (filterCallback.getIgnorePackageNamesStartingWith().stream()
-                    .anyMatch(prefix -> packageName.startsWith(prefix))) {
+            if (type.getPackage() == null || type.isEnum()
+                    || filterCallback.getIgnorePackageNamesStartingWith().stream()
+                            .anyMatch(type.getPackage().getName()::startsWith)) {
                 continue;
             }
 
@@ -413,7 +410,7 @@ public class BeanPropertySet<T> implements PropertySet<T> {
                 List<PropertyDescriptor> descriptors = BeanUtil
                         .getBeanPropertyDescriptors(type).stream()
                         .filter(BeanPropertySet::hasNonObjectReadMethod)
-                        .collect(Collectors.toList());
+                        .toList();
                 for (PropertyDescriptor descriptor : descriptors) {
                     String name = parentPropertyKey + "."
                             + descriptor.getName();
@@ -449,7 +446,7 @@ public class BeanPropertySet<T> implements PropertySet<T> {
     @SuppressWarnings("unchecked")
     public static <T> PropertySet<T> get(Class<? extends T> beanType) {
         Objects.requireNonNull(beanType, "Bean type cannot be null");
-        InstanceKey key = new InstanceKey(beanType, false, 0, null,
+        var key = new InstanceKey<>(beanType, false, 0, null,
                 beanType.isRecord());
         // Cache the reflection results
         return (PropertySet<T>) INSTANCES.get(beanType)
@@ -479,7 +476,7 @@ public class BeanPropertySet<T> implements PropertySet<T> {
             boolean checkNestedDefinitions,
             PropertyFilterDefinition filterDefinition) {
         Objects.requireNonNull(beanType, "Bean type cannot be null");
-        InstanceKey key = new InstanceKey(beanType, false,
+        var key = new InstanceKey<>(beanType, false,
                 filterDefinition.getMaxNestingDepth(),
                 filterDefinition.getIgnorePackageNamesStartingWith(),
                 beanType.isRecord());
@@ -554,6 +551,8 @@ public class BeanPropertySet<T> implements PropertySet<T> {
                 && readMethod.getDeclaringClass() != Object.class;
     }
 
+    // Preserve the framework's existing exception contract for reflective property access.
+    @SuppressWarnings("java:S112")
     private static Object invokeWrapExceptions(Method method, Object target,
             Object... parameters) {
         try {
@@ -574,6 +573,6 @@ public class BeanPropertySet<T> implements PropertySet<T> {
          * that when deserialized will get the corresponding property set from
          * the cache.
          */
-        return new SerializedPropertySet(instanceKey);
+        return new SerializedPropertySet<>(instanceKey);
     }
 }

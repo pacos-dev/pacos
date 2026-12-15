@@ -78,11 +78,11 @@ final class SessionPluginNotifications {
     private record Key(ModuleEvent event, String groupId, String artifact, String version, Enum<?> state) {
 
         private static Key from(ModuleEvent event, Object value) {
-            if (event == ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED && value instanceof PluginStatus status) {
-                return of(event, status.pluginDTO(), status.pluginState());
+            if (event == ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED && value instanceof PluginStatus(var plugin, var state)) {
+                return of(event, plugin, state);
             }
-            if (event == ModuleEvent.PLUGIN_DOWNLOAD_STATE_CHANGED && value instanceof PluginDownloadState status) {
-                return of(event, status.pluginDTO(), status.status());
+            if (event == ModuleEvent.PLUGIN_DOWNLOAD_STATE_CHANGED && value instanceof PluginDownloadState(var plugin, var state)) {
+                return of(event, plugin, state);
             }
             return null;
         }

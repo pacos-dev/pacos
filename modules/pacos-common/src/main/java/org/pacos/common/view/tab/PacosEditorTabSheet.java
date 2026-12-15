@@ -442,7 +442,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         refresh();
         return makeRoomForDocument()
                 .handleAsync((available, error) -> retentionAccepted(available, error, onRefused), executor)
-                .thenComposeAsync(available -> available
+                .thenComposeAsync(available -> Boolean.TRUE.equals(available)
                         ? registerAdmittedDocument(factory, decoration, onRefused)
                         : CompletableFuture.completedFuture(null), executor)
                 .whenCompleteAsync((key, error) -> {

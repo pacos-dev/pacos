@@ -81,6 +81,8 @@ class SessionAccessWakeup {
      * Retries pending work using the existing bounded executor, without waiting
      * for a session lock on the scheduler or on the publishing thread.
      */
+    // Skip sessions removed concurrently and stop on executor saturation to preserve retry fairness.
+    @SuppressWarnings("java:S135")
     void retryPendingAccess() {
         List<VaadinSession> snapshot;
         synchronized (pending) {
@@ -98,9 +100,7 @@ class SessionAccessWakeup {
             try {
                 if (!ServiceListener.allSessions.contains(session)) {
                     forget(session);
-                    continue;
-                }
-                if (session.getPendingAccessQueue().isEmpty()) {
+                } else if (session.getPendingAccessQueue().isEmpty()) {
                     synchronized (pending) {
                         pending.remove(session);
                     }

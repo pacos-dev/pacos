@@ -16,6 +16,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class ApiPermissionCatalog {
 
+    private static final String API_SEGMENT = ".api.";
+
     private final Map<UUID, Entry> entries = new HashMap<>();
 
     public synchronized void validate(PluginActivation activation, Set<PermissionDefinition> definitions) {
@@ -30,7 +32,7 @@ public class ApiPermissionCatalog {
         var api = definitions.stream().filter(p -> p.getScope() == PermissionScope.API).toList();
         var keys = api.stream().map(PermissionDefinition::getKey).collect(Collectors.toUnmodifiableSet());
         if (keys.size() != api.size() || keys.stream().anyMatch(key ->
-                !key.startsWith(activation.artifactName() + ".api.")
+                !key.startsWith(activation.artifactName() + API_SEGMENT)
                         || !isApiKey(key))) {
             throw new PacosException("Invalid API permission definitions for " + activation.artifactName());
         }
@@ -57,8 +59,8 @@ public class ApiPermissionCatalog {
                 return false;
             }
         }
-        for (int index = key.indexOf(".api.", 1); index >= 0; index = key.indexOf(".api.", index + 1)) {
-            int suffixStart = index + ".api.".length();
+        for (int index = key.indexOf(API_SEGMENT, 1); index >= 0; index = key.indexOf(API_SEGMENT, index + 1)) {
+            int suffixStart = index + API_SEGMENT.length();
             if (suffixStart < key.length() && isLowercaseLetter(key.charAt(suffixStart))) {
                 return true;
             }
