@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+// Verify the deprecated mapper compatibility and cache isolation until its removal in 4.0.
+@SuppressWarnings("java:S5738")
 class ObjectMapperUtilsTest {
 
     @Test

@@ -33,8 +33,7 @@ final class PrivateServletConfig implements ServletConfig {
             attributes.put(ServletContext.TEMPDIR, tempDirectory);
         }
         this.context = ServletContext.class.cast(Proxy.newProxyInstance(ServletContext.class.getClassLoader(),
-                new Class<?>[]{ServletContext.class}, (proxy, method, args) -> {
-                    return switch (method.getName()) {
+                new Class<?>[]{ServletContext.class}, (proxy, method, args) -> switch (method.getName()) {
                         case "getAttribute" -> attributes.get(args[0]);
                         case "setAttribute" -> {
                             if (args[1] == null) {
@@ -68,8 +67,7 @@ final class PrivateServletConfig implements ServletConfig {
                                 throw failure.getCause();
                             }
                         }
-                    };
-                }));
+                    }));
     }
 
     @Override

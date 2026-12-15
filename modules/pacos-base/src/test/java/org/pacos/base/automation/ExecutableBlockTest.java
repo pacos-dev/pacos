@@ -79,7 +79,7 @@ class ExecutableBlockTest {
         TestBean testBean = new TestBean();
         testBean.setName("testName");
         testBean.setAge(10);
-        String testBeanJson = ObjectMapperUtils.getMapper().writeValueAsString(testBean);
+        String testBeanJson = ObjectMapperUtils.getMapper(TestBean.class).writeValueAsString(testBean);
 
 
         Binder<TestBean> binder = block.blockForm().createForm(layoutComponent,
@@ -111,7 +111,7 @@ class ExecutableBlockTest {
         TestBean testBean = new TestBean();
         testBean.setName("testName");
         testBean.setAge(10);
-        String testBeanJson = ObjectMapperUtils.getMapper().writeValueAsString(testBean);
+        String testBeanJson = ObjectMapperUtils.getMapper(TestBean.class).writeValueAsString(testBean);
         LoggerAppender appender = new LoggerAppender(TestExecutableBlock.class);
         TestExecutableBlock block = new TestExecutableBlock();
 

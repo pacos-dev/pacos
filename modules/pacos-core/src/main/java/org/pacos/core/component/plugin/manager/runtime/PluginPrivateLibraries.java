@@ -23,6 +23,8 @@ final class PluginPrivateLibraries implements AutoCloseable {
         this.directory = directory;
     }
 
+    // Release the activation directory on any initialization failure, including Error; rethrow the original failure.
+    @SuppressWarnings("java:S1181")
     static PluginPrivateLibraries open(Path archive, Path temporaryRoot) throws IOException {
         var libraries = new PluginPrivateLibraries(Files.createTempDirectory(temporaryRoot, "pacos-plugin-libs-"));
         try {

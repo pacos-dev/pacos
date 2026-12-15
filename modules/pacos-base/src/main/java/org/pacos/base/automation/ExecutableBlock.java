@@ -18,6 +18,8 @@ public interface ExecutableBlock<T> {
      * @param bean            - bean of custom form. Can be null if not specified
      * @param scopes          - variable scope from pacos system for current execution
      */
+    // The SPI must propagate checked exceptions from arbitrary plugin-specific drivers and clients.
+    @SuppressWarnings("java:S112")
     void execute(ProcessVariableManager processVariableManager, T bean, List<Scope> scopes) throws Exception;
 
     /**

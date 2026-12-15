@@ -49,6 +49,8 @@ public class ApiToken extends AbstractEntity {
     @JoinTable(name = "APP_API_TOKEN_PERMISSION",
             joinColumns = @JoinColumn(name = "token_name"),
             inverseJoinColumns = @JoinColumn(name = "permission_id"))
+    // JPA owns this persistent association; transient would break the mapped token permissions.
+    @SuppressWarnings("java:S1948")
     private Set<AppPermission> permissions = new HashSet<>();
 
     public Set<AppPermission> getPermissions() {

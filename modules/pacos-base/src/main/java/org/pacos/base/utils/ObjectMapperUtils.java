@@ -33,6 +33,8 @@ public final class ObjectMapperUtils {
      * cannot retain plugin model classes in a platform-owned static cache.
      * Scheduled for removal in 4.0.
      */
+    // Compatibility entry point remains available until PacOS 4.0.
+    @SuppressWarnings("java:S1133")
     @Deprecated(since = "3.8.0", forRemoval = true)
     public static ObjectMapper getMapper() {
         return configure();
