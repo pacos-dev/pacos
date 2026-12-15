@@ -35,17 +35,17 @@ final class PrivateServletConfig implements ServletConfig {
         this.context = ServletContext.class.cast(Proxy.newProxyInstance(ServletContext.class.getClassLoader(),
                 new Class<?>[]{ServletContext.class}, (proxy, method, args) -> {
                     return switch (method.getName()) {
-                        case "getAttribute" -> attributes.get((String) args[0]);
+                        case "getAttribute" -> attributes.get(args[0]);
                         case "setAttribute" -> {
                             if (args[1] == null) {
-                                attributes.remove((String) args[0]);
+                                attributes.remove(args[0]);
                             } else {
                                 attributes.put((String) args[0], args[1]);
                             }
                             yield null;
                         }
                         case "removeAttribute" -> {
-                            attributes.remove((String) args[0]);
+                            attributes.remove(args[0]);
                             yield null;
                         }
                         case "getAttributeNames" -> Collections.enumeration(Set.copyOf(attributes.keySet()));

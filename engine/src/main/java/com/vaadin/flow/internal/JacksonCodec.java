@@ -203,7 +203,7 @@ public class JacksonCodec {
                     .valueToTree(((Number) value).doubleValue());
         } else if (Boolean.class.equals(type)) {
             return JacksonUtils.getMapper()
-                    .valueToTree(((Boolean) value).booleanValue());
+                    .valueToTree((Boolean) value);
         } else if (JsonNode.class.isAssignableFrom(type)) {
             return (JsonNode) value;
         }

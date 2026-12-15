@@ -253,6 +253,8 @@ public class UIInternals implements Serializable {
     /**
      * The Vaadin session to which the related UI belongs.
      */
+    // Volatile publishes the session reference; access to mutable session state uses the Vaadin session lock.
+    @SuppressWarnings("java:S3077")
     private volatile VaadinSession session;
 
     private final DependencyList dependencyList = new DependencyList();
@@ -1163,6 +1165,8 @@ public class UIInternals implements Serializable {
      * @return the read-only router state signal, not <code>null</code>
      * @since 25.2
      */
+    // Expose the cached read-only view, never the mutable router state signal.
+    @SuppressWarnings("java:S4275")
     public Signal<RouterState> getRouterStateSignal() {
         return readonlyRouterStateSignal;
     }

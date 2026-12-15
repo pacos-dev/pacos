@@ -13,8 +13,14 @@ public record AppRepository(
 
     /** An explicitly configured alternate module repository may contain development builds. */
     public boolean allowsAutomaticSnapshotSelection() {
-        return url != null && !url.isBlank()
-                && !DEFAULT_MODULE_REPOSITORY_URL.equals(url.replaceFirst("/+$", ""));
+        if (url == null || url.isBlank()) {
+            return false;
+        }
+        int end = url.length();
+        while (end > 0 && url.charAt(end - 1) == '/') {
+            end--;
+        }
+        return !DEFAULT_MODULE_REPOSITORY_URL.equals(url.substring(0, end));
     }
 
     public static AppRepository moduleRepo() {

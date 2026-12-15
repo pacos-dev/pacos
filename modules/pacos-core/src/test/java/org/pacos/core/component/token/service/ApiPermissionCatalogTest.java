@@ -77,6 +77,33 @@ class ApiPermissionCatalogTest {
         assertEquals(Set.of(READ), catalog.activeKeys());
     }
 
+    @Test
+    void whenRegisterMalformedApiKeyThenRejectRegistration() {
+        var activation = activation("proxy");
+        for (String key : Set.of("proxy.api.", "proxy.api.1read", "proxy.api.Read", "proxy.api.read_")) {
+            var definitions = Set.of(api(key));
+            assertThrows(PacosException.class, () -> catalog.register(activation, definitions));
+        }
+        assertTrue(catalog.activeKeys().isEmpty());
+    }
+
+    @Test
+    void whenRegisterRepeatedApiSegmentsThenPreserveValidKey() {
+        var activation = activation("proxy");
+        var key = "proxy.api.read.api.1";
+        catalog.register(activation, Set.of(api(key)));
+
+        assertEquals(Set.of(key), catalog.activeKeys());
+    }
+
+    @Test
+    void whenRegisterLongMalformedApiKeyThenRejectRegistration() {
+        var activation = activation("proxy");
+        var definitions = Set.of(api("proxy.api." + "a.api.".repeat(2048) + "!"));
+
+        assertThrows(PacosException.class, () -> catalog.register(activation, definitions));
+    }
+
     private static PluginActivation activation(String name) {
         return new PluginActivation(UUID.randomUUID(), "org.pacos.plugin", name, "1");
     }
