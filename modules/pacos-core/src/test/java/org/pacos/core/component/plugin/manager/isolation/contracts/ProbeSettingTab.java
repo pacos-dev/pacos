@@ -30,6 +30,8 @@ public final class ProbeSettingTab implements SettingTab {
     public static final class Page extends SettingPageLayout {
 
         @Override
+        // The isolation fixture has no shortcut actions; only its loading and unloading are exercised.
+        @SuppressWarnings("java:S1186")
         public void onShortCutDetected(ShortcutType shortcutType) {
         }
     }

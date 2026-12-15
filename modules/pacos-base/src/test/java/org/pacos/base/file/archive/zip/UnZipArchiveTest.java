@@ -13,6 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.pacos.base.file.archive.ArchiveException;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class UnZipArchiveTest {
@@ -59,5 +60,37 @@ class UnZipArchiveTest {
 
         assertThrows(ArchiveException.class, () -> UnZipArchive.uncompress(archive, tempDir));
         assertFalse(Files.exists(outside));
+    }
+    @Test
+    void whenExtractWithinLimitsThenReturnAllFiles() throws IOException {
+        Path archive = createArchive();
+        Path output = UnZipArchive.uncompress(archive, tempDir, 6, 2);
+        assertEquals("abc", Files.readString(output.resolve("one.txt")));
+        assertEquals("def", Files.readString(output.resolve("two.txt")));
+    }
+
+    @Test
+    void whenExtractExceedsTotalSizeThenRejectArchive() throws IOException {
+        Path archive = createArchive();
+        assertThrows(ArchiveException.class, () -> UnZipArchive.uncompress(archive, tempDir, 5, 2));
+    }
+
+    @Test
+    void whenExtractExceedsEntryCountThenRejectArchive() throws IOException {
+        Path archive = createArchive();
+        assertThrows(ArchiveException.class, () -> UnZipArchive.uncompress(archive, tempDir, 6, 1));
+    }
+
+    private Path createArchive() throws IOException {
+        Path archive = tempDir.resolve("sample.zip");
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(archive))) {
+            zip.putNextEntry(new ZipEntry("one.txt"));
+            zip.write("abc".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("two.txt"));
+            zip.write("def".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        return archive;
     }
 }

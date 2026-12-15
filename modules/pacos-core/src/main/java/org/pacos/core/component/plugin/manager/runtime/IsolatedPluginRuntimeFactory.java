@@ -46,12 +46,14 @@ public final class IsolatedPluginRuntimeFactory {
         return open(plugin, jar, new RuntimeServletConfig(plugin.getArtifactName(), webContext.getServletContext()));
     }
 
+    // Reflective activation propagates checked failures to the lifecycle coordinator.
+    @SuppressWarnings("java:S112")
     public InitializablePluginRuntime open(PluginDTO plugin, PluginJar jar, ServletConfig config) throws Exception {
         String pluginName = plugin.getArtifactName();
         var loader = jar.getPluginClassLoader();
         var bridge = loader.loadClass(IsolatedSpringRuntime.class.getName());
         if (bridge.getClassLoader() != loader
-                || !bridgeSource().equals(bridge.getProtectionDomain().getCodeSource().getLocation())) {
+                || !bridgeSource().toURI().equals(bridge.getProtectionDomain().getCodeSource().getLocation().toURI())) {
             throw new IllegalStateException("Private runtime bridge must be loaded from the platform artifact");
         }
         var services = exports(pluginName);

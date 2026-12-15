@@ -16,6 +16,7 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
 public final class PluginPermissionDiscovery {
 
+    private static final String CLASS_SUFFIX = ".class";
     private static final Logger LOG = LoggerFactory.getLogger(PluginPermissionDiscovery.class);
 
     private PluginPermissionDiscovery() {
@@ -48,25 +49,29 @@ public final class PluginPermissionDiscovery {
         String prefix = "org/pacos/plugin/" + pluginName + "/";
         try (var jar = new JarFile(archive.toFile())) {
             for (var entry : jar.stream().filter(candidate -> candidate.getName().startsWith(prefix)
-                    && candidate.getName().endsWith(".class")).toList()) {
-                String name = entry.getName().replace('/', '.').replace(".class", "");
-                Class<?> candidate;
-                try {
-                    candidate = loader.loadClass(name);
-                } catch (ClassNotFoundException | LinkageError failure) {
-                    LOG.warn("Skipping permission scan for incompatible class {}", name, failure);
-                    continue;
-                }
-                if (candidate.getClassLoader() == loader && candidate.isEnum() && Permission.class.isAssignableFrom(candidate)) {
-                    for (Object value : candidate.getEnumConstants()) {
-                        permissions.add(PermissionDefinition.copyOf((Permission) value));
-                    }
-                }
+                    && candidate.getName().endsWith(CLASS_SUFFIX)).toList()) {
+                String name = entry.getName().replace('/', '.').replace(CLASS_SUFFIX, "");
+                collectOwnedPermissions(name, loader, permissions);
             }
         } catch (IOException failure) {
             throw new PacosException("Cannot scan owned permissions", failure);
         }
         return Set.copyOf(permissions);
+    }
+
+    private static void collectOwnedPermissions(String name, ClassLoader loader, Set<PermissionDefinition> permissions) {
+        Class<?> candidate;
+        try {
+            candidate = loader.loadClass(name);
+        } catch (ClassNotFoundException | LinkageError failure) {
+            LOG.warn("Skipping permission scan for incompatible class {}", name, failure);
+            return;
+        }
+        if (candidate.getClassLoader() == loader && candidate.isEnum() && Permission.class.isAssignableFrom(candidate)) {
+            for (Object value : candidate.getEnumConstants()) {
+                permissions.add(PermissionDefinition.copyOf((Permission) value));
+            }
+        }
     }
 
     private static void collectPermissions(Resource resource, ClassLoader classLoader, Set<PermissionDefinition> permissions)
@@ -105,7 +110,7 @@ public final class PluginPermissionDiscovery {
             path = path.substring(path.indexOf("classes/") + "classes/".length());
         }
 
-        return path.replace("/", ".").replace(".class", "");
+        return path.replace("/", ".").replace(CLASS_SUFFIX, "");
     }
 
 }

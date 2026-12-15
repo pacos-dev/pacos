@@ -12,6 +12,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.vaadin.addons.variablefield.data.Scope;
 
+// Exercise the legacy contract intentionally until its removal in PacOS 4.0.
+@SuppressWarnings("java:S5738")
 class TestExecutableBlock implements ExecutableBlock<TestBean> {
 
     private static final Logger LOG = LoggerFactory.getLogger(TestExecutableBlock.class);

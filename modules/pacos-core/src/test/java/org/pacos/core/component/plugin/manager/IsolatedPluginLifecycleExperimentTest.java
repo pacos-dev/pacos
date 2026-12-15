@@ -46,6 +46,8 @@ import static org.mockito.Mockito.when;
 
 @Isolated("Uses global plugin registry and a temporary working directory")
 @EnabledIfSystemProperty(named = "pacos.test.pluginIsolation.bundledProxy.jar", matches = ".+")
+// The bounded GC polling loop verifies classloader reclamation rather than assuming a fixed completion time.
+@SuppressWarnings("java:S2925")
 class IsolatedPluginLifecycleExperimentTest {
 
     private static final String PROPERTY = "pacos.plugin.isolated-runtimes";

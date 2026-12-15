@@ -96,7 +96,7 @@ class UserVariableTabPersistenceIntegrationTest extends IntegrationTestContext {
         assertTrue(original.requestClose().toCompletableFuture().join().isCommittedClose());
         original.dispose();
 
-        var stored = ObjectMapperUtils.getMapper().readTree(store.load(KEY).orElseThrow().json());
+        var stored = ObjectMapperUtils.getMapper(UserVariableTabPersistenceIntegrationTest.class).readTree(store.load(KEY).orElseThrow().json());
         assertEquals(2, stored.get("tabs").size());
         assertEquals(first.getId().intValue(), stored.get("tabs").get(0).get("data").get("collectionId").asInt());
         assertEquals(stored.get("tabs").get(0).get("tabId"), stored.get("selectedTabId"));

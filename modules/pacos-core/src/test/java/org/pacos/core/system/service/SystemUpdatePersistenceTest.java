@@ -64,7 +64,7 @@ class SystemUpdatePersistenceTest {
         verify(transactionConnection, never()).commit();
         verifyNoInteractions(checkpointConnection);
 
-        TransactionSynchronizationManager.getSynchronizations().forEach(synchronization -> synchronization.afterCommit());
+        TransactionSynchronizationManager.getSynchronizations().forEach(org.springframework.transaction.support.TransactionSynchronization::afterCommit);
 
         verify(checkpointStatement).execute("CHECKPOINT");
         verify(checkpointConnection).close();
@@ -77,7 +77,7 @@ class SystemUpdatePersistenceTest {
         when(checkpointStatement.execute("CHECKPOINT")).thenThrow(new SQLException("Checkpoint failed"));
         var synchronizations = TransactionSynchronizationManager.getSynchronizations();
 
-        assertThrows(IllegalStateException.class, () -> synchronizations.getLast().afterCommit());
+        assertThrows(IllegalStateException.class, synchronizations.getLast()::afterCommit);
         verify(checkpointConnection).close();
     }
 

@@ -93,6 +93,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+// These concurrency tests poll real queue and executor state with deadlines while explicitly controlling worker release.
+@SuppressWarnings("java:S2925")
 class ServiceListenerTest {
 
     private final List<Runnable> wakeups = new ArrayList<>();

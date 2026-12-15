@@ -104,17 +104,21 @@ public class ModuleJDBCService extends AbstractArtifactJDBC {
     /** Activates a freshly downloaded engine configuration and its version in one transaction. */
     public void saveInstallation(ModuleConfiguration configuration) {
         try (Connection connection = getDataSource().getConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                replaceActiveModules(configuration.modules(), connection);
-                storeSystemVersion(connection, configuration.version());
-                connection.commit();
-            } catch (SQLException | RuntimeException failure) {
-                rollback(connection, failure);
-                throw failure;
-            }
+            saveInstallation(connection, configuration);
         } catch (SQLException failure) {
             throw new PacosJDBCException(failure);
+        }
+    }
+
+    private static void saveInstallation(Connection connection, ModuleConfiguration configuration) throws SQLException {
+        connection.setAutoCommit(false);
+        try {
+            replaceActiveModules(configuration.modules(), connection);
+            storeSystemVersion(connection, configuration.version());
+            connection.commit();
+        } catch (SQLException | RuntimeException failure) {
+            rollback(connection, failure);
+            throw failure;
         }
     }
 

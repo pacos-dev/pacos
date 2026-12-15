@@ -19,9 +19,10 @@ class ModuleVersionSelectionTest {
         var repository = new AppRepository("production", AppRepository.DEFAULT_MODULE_REPOSITORY_URL + "/");
         var metadata = metadata("3.8.0-SNAPSHOT", null, "3.8.0-SNAPSHOT");
 
-        assertFalse(repository.allowsAutomaticSnapshotSelection());
+        boolean allowSnapshots = repository.allowsAutomaticSnapshotSelection();
+        assertFalse(allowSnapshots);
         assertThrows(DependencyResolverException.class,
-                () -> RepositoryClient.selectLatestVersion(metadata, repository.allowsAutomaticSnapshotSelection()));
+                () -> RepositoryClient.selectLatestVersion(metadata, allowSnapshots));
     }
 
     @Test

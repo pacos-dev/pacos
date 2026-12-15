@@ -242,6 +242,8 @@ public class UIInternals implements Serializable {
     private final Signal<RouterState> readonlyRouterStateSignal = routerStateSignal
             .asReadonly();
 
+    // Listener state belongs to the live UI; PacOS does not serialize Vaadin sessions.
+    @SuppressWarnings("java:S1948")
     private HashMap<Class<?>, List<?>> listeners = new HashMap<>();
 
     private Location lastHandledNavigation = null;
@@ -253,6 +255,8 @@ public class UIInternals implements Serializable {
     /**
      * The Vaadin session to which the related UI belongs.
      */
+    // Volatile publishes the session reference; access to mutable session state uses the Vaadin session lock.
+    @SuppressWarnings("java:S3077")
     private volatile VaadinSession session;
 
     private final DependencyList dependencyList = new DependencyList();
@@ -654,9 +658,10 @@ public class UIInternals implements Serializable {
      * @param pushConnection
      *            the push connection to use for the UI
      */
+    // Preserve the framework's debug-only consistency check for push mode.
+    @SuppressWarnings("java:S4274")
     public void setPushConnection(PushConnection pushConnection) {
-        // If pushMode is disabled then there should never be a pushConnection;
-        // if enabled there should always be
+        // Push mode and connection presence must agree.
         assert (pushConnection == null)
                 ^ ui.getPushConfiguration().getPushMode().isEnabled();
 
@@ -913,6 +918,8 @@ public class UIInternals implements Serializable {
      * @param title
      *            the title to set
      */
+    // Preserve Vaadin's assertion-based internal precondition.
+    @SuppressWarnings("java:S4274")
     public void setTitle(String title) {
         assert title != null;
 
@@ -1022,6 +1029,8 @@ public class UIInternals implements Serializable {
      *            the parent layouts
      * @since 4.0
      */
+    // Preserve upstream route-chain update order and assertion semantics in this patched framework class.
+    @SuppressWarnings({"java:S3776", "java:S4274"})
     public void showRouteTarget(Location viewLocation, Component target,
             List<RouterLayout> layouts) {
         assert target != null;
@@ -1092,7 +1101,7 @@ public class UIInternals implements Serializable {
                 .isReactEnabled()
                 && getRouter().getRegistry()
                         .getNavigationTarget(viewLocation.getPath()).isEmpty()
-                && target instanceof RouterLayout) {
+                && target instanceof RouterLayout layout) {
             // Add ReactRouterOutlet to RouterLayout if not targeting a server
             // route when using react.
             try {
@@ -1100,7 +1109,6 @@ public class UIInternals implements Serializable {
                         .createComponent((Class<? extends Component>) getClass()
                                 .getClassLoader().loadClass(
                                         "com.vaadin.flow.component.react.ReactRouterOutlet"));
-                RouterLayout layout = (RouterLayout) target;
                 layout.getElement().getChildren()
                         .filter(element -> element.getTag()
                                 .equals(reactOutlet.getClass()
@@ -1163,6 +1171,8 @@ public class UIInternals implements Serializable {
      * @return the read-only router state signal, not <code>null</code>
      * @since 25.2
      */
+    // Expose the cached read-only view, never the mutable router state signal.
+    @SuppressWarnings("java:S4275")
     public Signal<RouterState> getRouterStateSignal() {
         return readonlyRouterStateSignal;
     }
@@ -1329,11 +1339,11 @@ public class UIInternals implements Serializable {
 
         List<String> jsDeps = new ArrayList<>();
         jsDeps.addAll(dependencies.getJavaScripts().stream()
-                .map(dep -> dep.value()).filter(src -> !UrlUtil.isExternal(src))
-                .collect(Collectors.toList()));
+                .map(com.vaadin.flow.component.dependency.JavaScript::value).filter(src -> !UrlUtil.isExternal(src))
+                .toList());
         jsDeps.addAll(dependencies.getJsModules().stream()
-                .map(dep -> dep.value()).filter(src -> !UrlUtil.isExternal(src))
-                .collect(Collectors.toList()));
+                .map(com.vaadin.flow.component.dependency.JsModule::value).filter(src -> !UrlUtil.isExternal(src))
+                .toList());
 
         if (!jsDeps.isEmpty()) {
             maybeWarnAboutDependencies(componentClass, jsDeps);
@@ -1345,11 +1355,8 @@ public class UIInternals implements Serializable {
         if (warnedAboutDeps.add(componentClass)) {
             for (String jsDep : jsDeps) {
                 if (bundledImports != null && !bundledImports.contains(jsDep)) {
-                    getLogger().error("The component class "
-                            + componentClass.getName() + " includes '" + jsDep
-                            + "' but this file was not included when creating the production bundle. The component will not work properly. Check that you have a reference to the component and that you are not using it only through reflection. If needed add a @Uses("
-                            + componentClass.getSimpleName()
-                            + ".class) where it is used.");
+                    getLogger().error("The component class {} includes '{}' but this file was not included when creating the production bundle. The component will not work properly. Check that you have a reference to the component and that you are not using it only through reflection. If needed add a @Uses({}.class) where it is used.",
+                            componentClass.getName(), jsDep, componentClass.getSimpleName());
                     // Only warn for one file
                     return;
                 }
@@ -2077,8 +2084,8 @@ public class UIInternals implements Serializable {
         // duplicates/leftovers.
         while (oldContent != null) {
             removeFrom.removeRouterLayoutContent(oldContent);
-            if (oldContent instanceof RouterLayout) {
-                removeFrom = (RouterLayout) oldContent;
+            if (oldContent instanceof RouterLayout layout) {
+                removeFrom = layout;
             }
             oldContent = oldChildren.get(oldContent);
         }
@@ -2105,6 +2112,8 @@ public class UIInternals implements Serializable {
      *
      * @since 25.1
      */
+    // Maintain compatibility with the Vaadin client outlet field until the upstream API is removed.
+    @SuppressWarnings("java:S5738")
     public void createWrapperElement() {
         if (this.wrapperElement == null) {
             this.wrapperElement = new Element(getContainerTag());

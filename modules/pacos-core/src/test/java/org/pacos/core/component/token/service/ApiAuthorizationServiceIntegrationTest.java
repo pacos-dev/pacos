@@ -131,8 +131,9 @@ class ApiAuthorizationServiceIntegrationTest extends IntegrationTestContext {
         var requested = new ApiTokenForm("unauthorized", null, true);
 
         assertThrows(PacosException.class, () -> tokens.createManagedToken(requested));
-        assertThrows(PacosException.class, () -> tokens.revokeManagedToken(token.name()));
-        assertThrows(PacosException.class, () -> tokens.removeManagedToken(token.name()));
+        String name = token.name();
+        assertThrows(PacosException.class, () -> tokens.revokeManagedToken(name));
+        assertThrows(PacosException.class, () -> tokens.removeManagedToken(name));
         assertTrue(authorization.authenticate(token.token()).isPresent());
         assertTrue(tokens.findAll().stream().noneMatch(t -> t.name().equals("unauthorized")));
     }

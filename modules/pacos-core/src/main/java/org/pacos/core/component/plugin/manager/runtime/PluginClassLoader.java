@@ -43,6 +43,8 @@ public final class PluginClassLoader extends URLClassLoader {
         this.libraries = libraries;
     }
 
+    // Release extracted libraries even if classloader creation fails with a linkage Error; rethrow the original failure.
+    @SuppressWarnings("java:S1181")
     public static PluginClassLoader openBundled(Path archive, ClassLoader parent, String pluginName,
                                                 URL... runtimeUrls) throws IOException {
         var policy = PluginClassLoadingPolicy.isolated(pluginName);

@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Set;
 
 import jakarta.servlet.ServletConfig;
-import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -58,7 +57,7 @@ public final class IsolatedSpringRuntime implements InitializablePluginRuntime, 
     private boolean contextClosed;
 
     public IsolatedSpringRuntime(ServletConfig config, String pluginName, String[] profiles,
-                                 Map<Class<?>, Object> services) throws Exception {
+                                 Map<Class<?>, Object> services) {
         servletConfig = new PrivateServletConfig(config, getClass().getClassLoader());
         context = new AnnotationConfigWebApplicationContext();
         this.pluginName = pluginName;

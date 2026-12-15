@@ -99,18 +99,19 @@ public class Step4AdditionalSettings extends Box {
             if (!installed) {
                 LOG.warn("Installer reported incomplete provisioning");
                 NotificationUtils.error(FAILURE_MESSAGE);
-                return;
             }
         } catch (RuntimeException failure) {
             LOG.error("Unable to complete PacOS installation", failure);
             NotificationUtils.error(FAILURE_MESSAGE);
-            return;
         } finally {
             if (!installed) {
                 provisioning = false;
                 backButton.setEnabled(true);
                 finishButton.setEnabled(true);
             }
+        }
+        if (!installed) {
+            return;
         }
         VaadinSession.getCurrent().setAttribute(UserSession.class, null);
         VaadinSession.getCurrent().close();

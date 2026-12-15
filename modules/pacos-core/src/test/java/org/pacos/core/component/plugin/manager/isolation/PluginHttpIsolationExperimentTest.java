@@ -87,6 +87,8 @@ class PluginHttpIsolationExperimentTest extends IntegrationTestContext {
     }
 
     @Test
+    // The full activation/revocation sequence must share the same token and runtime lifecycle.
+    @SuppressWarnings("java:S5961")
     void whenProxyPermissionsChangeThenEnforceActualPrivateMvcAndRetireActivation() throws Exception {
         var token = tokens.createManagedToken(new ApiTokenForm("external-proxy", null, true));
         var empty = tokens.createManagedToken(new ApiTokenForm("empty-proxy", null, true));

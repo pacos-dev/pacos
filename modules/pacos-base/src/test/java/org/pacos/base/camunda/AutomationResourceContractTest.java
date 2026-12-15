@@ -8,6 +8,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+// Exercise the legacy contract intentionally until its removal in PacOS 4.0.
+@SuppressWarnings("java:S5738")
 class AutomationResourceContractTest {
 
     @Test

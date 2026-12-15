@@ -16,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+// Exercise the legacy contract intentionally until its removal in PacOS 4.0.
+@SuppressWarnings("java:S5738")
 class PacosCamundaDelegateTest {
 
     @Test

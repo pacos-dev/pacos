@@ -18,5 +18,7 @@ public interface PluginHttpEndpoint {
 
     boolean exposesDocumentation(String path);
 
+    // Preserve checked exceptions from the private servlet and handler boundary.
+    @SuppressWarnings("java:S112")
     boolean dispatch(HttpServletRequest request, HttpServletResponse response) throws Exception;
 }

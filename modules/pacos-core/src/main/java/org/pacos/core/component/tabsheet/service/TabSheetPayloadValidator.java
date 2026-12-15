@@ -37,6 +37,11 @@ final class TabSheetPayloadValidator {
                 || selected == null || (!selected.isNull() && !selected.isString())) {
             throw new IllegalArgumentException("Invalid tab sheet envelope");
         }
+        new TabSheetState<>(readEntries(tabs), selected.isNull() ? null : selected.stringValue(),
+                readAccessOrder(root.get("accessOrder")));
+    }
+
+    private static List<TabState<JsonNode>> readEntries(JsonNode tabs) {
         List<TabState<JsonNode>> entries = new ArrayList<>();
         for (JsonNode tab : tabs) {
             if (!tab.isObject()) {
@@ -49,7 +54,10 @@ final class TabSheetPayloadValidator {
             }
             entries.add(new TabState<>(id.stringValue(), data));
         }
-        JsonNode accessOrder = root.get("accessOrder");
+        return entries;
+    }
+
+    private static List<String> readAccessOrder(JsonNode accessOrder) {
         List<String> order = null;
         if (accessOrder != null && !accessOrder.isNull()) {
             if (!accessOrder.isArray() || accessOrder.size() > TabSheetState.MAX_TABS) {
@@ -63,6 +71,6 @@ final class TabSheetPayloadValidator {
                 order.add(id.stringValue());
             }
         }
-        new TabSheetState<>(entries, selected.isNull() ? null : selected.stringValue(), order);
+        return order;
     }
 }

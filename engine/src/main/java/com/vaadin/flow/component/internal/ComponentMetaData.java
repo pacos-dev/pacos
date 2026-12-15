@@ -251,6 +251,8 @@ public class ComponentMetaData {
                 .forEach(iface -> collectSynchronizedProperties(iface, infos));
     }
 
+    // Separate skips preserve validation of annotated getters before checking duplicates.
+    @SuppressWarnings("java:S135")
     private static void doCollectSynchronizedProperties(Class<?> clazz,
             Map<String, SynchronizedPropertyInfo> infos) {
         for (Method method : clazz.getDeclaredMethods()) {

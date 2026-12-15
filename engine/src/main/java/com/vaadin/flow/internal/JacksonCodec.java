@@ -56,6 +56,8 @@ import com.vaadin.flow.internal.nodefeature.ReturnChannelRegistration;
  * @author Vaadin Ltd
  * @since 24.7
  */
+// Preserve Vaadin's debug-only internal preconditions.
+@SuppressWarnings("java:S4274")
 public class JacksonCodec {
 
     private JacksonCodec() {
@@ -79,10 +81,10 @@ public class JacksonCodec {
 
         if (value == null) {
             return encodeWithoutTypeInfo(value);
-        } else if (value instanceof ReturnChannelRegistration) {
-            return encodeReturnChannel((ReturnChannelRegistration) value);
-        } else if (value instanceof JsFunction) {
-            return encodeJsFunction((JsFunction) value);
+        } else if (value instanceof ReturnChannelRegistration registration) {
+            return encodeReturnChannel(registration);
+        } else if (value instanceof JsFunction function) {
+            return encodeJsFunction(function);
         } else if (value instanceof Component component) {
             return encodeNodeReference(component.getElement());
         } else if (value instanceof Node<?> node) {
@@ -166,8 +168,7 @@ public class JacksonCodec {
      */
     public static JsonNode encodeWithConstantPool(Object value,
             ConstantPool constantPool) {
-        if (value instanceof ConstantPoolKey) {
-            ConstantPoolKey reference = (ConstantPoolKey) value;
+        if (value instanceof ConstantPoolKey reference) {
             return JacksonUtils.getMapper()
                     .valueToTree(constantPool.getConstantId(reference));
         } else {
@@ -203,7 +204,7 @@ public class JacksonCodec {
                     .valueToTree(((Number) value).doubleValue());
         } else if (Boolean.class.equals(type)) {
             return JacksonUtils.getMapper()
-                    .valueToTree(((Boolean) value).booleanValue());
+                    .valueToTree((Boolean) value);
         } else if (JsonNode.class.isAssignableFrom(type)) {
             return (JsonNode) value;
         }
