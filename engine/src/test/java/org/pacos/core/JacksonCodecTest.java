@@ -1,12 +1,14 @@
 package org.pacos.core;
 
 import java.util.List;
+import java.util.Map;
 
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.dom.Element;
 import com.vaadin.flow.dom.JsFunction;
 import com.vaadin.flow.internal.ConstantPool;
 import com.vaadin.flow.internal.ConstantPoolKey;
+import com.vaadin.flow.internal.ParameterizedConstantPoolKey;
 import com.vaadin.flow.internal.StateNode;
 import com.vaadin.flow.internal.nodefeature.ReturnChannelRegistration;
 import com.vaadin.flow.internal.JacksonCodec;
@@ -141,6 +143,70 @@ class JacksonCodecTest {
         assertEquals(value, pool.dumpConstants().get(key.getId()));
         assertEquals("ordinary", JacksonCodec.encodeWithConstantPool("ordinary", pool).stringValue());
         assertFalse(pool.hasNewConstants());
+    }
+
+    @Test
+    void whenEncodeNullWithConstantPoolThenReturnNullNode() {
+        var pool = new ConstantPool();
+        assertTrue(JacksonCodec.encodeWithConstantPool(null, pool).isNull());
+        assertFalse(pool.hasNewConstants());
+    }
+
+    @Test
+    void whenEncodeParameterizedConstantPoolKeyThenIncludeSharedIdAndParameters() {
+        var shared = JacksonUtils.createObjectNode().put("key", "shared");
+        var parameters = JacksonUtils.createObjectNode().put("value", "instance");
+        var key = new ConstantPoolKey(shared);
+        var parameterizedKey = new ParameterizedConstantPoolKey(key, parameters);
+        var pool = new ConstantPool();
+
+        var encoded = JacksonCodec.encodeWithConstantPool(parameterizedKey, pool);
+
+        assertEquals(key.getId(), encoded.get(0).stringValue());
+        assertEquals(parameters, encoded.get(1));
+        assertEquals(shared, pool.dumpConstants().get(key.getId()));
+    }
+
+    @Test
+    void whenEncodeNestedJsonThenCopyContainersAndEscapeEveryReservedKey() {
+        var nested = JacksonUtils.createObjectNode().put("@key", "value");
+        var array = JacksonUtils.getMapper().createArrayNode().add(nested);
+        var original = JacksonUtils.createObjectNode();
+        original.set("items", array);
+
+        var encoded = JacksonCodec.encodeWithTypeInfo(original);
+        var encodedArray = encoded.get("items");
+        var encodedNested = encodedArray.get(0);
+
+        assertNotSame(original, encoded);
+        assertNotSame(array, encodedArray);
+        assertNotSame(nested, encodedNested);
+        assertEquals("value", encodedNested.get("@@key").stringValue());
+        assertFalse(encodedNested.has("@key"));
+        assertEquals("value", nested.get("@key").stringValue());
+    }
+
+    @Test
+    void whenEncodeNestedUserDataThenEscapeReservedKeysInSerializedCollections() {
+        var data = Map.of("items", List.of(Map.of("@v-node", 42), Map.of("name", "value")));
+
+        var encoded = JacksonCodec.encodeWithTypeInfo(data).get("items");
+
+        assertEquals(42, encoded.get(0).get("@@v-node").intValue());
+        assertFalse(encoded.get(0).has("@v-node"));
+        assertEquals("value", encoded.get(1).get("name").stringValue());
+    }
+
+    @Test
+    void whenEncodePojoNodeThenEscapeReservedUserKeys() {
+        var original = JacksonUtils.createObjectNode();
+        original.putPOJO("value", Map.of("@v-node", 7));
+
+        var encoded = JacksonCodec.encodeWithTypeInfo(original).get("value");
+
+        assertEquals(7, encoded.get("@@v-node").intValue());
+        assertFalse(encoded.has("@v-node"));
+        assertTrue(original.get("value").isPojo());
     }
 
     public record Payload(String name) {}
