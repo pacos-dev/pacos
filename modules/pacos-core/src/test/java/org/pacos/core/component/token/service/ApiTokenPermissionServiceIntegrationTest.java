@@ -216,7 +216,8 @@ class ApiTokenPermissionServiceIntegrationTest extends IntegrationTestContext {
             var original = grantService.loadPermissionsConfig(NAME);
             grantService.replacePermissions(original, Set.of(api.getId()));
 
-            assertThrows(PacosException.class, () -> grantService.replacePermissions(original, Set.of()));
+            var emptyPermissions = java.util.Collections.<Integer>emptySet();
+            assertThrows(PacosException.class, () -> grantService.replacePermissions(original, emptyPermissions));
             assertEquals(Set.of(api), tokens.findById(NAME).orElseThrow().getPermissions());
         }
     }

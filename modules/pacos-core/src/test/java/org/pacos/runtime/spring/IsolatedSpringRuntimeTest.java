@@ -102,9 +102,9 @@ class IsolatedSpringRuntimeTest {
     void whenCloseBeforeInitializationThenAllowRepeatedCleanup() {
         var runtime = new IsolatedSpringRuntime(new MockServletConfig(new MockServletContext(), "coverage"),
                 "coverageempty", new String[0], Map.of());
-        runtime.prepareForShutdown();
-        closeWithoutHostDrivers(runtime);
-        closeWithoutHostDrivers(runtime);
+        assertDoesNotThrow(runtime::prepareForShutdown);
+        assertDoesNotThrow(() -> closeWithoutHostDrivers(runtime));
+        assertDoesNotThrow(() -> closeWithoutHostDrivers(runtime));
     }
 
     private static void closeWithoutHostDrivers(IsolatedSpringRuntime runtime) {

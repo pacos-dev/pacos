@@ -127,6 +127,8 @@ class MultiPluginIsolationExperimentTest {
         }
     }
 
+    // Ownership transfers to Activation on success; close here only when construction fails.
+    @SuppressWarnings("java:S2093")
     static Activation open(String plugin, int cycle, URL[] urls, Path workingDir) throws Exception {
         Class.forName(JDBCDriver.class.getName(), true, MultiPluginIsolationExperimentTest.class.getClassLoader());
         assertTrue(hostDriverRegistered());

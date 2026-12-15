@@ -172,7 +172,8 @@ class PluginUnloadIsolationExperimentTest {
             var config = data.getWindowConfigSet().iterator().next();
             assertSame(config, data.resolveWindowConfig(config.getClass()));
             data.beginWindowShutdown();
-            assertThrows(IllegalStateException.class, () -> data.resolveWindowConfig(config.getClass()));
+            var configType = config.getClass();
+            assertThrows(IllegalStateException.class, () -> data.resolveWindowConfig(configType));
             assertThrows(IllegalStateException.class, () -> data.createWindow(config));
             data.cancelWindowShutdown();
             assertSame(config, data.resolveWindowConfig(config.getClass()));

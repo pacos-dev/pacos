@@ -61,7 +61,7 @@ class PrivateServletConfigTest {
         var context = config.getServletContext();
         assertSame(context, context.getContext("/host"));
         assertNull(context.getContext("/other"));
-        assertEquals(context, context);
+        assertEquals(context, config.getServletContext());
         assertNotEquals(context, host);
         assertEquals(System.identityHashCode(context), context.hashCode());
         assertEquals("Private servlet context for probe", context.toString());

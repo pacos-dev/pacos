@@ -83,7 +83,8 @@ class PluginWindowIsolationExperimentTest {
                     assertSame(activation.reference().get(), first.window().getClass().getClassLoader());
                     assertSame(activation.reference().get(), second.window().getClass().getClassLoader());
                     owner.beginWindowShutdown();
-                    assertThrows(WindowInitializingException.class, () -> second.manager().showWindow(configType));
+                    var manager = second.manager();
+                    assertThrows(WindowInitializingException.class, () -> manager.showWindow(configType));
                     assertEquals(1, second.manager().getAllInitializedWindows().size());
                 } finally {
                     second.close();
