@@ -383,14 +383,12 @@ public class JacksonCodec {
      */
     public static JsonNode encodeWithConstantPool(Object value,
             ConstantPool constantPool) {
-        if (value instanceof ConstantPoolKey reference) {
-            return JacksonUtils.getMapper()
+        return switch (value) {
+            case ConstantPoolKey reference -> JacksonUtils.getMapper()
                     .valueToTree(constantPool.getConstantId(reference));
-        } else if (value instanceof ParameterizedConstantPoolKey reference) {
-            return reference.encode(constantPool);
-        } else {
-            return encodeWithoutTypeInfo(value);
-        }
+            case ParameterizedConstantPoolKey reference -> reference.encode(constantPool);
+            case null, default -> encodeWithoutTypeInfo(value);
+        };
     }
 
     /**
@@ -412,8 +410,8 @@ public class JacksonCodec {
 
         return switch (value) {
             case String text -> JacksonUtils.getMapper().valueToTree(text);
-            case Integer number -> JacksonUtils.getMapper().valueToTree(number.intValue());
-            case Double number -> JacksonUtils.getMapper().valueToTree(number.doubleValue());
+            case Number number when number instanceof Integer || number instanceof Double ->
+                    JacksonUtils.getMapper().valueToTree(number);
             case Boolean flag -> JacksonUtils.getMapper().valueToTree(flag);
             case JsonNode json -> json;
             default -> throw new IllegalArgumentException(

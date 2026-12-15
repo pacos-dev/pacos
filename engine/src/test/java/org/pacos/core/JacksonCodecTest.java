@@ -8,6 +8,7 @@ import com.vaadin.flow.dom.Element;
 import com.vaadin.flow.dom.JsFunction;
 import com.vaadin.flow.internal.ConstantPool;
 import com.vaadin.flow.internal.ConstantPoolKey;
+import com.vaadin.flow.internal.ParameterizedConstantPoolKey;
 import com.vaadin.flow.internal.StateNode;
 import com.vaadin.flow.internal.nodefeature.ReturnChannelRegistration;
 import com.vaadin.flow.internal.JacksonCodec;
@@ -142,6 +143,28 @@ class JacksonCodecTest {
         assertEquals(value, pool.dumpConstants().get(key.getId()));
         assertEquals("ordinary", JacksonCodec.encodeWithConstantPool("ordinary", pool).stringValue());
         assertFalse(pool.hasNewConstants());
+    }
+
+    @Test
+    void whenEncodeNullWithConstantPoolThenReturnNullNode() {
+        var pool = new ConstantPool();
+        assertTrue(JacksonCodec.encodeWithConstantPool(null, pool).isNull());
+        assertFalse(pool.hasNewConstants());
+    }
+
+    @Test
+    void whenEncodeParameterizedConstantPoolKeyThenIncludeSharedIdAndParameters() {
+        var shared = JacksonUtils.createObjectNode().put("key", "shared");
+        var parameters = JacksonUtils.createObjectNode().put("value", "instance");
+        var key = new ConstantPoolKey(shared);
+        var parameterizedKey = new ParameterizedConstantPoolKey(key, parameters);
+        var pool = new ConstantPool();
+
+        var encoded = JacksonCodec.encodeWithConstantPool(parameterizedKey, pool);
+
+        assertEquals(key.getId(), encoded.get(0).stringValue());
+        assertEquals(parameters, encoded.get(1));
+        assertEquals(shared, pool.dumpConstants().get(key.getId()));
     }
 
     @Test
