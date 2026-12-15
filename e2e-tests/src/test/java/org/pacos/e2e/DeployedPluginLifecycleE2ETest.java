@@ -100,7 +100,7 @@ class DeployedPluginLifecycleE2ETest {
         button(page, "Applications").click();
         assertThat(application(page, "Variables")).isVisible();
         assertThat(application(page, APPLICATION)).hasCount(available ? 1 : 0);
-        button(page, "Applications").click();
+        page.keyboard().press("Escape");
         application(page, "Variables").waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN));
     }
 
