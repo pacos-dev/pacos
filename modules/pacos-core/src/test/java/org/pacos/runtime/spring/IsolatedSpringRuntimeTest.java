@@ -14,6 +14,10 @@ import org.pacos.base.listener.PluginListener;
 import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivationListener;
+import org.pacos.core.component.plugin.manager.runtime.ApiRequestAccess;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.util.ServletRequestPathUtils;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivationShutdownPreparation;
 import org.springframework.mock.web.MockServletConfig;
 import org.springframework.mock.web.MockServletContext;
@@ -105,6 +109,63 @@ class IsolatedSpringRuntimeTest {
         assertDoesNotThrow(runtime::prepareForShutdown);
         assertDoesNotThrow(() -> closeWithoutHostDrivers(runtime));
         assertDoesNotThrow(() -> closeWithoutHostDrivers(runtime));
+    }
+
+    @Test
+    void whenDispatchPrivateControllerThenEnforcePermissionBeforeInvocation() throws Exception {
+        var host = new MockServletContext();
+        var runtime = new IsolatedSpringRuntime(new MockServletConfig(host, "apiprobe"),
+                "apiprobe", new String[0], Map.of());
+        try {
+            runtime.initialize();
+            assertTrue(runtime.configured());
+            assertTrue(runtime.exposesDocumentation("/plugin/apiprobe/v3/api-docs"));
+            assertFalse(runtime.exposesDocumentation("/missing"));
+            var denied = dispatch(runtime, host, "POST", "/plugin/apiprobe/write", null,
+                    new ApiRequestAccess(true, false, "apiprobe.api.read"::equals));
+            assertEquals(403, denied.getStatus());
+            var allowed = dispatch(runtime, host, "GET", "/plugin/apiprobe/read", "read",
+                    new ApiRequestAccess(true, false, "apiprobe.api.read"::equals));
+            assertEquals(200, allowed.getStatus());
+            assertEquals("0", allowed.getContentAsString());
+            var written = dispatch(runtime, host, "POST", "/plugin/apiprobe/write", null,
+                    new ApiRequestAccess(true, false, "apiprobe.api.write"::equals));
+            assertEquals(200, written.getStatus());
+            assertEquals("1", written.getContentAsString());
+        } finally {
+            closeWithoutHostDrivers(runtime);
+        }
+    }
+
+    @Test
+    void whenDispatchUnknownPathThenDoNotClaimRequest() throws Exception {
+        var host = new MockServletContext();
+        var runtime = new IsolatedSpringRuntime(new MockServletConfig(host, "apiprobe"),
+                "apiprobe", new String[0], Map.of());
+        try {
+            runtime.initialize();
+            var request = new MockHttpServletRequest(host, "GET", "/not-mapped");
+            request.setServletPath("/not-mapped");
+            ServletRequestPathUtils.parseAndCache(request);
+            assertFalse(runtime.dispatch(request, new MockHttpServletResponse()));
+        } finally {
+            closeWithoutHostDrivers(runtime);
+        }
+    }
+
+    private static MockHttpServletResponse dispatch(IsolatedSpringRuntime runtime, MockServletContext host,
+            String method, String path, String mode, ApiRequestAccess access) throws Exception {
+        var request = new MockHttpServletRequest(host, method, path);
+        request.setServletPath(path);
+        if (mode != null) {
+            request.setParameter("mode", mode);
+        }
+        request.setAttribute(ApiRequestAccess.ATTRIBUTE, access);
+        var hostPath = ServletRequestPathUtils.parseAndCache(request);
+        var response = new MockHttpServletResponse();
+        assertTrue(runtime.dispatch(request, response));
+        assertSame(hostPath, request.getAttribute(ServletRequestPathUtils.PATH_ATTRIBUTE));
+        return response;
     }
 
     private static void closeWithoutHostDrivers(IsolatedSpringRuntime runtime) {

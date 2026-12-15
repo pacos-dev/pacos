@@ -6,6 +6,20 @@ import java.util.Set;
 import com.vaadin.flow.component.HeartbeatListener;
 import com.vaadin.flow.component.ModalityMode;
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.geolocation.GeolocationAvailability;
+import com.vaadin.flow.component.geolocation.GeolocationClient;
+import com.vaadin.flow.component.page.Page;
+import com.vaadin.flow.component.page.PendingJavaScriptResult;
+import com.vaadin.flow.component.webshare.WebShareSupport;
+import com.vaadin.flow.component.wakelock.WakeLockAvailability;
+import com.vaadin.flow.component.screenorientation.ScreenOrientationType;
+import com.vaadin.flow.component.screenorientation.ScreenOrientationData;
+import com.vaadin.flow.function.DeploymentConfiguration;
+import com.vaadin.flow.router.RouterLayout;
+import com.vaadin.flow.router.RouterState;
+import com.vaadin.flow.router.RouteParameters;
+import com.vaadin.flow.server.VaadinService;
+import com.vaadin.flow.shared.Registration;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.internal.StateNode;
 import com.vaadin.flow.router.Location;
@@ -189,6 +203,162 @@ class UIInternalsTest {
         assertFalse(internals.isWakeLockListenerInstalled());
         internals.markWakeLockListenerInstalled();
         assertTrue(internals.isWakeLockListenerInstalled());
+    }
+
+    @Test
+    void whenSwitchRouteInsideSameLayoutThenReplaceOnlyPreviousContent() {
+        var updater = mock(UIInternalUpdater.class);
+        var runtime = new UIInternals(ui, updater);
+        configureSession(runtime);
+        var layout = new TestLayout();
+        var first = new Div();
+        var second = new Div();
+        runtime.showRouteTarget(new Location("one"), first, List.of(layout));
+        assertEquals(List.of(first, layout), runtime.getActiveRouterTargetsChain());
+        assertSame(first, layout.getChildren().findFirst().orElseThrow());
+        var location = new Location("two");
+        runtime.showRouteTarget(location, second, List.of(layout));
+        assertEquals(List.of(second, layout), runtime.getActiveRouterTargetsChain());
+        assertEquals(List.of(second), layout.getChildren().toList());
+        assertSame(location, runtime.getActiveViewLocation());
+        verify(updater).updateRoot(ui, layout, layout);
+    }
+
+    @Test
+    void whenReplaceNestedRouteRootThenRemoveOldLayoutContent() {
+        var updater = mock(UIInternalUpdater.class);
+        var runtime = new UIInternals(ui, updater);
+        configureSession(runtime);
+        var outer = new TestLayout();
+        var inner = new TestLayout();
+        var old = new Div();
+        runtime.showRouteTarget(new Location("old"), old, List.of(inner, outer));
+        var replacement = new Div();
+        runtime.showRouteTarget(new Location("new"), replacement, null);
+        assertTrue(inner.getChildren().findAny().isEmpty());
+        assertTrue(outer.getChildren().findAny().isEmpty());
+        assertEquals(List.of(replacement), runtime.getActiveRouterTargetsChain());
+        verify(updater).updateRoot(ui, outer, replacement);
+    }
+
+    @Test
+    void whenSetInitialRouterChainThenKeepExistingChain() {
+        var layout = new TestLayout();
+        internals.setRouterTargetChain(List.of(layout));
+        internals.setRouterTargetChain(List.of(new TestLayout()));
+        assertEquals(List.of(layout), internals.getActiveRouterTargetsChain());
+        var chain = internals.getActiveRouterTargetsChain();
+        assertThrows(UnsupportedOperationException.class, chain::clear);
+    }
+
+    @Test
+    void whenUpdateRouterStateThenPublishThroughStableReadOnlySignal() {
+        var signal = internals.getRouterStateSignal();
+        var state = new RouterState(new Location("new"), RouteParameters.empty(), List.of(), null);
+        internals.updateRouterState(state);
+        assertSame(signal, internals.getRouterStateSignal());
+        assertSame(state, signal.get());
+    }
+
+    @Test
+    void whenCreateWrapperThenReuseExistingElement() {
+        internals.setFullAppId("PROBE");
+        assertNull(internals.getWrapperElement());
+        internals.createWrapperElement();
+        var wrapper = internals.getWrapperElement();
+        assertEquals("flow-container-probe", wrapper.getTag());
+        internals.createWrapperElement();
+        assertSame(wrapper, internals.getWrapperElement());
+    }
+
+    @Test
+    void whenReplaceGeolocationClientThenReleasePreviousRegistration() {
+        var first = mock(GeolocationClient.class);
+        var second = mock(GeolocationClient.class);
+        var registration = mock(Registration.class);
+        when(first.currentAvailability()).thenReturn(GeolocationAvailability.UNKNOWN);
+        when(first.subscribeAvailability(any())).thenReturn(registration);
+        when(second.currentAvailability()).thenReturn(GeolocationAvailability.UNKNOWN);
+        when(second.subscribeAvailability(any())).thenReturn(mock(Registration.class));
+        internals.setGeolocationClient(first);
+        assertSame(first, internals.getGeolocationClient());
+        internals.setGeolocationClient(second);
+        verify(first).close();
+        verify(registration).remove();
+        assertSame(second, internals.getGeolocationClient());
+        assertEquals(GeolocationAvailability.UNKNOWN, internals.getGeolocationAvailabilitySignal().get());
+    }
+
+    @Test
+    void whenUpdateBrowserCapabilitiesThenPublishLatestValues() {
+        internals.setWebShareSupport(WebShareSupport.UNKNOWN);
+        assertEquals(WebShareSupport.UNKNOWN, internals.getWebShareSupportSignalReadOnly().get());
+        internals.setWakeLockAvailability(WakeLockAvailability.UNKNOWN);
+        assertEquals(WakeLockAvailability.UNKNOWN, internals.getWakeLockAvailabilitySignalReadOnly().get());
+        internals.setWakeLockActive(true);
+        assertEquals(Boolean.TRUE, internals.getWakeLockActiveSignalReadOnly().get());
+        internals.setWakeLockActive(false);
+        assertEquals(Boolean.FALSE, internals.getWakeLockActiveSignalReadOnly().get());
+    }
+
+    @Test
+    void whenReadScreenOrientationThenIgnoreInvalidTypeAndDefaultInvalidAngle() {
+        var signal = internals.getScreenOrientationSignalReadOnly();
+        internals.setScreenOrientationFromClient("portrait-primary", "90");
+        var expected = new ScreenOrientationData(ScreenOrientationType.fromClientValue("portrait-primary"), 90);
+        assertEquals(expected, signal.get());
+        internals.setScreenOrientationFromClient("invalid", "180");
+        assertEquals(expected, signal.get());
+        internals.setScreenOrientationFromClient(null, null);
+        assertEquals(expected, signal.get());
+        internals.setScreenOrientationFromClient("landscape-primary", "invalid");
+        assertEquals(new ScreenOrientationData(ScreenOrientationType.fromClientValue("landscape-primary"), 0), signal.get());
+    }
+
+    @Test
+    void whenSetPageTitleThenAllowCancellationOnlyOnce() {
+        var target = spy(new UI());
+        var page = mock(Page.class);
+        doReturn(page).when(target).getPage();
+        var runtime = new UIInternals(target, mock(UIInternalUpdater.class));
+        configureSession(runtime);
+        var config = mock(DeploymentConfiguration.class);
+        when(session.getConfiguration()).thenReturn(config);
+        var pending = mock(PendingJavaScriptResult.class);
+        when(page.executeJs(anyString(), eq("Title"))).thenReturn(pending);
+        when(pending.cancelExecution()).thenReturn(true);
+        assertFalse(runtime.cancelPendingTitleUpdate());
+        runtime.setTitle("Title");
+        assertEquals("Title", runtime.getTitle());
+        assertTrue(runtime.cancelPendingTitleUpdate());
+        assertFalse(runtime.cancelPendingTitleUpdate());
+        verify(pending).cancelExecution();
+    }
+
+    @Test
+    void whenSetSessionTwiceThenRejectSecondAssignment() {
+        var service = mock(VaadinService.class);
+        when(session.getService()).thenReturn(service);
+        when(service.getServiceName()).thenReturn("probe");
+        assertSame(session, internals.getSession());
+        assertThrows(IllegalStateException.class, () -> internals.setSession(session));
+    }
+
+    @Test
+    void whenDetachUnassignedSessionThenRejectInvalidState() {
+        var runtime = new UIInternals(new UI());
+        assertThrows(IllegalStateException.class, () -> runtime.setSession(null));
+    }
+
+    private void configureSession(UIInternals runtime) {
+        var service = mock(VaadinService.class);
+        var configuration = mock(DeploymentConfiguration.class);
+        when(session.getService()).thenReturn(service);
+        when(service.getDeploymentConfiguration()).thenReturn(configuration);
+        ReflectionTestUtils.setField(runtime, "session", session);
+    }
+
+    private static class TestLayout extends Div implements RouterLayout {
     }
 
     private static PendingJavaScriptInvocation invocation(StateNode owner, String expression) {

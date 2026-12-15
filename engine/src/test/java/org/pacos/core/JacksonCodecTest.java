@@ -4,6 +4,11 @@ import java.util.List;
 
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.dom.Element;
+import com.vaadin.flow.dom.JsFunction;
+import com.vaadin.flow.internal.ConstantPool;
+import com.vaadin.flow.internal.ConstantPoolKey;
+import com.vaadin.flow.internal.StateNode;
+import com.vaadin.flow.internal.nodefeature.ReturnChannelRegistration;
 import com.vaadin.flow.internal.JacksonCodec;
 import com.vaadin.flow.internal.JacksonUtils;
 import org.junit.jupiter.api.Test;
@@ -11,6 +16,8 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.node.BaseJsonNode;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class JacksonCodecTest {
 
@@ -86,6 +93,49 @@ class JacksonCodecTest {
         assertTrue(JacksonCodec.canEncodeWithoutTypeInfo(Boolean.class));
         assertTrue(JacksonCodec.canEncodeWithoutTypeInfo(JacksonUtils.createObjectNode().getClass()));
         assertFalse(JacksonCodec.canEncodeWithoutTypeInfo(Payload.class));
+    }
+
+    @Test
+    void whenEncodeAttachedNodeThenReturnClientNodeReference() {
+        var node = mock(StateNode.class);
+        var element = mock(Element.class);
+        when(element.getNode()).thenReturn(node);
+        when(node.isAttached()).thenReturn(true);
+        when(node.getId()).thenReturn(42);
+        assertEquals(42, JacksonCodec.encodeWithTypeInfo(element).get("@v-node").intValue());
+    }
+
+    @Test
+    void whenEncodeReturnChannelThenIncludeNodeAndChannelIds() {
+        var registration = mock(ReturnChannelRegistration.class);
+        when(registration.getStateNodeId()).thenReturn(42);
+        when(registration.getChannelId()).thenReturn(3);
+        var channel = JacksonCodec.encodeWithTypeInfo(registration).get("@v-return");
+        assertEquals(42, channel.get(0).intValue());
+        assertEquals(3, channel.get(1).intValue());
+    }
+
+    @Test
+    void whenEncodeJsFunctionThenIncludeCapturesAndArguments() {
+        var nested = JsFunction.of("return 1");
+        var function = JsFunction.of("return $0 + n", "value", nested).withArguments("n");
+        var payload = JacksonCodec.encodeWithTypeInfo(function).get("@v-fn");
+        assertEquals("return $0 + n", payload.get("body").stringValue());
+        assertEquals("value", payload.get("captures").get(0).stringValue());
+        assertEquals("return 1", payload.get("captures").get(1).get("@v-fn").get("body").stringValue());
+        assertEquals("n", payload.get("args").get(0).stringValue());
+    }
+
+    @Test
+    void whenEncodeConstantPoolKeyThenRegisterValueAndReturnId() {
+        var value = JacksonUtils.createObjectNode().put("key", "value");
+        var key = new ConstantPoolKey(value);
+        var pool = new ConstantPool();
+        assertEquals(key.getId(), JacksonCodec.encodeWithConstantPool(key, pool).stringValue());
+        assertTrue(pool.hasNewConstants());
+        assertEquals(value, pool.dumpConstants().get(key.getId()));
+        assertEquals("ordinary", JacksonCodec.encodeWithConstantPool("ordinary", pool).stringValue());
+        assertFalse(pool.hasNewConstants());
     }
 
     public record Payload(String name) {}

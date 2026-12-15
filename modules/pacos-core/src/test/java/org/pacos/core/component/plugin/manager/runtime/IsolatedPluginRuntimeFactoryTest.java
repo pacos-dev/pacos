@@ -3,6 +3,8 @@ package org.pacos.core.component.plugin.manager.runtime;
 import java.lang.ref.Reference;
 import java.lang.ref.WeakReference;
 import java.nio.file.Files;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.time.Duration;
@@ -23,6 +25,12 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.pacos.base.component.tab.TabSheetStateKey;
+import org.pacos.base.credential.CredentialService;
+import org.pacos.base.security.SecretEncryptionService;
+import org.pacos.base.variable.VariableProcessor;
+import org.pacos.core.component.credential.service.CredentialVaultService;
+import org.pacos.runtime.spring.IsolatedSpringRuntime;
+import org.springframework.web.context.support.GenericWebApplicationContext;
 import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.component.workbench.WorkbenchKey;
 import org.pacos.base.component.workbench.WorkbenchStateStore;
@@ -43,6 +51,8 @@ import org.springframework.web.util.ServletRequestPathUtils;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -210,6 +220,105 @@ class IsolatedPluginRuntimeFactoryTest {
             }
             assertTrue(host.isActive());
             assertSame(host, servletContext.getAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE));
+        }
+    }
+
+    @Test
+    void whenOpenWithoutServletContextThenRejectBeforeLoadingArchive() {
+        try (var host = new GenericApplicationContext()) {
+            host.refresh();
+            var factory = new IsolatedPluginRuntimeFactory(host);
+            var plugin = plugin();
+            var jar = mock(PluginJar.class);
+            assertThrows(IllegalStateException.class, () -> factory.open(plugin, jar));
+            verifyNoInteractions(jar);
+        }
+    }
+
+    @Test
+    void whenOpenFromParentLoaderThenRejectUnisolatedBridge() throws Exception {
+        try (var host = new GenericWebApplicationContext();
+             var loader = new URLClassLoader(new URL[0], getClass().getClassLoader())) {
+            host.setServletContext(new MockServletContext());
+            host.refresh();
+            var factory = new IsolatedPluginRuntimeFactory(host);
+            var plugin = plugin();
+            var jar = mock(PluginJar.class);
+            when(jar.getPluginClassLoader()).thenReturn(loader);
+            assertThrows(IllegalStateException.class, () -> factory.open(plugin, jar));
+        }
+    }
+
+    @Test
+    void whenOpenFromPlatformSourceThenRestoreCallerClassLoader() throws Exception {
+        var original = Thread.currentThread().getContextClassLoader();
+        URL source = IsolatedSpringRuntime.class.getProtectionDomain().getCodeSource().getLocation();
+        try (var host = new GenericWebApplicationContext();
+             var loader = new RuntimeBridgeLoader(source, getClass().getClassLoader())) {
+            host.setServletContext(new MockServletContext());
+            host.refresh();
+            var factory = new IsolatedPluginRuntimeFactory(host);
+            var plugin = plugin();
+            var jar = mock(PluginJar.class);
+            when(jar.getPluginClassLoader()).thenReturn(loader);
+            var runtime = factory.open(plugin, jar);
+            try {
+                assertTrue(runtime instanceof IsolatedPluginRuntime);
+                assertSame(original, Thread.currentThread().getContextClassLoader());
+            } finally {
+                runtime.close();
+            }
+            verify(jar).closeClassLoader();
+        }
+    }
+
+    @Test
+    void whenExportAdditionalServicesThenReturnOnlySharedFacades() {
+        try (var host = new GenericApplicationContext()) {
+            var credentials = mock(CredentialVaultService.class);
+            var variables = mock(VariableProcessor.class);
+            var encryption = mock(SecretEncryptionService.class);
+            host.getBeanFactory().registerSingleton("credentials", credentials);
+            host.getBeanFactory().registerSingleton("variables", variables);
+            host.getBeanFactory().registerSingleton("encryption", encryption);
+            host.refresh();
+            var exports = new IsolatedPluginRuntimeFactory(host).exports("probe");
+            assertEquals(Set.of(CredentialService.class, VariableProcessor.class, SecretEncryptionService.class),
+                    exports.keySet());
+            assertNotSame(credentials, exports.get(CredentialService.class));
+            assertNotSame(variables, exports.get(VariableProcessor.class));
+            assertNotSame(encryption, exports.get(SecretEncryptionService.class));
+        }
+    }
+
+    private static PluginDTO plugin() {
+        var plugin = new PluginDTO();
+        plugin.setGroupId("org.pacos.plugin");
+        plugin.setArtifactName("coverageempty");
+        plugin.setVersion("1.0");
+        return plugin;
+    }
+
+    private static final class RuntimeBridgeLoader extends URLClassLoader {
+        private RuntimeBridgeLoader(URL source, ClassLoader parent) {
+            super(new URL[]{source}, parent);
+        }
+
+        @Override
+        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            if (!name.startsWith("org.pacos.runtime.spring.")) {
+                return super.loadClass(name, resolve);
+            }
+            synchronized (getClassLoadingLock(name)) {
+                Class<?> type = findLoadedClass(name);
+                if (type == null) {
+                    type = findClass(name);
+                }
+                if (resolve) {
+                    resolveClass(type);
+                }
+                return type;
+            }
         }
     }
 
