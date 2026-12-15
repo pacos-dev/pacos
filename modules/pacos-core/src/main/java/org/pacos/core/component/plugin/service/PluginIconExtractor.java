@@ -1,14 +1,10 @@
 package org.pacos.core.component.plugin.service;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.jar.JarEntry;
-import java.util.jar.JarFile;
-import java.util.jar.Manifest;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
+import java.util.zip.ZipFile;
 
 import org.pacos.config.property.WorkingDir;
 import org.pacos.core.component.plugin.dto.PluginDTO;
@@ -46,44 +42,37 @@ public class PluginIconExtractor {
         readIconFromJarFile(jarFile, iconPath, iconDirPath);
     }
 
-    private static String readIconPathFromManifest(File jarFile) {
-        try (ZipInputStream zipStream = new ZipInputStream(new FileInputStream(jarFile))) {
-            ZipEntry entry;
-            while ((entry = zipStream.getNextEntry()) != null) {
-                if ("META-INF/MANIFEST.MF".equals(entry.getName())) {
+    // Random access avoids inflating unrelated archive entries; manifest bytes are bounded.
+    @SuppressWarnings("java:S5042")
+    private static String readIconPathFromManifest(File file) {
+        try (ZipFile zip = new ZipFile(file)) {
+            var entry = zip.getEntry(PluginArchiveLimits.MANIFEST_PATH);
+            if (entry == null || entry.isDirectory()) {
+                LOG.error("MANIFEST.MF not found");
+                return null;
+            }
+            try (var input = zip.getInputStream(entry)) {
+                var icon = PluginArchiveLimits.readManifest(input).getMainAttributes().getValue("Icon");
+                return icon == null ? null : "META-INF/resources/" + icon;
+            }
+        } catch (IOException e) {
+            LOG.error("Unable to read manifest from plugin {}", file, e);
+            return null;
+        }
+    }
 
-                    Manifest manifest = new Manifest(zipStream);
-                    return "META-INF/resources/" + manifest.getMainAttributes().getValue("Icon");
+    // Only the requested icon is inflated, with an explicit limit on actual bytes before any write.
+    @SuppressWarnings("java:S5042")
+    private static void readIconFromJarFile(File file, String iconLocation, Path iconDestination) {
+        try (ZipFile zip = new ZipFile(file)) {
+            var entry = zip.getEntry(iconLocation);
+            if (entry != null && !entry.isDirectory()) {
+                try (var input = zip.getInputStream(entry)) {
+                    byte[] icon = PluginArchiveLimits.readBounded(input, PluginArchiveLimits.MAX_ICON_BYTES);
+                    Files.write(iconDestination, icon);
                 }
             }
-            LOG.error("MANIFEST.MF not found");
-        } catch (Exception e) {
-            LOG.error("META-INF/MANIFEST.MF file not found in given plugin file {}", jarFile);
-        }
-        return null;
-    }
-
-    private static void readIconFromJarFile(File file, String iconLocation, Path iconDestination) {
-        try (JarFile jarFile = new JarFile(file)) {
-            JarEntry entry = jarFile.getJarEntry(iconLocation);
-            if (entry != null) {
-                File outputFile = iconDestination.toFile();
-                extractIcon(file, outputFile, jarFile, entry);
-            }
-        } catch (Exception e) {
-            LOG.error("Error reading icon from jar file {}", file, e);
-        }
-    }
-
-    private static void extractIcon(File file, File outputFile, JarFile jarFile, JarEntry entry) {
-        try (FileOutputStream fos = new FileOutputStream(outputFile)) {
-            byte[] buffer = new byte[1024];
-            int bytesRead;
-            var inputStream = jarFile.getInputStream(entry);
-            while ((bytesRead = inputStream.read(buffer)) != -1) {
-                fos.write(buffer, 0, bytesRead);
-            }
-        } catch (Exception e) {
+        } catch (IOException e) {
             LOG.error("Error reading icon from jar file {}", file, e);
         }
     }

@@ -169,13 +169,19 @@ class PluginRequestFilterTest {
     public static class Controller {
 
         @RequiresApiPermission(READ)
+        // Handler bodies are not exercised: this fixture verifies permission annotations only.
+        @SuppressWarnings("java:S1186")
         public void read() {
         }
 
+        // This fixture intentionally has no permission annotation or handler behavior.
+        @SuppressWarnings("java:S1186")
         public void unclassified() {
         }
 
         @PublicApiDocumentation
+        // Only the documentation annotation is inspected by the authorization filter.
+        @SuppressWarnings("java:S1186")
         public void documentation() {
         }
     }

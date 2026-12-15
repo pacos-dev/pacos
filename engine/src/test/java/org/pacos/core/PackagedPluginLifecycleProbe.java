@@ -46,6 +46,8 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+// The packaged probe waits for external browser markers and nondeterministic classloader collection.
+@SuppressWarnings("java:S2925")
 public final class PackagedPluginLifecycleProbe {
 
     private static final String PROXY_PACKAGE = "org.pacos.plugin.proxy.";

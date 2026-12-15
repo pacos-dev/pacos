@@ -918,7 +918,7 @@ class PacosEditorTabSheetTest {
 
         var json = ArgumentCaptor.forClass(String.class);
         verify(store).save(eq(key), eq(1), json.capture(), isNull());
-        var state = ObjectMapperUtils.getMapper().readTree(json.getValue());
+        var state = ObjectMapperUtils.getMapper(PacosEditorTabSheetTest.class).readTree(json.getValue());
         assertEquals(2, state.get("tabs").size());
         assertEquals("one", state.get("tabs").get(0).get("data").stringValue());
         assertEquals(state.get("tabs").get(0).get("tabId"), state.get("selectedTabId"));
@@ -940,7 +940,7 @@ class PacosEditorTabSheetTest {
 
         var json = ArgumentCaptor.forClass(String.class);
         verify(store).save(eq(key), eq(1), json.capture(), isNull());
-        var state = ObjectMapperUtils.getMapper().readTree(json.getValue());
+        var state = ObjectMapperUtils.getMapper(PacosEditorTabSheetTest.class).readTree(json.getValue());
         assertTrue(state.get("tabs").isEmpty());
         assertTrue(state.get("selectedTabId").isNull());
     }
@@ -1014,7 +1014,7 @@ class PacosEditorTabSheetTest {
 
         var json = ArgumentCaptor.forClass(String.class);
         verify(store).save(eq(key), eq(1), json.capture(), isNull());
-        assertEquals("new", ObjectMapperUtils.getMapper().readTree(json.getValue())
+        assertEquals("new", ObjectMapperUtils.getMapper(PacosEditorTabSheetTest.class).readTree(json.getValue())
                 .get("tabs").get(0).get("data").stringValue());
     }
 
@@ -1254,7 +1254,7 @@ class PacosEditorTabSheetTest {
         sheet.checkpointState();
         var captured = ArgumentCaptor.forClass(String.class);
         verify(store).save(eq(key), eq(1), captured.capture(), eq("revision"));
-        var persisted = ObjectMapperUtils.getMapper().readTree(captured.getValue());
+        var persisted = ObjectMapperUtils.getMapper(PacosEditorTabSheetTest.class).readTree(captured.getValue());
         assertEquals("one", persisted.get("accessOrder").get(0).stringValue());
         assertEquals(persisted.get("selectedTabId"), persisted.get("accessOrder").get(2));
     }

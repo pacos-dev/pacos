@@ -89,7 +89,7 @@ class ClipboardManagerImplTest {
     }
 
     @Test
-    void whenBrowserNeverRespondsThenTimeoutAndIgnoreLateConfirmation() throws Exception {
+    void whenBrowserNeverRespondsThenTimeoutAndIgnoreLateConfirmation() {
         var callback = new BrowserResult<Boolean>();
         doReturn(callback.pending(Boolean.class)).when(page).executeJs(anyString(), eq("text"));
         var future = manager(30).writeClipboard("text");

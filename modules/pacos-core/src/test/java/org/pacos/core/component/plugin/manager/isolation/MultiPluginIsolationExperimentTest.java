@@ -55,6 +55,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @EnabledIfSystemProperty(named = "pacos.test.pluginIsolation.jar", matches = ".+")
+// The bounded GC polling loop verifies classloader reclamation rather than assuming a fixed completion time.
+@SuppressWarnings("java:S2925")
 class MultiPluginIsolationExperimentTest {
 
     @TempDir

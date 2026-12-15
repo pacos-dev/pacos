@@ -50,6 +50,8 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 
 @Isolated("Uses a temporary plugin working directory")
+// The bounded GC polling loop verifies classloader reclamation rather than assuming a fixed completion time.
+@SuppressWarnings("java:S2925")
 class IsolatedPluginRuntimeFactoryTest {
 
     @TempDir

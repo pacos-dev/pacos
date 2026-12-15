@@ -23,6 +23,8 @@ import static org.pacos.core.PackagedPluginLifecycleProbe.browserStep;
 import static org.pacos.core.PackagedPluginLifecycleProbe.require;
 
 /** Real lifecycle with deliberately saturated, bounded Vaadin executor in a disposable host. */
+// The stress probe deliberately holds executor saturation and polls external asynchronous state with a bounded deadline.
+@SuppressWarnings("java:S2925")
 final class PackagedSessionStressProbe {
 
     private PackagedSessionStressProbe() {

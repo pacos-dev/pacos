@@ -39,6 +39,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @EnabledIfSystemProperty(named = "pacos.test.proxyIsolation.jar", matches = ".+")
+// The bounded GC polling loop verifies classloader reclamation rather than assuming a fixed completion time.
+@SuppressWarnings("java:S2925")
 class ProxyArtifactIsolationExperimentTest {
 
     private static final String API = "/plugin/proxy/server";
@@ -189,7 +191,7 @@ class ProxyArtifactIsolationExperimentTest {
         try {
             assertEquals(-1, socket.getInputStream().read());
         } catch (SocketException expected) {
-            assertTrue(expected.getMessage() != null);
+            org.junit.jupiter.api.Assertions.assertNotNull(expected.getMessage());
         }
     }
 

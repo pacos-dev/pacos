@@ -40,6 +40,8 @@ final class PluginPrivateLibraries implements AutoCloseable {
         }
     }
 
+    // Entry count, declared and actual extracted bytes are limited; nested archives are only inspected, not expanded.
+    @SuppressWarnings("java:S5042")
     private void extract(Path archive) throws IOException {
         try (var jar = new JarFile(archive.toFile())) {
             var entries = jar.stream().filter(entry -> !entry.isDirectory()

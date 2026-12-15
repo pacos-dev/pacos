@@ -77,8 +77,8 @@ class ApplicationsModalTest {
         modal.onKeyDownEvent(event);
 
         assertEquals(0, modal.getChildren()
-                .filter(component -> component instanceof Div)
-                .flatMap(component -> component.getChildren()).count());
+                .filter(Div.class::isInstance)
+                .flatMap(com.vaadin.flow.component.Component::getChildren).count());
         verifyNoInteractions(UISystem.getCurrent().getWindowManager());
     }
 }

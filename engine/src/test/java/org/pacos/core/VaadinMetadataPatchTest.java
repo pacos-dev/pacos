@@ -37,6 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 @Isolated("Uses a temporary plugin working directory")
+// Classloader collection is nondeterministic; the bounded GC polling loop is part of the regression check.
+@SuppressWarnings("java:S2925")
 class VaadinMetadataPatchTest {
 
     @TempDir
