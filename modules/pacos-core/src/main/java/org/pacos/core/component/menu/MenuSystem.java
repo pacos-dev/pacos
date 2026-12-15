@@ -76,8 +76,9 @@ public class MenuSystem extends Div {
                 .withThemes(PacosButtonVariant.MENU_BTN.getVariantName())
                 .withTooltip("User variables");
 
-        variablePlugin = new VariablePlugin(appProxy.getUserVariableCollectionProxy(),
-                appProxy.getUserVariableProxy(), appProxy.getUserProxyService());
+        variablePlugin = userSession.getUser().isGuestSession() ? null
+                : new VariablePlugin(appProxy.getUserVariableCollectionProxy(),
+                        appProxy.getUserVariableProxy(), appProxy.getUserProxyService());
         buttonUtils.addClickListener(e -> OpenVariablePluginEvent.fireEvent(uiSystem, variablePlugin, appProxy.getRegistryProxy()));
 
         ButtonUtils aboutButton = new ButtonUtils(PacosSvgIcon.INFO.create())
@@ -91,7 +92,10 @@ public class MenuSystem extends Div {
 
         Div actions = new Div(aboutButton, buttonUtils, userPanelButton, logoutButton);
         actions.addClassName(PacosStyle.MENU_ACTIONS.getStyle());
-        add(actions, userPanel, variablePlugin);
+        add(actions, userPanel);
+        if (variablePlugin != null) {
+            add(variablePlugin);
+        }
     }
 
     static void refreshAboutButton(Button button, RegistryProxy registry) {
@@ -117,13 +121,15 @@ public class MenuSystem extends Div {
     @Override
     protected void onAttach(AttachEvent event) {
         super.onAttach(event);
-        ComponentUtil.setData(event.getUI(), VariablePlugin.class, variablePlugin);
+        if (variablePlugin != null) {
+            ComponentUtil.setData(event.getUI(), VariablePlugin.class, variablePlugin);
+        }
     }
 
     @Override
     protected void onDetach(DetachEvent event) {
         UI ui = event.getUI();
-        if (ComponentUtil.getData(ui, VariablePlugin.class) == variablePlugin) {
+        if (variablePlugin != null && ComponentUtil.getData(ui, VariablePlugin.class) == variablePlugin) {
             ComponentUtil.setData(ui, VariablePlugin.class, null);
         }
         super.onDetach(event);
