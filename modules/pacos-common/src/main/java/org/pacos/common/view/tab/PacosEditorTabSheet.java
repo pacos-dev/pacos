@@ -1092,7 +1092,9 @@ public final class PacosEditorTabSheet<K> extends Div {
         int to = previous.indexOf(target);
         updating = true;
         try {
-            EditorTabReordering.move(entries.get(source).header(), from, to);
+            if (!EditorTabReordering.move(entries.get(source).header(), from, to)) {
+                return false;
+            }
             entries.reorder(next);
             selectHeader(selected);
         } finally {

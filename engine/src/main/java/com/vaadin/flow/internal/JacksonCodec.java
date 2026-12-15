@@ -193,39 +193,43 @@ public class JacksonCodec {
      * @return the JSON with prefixed keys
      */
     private static JsonNode prefixUserKeys(JsonNode json, boolean copy) {
-        if (json instanceof POJONode pojo) {
-            return prefixPojoKeys(pojo);
-        } else if (json instanceof ObjectNode object) {
-            if (copy || hasKeyToPrefix(object)) {
-                ObjectNode result = JacksonUtils.getMapper().createObjectNode();
-                for (Map.Entry<String, JsonNode> property : object
-                        .properties()) {
-                    String key = property.getKey();
-                    result.set(key.startsWith("@") ? "@" + key : key,
-                            prefixUserKeys(property.getValue(), copy));
-                }
-                return result;
-            }
-            // Copied, as setting the values while iterating over the
-            // properties would rely on how ObjectNode stores them
-            for (String key : List.copyOf(object.propertyNames())) {
-                object.set(key, prefixUserKeys(object.get(key), false));
-            }
-            return object;
-        } else if (json instanceof ArrayNode array) {
-            ArrayNode result = copy ? JacksonUtils.getMapper().createArrayNode()
-                    : array;
-            for (int i = 0; i < array.size(); i++) {
-                JsonNode item = prefixUserKeys(array.get(i), copy);
-                if (copy) {
-                    result.add(item);
-                } else {
-                    result.set(i, item);
-                }
+        return switch (json) {
+            case POJONode pojo -> prefixPojoKeys(pojo);
+            case ObjectNode object -> prefixObjectKeys(object, copy);
+            case ArrayNode array -> prefixArrayKeys(array, copy);
+            case null, default -> json;
+        };
+    }
+
+    private static ObjectNode prefixObjectKeys(ObjectNode object, boolean copy) {
+        if (copy || hasKeyToPrefix(object)) {
+            ObjectNode result = JacksonUtils.getMapper().createObjectNode();
+            for (Map.Entry<String, JsonNode> property : object.properties()) {
+                String key = property.getKey();
+                result.set(key.startsWith("@") ? "@" + key : key,
+                        prefixUserKeys(property.getValue(), copy));
             }
             return result;
         }
-        return json;
+        // Copied, as setting the values while iterating over the properties
+        // would rely on how ObjectNode stores them.
+        for (String key : List.copyOf(object.propertyNames())) {
+            object.set(key, prefixUserKeys(object.get(key), false));
+        }
+        return object;
+    }
+
+    private static ArrayNode prefixArrayKeys(ArrayNode array, boolean copy) {
+        ArrayNode result = copy ? JacksonUtils.getMapper().createArrayNode() : array;
+        for (int i = 0; i < array.size(); i++) {
+            JsonNode item = prefixUserKeys(array.get(i), copy);
+            if (copy) {
+                result.add(item);
+            } else {
+                result.set(i, item);
+            }
+        }
+        return result;
     }
 
     private static boolean hasKeyToPrefix(ObjectNode object) {
@@ -257,9 +261,9 @@ public class JacksonCodec {
         ObjectMapper mapper = JacksonUtils.getMapper();
         if (pojo == null) {
             return NullNode.getInstance();
-        } else if (pojo instanceof NodeReference reference) {
+        } else if (pojo instanceof NodeReference(int nodeId)) {
             ObjectNode obj = mapper.createObjectNode();
-            obj.put("@v-node", reference.nodeId());
+            obj.put("@v-node", nodeId);
             return obj;
         } else if (pojo instanceof RawValue raw) {
             JsonNode parsed;
@@ -406,23 +410,15 @@ public class JacksonCodec {
         assert canEncodeWithoutTypeInfo(value.getClass())
                 : "this:_" + value.getClass();
 
-        Class<?> type = value.getClass();
-        if (String.class.equals(value.getClass())) {
-            return JacksonUtils.getMapper().valueToTree(value);
-        } else if (Integer.class.equals(type)) {
-            return JacksonUtils.getMapper()
-                    .valueToTree(((Number) value).intValue());
-        } else if (Double.class.equals(type)) {
-            return JacksonUtils.getMapper()
-                    .valueToTree(((Number) value).doubleValue());
-        } else if (Boolean.class.equals(type)) {
-            return JacksonUtils.getMapper()
-                    .valueToTree((Boolean) value);
-        } else if (JsonNode.class.isAssignableFrom(type)) {
-            return (JsonNode) value;
-        }
-        throw new IllegalArgumentException(
-                "Can't encode " + value.getClass() + " to json");
+        return switch (value) {
+            case String text -> JacksonUtils.getMapper().valueToTree(text);
+            case Integer number -> JacksonUtils.getMapper().valueToTree(number.intValue());
+            case Double number -> JacksonUtils.getMapper().valueToTree(number.doubleValue());
+            case Boolean flag -> JacksonUtils.getMapper().valueToTree(flag);
+            case JsonNode json -> json;
+            default -> throw new IllegalArgumentException(
+                    "Can't encode " + value.getClass() + " to json");
+        };
     }
 
     /**

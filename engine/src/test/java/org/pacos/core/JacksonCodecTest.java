@@ -1,6 +1,7 @@
 package org.pacos.core;
 
 import java.util.List;
+import java.util.Map;
 
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.dom.Element;
@@ -141,6 +142,48 @@ class JacksonCodecTest {
         assertEquals(value, pool.dumpConstants().get(key.getId()));
         assertEquals("ordinary", JacksonCodec.encodeWithConstantPool("ordinary", pool).stringValue());
         assertFalse(pool.hasNewConstants());
+    }
+
+    @Test
+    void whenEncodeNestedJsonThenCopyContainersAndEscapeEveryReservedKey() {
+        var nested = JacksonUtils.createObjectNode().put("@key", "value");
+        var array = JacksonUtils.getMapper().createArrayNode().add(nested);
+        var original = JacksonUtils.createObjectNode();
+        original.set("items", array);
+
+        var encoded = JacksonCodec.encodeWithTypeInfo(original);
+        var encodedArray = encoded.get("items");
+        var encodedNested = encodedArray.get(0);
+
+        assertNotSame(original, encoded);
+        assertNotSame(array, encodedArray);
+        assertNotSame(nested, encodedNested);
+        assertEquals("value", encodedNested.get("@@key").stringValue());
+        assertFalse(encodedNested.has("@key"));
+        assertEquals("value", nested.get("@key").stringValue());
+    }
+
+    @Test
+    void whenEncodeNestedUserDataThenEscapeReservedKeysInSerializedCollections() {
+        var data = Map.of("items", List.of(Map.of("@v-node", 42), Map.of("name", "value")));
+
+        var encoded = JacksonCodec.encodeWithTypeInfo(data).get("items");
+
+        assertEquals(42, encoded.get(0).get("@@v-node").intValue());
+        assertFalse(encoded.get(0).has("@v-node"));
+        assertEquals("value", encoded.get(1).get("name").stringValue());
+    }
+
+    @Test
+    void whenEncodePojoNodeThenEscapeReservedUserKeys() {
+        var original = JacksonUtils.createObjectNode();
+        original.putPOJO("value", Map.of("@v-node", 7));
+
+        var encoded = JacksonCodec.encodeWithTypeInfo(original).get("value");
+
+        assertEquals(7, encoded.get("@@v-node").intValue());
+        assertFalse(encoded.has("@v-node"));
+        assertTrue(original.get("value").isPojo());
     }
 
     public record Payload(String name) {}
