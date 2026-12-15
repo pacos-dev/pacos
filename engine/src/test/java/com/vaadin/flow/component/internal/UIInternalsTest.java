@@ -325,7 +325,9 @@ class UIInternalsTest {
         var config = mock(DeploymentConfiguration.class);
         when(session.getConfiguration()).thenReturn(config);
         var pending = mock(PendingJavaScriptResult.class);
-        when(page.executeJs(anyString(), eq("Title"))).thenReturn(pending);
+        var titleJs = mock(UIInternals.TitleJs.class);
+        when(page.executeJs(UIInternals.TitleJs.class)).thenReturn(titleJs);
+        when(titleJs.setTitle("Title")).thenReturn(pending);
         when(pending.cancelExecution()).thenReturn(true);
         assertFalse(runtime.cancelPendingTitleUpdate());
         runtime.setTitle("Title");

@@ -31,10 +31,15 @@ class JacksonCodecTest {
     }
 
     @Test
-    void whenEncodeJsonNodeThenPreserveIdentity() {
+    void whenEncodeJsonNodeThenCopyAndEscapeReservedKeys() {
         var node = JacksonUtils.createObjectNode();
+        node.put("@v-node", 42);
         assertSame(node, JacksonCodec.encodeWithoutTypeInfo(node));
-        assertSame(node, JacksonCodec.encodeWithTypeInfo(node));
+        var encoded = JacksonCodec.encodeWithTypeInfo(node);
+        assertNotSame(node, encoded);
+        assertEquals(42, encoded.get("@@v-node").intValue());
+        assertEquals(42, node.get("@v-node").intValue());
+        assertFalse(encoded.has("@v-node"));
     }
 
     @Test

@@ -8,10 +8,12 @@ import com.vaadin.flow.component.page.Page;
 import com.vaadin.flow.function.DeploymentConfiguration;
 import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinSession;
+import com.vaadin.flow.shared.ui.LoadMode;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.*;
 
 class UIInternalsDependencyTest {
@@ -34,9 +36,9 @@ class UIInternalsDependencyTest {
 
         runtime.addComponentDependencies(DependencyProbe.class);
 
-        verify(page).addJavaScript(eq("https://example.invalid/probe.js"), any());
-        verify(page).addJsModule("https://example.invalid/probe.mjs");
-        verify(page, atLeastOnce()).addDynamicImport(anyString());
+        verify(page).addJavaScript("https://example.invalid/probe.js", LoadMode.EAGER, JavaScript.Type.SCRIPT);
+        verify(page).addJavaScript("https://example.invalid/probe.mjs", LoadMode.EAGER, JavaScript.Type.MODULE);
+        assertFalse(runtime.getDependencyList().getPendingSendToClient().isEmpty());
         assertSame(configuration, runtime.getDeploymentConfiguration());
     }
 
