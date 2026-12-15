@@ -165,3 +165,151 @@ javac -cp "$browsercp" -d "$work/browser-probe" \
 ```
 
 The test stages both plugins, initializes 24 independent Chromium contexts and disconnects them (four with a Database window), then opens Database in eight other live contexts. Half the live clients minimize Database; all keep its launcher search open. The server deliberately fills all ten workers and twenty queue slots of the existing VaadinTaskExecutor using test-only latch tasks, confirms rejection, initiates lifecycle shutdown, and releases the blockers after one second in SHUTDOWN. Two stop/restart cycles and a final uninstall must succeed, including Hikari/context shutdown, catalog/archive removal on uninstall, disappearance and reappearance of the launcher tile without reopening the modal, and a working Proxy survivor. Both processes must report SUCCESS. No change to production executor sizes or JVM settings. Run again without the isolation-selection property to exercise legacy runtime mode. The test uses a fresh Single-mode environment and does not cover every desktop component or prove an absolute bound for all Vaadin access tasks.
+
+
+## Browser acceptance against a deployed release candidate
+
+The deployed browser scenarios exercise a running PacOS binary rather than starting
+another Spring context. Run them only against dedicated, disposable Group and Personal
+fixtures. The Personal fixture must have the default example collection and sample
+variables. The Group fixture must have an existing test administrator. Do not use
+production or a shared instance.
+
+With Playwright Chromium installed and the synthetic Group credentials provided via
+environment variables `PACOS_E2E_LOGIN` and `PACOS_E2E_PASSWORD`:
+
+```bash
+mvn -f e2e-tests/pom.xml test \
+  -Dtest=DeployedGroupE2ETest,DeployedPersonalE2ETest \
+  -Dpacos.e2e.skip=false \
+  -Dpacos.e2e.browser=true \
+  -Dpacos.e2e.deployed.group.url=http://localhost:18092 \
+  -Dpacos.e2e.deployed.personal.url=http://localhost:18089
+```
+
+Set either URL independently to run only its corresponding test class. Both classes
+are skipped by default when their URL is absent. The Group test performs 12 independent
+login/window/logout cycles; Personal performs 20 independent desktop/launcher cycles
+and checks variable creation, update, explicit save and deletion across browser
+contexts. Override the cycle count with `-Dpacos.e2e.deployed.cycles=N`. The variable test
+uses a unique synthetic name and removes its own row, without deleting sample entries.
+No credentials, browser storage, reports or live fixture state belong in Git.
+
+For the editor and Settings scenarios, use a dedicated disposable Personal
+fixture containing Global, Example collection and Clone Example collection.
+The tests close open editor tabs, temporarily change the maximum open tab
+limit and restore the original limit.
+
+```bash
+mvn -f e2e-tests/pom.xml test \
+  -Dtest=DeployedEditorE2ETest \
+  -Dpacos.e2e.skip=false \
+  -Dpacos.e2e.browser=true \
+  -Dpacos.e2e.deployed.editor.url=http://localhost:18089
+```
+
+The installer regression requires a fresh, **uninstalled** disposable fixture.
+It deliberately provisions the fixture with generated test credentials and
+verifies login in a new browser context. Recreate the fixture's volume before
+repeating this test; do not point it at an existing installation.
+
+```bash
+mvn -f e2e-tests/pom.xml test \
+  -Dtest=DeployedInstallerE2ETest \
+  -Dpacos.e2e.skip=false \
+  -Dpacos.e2e.browser=true \
+  -Dpacos.e2e.deployed.installer.url=http://localhost:18093
+```
+
+### Deployed platform lifecycle stress
+
+Use a disposable Personal fixture with Database and Glogg running.
+The scenario exercises the platform's plugin lifecycle and session
+notification convergence, not plugin business operations. It stops
+and restarts Database and checks that active clients see the change
+while Glogg remains available.
+
+```bash
+mvn -f e2e-tests/pom.xml test \
+  -Dtest=DeployedPluginStressE2ETest \
+  -Dpacos.e2e.skip=false \
+  -Dpacos.e2e.browser=true \
+  -Dpacos.e2e.deployed.stress.url=http://localhost:18089
+```
+
+Defaults: 90 disconnected sessions and 8 active clients. Override via
+`pacos.e2e.deployed.disconnected` and `pacos.e2e.deployed.active`.
+
+### Concurrent Personal browser sessions
+
+Run on a disposable installed Personal fixture with the welcome guide available.
+Each worker owns its Playwright instance and browser; each cycle uses a new
+browser context, opens and closes Settings, reloads the desktop and checks for
+JavaScript errors. Defaults are two workers and 20 cycles per worker.
+Increase workers only when adequate memory is available.
+
+```bash
+mvn -f e2e-tests/pom.xml test \
+  -Dtest=DeployedPlatformConcurrencyE2ETest \
+  -Dpacos.e2e.skip=false \
+  -Dpacos.e2e.browser=true \
+  -Dpacos.e2e.deployed.personal.url=http://localhost:18089 \
+  -Dpacos.e2e.deployed.workers=2 \
+  -Dpacos.e2e.deployed.cycles=20
+```
+
+### Deployed Credential Vault regression
+
+Credential Vault CRUD uses a disposable Personal fixture. The test creates a
+unique private Basic Auth credential, verifies metadata persistence and that
+the password input is blank when editing, updates metadata and removes the
+synthetic credential. It uses no real external credential.
+
+```bash
+mvn -f e2e-tests/pom.xml test \
+  -Dtest=DeployedCredentialVaultE2ETest \
+  -Dpacos.e2e.skip=false \
+  -Dpacos.e2e.browser=true \
+  -Dpacos.e2e.deployed.vault.url=http://localhost:18089
+```
+
+### Group Credential Vault access regression
+
+Use a disposable installed Group fixture with an existing administrator and
+a separate ordinary registered member without ROOT or credential management
+permissions. The test creates a unique temporary role, assigns it to the member,
+enables Settings and Credentials visibility for that role, and creates a synthetic
+private credential. Independent member sessions verify denial, ACCESS, MANAGE,
+revocation and shared visibility. The test removes its credential and role
+assignment and deletes the temporary role. It reuses the supplied accounts.
+
+Supply administrator credentials via the existing `PACOS_E2E_LOGIN` and
+`PACOS_E2E_PASSWORD` environment variables, and member credentials via
+`PACOS_E2E_MEMBER_LOGIN` and `PACOS_E2E_MEMBER_PASSWORD`. Never commit credentials
+or run this test against production.
+
+```bash
+mvn -f e2e-tests/pom.xml test \
+  -Dtest=DeployedCredentialVaultAccessE2ETest \
+  -Dpacos.e2e.skip=false \
+  -Dpacos.e2e.browser=true \
+  -Dpacos.e2e.deployed.vault.group.url=http://localhost:18092
+```
+
+This checks the deployed UI authorization matrix, not direct service-level
+authorization or credential use by plugins.
+
+### Deployed plugin lifecycle
+
+Use a disposable installed Personal fixture with the Glogg catalog entry
+available but not installed. This scenario installs, disables, enables and
+uninstalls Glogg, verifying the launcher and window state. Do not run it
+against a shared or production instance.
+
+```bash
+mvn -f e2e-tests/pom.xml test \
+  -Dtest=DeployedPluginLifecycleE2ETest \
+  -Dpacos.e2e.skip=false \
+  -Dpacos.e2e.browser=true \
+  -Dpacos.e2e.deployed.plugin.url=http://localhost:18089
+```
