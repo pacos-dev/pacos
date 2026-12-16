@@ -1,44 +1,44 @@
 package org.pacos.common.view.tab;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
-
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.tabs.TabSheet;
 import com.vaadin.flow.server.VaadinSession;
 import com.vaadin.flow.shared.Registration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.pacos.base.component.tab.EditorTabEvent;
-import org.pacos.base.event.UISystem;
 import org.pacos.base.component.tab.EditorTabSnapshot;
 import org.pacos.base.component.tab.EditorWorkspaceState;
 import org.pacos.base.component.tab.TabSheetStateKey;
 import org.pacos.base.component.tab.TabSheetStateSnapshot;
 import org.pacos.base.component.tab.TabSheetStateStore;
-import org.pacos.base.utils.ObjectMapperUtils;
-import org.pacos.base.session.UserDTO;
-import org.pacos.base.session.UserSession;
 import org.pacos.base.component.tab.document.BatchResult;
 import org.pacos.base.component.tab.document.CloseContext;
 import org.pacos.base.component.tab.document.CloseDecision;
 import org.pacos.base.component.tab.document.DocumentState;
 import org.pacos.base.component.tab.document.EditorDocument;
 import org.pacos.base.component.tab.document.SaveResult;
+import org.pacos.base.event.UISystem;
+import org.pacos.base.session.UserDTO;
+import org.pacos.base.session.UserSession;
+import org.pacos.base.utils.ObjectMapperUtils;
 import org.pacos.common.view.action.ComponentAction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -48,9 +48,9 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class PacosEditorTabSheetTest {
@@ -1379,6 +1379,27 @@ class PacosEditorTabSheetTest {
         return new PacosEditorTabSheet<>(Runnable::run,
                 documents -> CompletableFuture.completedFuture(CloseDecision.CANCEL),
                 PacosEditorTabSheet.StandardActionPresentation.HIDDEN, limit::get);
+    }
+
+    @Test
+    void whenHeaderSelectionPendingThenKeepCommittedDocumentVisible() {
+        var sheet = sheet();
+        var first = document("one", false);
+        var second = document("two", false);
+        sheet.openOrSelect(first).toCompletableFuture().join();
+        sheet.openOrSelect(second).toCompletableFuture().join();
+        var decision = new CompletableFuture<Boolean>();
+        sheet.setSelectionCommit((previous, next) -> decision);
+        var firstPanel = first.content().getParent().orElseThrow();
+        var secondPanel = second.content().getParent().orElseThrow();
+
+        nativeSheet(sheet).setSelectedIndex(0);
+
+        assertEquals("none", firstPanel.getElement().getStyle().get("display"));
+        assertEquals("flex", secondPanel.getElement().getStyle().get("display"));
+        decision.complete(true);
+        assertEquals("flex", firstPanel.getElement().getStyle().get("display"));
+        assertEquals("none", secondPanel.getElement().getStyle().get("display"));
     }
 
     private TabSheet nativeSheet(PacosEditorTabSheet<String> sheet) {

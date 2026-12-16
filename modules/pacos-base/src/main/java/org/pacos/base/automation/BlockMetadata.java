@@ -5,6 +5,10 @@ package org.pacos.base.automation;
  */
 public interface BlockMetadata {
 
+    default java.util.Optional<BlockIcon> icon() {
+        return java.util.Optional.empty();
+    }
+
     /**
      * @return name displayed on UI
      */

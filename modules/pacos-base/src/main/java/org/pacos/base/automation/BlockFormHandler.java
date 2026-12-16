@@ -1,11 +1,11 @@
 package org.pacos.base.automation;
 
-import java.util.List;
-import java.util.Optional;
-
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.data.binder.ValidationException;
+import java.util.List;
+import java.util.Optional;
+
 import org.pacos.base.utils.ObjectMapperUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,6 +22,11 @@ public interface BlockFormHandler<T> {
      * @return model class
      */
     Class<T> beanClass();
+
+    /** Validates a configuration template without creating UI or resolving runtime variables. */
+    default List<ConfigurationViolation> validateConfiguration(T configuration) {
+        return List.of();
+    }
 
     /**
      * Create form which will be displayed on configuration page
