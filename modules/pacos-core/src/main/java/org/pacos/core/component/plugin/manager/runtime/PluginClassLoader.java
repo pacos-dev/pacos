@@ -4,6 +4,7 @@ import com.vaadin.flow.internal.ReflectionCache;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.net.URLConnection;
@@ -131,10 +132,10 @@ public final class PluginClassLoader extends URLClassLoader {
             return resource;
         }
         try {
-            return new URL(null, resource.toExternalForm(), new URLStreamHandler() {
+            return URL.of(URI.create(resource.toExternalForm()), new URLStreamHandler() {
                 @Override
                 protected URLConnection openConnection(URL url) throws IOException {
-                    var connection = new URL(resource, url.toExternalForm()).openConnection();
+                    var connection = resource.openConnection();
                     connection.setUseCaches(false);
                     return connection;
                 }

@@ -1,5 +1,12 @@
 package org.pacos.core.component.credential.view;
 
+import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.formlayout.FormLayout;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.textfield.TextArea;
+import com.vaadin.flow.component.textfield.TextField;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,13 +24,6 @@ import org.pacos.core.component.credential.service.CredentialTypeDefinition;
 import org.pacos.core.component.credential.service.CredentialUpdateRequest;
 import org.pacos.core.component.credential.service.CredentialVaultService;
 import org.pacos.core.component.credential.service.CredentialVisibility;
-
-import com.vaadin.flow.component.combobox.ComboBox;
-import com.vaadin.flow.component.formlayout.FormLayout;
-import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-import com.vaadin.flow.component.textfield.TextArea;
-import com.vaadin.flow.component.textfield.TextField;
 
 /**
  * Edits credential metadata and delegates type-specific controls to {@link CredentialEditorForm}.
@@ -179,7 +179,7 @@ public class CredentialEditorDialog extends VerticalLayout {
             values.values().stream()
                     .filter(char[].class::isInstance)
                     .map(char[].class::cast)
-                    .forEach(secret -> java.util.Arrays.fill(secret, '\0'));
+                    .forEach(secret -> Arrays.fill(secret, '\0'));
             fieldsForm.clearSensitiveInputs();
         }
 

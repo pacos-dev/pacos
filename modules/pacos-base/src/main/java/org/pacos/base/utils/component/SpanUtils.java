@@ -1,8 +1,9 @@
 package org.pacos.base.utils.component;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.html.Span;
 
-public class SpanUtils extends com.vaadin.flow.component.html.Span {
+public class SpanUtils extends Span {
 
 
     public SpanUtils(String text) {

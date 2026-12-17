@@ -1,18 +1,20 @@
 package org.pacos.core.component.credential.service;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.pacos.core.component.credential.domain.CredentialEntity;
 import org.pacos.core.component.credential.domain.CredentialFileEntity;
 import org.pacos.core.component.credential.repository.CredentialFileRepository;
 import org.pacos.core.component.credential.security.CredentialFileStorage;
 import org.pacos.core.component.credential.security.StoredCredentialFile;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -50,7 +52,7 @@ final class CredentialFileManager {
     void updateFiles(
             CredentialEntity credential,
             Map<String, CredentialFileInput> filesToStore,
-            java.util.Set<String> fieldsToRemove) {
+            Set<String> fieldsToRemove) {
         List<String> newlyStoredReferences = new ArrayList<>();
         List<String> replacedReferences = new ArrayList<>();
         try {
@@ -105,7 +107,7 @@ final class CredentialFileManager {
         try {
             stored = fileStorage.store(credentialId, fieldKey, content);
         } finally {
-            java.util.Arrays.fill(content, (byte) 0);
+            Arrays.fill(content, (byte) 0);
         }
         storedReferences.add(stored.storageReference());
 

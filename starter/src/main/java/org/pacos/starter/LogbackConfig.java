@@ -1,7 +1,5 @@
 package org.pacos.starter;
 
-import java.nio.file.Path;
-
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.encoder.PatternLayoutEncoder;
@@ -10,7 +8,11 @@ import ch.qos.logback.core.rolling.FixedWindowRollingPolicy;
 import ch.qos.logback.core.rolling.RollingFileAppender;
 import ch.qos.logback.core.rolling.SizeBasedTriggeringPolicy;
 import ch.qos.logback.core.util.FileSize;
+import java.nio.file.Path;
+
 import org.slf4j.LoggerFactory;
+
+import static org.slf4j.Logger.ROOT_LOGGER_NAME;
 
 public final class LogbackConfig {
 
@@ -49,7 +51,7 @@ public final class LogbackConfig {
         logFileAppender.setName("starterLogFileAppender");
         logFileAppender.start();
 
-        Logger rootLogger = loggerContext.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+        Logger rootLogger = loggerContext.getLogger(ROOT_LOGGER_NAME);
         rootLogger.addAppender(logFileAppender);
     }
 }

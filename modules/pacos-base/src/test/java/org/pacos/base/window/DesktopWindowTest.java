@@ -3,15 +3,16 @@ package org.pacos.base.window;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.ComponentUtil;
+import com.vaadin.flow.component.DetachEvent;
+import com.vaadin.flow.component.ShortcutEventListener;
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.dialog.Dialog;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.icon.SvgIcon;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.page.Page;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
-import com.vaadin.flow.component.icon.SvgIcon;
-import com.vaadin.flow.component.ShortcutEventListener;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-
-import org.pacos.theme.PacosButtonVariant;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,7 @@ import org.pacos.base.window.config.impl.ModalWindowConfig;
 import org.pacos.base.window.config.impl.WarningWindowConfig;
 import org.pacos.base.window.manager.ShortcutManager;
 import org.pacos.base.window.shortcut.ShortcutType;
+import org.pacos.theme.PacosButtonVariant;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,12 +38,12 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class DesktopWindowTest {
@@ -58,6 +60,52 @@ class DesktopWindowTest {
         this.window = spy(new DesktopWindowTestImpl(config));
     }
 
+    @Test
+    void whenOwnedDialogOpenThenWindowDisposalClosesIt() {
+        var dialog = new Dialog();
+        OwnedDialogs.open(window, dialog);
+        window.disposeWindowResources();
+        assertFalse(dialog.isOpened());
+        assertTrue(dialog.getParent().isEmpty());
+    }
+
+    @Test
+    void whenOwnedDialogClosesThenCanReopenAndDispose() {
+        var dialog = new Dialog();
+        for (int i = 0; i < 30; i++) {
+            OwnedDialogs.open(window, dialog);
+            dialog.close();
+            assertTrue(dialog.getParent().isEmpty());
+        }
+        OwnedDialogs.open(window, dialog);
+        window.disposeWindowResources();
+        assertFalse(dialog.isOpened());
+    }
+
+    @Test
+    void whenDialogOwnerDetachesThenCloseDialog() {
+        var owner = new Div();
+        var dialog = new Dialog();
+        OwnedDialogs.open(owner, dialog);
+
+        ComponentUtil.fireEvent(owner, new DetachEvent(owner));
+
+        assertFalse(dialog.isOpened());
+        assertTrue(dialog.getParent().isEmpty());
+    }
+
+    @Test
+    void whenDialogClosesThenReleaseOwnerListener() {
+        var owner = new Div();
+        var dialog = new Dialog();
+        int baseline = ComponentUtil.getListeners(owner, DetachEvent.class).size();
+        for (int i = 0; i < 30; i++) {
+            OwnedDialogs.open(owner, dialog);
+            dialog.close();
+        }
+
+        assertEquals(baseline, ComponentUtil.getListeners(owner, DetachEvent.class).size());
+    }
 
     @Test
     void whenWindowMinimizedThenKeepCloseActionsUntilDefinitiveClose() {

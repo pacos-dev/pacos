@@ -1,12 +1,15 @@
 package org.pacos.core.component.credential.service;
 
+import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.pacos.base.credential.CredentialAccessException;
 import org.pacos.base.credential.CredentialQuery;
@@ -29,7 +32,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * Coordinates credential use cases, authorization and persistence transactions.
@@ -141,10 +143,10 @@ public class CredentialServiceImpl implements CredentialVaultService {
             throw accessDenied();
         }
         Set<String> readableFields = typeRegistry.getRequired(credential.getType()).fields().stream()
-                .filter(field -> !field.sensitive() && field.type() != org.pacos.core.component.credential.service.CredentialFieldType.FILE)
+                .filter(field -> !field.sensitive() && field.type() != CredentialFieldType.FILE)
                 .map(CredentialFieldDefinition::key)
                 .collect(Collectors.toSet());
-        Map<String, Object> values = new java.util.HashMap<>();
+        Map<String, Object> values = new HashMap<>();
         UUID credentialId = UUID.fromString(credential.getId());
         for (CredentialValueEntity value : valueRepository.findAllByCredential_Id(credential.getId())) {
             if (readableFields.contains(value.getFieldKey())) {
@@ -282,9 +284,9 @@ public class CredentialServiceImpl implements CredentialVaultService {
                 && !CredentialAccessContext.PACOS_APPLICATION_ID.equals(grant.principalId())) {
             throw new IllegalArgumentException("Unsupported application principal");
         }
-        if (grant.principalType() == org.pacos.core.component.credential.service.CredentialPrincipalType.GROUP
+        if (grant.principalType() == CredentialPrincipalType.GROUP
                 && Integer.toString(Role.GUEST_ROLE).equals(grant.principalId())
-                && grant.permission() == org.pacos.core.component.credential.service.CredentialAclPermission.MANAGE) {
+                && grant.permission() == CredentialAclPermission.MANAGE) {
             throw new IllegalArgumentException("The GUEST group can only receive ACCESS permission");
         }
         if (accessRepository.findByCredential_IdAndPrincipalTypeAndPrincipalIdAndPermission(
@@ -336,7 +338,7 @@ public class CredentialServiceImpl implements CredentialVaultService {
         }
 
         UUID credentialId = UUID.fromString(credential.getId());
-        Map<String, Object> values = new java.util.HashMap<>();
+        Map<String, Object> values = new HashMap<>();
         try {
             for (CredentialValueEntity value : valueRepository.findAllByCredential_Id(credential.getId())) {
                 values.put(value.getFieldKey(), valueCodec.decrypt(credentialId, value));
@@ -346,7 +348,7 @@ public class CredentialServiceImpl implements CredentialVaultService {
             values.values().stream()
                     .filter(char[].class::isInstance)
                     .map(char[].class::cast)
-                    .forEach(secret -> java.util.Arrays.fill(secret, '\0'));
+                    .forEach(secret -> Arrays.fill(secret, '\0'));
             throw exception;
         }
     }

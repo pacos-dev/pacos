@@ -1,12 +1,16 @@
 package org.pacos.core.component.credential.security;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermission;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.Set;
 import java.util.UUID;
 
 import org.pacos.config.property.WorkingDir;
@@ -72,7 +76,7 @@ public class CredentialFileStorage {
             throw new IllegalStateException("Cannot store encrypted credential file", e);
         } finally {
             if (encrypted != null) {
-                java.util.Arrays.fill(encrypted, (byte) 0);
+                Arrays.fill(encrypted, (byte) 0);
             }
         }
     }
@@ -123,10 +127,10 @@ public class CredentialFileStorage {
             throw new IllegalStateException("Cannot read encrypted credential file", e);
         } finally {
             if (encrypted != null) {
-                java.util.Arrays.fill(encrypted, (byte) 0);
+                Arrays.fill(encrypted, (byte) 0);
             }
             if (plaintext != null) {
-                java.util.Arrays.fill(plaintext, (byte) 0);
+                Arrays.fill(plaintext, (byte) 0);
             }
         }
     }
@@ -167,10 +171,10 @@ public class CredentialFileStorage {
     private static void restrictDirectoryPermissions(Path directory) throws IOException {
         try {
             Files.setPosixFilePermissions(directory,
-                    java.util.Set.of(
-                            java.nio.file.attribute.PosixFilePermission.OWNER_READ,
-                            java.nio.file.attribute.PosixFilePermission.OWNER_WRITE,
-                            java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE));
+                    Set.of(
+                            PosixFilePermission.OWNER_READ,
+                            PosixFilePermission.OWNER_WRITE,
+                            PosixFilePermission.OWNER_EXECUTE));
         } catch (UnsupportedOperationException ignored) {
             // POSIX permissions are unavailable on this filesystem; retain its platform defaults.
         }
@@ -179,16 +183,16 @@ public class CredentialFileStorage {
     private static void restrictFilePermissions(Path file) throws IOException {
         try {
             Files.setPosixFilePermissions(file,
-                    java.util.Set.of(
-                            java.nio.file.attribute.PosixFilePermission.OWNER_READ,
-                            java.nio.file.attribute.PosixFilePermission.OWNER_WRITE));
+                    Set.of(
+                            PosixFilePermission.OWNER_READ,
+                            PosixFilePermission.OWNER_WRITE));
         } catch (UnsupportedOperationException ignored) {
             // POSIX permissions are unavailable on this filesystem; retain its platform defaults.
         }
     }
 
     private static byte[] associatedData(UUID credentialId, String fieldKey) {
-        return (credentialId + ":" + fieldKey + ":file").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return (credentialId + ":" + fieldKey + ":file").getBytes(StandardCharsets.UTF_8);
     }
 
     private static String checksum(byte[] content) {

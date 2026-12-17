@@ -1,9 +1,8 @@
 package org.pacos.base.component.icon;
 
-import java.util.Locale;
-
 import com.vaadin.flow.component.dependency.JsModule;
 import com.vaadin.flow.component.icon.IconFactory;
+import java.util.Locale;
 
 /**
  * Sets of SVG mime icon loaded from my-icons-mime.js

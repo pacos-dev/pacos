@@ -1,8 +1,9 @@
 package org.pacos.base.utils.component;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.html.Div;
 
-public class DivUtils extends com.vaadin.flow.component.html.Div {
+public class DivUtils extends Div {
 
     public static DivUtils ofClass(String... className) {
         DivUtils div = new DivUtils();

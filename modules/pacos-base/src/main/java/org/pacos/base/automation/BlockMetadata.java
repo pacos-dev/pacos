@@ -1,12 +1,14 @@
 package org.pacos.base.automation;
 
+import java.util.Optional;
+
 /**
  * Basic block data
  */
 public interface BlockMetadata {
 
-    default java.util.Optional<BlockIcon> icon() {
-        return java.util.Optional.empty();
+    default Optional<BlockIcon> icon() {
+        return Optional.empty();
     }
 
     /**

@@ -2,6 +2,7 @@ package org.pacos.core.component.credential.service;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -87,7 +88,7 @@ class ResolvedCredentialImpl implements ResolvedCredential {
         values.values().stream()
                 .filter(char[].class::isInstance)
                 .map(char[].class::cast)
-                .forEach(secret -> java.util.Arrays.fill(secret, '\0'));
+                .forEach(secret -> Arrays.fill(secret, '\0'));
         openedStreams.forEach(stream -> {
             try {
                 stream.close();
@@ -120,7 +121,7 @@ class ResolvedCredentialImpl implements ResolvedCredential {
 
         @Override
         public void close() {
-            java.util.Arrays.fill(buf, (byte) 0);
+            Arrays.fill(buf, (byte) 0);
             pos = count;
         }
     }

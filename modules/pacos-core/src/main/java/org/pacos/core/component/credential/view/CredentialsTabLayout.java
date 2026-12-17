@@ -10,6 +10,7 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.value.ValueChangeMode;
+import java.util.Collections;
 import java.util.List;
 
 import org.pacos.base.component.icon.PacosIcon;
@@ -206,7 +207,7 @@ public class CredentialsTabLayout extends SettingPageLayout {
                     new CredentialQuery(type, searchField.getValue()), accessContext));
         } catch (RuntimeException exception) {
             NotificationUtils.error(exception.getMessage());
-            grid.setItems(java.util.List.of());
+            grid.setItems(Collections.emptyList());
         }
     }
 

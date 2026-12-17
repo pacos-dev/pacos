@@ -17,6 +17,7 @@
         <module>pacos-config</module>
         <module>pacos-upgrade-bridge</module>
         <module>modules</module>
+        <module>pacos-test-support</module>
         <module>starter</module>
         <module>engine</module>
         <module>e2e-tests</module>

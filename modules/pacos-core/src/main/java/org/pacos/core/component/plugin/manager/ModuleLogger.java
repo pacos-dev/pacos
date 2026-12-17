@@ -1,11 +1,5 @@
 package org.pacos.core.component.plugin.manager;
 
-import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.concurrent.atomic.AtomicBoolean;
-
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
@@ -14,10 +8,18 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.turbo.TurboFilter;
 import ch.qos.logback.core.FileAppender;
 import ch.qos.logback.core.spi.FilterReply;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import org.pacos.base.exception.PacosException;
 import org.pacos.config.property.WorkingDir;
 import org.slf4j.LoggerFactory;
 import org.slf4j.Marker;
+
+import static org.slf4j.Logger.ROOT_LOGGER_NAME;
 
 /**
  * Creates log during plugin initialization
@@ -45,7 +47,7 @@ public class ModuleLogger {
         logFileAppender.setImmediateFlush(true);
         logFileAppender.start();
 
-        this.rootLogger = loggerContext.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+        this.rootLogger = loggerContext.getLogger(ROOT_LOGGER_NAME);
         rootLogger.setLevel(Level.INFO);
         rootLogger.addAppender(logFileAppender);
 

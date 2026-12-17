@@ -1,6 +1,8 @@
 package org.pacos.base.utils.component;
 
-public class ParagraphUtils extends com.vaadin.flow.component.html.Paragraph {
+import com.vaadin.flow.component.html.Paragraph;
+
+public class ParagraphUtils extends Paragraph {
 
     public ParagraphUtils(String text) {
         super(text);

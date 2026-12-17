@@ -42,6 +42,7 @@ class FilePickerButton extends Button {
                     ? RootDirsLoader.getRootDirLocation(startPoint)
                     : RootDirsLoader.getUnrestrictedRootDirLocation(startPoint);
             filePickerDialog = new FilePickerDialog(roots, showOnlyDirs, null, accessRestricted);
+            filePickerDialog.bindToOwner(this);
             filePickerDialog.addValueChangeListener(fileListener);
             filePickerDialog.addValueChangeListener(e -> setSelectedFile(e.getFile().toPath()));
         }
