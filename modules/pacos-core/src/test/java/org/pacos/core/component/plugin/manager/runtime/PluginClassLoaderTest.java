@@ -1,5 +1,6 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
+import com.vaadin.flow.internal.ReflectionCache;
 import java.io.IOException;
 import java.net.JarURLConnection;
 import java.net.URL;
@@ -11,7 +12,6 @@ import java.util.function.Consumer;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
-import com.vaadin.flow.internal.ReflectionCache;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -152,6 +152,32 @@ class PluginClassLoaderTest {
                 assertEquals(202, stream.read());
                 loader.close();
                 assertThrows(IOException.class, stream::read);
+            }
+        }
+    }
+
+    @Test
+    void whenOpenLocalResourceUrlThenConnectionDoesNotCacheArchive() throws Exception {
+        try (var loader = new PluginClassLoader(urls, parent)) {
+            var resource = loader.getResource("plugin-local-resource.txt");
+            assertNotNull(resource);
+            var connection = (JarURLConnection) resource.openConnection();
+            assertFalse(connection.getUseCaches());
+            try (var stream = connection.getInputStream()) {
+                assertEquals(202, stream.read());
+            }
+        }
+    }
+
+    @Test
+    void whenEnumerateLocalResourcesThenConnectionsDoNotCacheArchives() throws Exception {
+        try (var loader = new PluginClassLoader(urls, parent)) {
+            var resources = loader.getResources("plugin-local-resource.txt");
+            assertTrue(resources.hasMoreElements());
+            var connection = (JarURLConnection) resources.nextElement().openConnection();
+            assertFalse(connection.getUseCaches());
+            try (var stream = connection.getInputStream()) {
+                assertEquals(202, stream.read());
             }
         }
     }

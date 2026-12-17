@@ -1,9 +1,13 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
+import com.vaadin.flow.internal.ReflectionCache;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.net.URLConnection;
+import java.net.URLStreamHandler;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -13,8 +17,6 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
-
-import com.vaadin.flow.internal.ReflectionCache;
 
 /**
  * Owns class definitions and their Vaadin reflection metadata for one activation.
@@ -101,6 +103,45 @@ public final class PluginClassLoader extends URLClassLoader {
             return getParent().getResources(name);
         }
         return policy.isLocalResource(name) ? findResources(name) : super.getResources(name);
+    }
+
+    @Override
+    public URL findResource(String name) {
+        return uncachedResource(super.findResource(name));
+    }
+
+    @Override
+    public Enumeration<URL> findResources(String name) throws IOException {
+        var resources = super.findResources(name);
+        return new Enumeration<>() {
+            @Override
+            public boolean hasMoreElements() {
+                return resources.hasMoreElements();
+            }
+
+            @Override
+            public URL nextElement() {
+                return uncachedResource(resources.nextElement());
+            }
+        };
+    }
+
+    private static URL uncachedResource(URL resource) {
+        if (resource == null || !"jar".equals(resource.getProtocol())) {
+            return resource;
+        }
+        try {
+            return new URL(null, resource.toExternalForm(), new URLStreamHandler() {
+                @Override
+                protected URLConnection openConnection(URL url) throws IOException {
+                    var connection = new URL(resource, url.toExternalForm()).openConnection();
+                    connection.setUseCaches(false);
+                    return connection;
+                }
+            });
+        } catch (MalformedURLException failure) {
+            throw new IllegalArgumentException("Invalid plugin resource URL: " + resource, failure);
+        }
     }
 
     @Override
