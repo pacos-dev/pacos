@@ -7,6 +7,7 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.jar.JarFile;
 
 import org.pacos.config.property.WorkingDir;
 import org.pacos.config.repository.data.AppArtifact;
@@ -49,6 +50,13 @@ public class PluginJar {
     /** True when the filesystem confirms the archive is absent. */
     public boolean isMissing() {
         return Files.notExists(path);
+    }
+
+    public boolean hasPrivateLibraries() throws IOException {
+        try (var jar = new JarFile(path.toFile())) {
+            return jar.stream().anyMatch(entry -> !entry.isDirectory()
+                    && entry.getName().startsWith("META-INF/pacos/lib/"));
+        }
     }
 
     public URLClassLoader getPluginClassLoader() throws MalformedURLException {

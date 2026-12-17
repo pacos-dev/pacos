@@ -781,3 +781,9 @@ Two real Chromium sessions, fresh Single-mode loopback host, six freshly built a
 Local evidence directory /tmp/pacos-148-pinned.9yaxSw contains the six source revision files, build/dependency-tree logs and artifacts; fixed.KhZKIw contains default-policy logs, heap and root analysis, and diagnostic.* contains diagnostic run logs. Full test log /tmp/pacos-148-full.log; focused /tmp/pacos-148-rest-diagnostic.log. Heap stays local and is not committed.
 
 Recommendation: keep isolation opt-in. The real REST regression is repaired; six-plugin packaged coexistence and diagnostic unload are verified for these pins. Default-policy retention, packaging/service closure, actual active plugin Settings page retirement, Group-mode/mixed legacy-isolated acceptance, resource budgets and four-cycle-per-plugin verification remain open. No default rollout or broad dependency/pool changes before review. Kafka and Automata artifact acceptance remain outside this phase per #148 scope; the pre-existing Automata API regression is not acceptance of its full runtime.
+
+### Automatic runtime selection
+
+Plugin activation now inspects the archive for non-directory entries under `META-INF/pacos/lib/`. Bundled archives use the isolated runtime automatically; thin archives retain
+legacy compatibility. The existing `pacos.plugin.isolated-runtimes` property can still force isolation, including rejection of thin archives. Invalid bundles fail activation
+without falling back. The selected runtime is logged for each activation.

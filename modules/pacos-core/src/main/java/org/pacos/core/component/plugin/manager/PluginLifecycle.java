@@ -14,10 +14,10 @@ import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.pacos.core.component.plugin.manager.data.PluginShutdownTimeout;
 import org.pacos.core.component.plugin.manager.data.PluginStatus;
-import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
-import org.pacos.core.component.plugin.manager.runtime.SpringPluginRuntime;
 import org.pacos.core.component.plugin.manager.runtime.IsolatedPluginRuntimeFactory;
 import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
+import org.pacos.core.component.plugin.manager.runtime.SpringPluginRuntime;
+import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.session.service.ServiceListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -199,8 +199,7 @@ public class PluginLifecycle {
                 changePluginStatus(plugin, PluginStatusEnum.OFF);
                 return CompletableFuture.completedFuture(false);
             }
-            boolean isolated = usesIsolatedRuntime(plugin);
-            jarPath = isolated ? isolatedRuntimeFactory.archive(plugin) : new PluginJar(plugin);
+            jarPath = new PluginJar(plugin);
             if (!jarPath.exists()) {
                 boolean missing = jarPath.isMissing();
                 LOG.error("Plugin JAR is {}: {}", missing ? "missing" : "unavailable", jarPath);
@@ -208,6 +207,11 @@ public class PluginLifecycle {
                 changePluginStatus(plugin, missing ? PluginStatusEnum.FILE_MISSING : PluginStatusEnum.ERROR);
                 return CompletableFuture.completedFuture(false);
             }
+            boolean isolated = usesIsolatedRuntime(plugin) || jarPath.hasPrivateLibraries();
+            if (isolated) {
+                jarPath = isolatedRuntimeFactory.archive(plugin);
+            }
+            LOG.info("Plugin {} runtime: {}", plugin.getArtifactName(), isolated ? "isolated" : "legacy");
             pluginData = isolated ? initializeIsolatedRuntime(plugin, jarPath) : initializePluginContext(plugin, jarPath);
             extensionRegistry.register(pluginData);
 

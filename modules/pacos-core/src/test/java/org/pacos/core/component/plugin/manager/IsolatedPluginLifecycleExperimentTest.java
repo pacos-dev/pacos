@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
@@ -22,10 +24,8 @@ import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.repository.PacosPluginRepository;
 import org.pacos.core.component.plugin.service.PluginService;
-import org.pacos.core.component.token.service.ApiAuthorizationService;
 import org.pacos.core.component.token.dto.ApiPrincipal;
-import java.util.Optional;
-import java.util.Set;
+import org.pacos.core.component.token.service.ApiAuthorizationService;
 import org.pacos.core.config.api.PluginRequestFilter;
 import org.pacos.plugin.probe.config.FailedRuntimeProbe;
 import org.springdoc.core.properties.SwaggerUiConfigProperties;
@@ -74,6 +74,7 @@ class IsolatedPluginLifecycleExperimentTest {
 
     @Test
     void whenInstallAndUninstallBundledProxyThenReleaseRuntimeAndArchiveFourTimes() throws Exception {
+        System.clearProperty(PROPERTY);
         var plugin = plugin("proxy", "0.1.0-SNAPSHOT");
         var archive = new PluginJar(plugin).getLibPath();
         Files.createDirectories(archive.getParent());

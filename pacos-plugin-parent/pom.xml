@@ -140,6 +140,25 @@
                     <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar}</argLine>
                 </configuration>
             </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>package-private-runtime-libraries</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>copy-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <includeScope>provided</includeScope>
+                            <includeGroupIds>org.springframework,org.springframework.boot,org.springframework.data,org.aopalliance,org.flywaydb,org.hsqldb,com.zaxxer,com.fasterxml.jackson.core,com.fasterxml.jackson.dataformat,com.fasterxml.jackson.datatype</includeGroupIds>
+                            <excludeArtifactIds>jackson-annotations,spring-boot-loader</excludeArtifactIds>
+                            <outputDirectory>${project.build.outputDirectory}/META-INF/pacos/lib</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
         <pluginManagement>
             <plugins>
@@ -214,29 +233,6 @@
     <profiles>
         <profile>
             <id>isolated-plugin-package</id>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-dependency-plugin</artifactId>
-                        <executions>
-                            <execution>
-                                <id>package-private-runtime-libraries</id>
-                                <phase>prepare-package</phase>
-                                <goals>
-                                    <goal>copy-dependencies</goal>
-                                </goals>
-                                <configuration>
-                                    <includeScope>provided</includeScope>
-                                    <includeGroupIds>org.springframework,org.springframework.boot,org.springframework.data,org.aopalliance,org.flywaydb,org.hsqldb,com.zaxxer,com.fasterxml.jackson.core,com.fasterxml.jackson.dataformat,com.fasterxml.jackson.datatype</includeGroupIds>
-                                    <excludeArtifactIds>jackson-annotations,spring-boot-loader</excludeArtifactIds>
-                                    <outputDirectory>${project.build.outputDirectory}/META-INF/pacos/lib</outputDirectory>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
         </profile>
     </profiles>
 </project>

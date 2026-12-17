@@ -34,4 +34,10 @@ Integrate pacos-config by setting up its configuration files and ensuring access
 
 ```bash
 mvn -pl pacos-config org.apache.maven.plugins:maven-deploy-plugin:3.1.1:deploy-file@deploy-json
+
+or
+
+mvn -s ~/.m2/settings.xml deploy:deploy-file -DgroupId=org.pacos.info -DartifactId=module \
+  -Dversion=3.8.0-SNAPSHOT -Dpackaging=json -Dfile=modules.json \
+  -DrepositoryId=pacos-snapshots-repo -Durl=https://repo.pacos.dev/repository/pacos-maven-repo-snapshot
 ```

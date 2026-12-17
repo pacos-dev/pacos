@@ -1,5 +1,6 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
+import com.vaadin.flow.internal.ReflectionCache;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -13,7 +14,6 @@ import java.util.function.Consumer;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
-import com.vaadin.flow.internal.ReflectionCache;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -55,6 +55,28 @@ class PluginPrivateLibrariesTest {
         } else {
             System.setProperty("workingDir", previousWorkingDir);
         }
+    }
+
+    @Test
+    void whenInspectBundledArchiveThenDetectPrivateLibraries() throws Exception {
+        var jar = new PluginJar(plugin());
+        writeArchive(jar.getLibPath(), List.of(PREFIX + "private.jar"), nestedJar());
+        assertTrue(jar.hasPrivateLibraries());
+    }
+
+    @Test
+    void whenInspectLegacyArchiveThenDetectNoPrivateLibraries() throws Exception {
+        var jar = new PluginJar(plugin());
+        writeArchive(jar.getLibPath(), List.of("plugin.txt"), new byte[] { 1 });
+        assertFalse(jar.hasPrivateLibraries());
+    }
+
+    @Test
+    void whenInspectMalformedBundleThenRequireIsolatedRuntime() throws Exception {
+        var jar = new PluginJar(plugin());
+        writeArchive(jar.getLibPath(), List.of(PREFIX + "invalid.jar"), new byte[] { 1 });
+        assertTrue(jar.hasPrivateLibraries());
+        assertThrows(UncheckedIOException.class, PluginJar.isolated(plugin())::getPluginClassLoader);
     }
 
     @Test
