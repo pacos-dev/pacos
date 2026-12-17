@@ -1,7 +1,6 @@
 package org.pacos.base.component.filepicker;
 
 import com.vaadin.flow.component.ModalityMode;
-import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -13,6 +12,7 @@ import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.treegrid.TreeGrid;
 import com.vaadin.flow.data.selection.SelectionEvent;
+import com.vaadin.flow.shared.Registration;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -104,7 +104,7 @@ public class FilePickerDialog extends Dialog {
         for (FileInfo root : safeRootDirs) {
             fileGrid.expand(new FilePickerRow(root));
         }
-        Button cancel = new Button("Cancel", e -> super.close());
+        Button cancel = new Button("Cancel", e -> close());
         cancel.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
         Button ok = new Button("Ok", e -> okButtonClickEvent());
         ok.addThemeVariants(ButtonVariant.PRIMARY);
@@ -113,10 +113,13 @@ public class FilePickerDialog extends Dialog {
     }
 
     private void okButtonClickEvent() {
-        if (selectedItem != null) {
-            valueChangeListeners.forEach(listener -> listener.valueEvent(selectedItem.fileInfo()));
+        try {
+            if (selectedItem != null) {
+                List.copyOf(valueChangeListeners).forEach(listener -> listener.valueEvent(selectedItem.fileInfo()));
+            }
+        } finally {
+            close();
         }
-        super.close();
     }
 
     private void selectionListenerEvent(SelectionEvent<Grid<FilePickerRow>, FilePickerRow> e) {
@@ -130,6 +133,11 @@ public class FilePickerDialog extends Dialog {
 
     public void addValueChangeListener(FileChangeListener<FileInfo> valueChangeListener) {
         this.valueChangeListeners.add(valueChangeListener);
+    }
+
+    public Registration registerValueChangeListener(FileChangeListener<FileInfo> listener) {
+        addValueChangeListener(Objects.requireNonNull(listener));
+        return Registration.once(() -> valueChangeListeners.remove(listener));
     }
 
     void setSelectedFile(Path path) {
@@ -156,9 +164,8 @@ public class FilePickerDialog extends Dialog {
 
     @Override
     public void open() {
-        UI.getCurrent().add(this);
-        DialogJS.moveToFront(this);
         super.open();
+        DialogJS.moveToFront(this);
         if (selectedItem != null) {
             int[] indexPath = dataProvider.getIndexPath(selectedItem.fileInfo().getFile().toPath());
             if (indexPath.length > 0) {
