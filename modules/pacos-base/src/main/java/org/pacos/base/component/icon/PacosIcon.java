@@ -15,6 +15,7 @@ public enum PacosIcon {
     UNLOCK("unlock"),
     WEB("web"),
     SETTINGS("settings"),
+    SETTINGS_BASIC("settings_basic"),
     POWER_OFF("power_off"),
     LOGOUT("logout"),
     SYSTEM_INFO("system_info"),

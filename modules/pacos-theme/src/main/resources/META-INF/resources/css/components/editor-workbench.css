@@ -10,7 +10,7 @@
 }
 
 .pacos-editor-tabsheet > vaadin-tabsheet {
-    flex: 1;
+    flex: 0 0 auto;
     min-width: 0;
     min-height: 0;
 }
@@ -152,4 +152,25 @@ vaadin-tab.pacos-editor-tab vaadin-button.pacos-editor-tab-close[theme~="tab-clo
 .pacos-settings-tab-dirty,
 .pacos-unsaved-label {
     color: var(--pacos-color-unsaved);
+}
+
+
+.pacos-editor-headers::part(content) {
+    display: none;
+}
+
+.pacos-editor-document-host {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+}
+
+.pacos-editor-document-panel {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    flex-direction: column;
 }
