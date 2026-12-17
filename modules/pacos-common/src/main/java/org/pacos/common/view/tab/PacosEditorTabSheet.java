@@ -71,6 +71,7 @@ public final class PacosEditorTabSheet<K> extends Div {
     private final transient EditorTabRegistry<K> entries = new EditorTabRegistry<>();
     private final transient EditorTabRetention<K> retention = new EditorTabRetention<>();
     private final transient IntSupplier tabLimit;
+    private transient Predicate<K> retentionProtection = key -> false;
     private final Set<K> committedRemovals = new LinkedHashSet<>();
     private final List<Consumer<EditorTabEvent<K>>> listeners = new ArrayList<>();
     private final List<Consumer<EditorWorkspaceState<K>>> workspaceListeners = new ArrayList<>();
@@ -338,7 +339,7 @@ public final class PacosEditorTabSheet<K> extends Div {
         if (isBusy()) {
             throw new IllegalStateException("Cannot configure a running workspace");
         }
-        Objects.requireNonNull(protection, "protection");
+        retentionProtection = Objects.requireNonNull(protection, "protection");
     }
 
     /** Sets the domain batch commit, executed before any headers are removed. */
@@ -514,7 +515,7 @@ public final class PacosEditorTabSheet<K> extends Div {
     private CompletionStage<BatchResult<K>> closeForRetention(int maximum) {
         Origin origin = Origin.PROGRAMMATIC;
         return finish(lifecycle.closeCleanUpTo(documents(retention.oldestFirst()), maximum,
-                document -> isLive(document) && !keyOfDocument(document).equals(null),
+                document -> isLive(document) && !retentionProtection.test(keyOfDocument(document)),
                 context -> commitClose(context, origin, false), this::keyOfDocument), origin);
     }
 
