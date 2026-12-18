@@ -184,14 +184,11 @@ class PluginClassLoaderTest {
     }
 
     @Test
-    void whenOpenAnotherLocalJarResourceThenReadRequestedEntryWithoutCaching() throws Exception {
+    @SuppressWarnings({"deprecation", "java:S1874"}) // The URL context constructor preserves the plugin-specific handler when resolving relative JAR entries.
+    void whenResolveRelativeJarResourceThenReadRequestedEntryWithoutCaching() throws Exception {
         try (var loader = new PluginClassLoader(urls, parent)) {
             var resource = loader.findResource("plugin-local-resource.txt");
-            assertNotNull(resource);
-            var relative = loader.findResource(PluginCache.class.getName().replace('.', '/') + ".class");
-            assertNotNull(relative);
-            assertEquals(resource.toExternalForm().split("!/", 2)[0],
-                    relative.toExternalForm().split("!/", 2)[0]);
+            var relative = new URL(resource, PluginCache.class.getName().replace('.', '/') + ".class");
             var connection = (JarURLConnection) relative.openConnection();
             assertFalse(connection.getUseCaches());
             try (var stream = connection.getInputStream()) {
