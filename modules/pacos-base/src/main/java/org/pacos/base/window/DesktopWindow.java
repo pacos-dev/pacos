@@ -1,5 +1,13 @@
 package org.pacos.base.window;
 
+import java.io.Serial;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+
 import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Key;
@@ -15,12 +23,8 @@ import com.vaadin.flow.component.dialog.DialogVariant;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.shared.Registration;
-import java.io.Serial;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
@@ -35,8 +39,6 @@ import org.pacos.base.window.shortcut.Shortcut;
 import org.pacos.base.window.shortcut.ShortcutSequence;
 import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.theme.PacosButtonVariant;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 @Route(registerAtStartup = false)
 public abstract class DesktopWindow extends Dialog {
@@ -57,7 +59,7 @@ public abstract class DesktopWindow extends Dialog {
     private final List<Runnable> closeActions = new ArrayList<>();
     private boolean definitivelyClosed;
 
-    private volatile UI ui;
+    private final AtomicReference<UI> ui = new AtomicReference<>();
     protected UserSession session;
 
     protected DesktopWindow(WindowConfig moduleConfig) {
@@ -103,9 +105,9 @@ public abstract class DesktopWindow extends Dialog {
 
         addAttachListener(event -> {
             restoreUiOwner(event.getUI());
-            moduleConfig.stylesheets().forEach(ui.getPage()::addStyleSheet);
+            moduleConfig.stylesheets().forEach(event.getUI().getPage()::addStyleSheet);
         });
-        ui = UI.getCurrent();
+        ui.set(UI.getCurrent());
         addOpenedChangeListener(e->monitorWindowOnFront(e.isOpened()));
 
         LOG.debug("Window initialized: {} by {}", title, this.session.getUser());
@@ -347,7 +349,7 @@ public abstract class DesktopWindow extends Dialog {
 
     /** Updates the owner of a preserved window, including windows outside the component tree. */
     public final void restoreUiOwner(UI owner) {
-        ui = Objects.requireNonNull(owner);
+        ui.set(Objects.requireNonNull(owner));
     }
 
     /** Executes against the current window owner, including after a desktop refresh. */
@@ -375,7 +377,7 @@ public abstract class DesktopWindow extends Dialog {
     }
 
     public UI getUi() {
-        return ui;
+        return ui.get();
     }
 
     ExpandFunction getExpandInfo() {

@@ -1,5 +1,8 @@
 package org.pacos.testsupport.architecture;
 
+import java.io.IOException;
+import java.util.Set;
+
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -8,9 +11,6 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.vaadin.flow.component.UI;
-import java.io.IOException;
-import java.util.Set;
-
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.Handle;
@@ -51,33 +51,37 @@ public final class UiOwnershipRules {
                 events.add(SimpleConditionEvent.violated(item, "Missing bytecode: " + resource));
                 return;
             }
-            new ClassReader(stream).accept(new ClassVisitor(Opcodes.ASM9) {
-                @Override
-                public MethodVisitor visitMethod(int access, String name, String descriptor,
-                                                 String signature, String[] exceptions) {
-                    if (name.equals("$deserializeLambda$") && (access & Opcodes.ACC_SYNTHETIC) != 0) {
-                        return null;
-                    }
-                    return new MethodVisitor(Opcodes.ASM9) {
-                        @Override
-                        public void visitInvokeDynamicInsn(String invokedName, String invokedDescriptor,
-                                                           Handle bootstrap, Object... arguments) {
-                            if (!bootstrap.getOwner().equals("java/lang/invoke/LambdaMetafactory")) {
-                                return;
-                            }
-                            for (Type type : Type.getArgumentTypes(invokedDescriptor)) {
-                                if (type.getSort() == Type.OBJECT && isUi(item, type)) {
-                                    events.add(SimpleConditionEvent.violated(item,
-                                            item.getName() + "." + name + " captures UI"));
-                                }
-                            }
-                        }
-                    };
-                }
-            }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            new ClassReader(stream).accept(captureVisitor(item, events), ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         } catch (IOException | LinkageError error) {
             events.add(SimpleConditionEvent.violated(item, "Cannot inspect bytecode: " + error));
         }
+    }
+
+    private static ClassVisitor captureVisitor(JavaClass item, ConditionEvents events) {
+        return new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public MethodVisitor visitMethod(int access, String name, String descriptor,
+                                             String signature, String[] exceptions) {
+                if (name.equals("$deserializeLambda$") && (access & Opcodes.ACC_SYNTHETIC) != 0) {
+                    return null;
+                }
+                return new MethodVisitor(Opcodes.ASM9) {
+                    @Override
+                    public void visitInvokeDynamicInsn(String invokedName, String invokedDescriptor,
+                                                       Handle bootstrap, Object... arguments) {
+                        if (!bootstrap.getOwner().equals("java/lang/invoke/LambdaMetafactory")) {
+                            return;
+                        }
+                        for (Type type : Type.getArgumentTypes(invokedDescriptor)) {
+                            if (type.getSort() == Type.OBJECT && isUi(item, type)) {
+                                events.add(SimpleConditionEvent.violated(item,
+                                        item.getName() + "." + name + " captures UI"));
+                            }
+                        }
+                    }
+                };
+            }
+        };
     }
 
     private static boolean isUi(JavaClass item, Type type) {
