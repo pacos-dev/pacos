@@ -26,3 +26,18 @@ Automatic requests are debounced by 200 ms. The server bounds document size to 2
 ## Remaining release acceptance
 
 A clean Vaadin production build must establish its own resolved dependency graph, and deployed browser tests must exercise the actual Database, ApiNity and MockServer editors, dialogs, shortcuts, clipboard, light/dark theme, dirty-tab switching and plugin lifecycle. The isolated fixture deliberately does not claim to validate Vaadin's overlay behavior, server-side value synchronization or classloader lifecycle.
+
+### Real Vaadin RPC and Push
+
+Run from the repository root with a disposable working directory:
+
+```sh
+fixture_dir=$(mktemp -d)
+mvn -pl e2e-tests -am -DworkingDir="$fixture_dir" \
+  -Dtest=CompletionRpcE2ETest -Dpacos.e2e.skip=false \
+  -Dpacos.e2e.completion=true -Dsurefire.failIfNoSpecifiedTests=false test
+```
+
+The test-only Spring Boot application uses a random port and Vaadin Push.
+Chromium requests a completion through the actual Vaadin RPC bridge, receives
+the delayed provider result, and accepts the suggestion in CodeMirror.
