@@ -1,9 +1,11 @@
 package org.pacos.core.component.variable.view.global;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.server.VaadinSession;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -14,6 +16,7 @@ import org.pacos.base.component.NoContent;
 import org.pacos.base.component.tab.document.BatchResult;
 import org.pacos.base.session.UserDTO;
 import org.pacos.base.utils.component.TextFieldUtils;
+import org.pacos.base.window.DesktopWindow;
 import org.pacos.common.view.tab.PacosEditorTabSheet;
 import org.pacos.core.component.variable.dto.SystemVariableDTO;
 import org.pacos.core.component.variable.proxy.SystemVariableProxy;
@@ -28,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -53,6 +57,26 @@ class SystemVariableTabSheetTest {
         system = new GlobalVariableSystem(proxy);
         layout = new SystemVariableTabSheet(system);
         tabs = layout.getTabSheet();
+    }
+
+    @Test
+    void whenOpenVariableAfterRefreshThenSelectDocument() {
+        UI previous = UI.getCurrent();
+        UI replacement = mock(UI.class);
+        VaadinSession session = mock(VaadinSession.class);
+        when(replacement.getSession()).thenReturn(session);
+        when(session.hasLock()).thenReturn(true);
+        DesktopWindow owner = mock(DesktopWindow.class);
+        when(owner.getUi()).thenReturn(replacement);
+        doCallRealMethod().when(owner).executeOnOwnerUi(any());
+        layout.setOwner(owner);
+        UI.setCurrent(replacement);
+        try {
+            open(variable(1, "$environment"));
+            assertEquals(1, tabs.selectedKey());
+        } finally {
+            UI.setCurrent(previous);
+        }
     }
 
     @Test

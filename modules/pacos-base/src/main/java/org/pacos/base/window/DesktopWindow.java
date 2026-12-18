@@ -2,7 +2,6 @@ package org.pacos.base.window;
 
 import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.Component;
-import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.ModalityMode;
 import com.vaadin.flow.component.ShortcutEventListener;
@@ -58,7 +57,7 @@ public abstract class DesktopWindow extends Dialog {
     private final List<Runnable> closeActions = new ArrayList<>();
     private boolean definitivelyClosed;
 
-    private UI ui;
+    private volatile UI ui;
     protected UserSession session;
 
     protected DesktopWindow(WindowConfig moduleConfig) {
@@ -102,10 +101,10 @@ public abstract class DesktopWindow extends Dialog {
         DialogJS.enableResizingOnHeaderDblClick(this);
         DialogJS.constrainToWorkspace(this);
 
-
-        addAttachListener(event -> moduleConfig.stylesheets()
-                .forEach(event.getUI().getPage()::addStyleSheet));
-        addDetachListener(this::replaceUi);
+        addAttachListener(event -> {
+            restoreUiOwner(event.getUI());
+            moduleConfig.stylesheets().forEach(ui.getPage()::addStyleSheet);
+        });
         ui = UI.getCurrent();
         addOpenedChangeListener(e->monitorWindowOnFront(e.isOpened()));
 
@@ -118,10 +117,6 @@ public abstract class DesktopWindow extends Dialog {
         } else {
             DialogJS.cleanUpWindowOnFront(this);
         }
-    }
-
-    private void replaceUi(DetachEvent detachEvent) {
-        this.ui = UI.getCurrent();
     }
 
     /**
@@ -348,6 +343,35 @@ public abstract class DesktopWindow extends Dialog {
         buttonUtils.addClickShortcut(Key.NUMPAD_ENTER);
         getFooter().add(buttonUtils);
         return buttonUtils;
+    }
+
+    /** Updates the owner of a preserved window, including windows outside the component tree. */
+    public final void restoreUiOwner(UI owner) {
+        ui = Objects.requireNonNull(owner);
+    }
+
+    /** Executes against the current window owner, including after a desktop refresh. */
+    public final void executeOnOwnerUi(Runnable command) {
+        Objects.requireNonNull(command, "command");
+        UI owner = Objects.requireNonNull(getUi(), "Window has no owning UI");
+        if (UI.getCurrent() == owner && owner.getSession() != null && owner.getSession().hasLock()) {
+            command.run();
+        } else {
+            scheduleOnOwnerUi(command);
+        }
+    }
+
+    /** Queues work even when the caller already holds the owning UI lock. */
+    public final void scheduleOnOwnerUi(Runnable command) {
+        Objects.requireNonNull(command, "command");
+        UI owner = Objects.requireNonNull(getUi(), "Window has no owning UI");
+        owner.access(() -> {
+            if (getUi() == owner) {
+                command.run();
+            } else {
+                executeOnOwnerUi(command);
+            }
+        });
     }
 
     public UI getUi() {

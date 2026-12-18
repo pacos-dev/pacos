@@ -11,11 +11,15 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.icon.SvgIcon;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.page.Page;
+import com.vaadin.flow.server.Command;
+import com.vaadin.flow.server.VaadinSession;
 import java.util.List;
+import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
@@ -476,6 +480,97 @@ class DesktopWindowTest {
 
         verify(firstPage).addStyleSheet("/css/window.css");
         verify(secondPage).addStyleSheet("/css/window.css");
+    }
+
+    @Test
+    void whenExecutorUsedAfterRefreshThenRunOnReplacementOwner() {
+        DesktopWindow owner = new DesktopWindowTestImpl(config);
+        Executor executor = owner::executeOnOwnerUi;
+        UI previous = UI.getCurrent();
+        UI replacement = mock(UI.class);
+        VaadinSession session = mock(VaadinSession.class);
+        when(replacement.getSession()).thenReturn(session);
+        when(session.hasLock()).thenReturn(true);
+        owner.restoreUiOwner(replacement);
+        UI.setCurrent(replacement);
+        try {
+            Runnable command = mock(Runnable.class);
+            executor.execute(command);
+            verify(command).run();
+        } finally {
+            UI.setCurrent(previous);
+        }
+    }
+
+    @Test
+    void whenExecutorUsedWithoutOwnerLockThenScheduleOnReplacementOwner() {
+        DesktopWindow owner = new DesktopWindowTestImpl(config);
+        Executor executor = owner::executeOnOwnerUi;
+        UI replacement = mock(UI.class);
+        owner.restoreUiOwner(replacement);
+        Runnable command = mock(Runnable.class);
+
+        executor.execute(command);
+
+        verify(replacement).access(any());
+        verifyNoInteractions(command);
+    }
+
+    @Test
+    void whenQueuedCommandRunsAfterRefreshThenDispatchToReplacementOwner() {
+        DesktopWindow owner = new DesktopWindowTestImpl(config);
+        UI previous = mock(UI.class);
+        UI replacement = mock(UI.class);
+        owner.restoreUiOwner(previous);
+        Runnable command = mock(Runnable.class);
+        owner.executeOnOwnerUi(command);
+        var queued = ArgumentCaptor.forClass(Command.class);
+        verify(previous).access(queued.capture());
+        owner.restoreUiOwner(replacement);
+
+        queued.getValue().execute();
+
+        verify(replacement).access(any());
+        verifyNoInteractions(command);
+    }
+
+    @Test
+    void whenScheduleOnOwnerUiThenDeferEvenWithOwnerLock() {
+        DesktopWindow owner = new DesktopWindowTestImpl(config);
+        UI current = UI.getCurrent();
+        Runnable command = mock(Runnable.class);
+
+        owner.scheduleOnOwnerUi(command);
+
+        verify(current).access(any());
+        verifyNoInteractions(command);
+    }
+
+    @Test
+    void whenWindowAttachesToNewUiThenUpdateOwner() {
+        DesktopWindow attachedWindow = new DesktopWindowTestImpl(config);
+        UI replacement = mock(UI.class);
+        when(replacement.getPage()).thenReturn(mock(Page.class));
+        AttachEvent event = mock(AttachEvent.class);
+        when(event.getSource()).thenReturn(attachedWindow);
+        when(event.getUI()).thenReturn(replacement);
+
+        ComponentUtil.fireEvent(attachedWindow, event);
+
+        assertSame(replacement, attachedWindow.getUi());
+    }
+
+    @Test
+    void whenWindowDetachesWithoutCurrentUiThenPreserveOwner() {
+        DesktopWindow detachedWindow = new DesktopWindowTestImpl(config);
+        UI owner = detachedWindow.getUi();
+        UI.setCurrent(null);
+        try {
+            ComponentUtil.fireEvent(detachedWindow, new DetachEvent(detachedWindow));
+            assertSame(owner, detachedWindow.getUi());
+        } finally {
+            UI.setCurrent(owner);
+        }
     }
 
     static class WindowConfigTest implements WindowConfig {

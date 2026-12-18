@@ -1,5 +1,10 @@
 package org.pacos.core.system.manager;
 
+import com.vaadin.flow.component.ShortcutEvent;
+import com.vaadin.flow.component.ShortcutEventListener;
+import com.vaadin.flow.component.ShortcutRegistration;
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.shared.Registration;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,12 +21,6 @@ import org.pacos.base.window.manager.ShortcutManager;
 import org.pacos.base.window.shortcut.Shortcut;
 import org.pacos.base.window.shortcut.ShortcutPlatformResolver;
 import org.pacos.base.window.shortcut.ShortcutSequence;
-
-import com.vaadin.flow.component.ShortcutEvent;
-import com.vaadin.flow.component.ShortcutEventListener;
-import com.vaadin.flow.component.ShortcutRegistration;
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.shared.Registration;
 
 public class ShortcutManagerImpl implements ShortcutManager, Serializable {
 
@@ -66,6 +65,12 @@ public class ShortcutManagerImpl implements ShortcutManager, Serializable {
                 registration.remove();
             }
             registerShortcutInUi(shortcut);
+            if (registration != null) {
+                ShortcutRegistration replacement = registeredShortcuts.get(shortcut);
+                replacement.setBrowserDefaultAllowed(registration.isBrowserDefaultAllowed());
+                replacement.setEventPropagationAllowed(registration.isEventPropagationAllowed());
+                replacement.setEventsFromNestedModalsAllowed(registration.isEventsFromNestedModalsAllowed());
+            }
         }
     }
 

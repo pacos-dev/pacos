@@ -1,5 +1,7 @@
 package org.pacos.core.component.variable.view;
 
+import com.vaadin.flow.component.UI;
+
 import org.config.VaadinMock;
 import org.junit.jupiter.api.Test;
 import org.pacos.base.event.ModuleEvent;
@@ -40,6 +42,22 @@ class PanelVariableTest {
 
         verify(system, never()).notify(ModuleEvent.MODULE_SHUTDOWN, panel);
         verify(system.getShortcutManager()).unregisterAll(panel);
+    }
+
+    @Test
+    void whenCloseRequestedAfterRefreshThenShutdownWindow() {
+        var system = VaadinMock.mockSystem();
+        var panel = createPanel();
+        UI previous = UI.getCurrent();
+        UI replacement = mock(UI.class);
+        panel.restoreUiOwner(replacement);
+        UI.setCurrent(replacement);
+        try {
+            panel.getWindowHeader().getCloseBtn().click();
+            verify(system).notify(ModuleEvent.MODULE_SHUTDOWN, panel);
+        } finally {
+            UI.setCurrent(previous);
+        }
     }
 
     private PanelVariable createPanel() {

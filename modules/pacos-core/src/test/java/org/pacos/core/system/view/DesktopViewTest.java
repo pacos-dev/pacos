@@ -21,7 +21,9 @@ import org.mockito.MockitoAnnotations;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserDTO;
 import org.pacos.base.session.UserSession;
+import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.manager.ShortcutManager;
+import org.pacos.base.window.manager.WindowManager;
 import org.pacos.config.property.ApplicationProperties;
 import org.pacos.config.property.PropertyName;
 import org.pacos.core.component.plugin.manager.PluginResource;
@@ -33,6 +35,7 @@ import org.pacos.core.system.window.OnboardingWindow;
 import org.springframework.context.ApplicationContext;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -211,6 +214,10 @@ class DesktopViewTest {
         UISystem uiSystem = mock(UISystem.class);
         ShortcutManager shortcutManager = mock(ShortcutManager.class);
         when(uiSystem.getShortcutManager()).thenReturn(shortcutManager);
+        WindowManager windowManager = mock(WindowManager.class);
+        DesktopWindow minimizedWindow = mock(DesktopWindow.class);
+        when(uiSystem.getWindowManager()).thenReturn(windowManager);
+        when(windowManager.getAllInitializedWindows()).thenReturn(List.of(minimizedWindow));
 
         UI.setCurrent(detachedUI);
         userSession.setUiSystem(uiSystem);
@@ -219,6 +226,8 @@ class DesktopViewTest {
         view.restoreUiSystem(userSession, uiSystem, attachedUI);
 
         assertSame(uiSystem, userSession.getUISystem(attachedUI));
+        assertNull(userSession.getUISystem(detachedUI));
+        verify(minimizedWindow).restoreUiOwner(attachedUI);
         verify(shortcutManager).refreshShortcuts();
     }
 }

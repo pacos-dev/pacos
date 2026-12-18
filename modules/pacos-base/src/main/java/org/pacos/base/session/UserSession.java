@@ -1,5 +1,7 @@
 package org.pacos.base.session;
 
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.server.VaadinSession;
 import java.io.Serializable;
 import java.util.Collection;
 import java.util.HashMap;
@@ -13,9 +15,6 @@ import org.pacos.base.security.PermissionName;
 import org.pacos.base.security.PermissionScope;
 import org.pacos.base.security.SecurityManager;
 import org.pacos.base.utils.notification.NotificationUtils;
-
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.server.VaadinSession;
 
 /**
  * This object represents the user's session.
@@ -59,7 +58,11 @@ public class UserSession implements SecurityManager, Serializable {
     }
 
     public void setUiSystem(UISystem uiSystem) {
-        this.uiSystems.put(UI.getCurrent(), uiSystem);
+        UI current = UI.getCurrent();
+        if (current != null && uiSystem != null) {
+            uiSystems.entrySet().removeIf(entry -> entry.getKey() != current && entry.getValue() == uiSystem);
+        }
+        uiSystems.put(current, uiSystem);
     }
 
     public UISystem getUISystem() {
@@ -132,7 +135,7 @@ public class UserSession implements SecurityManager, Serializable {
         }
         UISystem system = uiSystems.remove(detachedUI);
         if (system != null) {
-            uiSystems.put(current, system);
+            setUiSystem(system);
         }
     }
 

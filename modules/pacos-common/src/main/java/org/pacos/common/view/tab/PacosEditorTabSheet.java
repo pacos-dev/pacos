@@ -92,7 +92,7 @@ public final class PacosEditorTabSheet<K> extends Div {
     private transient EditorTabPersistenceBinding<K, ?> persistence;
     private transient Registration persistenceDetach;
     private boolean updating;
-    private boolean transitioning;
+    private volatile boolean transitioning;
     private boolean disposed;
     private transient Supplier<? extends EditorDocument<K>> emptyDocumentFactory;
     private final Div emptyActions = new Div();
@@ -275,7 +275,7 @@ public final class PacosEditorTabSheet<K> extends Div {
                 LOG.warn("Workspace restore interrupted", error);
             }
             return !disposed && error == null;
-        }, executor).thenComposeAsync(accepted -> {
+        }, executor).whenComplete(this::releaseFailedTransition).thenComposeAsync(accepted -> {
             if (disposed) {
                 return CompletableFuture.completedFuture(false);
             }
@@ -463,6 +463,7 @@ public final class PacosEditorTabSheet<K> extends Div {
                     transitioning = false;
                     refresh();
                 }, executor)
+                .whenComplete(this::releaseFailedTransition)
                 .thenComposeAsync(key -> key != null && !disposed ? select(key)
                         : CompletableFuture.completedFuture(false), executor);
     }
@@ -619,7 +620,14 @@ public final class PacosEditorTabSheet<K> extends Div {
         return EditorTabSelection.execute(previous, selected, key, selectionCommit,
                 workspacePrepare, () -> !disposed && (key == null || entries.containsKey(key))
                         && !committedRemovals.contains(key), executor)
-                .handleAsync((prepared, error) -> completeSelection(key, origin, prepared, error), executor);
+                .handleAsync((prepared, error) -> completeSelection(key, origin, prepared, error), executor)
+                .whenComplete(this::releaseFailedTransition);
+    }
+
+    private void releaseFailedTransition(Object result, Throwable error) {
+        if (error != null) {
+            transitioning = false;
+        }
     }
 
     private boolean completeSelection(K key, Origin origin, Boolean prepared, Throwable error) {
@@ -675,7 +683,8 @@ public final class PacosEditorTabSheet<K> extends Div {
                         result -> reconcileIdentity(target, result, origin), executor)
                 : operation;
         return DocumentCommandPipeline.execute(document, workspacePrepare, this::isLive, allowed, command, executor)
-                .thenApplyAsync(result -> completeDocumentAction(document, key, result, origin, saveAction), executor);
+                .thenApplyAsync(result -> completeDocumentAction(document, key, result, origin, saveAction), executor)
+                .whenComplete(this::releaseFailedTransition);
     }
 
     private SaveResult<K> completeDocumentAction(EditorDocument<K> document, K key,
@@ -817,7 +826,7 @@ public final class PacosEditorTabSheet<K> extends Div {
                     }
                     refresh();
                     return moved;
-                }, executor);
+                }, executor).whenComplete(this::releaseFailedTransition);
     }
 
     /**

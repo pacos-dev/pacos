@@ -1,15 +1,21 @@
 package org.pacos.theme;
 
+import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.ClickEvent;
+import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.internal.PendingJavaScriptInvocation;
 import com.vaadin.flow.server.VaadinSession;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
@@ -52,6 +58,29 @@ class AppearanceSelectorTest {
         List<PendingJavaScriptInvocation> invocations = pendingInvocations(ui);
         assertPreference(invocations, "light");
         assertEquals(target.getElement(), invocations.getFirst().getInvocation().getParameters().getLast());
+    }
+
+    @Test
+    void whenCreateSelectorForUiThenDoNotCaptureOriginalUiInListeners() throws Exception {
+        UI originalUi = createUi();
+        AppearanceSelector selector = new AppearanceSelector(originalUi);
+        for (var listener : ComponentUtil.getListeners(selector, AttachEvent.class)) {
+            assertDoesNotCaptureUi(listener, originalUi);
+        }
+        for (String preference : List.of("light", "dark", "system")) {
+            for (var listener : ComponentUtil.getListeners(button(selector, preference), ClickEvent.class)) {
+                assertDoesNotCaptureUi(listener, originalUi);
+            }
+        }
+    }
+
+    private static void assertDoesNotCaptureUi(Object listener, UI ui) throws IllegalAccessException {
+        for (Field field : listener.getClass().getDeclaredFields()) {
+            if (!Modifier.isStatic(field.getModifiers())) {
+                field.setAccessible(true);
+                assertNotSame(ui, field.get(listener));
+            }
+        }
     }
 
     private static Button button(AppearanceSelector selector, String preference) {

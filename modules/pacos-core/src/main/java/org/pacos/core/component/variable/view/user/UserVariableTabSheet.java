@@ -1,13 +1,12 @@
 package org.pacos.core.component.variable.view.user;
 
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.shared.Registration;
 import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Image;
-import com.vaadin.flow.shared.Registration;
 import org.pacos.base.component.NoContent;
 import org.pacos.base.component.tab.EditorTabEvent;
 import org.pacos.base.component.tab.TabSheetStateKey;
@@ -41,14 +40,7 @@ public class UserVariableTabSheet extends Div {
 
     public UserVariableTabSheet(UserVariableSystem system, TabSheetStateStore stateStore) {
         this.system = system;
-        UI ui = UI.getCurrent();
-        Executor executor = command -> {
-            if (UI.getCurrent() == ui) {
-                command.run();
-            } else {
-                ui.access(command::run);
-            }
-        };
+        Executor executor = system.getPanel()::executeOnOwnerUi;
         tabs = new PacosEditorTabSheet<>(executor, new EditorCloseConfirmation<>(system.getPanel()));
         tabs.setEmptyContent(createEmptyState());
         menu = new VariableMenuBar(() -> copyVariables(true), () -> pasteVariables(true));

@@ -181,4 +181,18 @@ class PluginClassLoaderTest {
             }
         }
     }
+
+    @Test
+    void whenResolveRelativeJarResourceThenReadRequestedEntryWithoutCaching() throws Exception {
+        try (var loader = new PluginClassLoader(urls, parent)) {
+            var resource = loader.findResource("plugin-local-resource.txt");
+            var relative = new URL(resource, PluginCache.class.getName().replace('.', '/') + ".class");
+            var connection = (JarURLConnection) relative.openConnection();
+            assertFalse(connection.getUseCaches());
+            try (var stream = connection.getInputStream()) {
+                assertEquals(202, stream.read());
+                assertEquals(254, stream.read());
+            }
+        }
+    }
 }

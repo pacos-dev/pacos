@@ -135,7 +135,7 @@ public final class PluginClassLoader extends URLClassLoader {
             return URL.of(URI.create(resource.toExternalForm()), new URLStreamHandler() {
                 @Override
                 protected URLConnection openConnection(URL url) throws IOException {
-                    var connection = resource.openConnection();
+                    var connection = URI.create(url.toExternalForm()).toURL().openConnection();
                     connection.setUseCaches(false);
                     return connection;
                 }

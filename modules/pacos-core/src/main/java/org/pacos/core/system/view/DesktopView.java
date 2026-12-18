@@ -203,6 +203,8 @@ public class DesktopView extends Div implements BeforeEnterObserver {
     void restoreUiSystem(UserSession userSession, UISystem uiSystem, UI ui) {
         if (userSession.getUISystem(ui) != uiSystem) {
             userSession.setUiSystem(uiSystem);
+            uiSystem.getWindowManager().getAllInitializedWindows()
+                    .forEach(window -> window.restoreUiOwner(ui));
             uiSystem.getShortcutManager().refreshShortcuts();
         }
     }

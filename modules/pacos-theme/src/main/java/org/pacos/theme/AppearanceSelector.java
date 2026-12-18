@@ -37,11 +37,12 @@ public class AppearanceSelector extends Div {
         addClassName("theme-selector");
         getElement().setAttribute("role", "group");
         getElement().setAttribute("aria-label", "Appearance");
-        addOption(target, PacosSvgIcon.SUN, "light", "Light mode");
-        addOption(target, PacosSvgIcon.APPEARANCE, "system", "System default");
-        addOption(target, PacosSvgIcon.MOON, "dark", "Dark mode");
+        Component localTarget = target instanceof UI ? null : target;
+        addOption(localTarget, PacosSvgIcon.SUN, "light", "Light mode");
+        addOption(localTarget, PacosSvgIcon.APPEARANCE, "system", "System default");
+        addOption(localTarget, PacosSvgIcon.MOON, "dark", "Dark mode");
 
-        addAttachListener(event -> applyPreference(target, ""));
+        addAttachListener(event -> applyPreference(localTarget, ""));
     }
 
     /** Applies the stored preference, defaulting to the operating system appearance. */
@@ -61,7 +62,7 @@ public class AppearanceSelector extends Div {
 
     private void applyPreference(Component target, String preference) {
         // Preserved components move to a new UI after a browser refresh.
-        Component currentTarget = target instanceof UI ? getUI().orElseThrow() : target;
+        Component currentTarget = target == null ? getUI().orElseThrow() : target;
         currentTarget.getElement().executeJs(APPLY_PREFERENCE, STORAGE_KEY, preference, getElement());
     }
 
