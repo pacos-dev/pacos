@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.lang.ref.WeakReference;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -143,9 +144,12 @@ public class NativeCodeMirror extends AbstractSinglePropertyField<NativeCodeMirr
             });
             var reference = new WeakReference<>(this);
             int length = document.length();
-            future.orTimeout(2, TimeUnit.SECONDS).whenComplete((result, error) ->
+            future.orTimeout(2, TimeUnit.SECONDS).whenComplete((result, error) -> {
+                if (!(error instanceof CancellationException)) {
                     deliverCompletion(reference, generation, requestId, cursor, length,
-                            error == null ? result : null));
+                            error == null ? result : null);
+                }
+            });
         } catch (RuntimeException exception) {
             publishCompletion(requestId, null);
         }

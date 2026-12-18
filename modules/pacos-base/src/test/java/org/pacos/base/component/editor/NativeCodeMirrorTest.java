@@ -170,6 +170,42 @@ class NativeCodeMirrorTest {
         verify(element).executeJs(eq("this.receiveCompletion($0, $1)"), eq("2"), any(JsonNode.class));
     }
 
+    @Test
+    void whenProviderNeverCompletesThenPublishFallback() {
+        mockAttachedUi();
+        var future = new CompletableFuture<CompletionResult>();
+        nativeCodeMirror.withCompletionProvider(request -> future);
+        nativeCodeMirror.requestCompletion("timeout", "ord", 3, true);
+        verify(element, timeout(3500)).executeJs(eq("this.receiveCompletion($0, $1)"),
+                eq("timeout"), any(JsonNode.class));
+    }
+
+    @Test
+    void whenUiClosesBeforeCompletionThenIgnoreResult() {
+        UI ui = mock(UI.class);
+        doReturn(Optional.of(ui)).when(nativeCodeMirror).getUI();
+        doThrow(new com.vaadin.flow.component.UIDetachedException()).when(ui).access(any(Command.class));
+        var future = new CompletableFuture<CompletionResult>();
+        nativeCodeMirror.withCompletionProvider(request -> future);
+        nativeCodeMirror.requestCompletion("closed", "ord", 3, true);
+        future.complete(new CompletionResult(0, 3, List.of()));
+        verify(ui).access(any(Command.class));
+        verify(element, never()).executeJs(eq("this.receiveCompletion($0, $1)"),
+                eq("closed"), any(JsonNode.class));
+    }
+
+    @Test
+    void whenPendingRequestIsInvalidatedThenDoNotQueueUiAccess() {
+        UI ui = mock(UI.class);
+        doReturn(Optional.of(ui)).when(nativeCodeMirror).getUI();
+        var future = new CompletableFuture<CompletionResult>();
+        nativeCodeMirror.withCompletionProvider(request -> future);
+        nativeCodeMirror.requestCompletion("cancelled", "ord", 3, true);
+        nativeCodeMirror.withCompletionProvider(null);
+        future.complete(new CompletionResult(0, 3, List.of()));
+        verify(ui, never()).access(any(Command.class));
+    }
+
     private void mockAttachedUi() {
         UI ui = mock(UI.class);
         doReturn(Optional.of(ui)).when(nativeCodeMirror).getUI();
