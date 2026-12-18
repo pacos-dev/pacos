@@ -1,20 +1,17 @@
 package org.pacos.core.component.variable.view.user;
 
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.internal.CurrentInstance;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import com.vaadin.flow.internal.CurrentInstance;
 import org.config.IntegrationTestContext;
 import org.config.VaadinMock;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-
 import org.pacos.base.component.tab.TabSheetStateKey;
 import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.session.UserDTO;
@@ -28,16 +25,21 @@ import org.pacos.core.component.variable.proxy.UserVariableProxy;
 import org.pacos.core.component.variable.system.user.UserVariableEvent;
 import org.pacos.core.component.variable.system.user.UserVariableSystem;
 import org.pacos.core.component.variable.view.PanelVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @Transactional(value = "coreTransactionManager", propagation = Propagation.NOT_SUPPORTED)
 class UserVariableTabPersistenceIntegrationTest extends IntegrationTestContext {
@@ -182,7 +184,10 @@ class UserVariableTabPersistenceIntegrationTest extends IntegrationTestContext {
 
     private UserVariableTabSheet openWorkspace(UserVariableProxy variableProxy) {
         var uiSystem = VaadinMock.mockSystem(owner);
-        system = new UserVariableSystem(mock(PanelVariable.class), uiSystem, collections, variableProxy);
+        PanelVariable panel = mock(PanelVariable.class);
+        when(panel.getUi()).thenReturn(UI.getCurrent());
+        doCallRealMethod().when(panel).executeOnOwnerUi(any());
+        system = new UserVariableSystem(panel, uiSystem, collections, variableProxy);
         new UserVariableCollectionGrid(system);
         UserVariableTabSheet workspace = new UserVariableTabSheet(system, store);
         openedWorkspaces.add(workspace);

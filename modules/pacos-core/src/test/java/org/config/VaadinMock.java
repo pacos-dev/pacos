@@ -1,13 +1,13 @@
 package org.config;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
+import com.vaadin.flow.component.ShortcutRegistration;
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.page.Page;
+import com.vaadin.flow.internal.CurrentInstance;
+import com.vaadin.flow.server.Command;
+import com.vaadin.flow.server.StreamResourceRegistry;
+import com.vaadin.flow.server.VaadinSession;
+import com.vaadin.flow.shared.Registration;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
@@ -23,14 +23,13 @@ import org.pacos.base.window.manager.ShortcutManager;
 import org.pacos.base.window.manager.VariableManager;
 import org.pacos.base.window.manager.WindowManager;
 
-import com.vaadin.flow.component.ShortcutRegistration;
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.page.Page;
-import com.vaadin.flow.internal.CurrentInstance;
-import com.vaadin.flow.server.Command;
-import com.vaadin.flow.server.StreamResourceRegistry;
-import com.vaadin.flow.server.VaadinSession;
-import com.vaadin.flow.shared.Registration;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 public class VaadinMock {
 
@@ -69,6 +68,7 @@ public class VaadinMock {
         VaadinMock.userSession = currentUserSession;
         VaadinSession currentVaadinSession = mockVaadinSession();
         VaadinMock.vaadinSession = currentVaadinSession;
+        when(currentVaadinSession.hasLock()).thenReturn(true);
         currentUi.getInternals().setSession(currentVaadinSession);
         when(currentVaadinSession.getAttribute(UserSession.class)).thenReturn(currentUserSession);
         when(currentVaadinSession.getResourceRegistry()).thenReturn(Mockito.mock(StreamResourceRegistry.class));

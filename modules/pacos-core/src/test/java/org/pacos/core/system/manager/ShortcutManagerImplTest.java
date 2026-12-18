@@ -1,16 +1,14 @@
 package org.pacos.core.system.manager;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
+import com.vaadin.flow.component.Key;
+import com.vaadin.flow.component.KeyModifier;
+import com.vaadin.flow.component.ShortcutEvent;
+import com.vaadin.flow.component.ShortcutEventListener;
+import com.vaadin.flow.component.ShortcutRegistration;
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.internal.CurrentInstance;
+import com.vaadin.flow.server.VaadinRequest;
+import com.vaadin.flow.shared.Registration;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
@@ -26,15 +24,16 @@ import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.shortcut.Shortcut;
 import org.pacos.base.window.shortcut.ShortcutSequence;
 
-import com.vaadin.flow.component.Key;
-import com.vaadin.flow.component.KeyModifier;
-import com.vaadin.flow.component.ShortcutEvent;
-import com.vaadin.flow.component.ShortcutEventListener;
-import com.vaadin.flow.component.ShortcutRegistration;
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.internal.CurrentInstance;
-import com.vaadin.flow.server.VaadinRequest;
-import com.vaadin.flow.shared.Registration;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class ShortcutManagerImplTest {
 
@@ -55,6 +54,30 @@ class ShortcutManagerImplTest {
         // Mock UISystem behavior
         UISystem mockUISystem = VaadinMock.mockSystem();
         when(mockUISystem.getWindowManager().getWindowDisplayedOnFront()).thenReturn(Optional.of(mockWindow));
+    }
+
+    @Test
+    void whenSharedShortcutRefreshedThenPreserveBrowserDefaultAndDispatchToActiveWindow() {
+        Shortcut shortcut = new Shortcut(Key.KEY_C);
+        DesktopWindow secondWindow = mock(DesktopWindow.class);
+        ShortcutEventListener secondListener = mock(ShortcutEventListener.class);
+        ShortcutRegistration previous = mock(ShortcutRegistration.class);
+        ShortcutRegistration replacement = mock(ShortcutRegistration.class);
+        doReturn(previous, replacement).when(UI.getCurrent()).addShortcutListener(
+                any(ShortcutEventListener.class), eq(Key.KEY_C), any(KeyModifier[].class));
+        when(previous.isBrowserDefaultAllowed()).thenReturn(true);
+        shortcutManager.registerShortcut(mockWindow, shortcut, mockListener);
+        shortcutManager.registerShortcut(secondWindow, shortcut, secondListener);
+
+        shortcutManager.refreshShortcuts();
+        shortcutManager.shortCutDetected(mockEvent, shortcut);
+        when(UISystem.getCurrent().getWindowManager().getWindowDisplayedOnFront()).thenReturn(Optional.of(secondWindow));
+        shortcutManager.shortCutDetected(mockEvent, shortcut);
+
+        verify(previous).remove();
+        verify(replacement).setBrowserDefaultAllowed(true);
+        verify(mockListener).onShortcut(mockEvent);
+        verify(secondListener).onShortcut(mockEvent);
     }
 
     @Test

@@ -1,13 +1,13 @@
 package org.pacos.core.component.variable.view.global;
 
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Image;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Image;
 import org.pacos.base.component.NoContent;
 import org.pacos.base.component.tab.EditorTabEvent;
 import org.pacos.base.component.tab.document.BatchResult;
@@ -34,8 +34,12 @@ public class SystemVariableTabSheet extends Div {
 
     public SystemVariableTabSheet(GlobalVariableSystem system) {
         this.system = system;
-        UI ui = UI.getCurrent();
         Executor executor = command -> {
+            if (owner != null) {
+                owner.executeOnOwnerUi(command);
+                return;
+            }
+            UI ui = getUI().orElseGet(UI::getCurrent);
             if (UI.getCurrent() == ui) {
                 command.run();
             } else {

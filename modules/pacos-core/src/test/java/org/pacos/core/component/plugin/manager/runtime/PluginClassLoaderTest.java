@@ -1,6 +1,5 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
-import com.vaadin.flow.internal.ReflectionCache;
 import java.io.IOException;
 import java.net.JarURLConnection;
 import java.net.URL;
@@ -12,10 +11,12 @@ import java.util.function.Consumer;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
+import com.vaadin.flow.internal.ReflectionCache;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Isolated;
+
 import org.pacos.core.component.plugin.manager.isolation.fixture.PluginCache;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -178,6 +179,21 @@ class PluginClassLoaderTest {
             assertFalse(connection.getUseCaches());
             try (var stream = connection.getInputStream()) {
                 assertEquals(202, stream.read());
+            }
+        }
+    }
+
+    @Test
+    @SuppressWarnings({"deprecation", "java:S1874"}) // The URL context constructor preserves the plugin-specific handler when resolving relative JAR entries.
+    void whenResolveRelativeJarResourceThenReadRequestedEntryWithoutCaching() throws Exception {
+        try (var loader = new PluginClassLoader(urls, parent)) {
+            var resource = loader.findResource("plugin-local-resource.txt");
+            var relative = new URL(resource, PluginCache.class.getName().replace('.', '/') + ".class");
+            var connection = (JarURLConnection) relative.openConnection();
+            assertFalse(connection.getUseCaches());
+            try (var stream = connection.getInputStream()) {
+                assertEquals(202, stream.read());
+                assertEquals(254, stream.read());
             }
         }
     }

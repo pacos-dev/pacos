@@ -1,26 +1,27 @@
 package org.pacos.base.session;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.server.VaadinSession;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
+import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
 import org.pacos.base.security.Permission;
 import org.pacos.base.security.PermissionName;
 import org.pacos.base.security.PermissionScope;
 import org.pacos.base.utils.notification.NotificationUtils;
 
-import com.vaadin.flow.component.UI;
-import com.vaadin.flow.server.VaadinSession;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class UserSessionTest {
     private UserDTO mockUser;
@@ -214,6 +215,53 @@ class UserSessionTest {
             assertNull(userSession.getUISystem(mockUI));
             assertEquals(mockUISystem, userSession.getUISystem(replacement));
             assertEquals(1, userSession.getUISystemEntries().size());
+        }
+    }
+
+    @Test
+    void whenRegisterSameSystemForNewUiThenRemovePreviousOwner() {
+        UI replacement = mock(UI.class);
+        try (MockedStatic<UI> mockedUI = Mockito.mockStatic(UI.class)) {
+            mockedUI.when(UI::getCurrent).thenReturn(mockUI);
+            userSession.setUiSystem(mockUISystem);
+            mockedUI.when(UI::getCurrent).thenReturn(replacement);
+            userSession.setUiSystem(mockUISystem);
+
+            assertNull(userSession.getUISystem(mockUI));
+            assertEquals(mockUISystem, userSession.getUISystem(replacement));
+            assertEquals(1, userSession.getUISystems().size());
+        }
+    }
+
+    @Test
+    void whenRegisterDifferentSystemsThenPreserveBoth() {
+        UI replacement = mock(UI.class);
+        UISystem other = mock(UISystem.class);
+        try (MockedStatic<UI> mockedUI = Mockito.mockStatic(UI.class)) {
+            mockedUI.when(UI::getCurrent).thenReturn(mockUI);
+            userSession.setUiSystem(mockUISystem);
+            mockedUI.when(UI::getCurrent).thenReturn(replacement);
+            userSession.setUiSystem(other);
+
+            assertEquals(mockUISystem, userSession.getUISystem(mockUI));
+            assertEquals(other, userSession.getUISystem(replacement));
+            assertEquals(2, userSession.getUISystems().size());
+        }
+    }
+
+    @Test
+    void whenNotifyAfterRepeatedRefreshThenDeliverEventOnce() {
+        try (MockedStatic<UI> mockedUI = Mockito.mockStatic(UI.class)) {
+            for (int i = 0; i < 30; i++) {
+                UI replacement = mock(UI.class);
+                mockedUI.when(UI::getCurrent).thenReturn(replacement);
+                userSession.setUiSystem(mockUISystem);
+            }
+            Object payload = new Object();
+            userSession.getUISystems().forEach(system -> system.notify(ModuleEvent.BACKGROUND_CHANGED, payload));
+
+            assertEquals(1, userSession.getUISystemEntries().size());
+            verify(mockUISystem).notify(ModuleEvent.BACKGROUND_CHANGED, payload);
         }
     }
 }

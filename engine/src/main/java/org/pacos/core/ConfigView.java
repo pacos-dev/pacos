@@ -23,6 +23,7 @@ import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.component.treegrid.TreeGrid;
 import com.vaadin.flow.router.Route;
+
 import org.pacos.base.component.editor.NativeCodeMirror;
 import org.vaadin.addons.variablefield.field.VariableTextField;
 import org.vaadin.addons.variablefield.modal.VariableModal;
@@ -54,17 +55,18 @@ import org.vaadin.addons.variablefield.modal.VariableModal;
 @Uses(NativeCodeMirror.class)
 @Uses(RadioButtonGroup.class)
 
-@NpmPackage(value = "@codemirror/state", version = "^6.0.0")
-@NpmPackage(value = "@codemirror/language", version = "^6.0.0")
-@NpmPackage(value = "@codemirror/view", version = "^6.0.0")
-@NpmPackage(value = "@codemirror/lang-xml", version = "^6.0.0")
-@NpmPackage(value = "@codemirror/lang-json", version = "^6.0.0")
-@NpmPackage(value = "@codemirror/lang-html", version = "^6.0.0")
-@NpmPackage(value = "@codemirror/lang-javascript", version = "^6.0.0")
-@NpmPackage(value = "@codemirror/lang-java", version = "^6.0.0")
-@NpmPackage(value = "@codemirror/lang-sql", version = "^6.0.0")
-@NpmPackage(value = "@codemirror/autocomplete", version = "^6.0.0")
-@NpmPackage(value = "codemirror", version = "^6.0.0")
+@NpmPackage(value = "@codemirror/state", version = "6.7.6")
+@NpmPackage(value = "@codemirror/language", version = "6.13.1")
+@NpmPackage(value = "@codemirror/view", version = "6.44.3")
+@NpmPackage(value = "@codemirror/lang-xml", version = "6.1.0")
+@NpmPackage(value = "@codemirror/lang-json", version = "6.0.2")
+@NpmPackage(value = "@codemirror/lang-html", version = "6.4.12")
+@NpmPackage(value = "@codemirror/lang-javascript", version = "6.2.5")
+@NpmPackage(value = "@codemirror/lang-java", version = "6.0.3")
+@NpmPackage(value = "@codemirror/lang-sql", version = "6.10.0")
+@NpmPackage(value = "@codemirror/autocomplete", version = "6.20.4")
+@NpmPackage(value = "codemirror", version = "6.0.2")
+@NpmPackage(value = "@lezer/highlight", version = "1.2.5")
 
 @JsModule("./icons/my-icons-svg.js")
 @JsModule("./icons/my-icons-mime.js")

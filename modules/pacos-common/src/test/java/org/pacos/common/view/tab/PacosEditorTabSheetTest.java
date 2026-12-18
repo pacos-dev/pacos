@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -54,6 +56,53 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class PacosEditorTabSheetTest {
+
+    @Test
+    void whenRestoreExecutorRejectsThenReleaseTransition() {
+        PacosEditorTabSheet<String> sheet = new PacosEditorTabSheet<>(command -> {
+            throw new RejectedExecutionException();
+        }, documents -> CompletableFuture.completedFuture(CloseDecision.DISCARD));
+
+        var operation = sheet.restore(new EditorTabSnapshot<>(List.of("one"), "one"),
+                key -> Optional.of(document(key, false))).toCompletableFuture();
+
+        assertTrue(operation.isCompletedExceptionally());
+        assertFalse(sheet.isBusy());
+        assertTrue(sheet.keys().isEmpty());
+    }
+
+    @Test
+    void whenSelectionExecutorRejectsThenReleaseTransition() {
+        AtomicBoolean reject = new AtomicBoolean();
+        PacosEditorTabSheet<String> sheet = new PacosEditorTabSheet<>(command -> {
+            if (reject.get()) {
+                throw new RejectedExecutionException();
+            }
+            command.run();
+        }, documents -> CompletableFuture.completedFuture(CloseDecision.DISCARD));
+        sheet.openOrSelect(document("one", false)).toCompletableFuture().join();
+        sheet.openOrSelect(document("two", false)).toCompletableFuture().join();
+        reject.set(true);
+
+        var operation = sheet.select("one").toCompletableFuture();
+
+        assertTrue(operation.isCompletedExceptionally());
+        assertFalse(sheet.isBusy());
+        assertEquals("two", sheet.selectedKey());
+    }
+
+    @Test
+    void whenAdmissionExecutorRejectsThenReleaseTransition() {
+        PacosEditorTabSheet<String> sheet = new PacosEditorTabSheet<>(command -> {
+            throw new RejectedExecutionException();
+        }, documents -> CompletableFuture.completedFuture(CloseDecision.DISCARD));
+
+        var operation = sheet.openOrSelect(document("one", false)).toCompletableFuture();
+
+        assertFalse(operation.join());
+        assertFalse(sheet.isBusy());
+        assertTrue(sheet.keys().isEmpty());
+    }
 
     @Test
     void whenOpenSameKeyThenReuseRegisteredDocument() {

@@ -2,6 +2,7 @@ package org.pacos.common.view.tab.document;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,18 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class EditorLifecycleTest {
+
+    @Test
+    void whenExecutorRejectsOperationThenCompleteFailureAndReleaseReservation() {
+        EditorLifecycle<String> lifecycle = new EditorLifecycle<>(command -> {
+            throw new RejectedExecutionException();
+        });
+        var operation = lifecycle.saveAll(List.of(document("one", true))).toCompletableFuture();
+
+        assertTrue(operation.isDone());
+        assertEquals(BatchResult.Status.FAILED, operation.join().status());
+        assertFalse(lifecycle.isBusy());
+    }
 
     @Test
     void whenCloseCancelledThenDoNotCommit() {

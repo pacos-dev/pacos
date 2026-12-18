@@ -1,5 +1,7 @@
 package org.pacos.core.component.variable.view.user;
 
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.server.VaadinSession;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -25,10 +27,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.when;
 import static org.pacos.core.component.variable.system.user.UserVariableEvent.OPEN_COLLECTION_VARIABLE_TAB;
 import static org.pacos.core.component.variable.system.user.UserVariableEvent.REFRESH_COLLECTION_NAME;
 
@@ -48,8 +51,28 @@ class UserVariableTabSheetTest {
     void setUp() {
         MockitoAnnotations.openMocks(this);
         this.uiSystem = VaadinMock.mockSystem();
+        when(panel.getUi()).thenReturn(UI.getCurrent());
+        doCallRealMethod().when(panel).executeOnOwnerUi(any());
         this.variableSystem = new UserVariableSystem(panel, uiSystem, userVariableCollectionProxy, userVariableProxy);
         this.tabSheet = new UserVariableTabSheet(variableSystem);
+    }
+
+    @Test
+    void whenOpenCollectionAfterRefreshThenTabIsAdded() {
+        UI previous = UI.getCurrent();
+        UI replacement = mock(UI.class);
+        VaadinSession session = mock(VaadinSession.class);
+        when(replacement.getSession()).thenReturn(session);
+        when(session.hasLock()).thenReturn(true);
+        when(panel.getUi()).thenReturn(replacement);
+        UI.setCurrent(replacement);
+        try {
+            variableSystem.notify(OPEN_COLLECTION_VARIABLE_TAB,
+                    UserVariableCollectionDTO.builder().id(1).name("Collection").build());
+            assertTrue(tabSheet.getSelectedTab().isPresent());
+        } finally {
+            UI.setCurrent(previous);
+        }
     }
 
     @Test

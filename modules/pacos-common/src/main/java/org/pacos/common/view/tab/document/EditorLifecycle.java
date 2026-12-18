@@ -6,8 +6,8 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
-import java.util.function.Function;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -23,9 +23,9 @@ import org.pacos.base.component.tab.document.SaveResult;
 public final class EditorLifecycle<K> {
 
     private final Executor executor;
-    private boolean busy;
+    private volatile boolean busy;
     private Supplier<CompletionStage<Boolean>> workspacePrepare = () -> CompletableFuture.completedFuture(true);
-    private long generation;
+    private volatile long generation;
     private CompletableFuture<BatchResult<K>> active;
 
     public EditorLifecycle(Executor executor) {
@@ -62,7 +62,7 @@ public final class EditorLifecycle<K> {
     }
 
     /** Invalidates pending work without pretending to undo already committed domain operations. */
-    public void cancelPending() {
+    public synchronized void cancelPending() {
         generation++;
         busy = false;
         CompletableFuture<BatchResult<K>> pending = active;
@@ -297,7 +297,7 @@ public final class EditorLifecycle<K> {
         return true;
     }
 
-    private CompletionStage<BatchResult<K>> run(List<EditorDocument<K>> documents,
+    private synchronized CompletionStage<BatchResult<K>> run(List<EditorDocument<K>> documents,
             Predicate<EditorDocument<K>> stillOpen,
             Function<List<EditorDocument<K>>, CompletionStage<BatchResult<K>>> operation) {
         List<EditorDocument<K>> targets = List.copyOf(documents);
@@ -314,15 +314,22 @@ public final class EditorLifecycle<K> {
                 .thenComposeAsync(prepared -> Boolean.TRUE.equals(prepared)
                         ? prepare(targets, 0, token, stillOpen) : CompletableFuture.completedFuture(false), executor)
                 .thenComposeAsync(prepared -> executePrepared(targets, stillOpen, operation, token, prepared), executor)
-                .whenCompleteAsync((outcome, error) -> {
-                    if (token == generation) {
-                        busy = false;
-                        active = null;
-                        result.complete(error == null ? outcome
-                                : new BatchResult<>(BatchResult.Status.FAILED, List.of()));
-                    }
-                }, executor);
+                .whenCompleteAsync((outcome, error) -> finish(token, result, outcome, error), executor)
+                .exceptionally(error -> {
+                    finish(token, result, null, error);
+                    return null;
+                });
         return result;
+    }
+
+    private synchronized void finish(long token, CompletableFuture<BatchResult<K>> result,
+                                     BatchResult<K> outcome, Throwable error) {
+        if (token != generation || active != result) {
+            return;
+        }
+        active = null;
+        busy = false;
+        result.complete(error == null ? outcome : new BatchResult<>(BatchResult.Status.FAILED, List.of()));
     }
 
     private CompletionStage<BatchResult<K>> executePrepared(List<EditorDocument<K>> targets,

@@ -118,34 +118,4 @@
     outline: none;
 }
 
-/* Syntax highlighting */
-
-.cm-editor .ͼa {
-    color: var(--pacos-editor-comment);
-}
-
-.cm-editor .ͼb,
-.cm-editor .ͼl
- {
-    color: var(--pacos-editor-keyword);
-}
-
-.cm-editor .ͼc {
-    color: var(--pacos-editor-function);
-}
-
-.cm-editor .ͼd {
-    color: var(--pacos-editor-number);
-}
-
-.cm-editor .ͼe {
-    color: var(--pacos-editor-string);
-}
-
-.cm-editor .ͼg {
-    color: var(--pacos-editor-variable);
-}
-
-.cm-editor .ͼm {
-    color: var(--pacos-editor-comment);
-}
+/* Syntax colors are applied through CodeMirror's semantic HighlightStyle. */
