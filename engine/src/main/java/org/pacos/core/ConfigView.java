@@ -23,6 +23,7 @@ import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.component.treegrid.TreeGrid;
 import com.vaadin.flow.router.Route;
+
 import org.pacos.base.component.editor.NativeCodeMirror;
 import org.vaadin.addons.variablefield.field.VariableTextField;
 import org.vaadin.addons.variablefield.modal.VariableModal;
@@ -65,6 +66,7 @@ import org.vaadin.addons.variablefield.modal.VariableModal;
 @NpmPackage(value = "@codemirror/lang-sql", version = "6.10.0")
 @NpmPackage(value = "@codemirror/autocomplete", version = "6.20.4")
 @NpmPackage(value = "codemirror", version = "6.0.2")
+@NpmPackage(value = "@lezer/highlight", version = "1.2.5")
 
 @JsModule("./icons/my-icons-svg.js")
 @JsModule("./icons/my-icons-mime.js")

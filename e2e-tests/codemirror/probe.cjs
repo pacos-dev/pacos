@@ -19,7 +19,7 @@ async function run(name, engine) {
         await page.addStyleTag({path: "./codemirror.css"});
         await page.evaluate(() => {
             document.querySelector("v-modal").initializeScope = () => {};
-            window.variableStorage = {
+            globalThis.variableStorage = {
                 getForScope: () => [{name: "pacosVariable", value: () => "value", description: "description"}]
             };
         });
@@ -35,14 +35,14 @@ async function run(name, engine) {
                 parent.append(editor);
                 return editor;
             };
-            window.a = create(document.querySelector("#first"), "a");
-            window.b = create(document.querySelector("#second"), "b");
-            window.shadow = document.querySelector("#shadow-host").attachShadow({mode: "open"});
-            window.c = create(window.shadow, "c");
-            window.events = [];
+            globalThis.a = create(document.querySelector("#first"), "a");
+            globalThis.b = create(document.querySelector("#second"), "b");
+            globalThis.shadow = document.querySelector("#shadow-host").attachShadow({mode: "open"});
+            globalThis.c = create(globalThis.shadow, "c");
+            globalThis.events = [];
             a.addEventListener("value-changed", event => events.push(event.detail.value));
         });
-        await page.waitForFunction(() => window.a?.editor && window.b?.editor && window.c?.editor);
+        await page.waitForFunction(() => globalThis.a?.editor && globalThis.b?.editor && globalThis.c?.editor);
         assert.equal(await page.evaluate(() => document.querySelectorAll(".cm-editor").length), 2);
         assert.equal(await page.evaluate(() => c.editor.root === shadow && a.editor.root === document
             && c.editor.dom.parentElement === c.querySelector("[data-pacos-editor-host]")), true);
@@ -71,7 +71,7 @@ async function run(name, engine) {
 
         await page.evaluate(() => {
             a.editor.dispatch({selection: {anchor: 1, head: 4}});
-            window.original = a.editor;
+            globalThis.original = a.editor;
             shadow.append(a);
         });
         assert.equal(await page.evaluate(() => a.editor === original && a.editor.root === shadow), true);
@@ -98,7 +98,7 @@ async function run(name, engine) {
         await page.waitForFunction(() => a.getCodeFromClient() === "SELECT 1");
         await page.evaluate(() => {
             a.dynamicCompletion = true;
-            window.requests = [];
+            globalThis.requests = [];
             a.$server = {requestCompletion: (...args) => requests.push(args)};
             a.value = "ord";
         });
@@ -109,7 +109,7 @@ async function run(name, engine) {
         assert.deepEqual(await page.evaluate(() => requests[0].slice(1)), ["ord", 3, true]);
         await page.evaluate(() => {
             a.receiveCompletion("obsolete", {from: 0, to: 3, items: [{label: "wrong"}]});
-            a.receiveCompletion(requests[0][0], {from: 0, to: 3, items: [{label: "orders", apply: "orders"}]});
+            a.receiveCompletion(a.pendingCompletion.id, {from: 0, to: 3, items: [{label: "orders", apply: "orders"}]});
         });
         await page.locator("#a .cm-tooltip-autocomplete").getByText("orders", {exact: true}).waitFor();
         await page.waitForTimeout(180);
@@ -123,6 +123,24 @@ async function run(name, engine) {
         await page.evaluate(() => a.receiveCompletion(requests.at(-1)[0], null));
         await page.locator("#a .cm-tooltip-autocomplete").getByText("customers", {exact: true}).waitFor();
         await page.keyboard.press("Escape");
+        await page.evaluate(() => {
+            a.value = "ord";
+        });
+        await page.waitForFunction(() => a.getCodeFromClient() === "ord");
+        const beforeLanguageChange = await page.evaluate(() => requests.length);
+        await page.evaluate(() => {
+            a.editor.dispatch({selection: {anchor: 3}});
+            a.editor.focus();
+        });
+        await page.keyboard.press("Control+Space");
+        await page.waitForFunction(count => requests.length > count, beforeLanguageChange);
+        await page.evaluate(() => {
+            const id = requests.at(-1)[0];
+            a.setLanguage("JSON");
+            a.receiveCompletion(id, {from: 0, to: 3, items: [{label: "obsoleteLanguage"}]});
+        });
+        assert.equal(await page.evaluate(() => a.pendingCompletion), undefined);
+        assert.equal(await page.locator(".cm-tooltip-autocomplete").getByText("obsoleteLanguage").count(), 0);
         assert.equal(errors.length, 0, errors.join("\n"));
         console.log(name + ": PASS (mount, styling, static/variable completion, language switch, reparent, destroy/reattach, selection, undo, dynamic completion, stale response, fallback)");
     } finally {

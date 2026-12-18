@@ -1,23 +1,18 @@
 package org.pacos.base.component.editor;
 
 import com.vaadin.flow.component.AbstractSinglePropertyField;
-import com.vaadin.flow.component.Tag;
 import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.DetachEvent;
-import com.vaadin.flow.component.UIDetachedException;
+import com.vaadin.flow.component.Tag;
 import com.vaadin.flow.component.dependency.JsModule;
 import com.vaadin.flow.component.dependency.NpmPackage;
-import org.pacos.base.utils.ObjectMapperUtils;
-import org.vaadin.addons.variablefield.data.Scope;
 import tools.jackson.databind.node.ArrayNode;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.lang.ref.WeakReference;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
+
+import org.pacos.base.utils.ObjectMapperUtils;
+import org.vaadin.addons.variablefield.data.Scope;
 
 /**
  * Code mirror implementation.
@@ -40,10 +35,14 @@ public class NativeCodeMirror extends AbstractSinglePropertyField<NativeCodeMirr
         String> {
 
     private static final String VALUE_VARIABLE = "value";
+    private transient CompletionCoordinator completionCoordinator;
 
-    private transient CompletionProvider completionProvider;
-    private transient CompletableFuture<CompletionResult> pendingCompletion;
-    private long completionGeneration;
+    CompletionCoordinator completionCoordinator() {
+        if (completionCoordinator == null) {
+            completionCoordinator = new CompletionCoordinator();
+        }
+        return completionCoordinator;
+    }
 
     public NativeCodeMirror() {
         super(VALUE_VARIABLE, "", false);
@@ -103,6 +102,9 @@ public class NativeCodeMirror extends AbstractSinglePropertyField<NativeCodeMirr
      * Change the language in which the editor text should be formatted
      */
     public void setLanguage(ContentMode language) {
+        if (completionCoordinator != null) {
+            completionCoordinator.invalidateCompletion();
+        }
         getElement().executeJs("this.setLanguage($0)", language.name());
     }
 
@@ -116,89 +118,25 @@ public class NativeCodeMirror extends AbstractSinglePropertyField<NativeCodeMirr
     }
 
     public NativeCodeMirror withCompletionProvider(CompletionProvider provider) {
-        invalidateCompletion();
-        completionProvider = provider;
+        completionCoordinator().setProvider(provider);
+        getElement().executeJs("this.cancelCompletion()");
         getElement().setProperty("dynamicCompletion", provider != null);
         return this;
     }
 
     @ClientCallable
     public void requestCompletion(String requestId, String document, int cursor, boolean explicit) {
-        invalidateCompletion();
-        if (completionProvider == null || document == null || document.length() > 262144
-                || cursor < 0 || cursor > document.length() || getUI().isEmpty()) {
-            publishCompletion(requestId, null);
-            return;
-        }
-        long generation = completionGeneration;
-        try {
-            var stage = completionProvider.complete(new CompletionRequest(document, cursor, explicit));
-            var future = new CompletableFuture<CompletionResult>();
-            pendingCompletion = future;
-            stage.whenComplete((result, error) -> {
-                if (error == null) {
-                    future.complete(result);
-                } else {
-                    future.completeExceptionally(error);
-                }
-            });
-            var reference = new WeakReference<>(this);
-            int length = document.length();
-            future.orTimeout(2, TimeUnit.SECONDS).whenComplete((result, error) -> {
-                if (!(error instanceof CancellationException)) {
-                    deliverCompletion(reference, generation, requestId, cursor, length,
-                            error == null ? result : null);
-                }
-            });
-        } catch (RuntimeException exception) {
-            publishCompletion(requestId, null);
-        }
+        completionCoordinator().request(this, requestId, document, cursor, explicit);
     }
 
-    private static void deliverCompletion(WeakReference<NativeCodeMirror> reference, long generation,
-                                          String requestId, int cursor, int length, CompletionResult result) {
-        var editor = reference.get();
-        if (editor == null) {
-            return;
-        }
-        try {
-            editor.getUI().ifPresent(ui -> ui.access(() -> {
-                var target = reference.get();
-                if (target != null && target.isAttached() && target.completionGeneration == generation) {
-                    target.pendingCompletion = null;
-                    target.publishCompletion(requestId, validResult(result, cursor, length));
-                }
-            }));
-        } catch (UIDetachedException ignored) {
-            // The session closed before the completion could be delivered.
-        }
-    }
-
-    static CompletionResult validResult(CompletionResult result, int cursor, int length) {
-        if (result == null || result.from() > cursor || result.to() < cursor || result.to() > length) {
-            return null;
-        }
-        return new CompletionResult(result.from(), result.to(),
-                result.items().subList(0, Math.min(100, result.items().size())));
-    }
-
-    private void publishCompletion(String requestId, CompletionResult result) {
+    void publishCompletion(String requestId, CompletionResult result) {
         getElement().executeJs("this.receiveCompletion($0, $1)", requestId,
                 ObjectMapperUtils.getMapper(CompletionResult.class).valueToTree(result));
     }
 
-    private void invalidateCompletion() {
-        completionGeneration++;
-        var previous = pendingCompletion;
-        pendingCompletion = null;
-        if (previous != null) {
-            previous.cancel(false);
-        }
-    }
-
     @Override
     protected void onDetach(DetachEvent event) {
-        invalidateCompletion();
+        completionCoordinator().invalidateCompletion();
         super.onDetach(event);
     }
 

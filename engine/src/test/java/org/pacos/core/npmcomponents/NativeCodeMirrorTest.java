@@ -1,11 +1,12 @@
 package org.pacos.core.npmcomponents;
 
+import com.vaadin.flow.component.dependency.NpmPackage;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import com.vaadin.flow.component.dependency.NpmPackage;
 import org.junit.jupiter.api.Test;
+import org.pacos.core.ConfigView;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,6 +25,8 @@ class NativeCodeMirrorTest {
         Map<String, String> api = versions(org.pacos.base.component.editor.NativeCodeMirror.class);
 
         assertEquals(api, engine);
+        var config = versions(ConfigView.class);
+        engine.forEach((name, version) -> assertEquals(version, config.get(name), name));
         assertTrue(engine.values().stream().allMatch(version -> version.matches("\\d+\\.\\d+\\.\\d+")));
     }
 

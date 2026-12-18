@@ -34,6 +34,9 @@ const pacosHighlightStyle = HighlightStyle.define([
     {tag: tags.invalid, color: "var(--pacos-color-error, #e53935)"}
 ]);
 
+const COMPLETION_DEBOUNCE_MS = 200;
+const COMPLETION_TIMEOUT_MS = 2500;
+
 const editorSizing = EditorView.theme({"&": {height: "100%"}});
 
 /**
@@ -174,9 +177,9 @@ export class MyNativeCodeEditor extends LitElement {
             return null;
         }
         const options = [];
-        if (scopes && window.variableStorage) {
+        if (scopes && globalThis.variableStorage) {
             for (const scope of scopes) {
-                const variables = window.variableStorage.getForScope(scope.id + "#" + scope.name);
+                const variables = globalThis.variableStorage.getForScope(scope.id + "#" + scope.name);
                 for (const variable of variables) {
                     options.push({
                         label: variable.name,
@@ -210,16 +213,18 @@ export class MyNativeCodeEditor extends LitElement {
                 this.pendingCompletion = undefined;
                 resolve(result);
             };
-            const timer = setTimeout(() => finish(fallback), 2500);
+            const timer = setTimeout(() => finish(fallback), COMPLETION_TIMEOUT_MS);
             this.pendingCompletion = {id, finish, fallback, context, timer};
             context.addEventListener("abort", () => finish(null), {onDocChange: true});
-            const send = () => Promise.resolve().then(() => this.$server.requestCompletion(
-                id, context.state.doc.toString(), context.pos, context.explicit
-            )).catch(() => finish(fallback));
+            const send = () => Promise.resolve().then(() => {
+                if (this.pendingCompletion?.id === id && !context.aborted) {
+                    return this.$server.requestCompletion(id, context.state.doc.toString(), context.pos, context.explicit);
+                }
+            }).catch(() => finish(fallback));
             if (context.explicit) {
                 send();
             } else {
-                this.pendingCompletion.debounce = setTimeout(send, 200);
+                this.pendingCompletion.debounce = setTimeout(send, COMPLETION_DEBOUNCE_MS);
             }
         });
     }
@@ -246,8 +251,7 @@ export class MyNativeCodeEditor extends LitElement {
         this.pendingCompletion?.finish(null);
     }
 
-    setEditorValue(value) {
-        const text = value ?? "";
+    setEditorValue(text = "") {
         if (!this.editor) {
             this.value = text;
             return;
@@ -276,6 +280,7 @@ export class MyNativeCodeEditor extends LitElement {
     }
 
     setLanguage(value) {
+        this.cancelCompletion();
         this.lang = value;
         if (this.editor) {
             this.editor.dispatch({effects: this.language.reconfigure(this.languageExtensions())});
