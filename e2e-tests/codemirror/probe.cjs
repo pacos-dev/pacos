@@ -94,10 +94,37 @@ async function run(name, engine) {
         await page.evaluate(() => document.querySelector("#first").append(a));
         await page.waitForFunction(() => a.editor);
         await page.evaluate(() => a.editor.focus());
-        await page.keyboard.press("Control+z");
+        await page.keyboard.press(process.platform === "darwin" ? "Meta+z" : "Control+z");
         await page.waitForFunction(() => a.getCodeFromClient() === "SELECT 1");
+        await page.evaluate(() => {
+            a.dynamicCompletion = true;
+            window.requests = [];
+            a.$server = {requestCompletion: (...args) => requests.push(args)};
+            a.value = "ord";
+        });
+        await page.waitForFunction(() => a.getCodeFromClient() === "ord");
+        await page.evaluate(() => { a.editor.dispatch({selection: {anchor: 3}}); a.editor.focus(); });
+        await page.keyboard.press("Control+Space");
+        await page.waitForFunction(() => requests.length === 1);
+        assert.deepEqual(await page.evaluate(() => requests[0].slice(1)), ["ord", 3, true]);
+        await page.evaluate(() => {
+            a.receiveCompletion("obsolete", {from: 0, to: 3, items: [{label: "wrong"}]});
+            a.receiveCompletion(requests[0][0], {from: 0, to: 3, items: [{label: "orders", apply: "orders"}]});
+        });
+        await page.locator("#a .cm-tooltip-autocomplete").getByText("orders", {exact: true}).waitFor();
+        await page.waitForTimeout(180);
+        await page.keyboard.press("Enter");
+        await page.waitForFunction(() => a.getCodeFromClient() === "orders");
+        await page.evaluate(() => { a.value = "cust"; });
+        await page.waitForFunction(() => a.getCodeFromClient() === "cust");
+        await page.evaluate(() => { a.editor.dispatch({selection: {anchor: 4}}); a.editor.focus(); });
+        await page.keyboard.press("Control+Space");
+        await page.waitForFunction(() => requests.length >= 2);
+        await page.evaluate(() => a.receiveCompletion(requests.at(-1)[0], null));
+        await page.locator("#a .cm-tooltip-autocomplete").getByText("customers", {exact: true}).waitFor();
+        await page.keyboard.press("Escape");
         assert.equal(errors.length, 0, errors.join("\n"));
-        console.log(name + ": PASS (mount, styling, static/variable completion, language switch, reparent, destroy/reattach, selection, undo)");
+        console.log(name + ": PASS (mount, styling, static/variable completion, language switch, reparent, destroy/reattach, selection, undo, dynamic completion, stale response, fallback)");
     } finally {
         await browser.close();
     }

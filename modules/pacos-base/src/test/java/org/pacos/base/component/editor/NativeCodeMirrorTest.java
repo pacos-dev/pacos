@@ -10,6 +10,11 @@ import org.vaadin.addons.variablefield.data.Scope;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import com.vaadin.flow.component.DetachEvent;
+import com.vaadin.flow.server.Command;
+import tools.jackson.databind.JsonNode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -106,5 +111,72 @@ class NativeCodeMirrorTest {
 
         assertEquals("[{\"cssColor\":\"#4642345\",\"id\":0,\"name\":\"test\",\"scopeIcon\":\"G\",\"scopeName\":{\"name\":\"test\"}}]",
                 editor.getElement().getProperty("scope"));
+    }
+    @Test
+    void whenWithCompletionProviderThenEnableDynamicCompletion() {
+        CompletionProvider provider = request -> null;
+        assertEquals(nativeCodeMirror, nativeCodeMirror.withCompletionProvider(provider));
+        verify(element).setProperty("dynamicCompletion", true);
+    }
+
+    @Test
+    void whenRemoveCompletionProviderThenDisableDynamicCompletion() {
+        nativeCodeMirror.withCompletionProvider(null);
+        verify(element).setProperty("dynamicCompletion", false);
+    }
+    @Test
+    void whenProviderCompletesThenPublishResult() {
+        mockAttachedUi();
+        var future = new CompletableFuture<CompletionResult>();
+        nativeCodeMirror.withCompletionProvider(request -> future);
+        nativeCodeMirror.requestCompletion("1", "ord", 3, true);
+        future.complete(new CompletionResult(0, 3,
+                List.of(new CompleteBean("orders", "orders", "text", ""))));
+        verify(element).executeJs(eq("this.receiveCompletion($0, $1)"), eq("1"), any(JsonNode.class));
+    }
+
+    @Test
+    void whenEditorDetachesThenIgnorePendingResult() {
+        mockAttachedUi();
+        var future = new CompletableFuture<CompletionResult>();
+        nativeCodeMirror.withCompletionProvider(request -> future);
+        nativeCodeMirror.requestCompletion("1", "ord", 3, true);
+        nativeCodeMirror.onDetach(new DetachEvent(nativeCodeMirror));
+        future.complete(new CompletionResult(0, 3, List.of()));
+        verify(element, never()).executeJs(eq("this.receiveCompletion($0, $1)"), anyString(), any(JsonNode.class));
+    }
+
+    @Test
+    void whenProviderChangesThenIgnorePreviousResult() {
+        mockAttachedUi();
+        var future = new CompletableFuture<CompletionResult>();
+        nativeCodeMirror.withCompletionProvider(request -> future);
+        nativeCodeMirror.requestCompletion("1", "ord", 3, true);
+        nativeCodeMirror.withCompletionProvider(request -> CompletableFuture.completedFuture(null));
+        future.complete(new CompletionResult(0, 3, List.of()));
+        verify(element, never()).executeJs(eq("this.receiveCompletion($0, $1)"), anyString(), any(JsonNode.class));
+    }
+    @Test
+    void whenNewRequestArrivesThenIgnorePreviousResult() {
+        mockAttachedUi();
+        var first = new CompletableFuture<CompletionResult>();
+        var second = new CompletableFuture<CompletionResult>();
+        nativeCodeMirror.withCompletionProvider(request -> request.explicit() ? first : second);
+        nativeCodeMirror.requestCompletion("1", "ord", 3, true);
+        nativeCodeMirror.requestCompletion("2", "orde", 4, false);
+        first.complete(new CompletionResult(0, 3, List.of()));
+        second.complete(new CompletionResult(0, 4, List.of()));
+        verify(element, never()).executeJs(eq("this.receiveCompletion($0, $1)"), eq("1"), any(JsonNode.class));
+        verify(element).executeJs(eq("this.receiveCompletion($0, $1)"), eq("2"), any(JsonNode.class));
+    }
+
+    private void mockAttachedUi() {
+        UI ui = mock(UI.class);
+        doReturn(Optional.of(ui)).when(nativeCodeMirror).getUI();
+        doReturn(true).when(nativeCodeMirror).isAttached();
+        doAnswer(invocation -> {
+            invocation.getArgument(0, Command.class).execute();
+            return null;
+        }).when(ui).access(any(Command.class));
     }
 }

@@ -47,7 +47,8 @@ export class MyNativeCodeEditor extends LitElement {
             value: String,
             lang: String,
             completition: {type: Array},
-            scope: {type: Array}
+            scope: {type: Array},
+            dynamicCompletion: Boolean
         };
     }
 
@@ -57,6 +58,8 @@ export class MyNativeCodeEditor extends LitElement {
         this.language = new Compartment();
         this.editor = undefined;
         this.detachedState = undefined;
+        this.completionSequence = 0;
+        this.pendingCompletion = undefined;
     }
 
     createRenderRoot() {
@@ -79,6 +82,7 @@ export class MyNativeCodeEditor extends LitElement {
         // Synchronous DOM moves must not destroy the live editor or its undo history.
         queueMicrotask(() => {
             if (!this.isConnected && this.editor) {
+                this.cancelCompletion();
                 this.detachedState = this.editor.state;
                 this.editor.destroy();
                 this.editor = undefined;
@@ -141,7 +145,9 @@ export class MyNativeCodeEditor extends LitElement {
         return [
             language,
             language.data.of({
-                autocomplete: context => this.myCompletions(context, this.scope, this.completition)
+                autocomplete: context => this.dynamicCompletion
+                    ? this.requestDynamicCompletion(context)
+                    : this.myCompletions(context, this.scope, this.completition)
             })
         ];
     }
@@ -185,6 +191,59 @@ export class MyNativeCodeEditor extends LitElement {
             options.push(...completions);
         }
         return {from: word.from, options};
+    }
+
+    requestDynamicCompletion(context) {
+        this.cancelCompletion();
+        const fallback = this.myCompletions(context, this.scope, this.completition);
+        if (!this.$server || context.aborted) {
+            return fallback;
+        }
+        const id = String(++this.completionSequence);
+        return new Promise(resolve => {
+            const finish = result => {
+                if (this.pendingCompletion?.id !== id) {
+                    return;
+                }
+                clearTimeout(this.pendingCompletion.timer);
+                clearTimeout(this.pendingCompletion.debounce);
+                this.pendingCompletion = undefined;
+                resolve(result);
+            };
+            const timer = setTimeout(() => finish(fallback), 2500);
+            this.pendingCompletion = {id, finish, fallback, context, timer};
+            context.addEventListener("abort", () => finish(null), {onDocChange: true});
+            const send = () => Promise.resolve().then(() => this.$server.requestCompletion(
+                id, context.state.doc.toString(), context.pos, context.explicit
+            )).catch(() => finish(fallback));
+            if (context.explicit) {
+                send();
+            } else {
+                this.pendingCompletion.debounce = setTimeout(send, 200);
+            }
+        });
+    }
+
+    receiveCompletion(id, result) {
+        const pending = this.pendingCompletion;
+        if (!pending || pending.id !== id) {
+            return;
+        }
+        if (pending.context.aborted) {
+            pending.finish(null);
+            return;
+        }
+        pending.finish(result ? {
+            from: result.from,
+            to: result.to,
+            options: [...result.items, ...(pending.fallback?.from === result.from
+                && (pending.fallback.to ?? pending.context.pos) === result.to
+                ? pending.fallback.options : [])]
+        } : pending.fallback);
+    }
+
+    cancelCompletion() {
+        this.pendingCompletion?.finish(null);
     }
 
     setEditorValue(value) {
