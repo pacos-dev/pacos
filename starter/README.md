@@ -37,7 +37,7 @@ java -DworkingDir=/opt/pacos-snapshot \
   -jar pacos-starter.jar
 ```
 
-Add `-Dversion=3.8.0-SNAPSHOT` before `-jar` to select that base version.
+Add `-Dversion=3.8.0` before `-jar` to select that base version.
 The starter resolves the Maven timestamp and build number automatically.
 A repository containing both releases and snapshots selects its release by
 default; use an explicit SNAPSHOT version to select a development build.

@@ -24,7 +24,7 @@ Install the published build with a separate working directory:
 ```bash
 java -DworkingDir=/opt/pacos-snapshot \
   -Dmodule.list.repo.url=https://repo.pacos.dev/repository/pacos-maven-repo-snapshot \
-  -Dversion=3.8.0-SNAPSHOT \
+  -Dversion=3.8.0 \
   -jar pacos-starter.jar
 ```
 
