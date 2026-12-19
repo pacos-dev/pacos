@@ -30,10 +30,10 @@ import org.springframework.stereotype.Component;
 @Scope("prototype")
 public class SystemBackgroundLayout extends SettingPageLayout {
 
-    private static final String BING_URL = "https://bing.biturl.top/?resolution=1920x1080&format=image&index=0";
+    private static final String DAILY_WALLPAPER = "wikimedia:picture-of-the-day";
     private static final String INFO = "Choose one of the preinstalled wallpapers";
     private static final String INFO2 = "Provide a URL to an existing image";
-    private static final String INFO3 = "Enable a daily-changing random wallpaper powered by Bing.";
+    private static final String INFO3 = "Enable the daily wallpaper from Wikimedia Commons.";
 
     private final transient RegistryProxy registryProxy;
 
@@ -59,9 +59,9 @@ public class SystemBackgroundLayout extends SettingPageLayout {
 
         add(new Hr());
         add(new InfoBox(INFO3));
-        Button dailyWallpaper = new Button("Enable daily random wallpaper");
+        Button dailyWallpaper = new Button("Enable daily wallpaper");
         dailyWallpaper.addThemeVariants(ButtonVariant.PRIMARY);
-        dailyWallpaper.addClickListener(e -> updateImage(BING_URL));
+        dailyWallpaper.addClickListener(e -> updateImage(DAILY_WALLPAPER));
         add(dailyWallpaper);
 
         add(new Hr());
@@ -82,8 +82,8 @@ public class SystemBackgroundLayout extends SettingPageLayout {
     private void updateImage(String src) {
         UISystem.getCurrent().notify(ModuleEvent.BACKGROUND_CHANGED, src);
         registryProxy.saveRegistry(RegistryName.BACKGROUND, src);
-        if (src.equals(BING_URL)) {
-            NotificationUtils.success("Random daily wallpaper enabled");
+        if (src.equals(DAILY_WALLPAPER)) {
+            NotificationUtils.success("Daily wallpaper enabled");
         } else {
             NotificationUtils.success("Wallpaper updated");
         }

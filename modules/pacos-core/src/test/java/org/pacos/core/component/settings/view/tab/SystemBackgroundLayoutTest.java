@@ -51,7 +51,7 @@ class SystemBackgroundLayoutTest {
         String expected = String.join(" ",
                 "Choose one of the preinstalled wallpapers",
                 "Provide a URL to an existing image",
-                "Enable a daily-changing random wallpaper powered by Bing.");
+                "Enable the daily wallpaper from Wikimedia Commons.");
 
         //when
         String result = SystemBackgroundLayout.getSearchIndex();
@@ -78,18 +78,18 @@ class SystemBackgroundLayoutTest {
     }
 
     @Test
-    void whenBingWallpaperEnabledThenRegistryUpdatedWithBingUrl() {
+    void whenDailyWallpaperEnabledThenRegistryUpdatedWithDailySource() {
         //given
         SystemBackgroundLayout layout = new SystemBackgroundLayout(registryProxy);
-        String bingUrl = "https://bing.biturl.top/?resolution=1920x1080&format=image&index=0";
+        String dailySource = "wikimedia:picture-of-the-day";
 
         //when
-        invokeUpdateImage(layout, bingUrl);
+        invokeUpdateImage(layout, dailySource);
 
         //then
-        verify(registryProxy).saveRegistry(RegistryName.BACKGROUND, bingUrl);
-        verify(uiSystem).notify(ModuleEvent.BACKGROUND_CHANGED, bingUrl);
-        notificationUtilsStatic.verify(() -> NotificationUtils.success("Random daily wallpaper enabled"));
+        verify(registryProxy).saveRegistry(RegistryName.BACKGROUND, dailySource);
+        verify(uiSystem).notify(ModuleEvent.BACKGROUND_CHANGED, dailySource);
+        notificationUtilsStatic.verify(() -> NotificationUtils.success("Daily wallpaper enabled"));
     }
 
     @Test
