@@ -37,7 +37,7 @@ java -DworkingDir=/opt/pacos-snapshot \
   -jar pacos-starter.jar
 ```
 
-Add `-Dversion=3.8.0-SNAPSHOT` before `-jar` to select that base version.
+Add `-Dversion=3.8.0` before `-jar` to select that base version.
 The starter resolves the Maven timestamp and build number automatically.
 A repository containing both releases and snapshots selects its release by
 default; use an explicit SNAPSHOT version to select a development build.
@@ -75,7 +75,9 @@ are logged; snapshots are not recommended for production.
   `colima start --arch aarch64`
 - Pull image
 - `docker pull mcr.microsoft.com/openjdk/jdk:21-ubuntu`
-- 
+- Login to docker
+- `docker login`
+- `docker context use colima`
 - Build image for amd64
   `docker buildx build \
   --platform linux/amd64,linux/arm64 \
