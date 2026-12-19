@@ -62,6 +62,26 @@ async function run(name, engine) {
         await page.waitForFunction(() => a.getCodeFromClient() === "customers");
         assert.equal(await page.evaluate(() => events.at(-1)), "customers");
 
+        await page.evaluate(() => {
+            const container = document.querySelector("#first");
+            container.style.cssText = "width:500px;overflow:hidden;transform:translateZ(0)";
+            a.value = " ".repeat(48) + "cust";
+        });
+        await page.waitForFunction(() => a.getCodeFromClient().endsWith("cust"));
+        await page.evaluate(() => {
+            a.editor.dispatch({selection: {anchor: a.editor.state.doc.length}});
+            a.editor.focus();
+        });
+        await page.keyboard.press("Control+Space");
+        await page.locator("#a .cm-tooltip-autocomplete").getByText("customers", {exact: true}).waitFor();
+        await page.waitForFunction(() => {
+            const popup = a.querySelector(".cm-tooltip-autocomplete").getBoundingClientRect();
+            const bounds = a.editor.dom.getBoundingClientRect();
+            return popup.left >= bounds.left - 1 && popup.right <= bounds.right + 1;
+        });
+        await page.keyboard.press("Escape");
+        await page.evaluate(() => document.querySelector("#first").removeAttribute("style"));
+
         await page.evaluate(() => { a.setLanguage("JSON"); a.value = "pacosV"; });
         await page.waitForFunction(() => a.getCodeFromClient() === "pacosV");
         await page.evaluate(() => { a.editor.dispatch({selection: {anchor: 6}}); a.editor.focus(); });

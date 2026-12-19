@@ -8,7 +8,7 @@ import {javaLanguage} from "@codemirror/lang-java";
 import {StandardSQL} from "@codemirror/lang-sql";
 import {tags} from "@lezer/highlight";
 import {html, LitElement} from "lit";
-import {EditorView} from "@codemirror/view";
+import {EditorView, tooltips} from "@codemirror/view";
 import {basicSetup} from "codemirror";
 import {autocompletion} from "@codemirror/autocomplete";
 
@@ -38,6 +38,20 @@ const COMPLETION_DEBOUNCE_MS = 200;
 const COMPLETION_TIMEOUT_MS = 2500;
 
 const editorSizing = EditorView.theme({"&": {height: "100%"}});
+
+// Keep popups inside the visible editor rather than the clipping desktop window.
+const editorTooltips = tooltips({
+    tooltipSpace: view => {
+        const bounds = view.dom.getBoundingClientRect();
+        const viewport = view.dom.ownerDocument.documentElement;
+        return {
+            left: Math.max(0, bounds.left),
+            right: Math.min(viewport.clientWidth, bounds.right),
+            top: Math.max(0, bounds.top),
+            bottom: Math.min(viewport.clientHeight, bounds.bottom)
+        };
+    }
+});
 
 /**
  * Shared PacOS editor. Retains the light-DOM host for existing theme integration;
@@ -124,6 +138,7 @@ export class MyNativeCodeEditor extends LitElement {
                     autocompletion(),
                     syntaxHighlighting(pacosHighlightStyle),
                     editorSizing,
+                    editorTooltips,
                     EditorView.updateListener.of(update => this.publishValue(update))
                 ]
             });
