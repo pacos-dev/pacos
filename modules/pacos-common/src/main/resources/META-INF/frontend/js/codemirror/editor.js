@@ -53,6 +53,27 @@ const editorTooltips = tooltips({
     }
 });
 
+// Keep completion documentation separate from the selectable rows.
+function positionCompletionInfo(view, list, option, info, space) {
+    const gap = 4;
+    const right = space.right - list.right - gap;
+    const left = list.left - space.left - gap;
+    const below = space.bottom - list.bottom - gap;
+    const above = list.top - space.top - gap;
+    const width = Math.min(info.right - info.left, space.right - space.left);
+    const height = info.bottom - info.top;
+    const top = Math.max(space.top, Math.min(option.top, space.bottom - height)) - list.top;
+    if (right >= width || left >= width) {
+        return {style: `left:${right >= width ? list.right - list.left + gap : -width - gap}px;right:auto;top:${top}px;bottom:auto;max-width:${width}px`};
+    }
+    if (below >= height || above >= height) {
+        const x = Math.max(space.left, Math.min(list.left, space.right - width)) - list.left;
+        const y = below >= height ? list.bottom - list.top + gap : -height - gap;
+        return {style: `left:${x}px;right:auto;top:${y}px;bottom:auto;max-width:${width}px`};
+    }
+    return {style: "visibility:hidden"};
+}
+
 /**
  * Shared PacOS editor. Retains the light-DOM host for existing theme integration;
  * the CodeMirror view is mounted in its actual document or enclosing shadow root.
@@ -135,7 +156,7 @@ export class MyNativeCodeEditor extends LitElement {
                 extensions: [
                     basicSetup,
                     this.language.of(this.languageExtensions()),
-                    autocompletion(),
+                    autocompletion({positionInfo: positionCompletionInfo}),
                     syntaxHighlighting(pacosHighlightStyle),
                     editorSizing,
                     editorTooltips,
