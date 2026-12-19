@@ -62,6 +62,26 @@ async function run(name, engine) {
         await page.waitForFunction(() => a.getCodeFromClient() === "customers");
         assert.equal(await page.evaluate(() => events.at(-1)), "customers");
 
+        await page.evaluate(() => {
+            const container = document.querySelector("#first");
+            container.style.cssText = "width:500px;overflow:hidden;transform:translateZ(0)";
+            a.value = " ".repeat(48) + "cust";
+        });
+        await page.waitForFunction(() => a.getCodeFromClient().endsWith("cust"));
+        await page.evaluate(() => {
+            a.editor.dispatch({selection: {anchor: a.editor.state.doc.length}});
+            a.editor.focus();
+        });
+        await page.keyboard.press("Control+Space");
+        await page.locator("#a .cm-tooltip-autocomplete").getByText("customers", {exact: true}).waitFor();
+        await page.waitForFunction(() => {
+            const popup = a.querySelector(".cm-tooltip-autocomplete").getBoundingClientRect();
+            const bounds = a.editor.dom.getBoundingClientRect();
+            return popup.left >= bounds.left - 1 && popup.right <= bounds.right + 1;
+        });
+        await page.keyboard.press("Escape");
+        await page.evaluate(() => document.querySelector("#first").removeAttribute("style"));
+
         await page.evaluate(() => { a.setLanguage("JSON"); a.value = "pacosV"; });
         await page.waitForFunction(() => a.getCodeFromClient() === "pacosV");
         await page.evaluate(() => { a.editor.dispatch({selection: {anchor: 6}}); a.editor.focus(); });
@@ -97,24 +117,37 @@ async function run(name, engine) {
         await page.keyboard.press(process.platform === "darwin" ? "Meta+z" : "Control+z");
         await page.waitForFunction(() => a.getCodeFromClient() === "SELECT 1");
         await page.evaluate(() => {
+            document.querySelector("#first").style.cssText = "width:320px;overflow:hidden;transform:translateZ(0)";
+            a.style.width = "100%";
+            a.editor.requestMeasure();
             a.dynamicCompletion = true;
             globalThis.requests = [];
             a.$server = {requestCompletion: (...args) => requests.push(args)};
             a.value = "ord";
         });
-        await page.waitForFunction(() => a.getCodeFromClient() === "ord");
+        await page.waitForFunction(() => a.getCodeFromClient() === "ord" && a.editor.dom.getBoundingClientRect().width <= 321);
         await page.evaluate(() => { a.editor.dispatch({selection: {anchor: 3}}); a.editor.focus(); });
         await page.keyboard.press("Control+Space");
         await page.waitForFunction(() => requests.length === 1);
         assert.deepEqual(await page.evaluate(() => requests[0].slice(1)), ["ord", 3, true]);
         await page.evaluate(() => {
             a.receiveCompletion("obsolete", {from: 0, to: 3, items: [{label: "wrong"}]});
-            a.receiveCompletion(a.pendingCompletion.id, {from: 0, to: 3, items: [{label: "orders", apply: "orders"}]});
+            a.receiveCompletion(a.pendingCompletion.id, {from: 0, to: 3, items: [{label: "orders", apply: "orders", info: "dbo.orders"}]});
         });
         await page.locator("#a .cm-tooltip-autocomplete").getByText("orders", {exact: true}).waitFor();
+        await page.waitForFunction(() => {
+            const list = a.querySelector(".cm-tooltip-autocomplete");
+            const info = a.querySelector(".cm-completionInfo");
+            if (!info) return false;
+            const l = list.getBoundingClientRect(), r = info.getBoundingClientRect();
+            return getComputedStyle(info).visibility === "hidden" ||
+                r.right <= l.left + 1 || r.left >= l.right - 1 ||
+                r.bottom <= l.top + 1 || r.top >= l.bottom - 1;
+        });
         await page.waitForTimeout(180);
         await page.keyboard.press("Enter");
         await page.waitForFunction(() => a.getCodeFromClient() === "orders");
+        await page.evaluate(() => { document.querySelector("#first").removeAttribute("style"); a.style.removeProperty("width"); });
         await page.evaluate(() => { a.value = "cust"; });
         await page.waitForFunction(() => a.getCodeFromClient() === "cust");
         await page.evaluate(() => { a.editor.dispatch({selection: {anchor: 4}}); a.editor.focus(); });

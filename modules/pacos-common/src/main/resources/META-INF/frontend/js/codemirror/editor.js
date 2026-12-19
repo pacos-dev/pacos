@@ -8,7 +8,7 @@ import {javaLanguage} from "@codemirror/lang-java";
 import {StandardSQL} from "@codemirror/lang-sql";
 import {tags} from "@lezer/highlight";
 import {html, LitElement} from "lit";
-import {EditorView} from "@codemirror/view";
+import {EditorView, tooltips} from "@codemirror/view";
 import {basicSetup} from "codemirror";
 import {autocompletion} from "@codemirror/autocomplete";
 
@@ -38,6 +38,41 @@ const COMPLETION_DEBOUNCE_MS = 200;
 const COMPLETION_TIMEOUT_MS = 2500;
 
 const editorSizing = EditorView.theme({"&": {height: "100%"}});
+
+// Keep popups inside the visible editor rather than the clipping desktop window.
+const editorTooltips = tooltips({
+    tooltipSpace: view => {
+        const bounds = view.dom.getBoundingClientRect();
+        const viewport = view.dom.ownerDocument.documentElement;
+        return {
+            left: Math.max(0, bounds.left),
+            right: Math.min(viewport.clientWidth, bounds.right),
+            top: Math.max(0, bounds.top),
+            bottom: Math.min(viewport.clientHeight, bounds.bottom)
+        };
+    }
+});
+
+// Keep completion documentation separate from the selectable rows.
+function positionCompletionInfo(view, list, option, info, space) {
+    const gap = 4;
+    const right = space.right - list.right - gap;
+    const left = list.left - space.left - gap;
+    const below = space.bottom - list.bottom - gap;
+    const above = list.top - space.top - gap;
+    const width = Math.min(info.right - info.left, space.right - space.left);
+    const height = info.bottom - info.top;
+    const top = Math.max(space.top, Math.min(option.top, space.bottom - height)) - list.top;
+    if (right >= width || left >= width) {
+        return {style: `left:${right >= width ? list.right - list.left + gap : -width - gap}px;right:auto;top:${top}px;bottom:auto;max-width:${width}px`};
+    }
+    if (below >= height || above >= height) {
+        const x = Math.max(space.left, Math.min(list.left, space.right - width)) - list.left;
+        const y = below >= height ? list.bottom - list.top + gap : -height - gap;
+        return {style: `left:${x}px;right:auto;top:${y}px;bottom:auto;max-width:${width}px`};
+    }
+    return {style: "visibility:hidden"};
+}
 
 /**
  * Shared PacOS editor. Retains the light-DOM host for existing theme integration;
@@ -121,9 +156,10 @@ export class MyNativeCodeEditor extends LitElement {
                 extensions: [
                     basicSetup,
                     this.language.of(this.languageExtensions()),
-                    autocompletion(),
+                    autocompletion({positionInfo: positionCompletionInfo}),
                     syntaxHighlighting(pacosHighlightStyle),
                     editorSizing,
+                    editorTooltips,
                     EditorView.updateListener.of(update => this.publishValue(update))
                 ]
             });
