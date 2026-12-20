@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -22,12 +23,17 @@ final class ArtifactArchiveReader {
     private ArtifactArchiveReader() { }
 
     static ArchiveContents read(Path source) throws IOException {
+        if (Files.isDirectory(source)) {
+            return readDirectory(source);
+        }
         List<PluginArtifactIndex.ClassEntry> classes = new ArrayList<>();
         List<PluginArtifactIndex.ResourceEntry> resources = new ArrayList<>();
         List<PluginArtifactIndex.ServiceDescriptor> services = new ArrayList<>();
         List<PluginArtifactIndex.PackageMetadata> packages = new ArrayList<>();
         try (JarFile jar = new JarFile(source.toFile(), true, JarFile.OPEN_READ, Runtime.Version.parse("21"))) {
             Manifest manifest = jar.getManifest();
+            jar.stream().filter(JarEntry::isDirectory).forEach(entry ->
+                    resources.add(new PluginArtifactIndex.ResourceEntry(entry.getName(), source, entry.getName())));
             List<JarEntry> entries;
             try (var stream = jar.versionedStream()) {
                 entries = stream.filter(entry -> !entry.isDirectory())
@@ -75,6 +81,43 @@ final class ArtifactArchiveReader {
         }
         return new ArchiveContents(List.copyOf(classes), List.copyOf(resources),
                 List.copyOf(services), List.copyOf(packages));
+    }
+
+    private static ArchiveContents readDirectory(Path source) throws IOException {
+        List<PluginArtifactIndex.ClassEntry> classes = new ArrayList<>();
+        List<PluginArtifactIndex.ResourceEntry> resources = new ArrayList<>();
+        List<PluginArtifactIndex.ServiceDescriptor> services = new ArrayList<>();
+        TreeSet<String> packageNames = new TreeSet<>();
+        try (var files = Files.walk(source)) {
+            for (Path file : files.filter(Files::isRegularFile).sorted().toList()) {
+                String name = source.relativize(file).toString().replace('\\', '/');
+                resources.add(new PluginArtifactIndex.ResourceEntry(name, source, name));
+                if (isClass(name, name)) {
+                    String binaryName = name.substring(0, name.length() - 6).replace('/', '.');
+                    classes.add(new PluginArtifactIndex.ClassEntry(binaryName, source, name));
+                    int separator = name.lastIndexOf('/');
+                    if (separator > 0) {
+                        packageNames.add(name.substring(0, separator).replace('/', '.'));
+                    }
+                }
+                if (name.startsWith(SERVICES) && name.length() > SERVICES.length()) {
+                    List<String> providers = new ArrayList<>();
+                    for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                        String provider = line.split("#", 2)[0].trim();
+                        if (!provider.isEmpty()) {
+                            providers.add(provider);
+                        }
+                    }
+                    services.add(new PluginArtifactIndex.ServiceDescriptor(name.substring(SERVICES.length()),
+                            source, name, providers));
+                }
+            }
+        }
+        List<PluginArtifactIndex.PackageMetadata> packages = packageNames.stream()
+                .map(name -> new PluginArtifactIndex.PackageMetadata(name, source, false,
+                        null, null, null, null, null, null)).toList();
+        return new ArchiveContents(List.copyOf(classes), List.copyOf(resources),
+                List.copyOf(services), packages);
     }
 
     private static boolean isClass(String name, String realName) {

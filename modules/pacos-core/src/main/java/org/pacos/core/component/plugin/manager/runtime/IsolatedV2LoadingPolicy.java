@@ -4,6 +4,7 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
 import java.nio.file.Path;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,7 +14,7 @@ import org.pacos.core.component.plugin.manager.runtime.artifact.SharedHostContra
 /** Delegation decisions for an already validated V2 artifact. */
 public final class IsolatedV2LoadingPolicy {
 
-    private static final String BRIDGE = "org.pacos.runtime.spring.IsolatedSpringRuntime";
+    private static final String BRIDGE_PACKAGE = "org.pacos.runtime.spring.";
     private static final String SERVICES = "META-INF/services/";
 
     private final PluginArtifactOwnership ownership;
@@ -28,7 +29,7 @@ public final class IsolatedV2LoadingPolicy {
     }
 
     boolean isPrivateBridge(String name) {
-        return name.equals(BRIDGE) || name.startsWith(BRIDGE + "$");
+        return name.startsWith(BRIDGE_PACKAGE);
     }
 
     PluginArtifactOwnership.Owner classOwner(String name) {
@@ -62,6 +63,9 @@ public final class IsolatedV2LoadingPolicy {
 
     private static URL jarUrl(Path archive, String entry) {
         try {
+            if (Files.isDirectory(archive)) {
+                return archive.resolve(entry).toUri().toURL();
+            }
             return URI.create("jar:" + archive.toUri() + "!/" + entry).toURL();
         } catch (MalformedURLException failure) {
             throw new IllegalArgumentException("Invalid indexed resource " + archive + "!/" + entry, failure);

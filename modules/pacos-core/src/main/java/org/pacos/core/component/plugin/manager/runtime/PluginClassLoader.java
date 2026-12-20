@@ -35,6 +35,7 @@ public final class PluginClassLoader extends URLClassLoader {
     private final PluginClassLoadingPolicy policy;
     private final IsolatedV2LoadingPolicy v2Policy;
     private final PluginPrivateLibraries libraries;
+    private final AutoCloseable preparedArtifact;
     private final Set<Class<?>> ownedClasses = new HashSet<>();
     private final Set<InputStream> resourceStreams = Collections.newSetFromMap(new WeakHashMap<>());
     private boolean archiveClosed;
@@ -58,18 +59,35 @@ public final class PluginClassLoader extends URLClassLoader {
         this.policy = Objects.requireNonNull(policy);
         this.v2Policy = v2Policy;
         this.libraries = libraries;
+        this.preparedArtifact = null;
+    }
+
+    private PluginClassLoader(URL[] urls, ClassLoader parent, IsolatedV2LoadingPolicy v2Policy,
+                              AutoCloseable preparedArtifact) {
+        super(urls, Objects.requireNonNull(parent));
+        this.policy = PluginClassLoadingPolicy.legacy();
+        this.v2Policy = v2Policy;
+        this.libraries = null;
+        this.preparedArtifact = preparedArtifact;
     }
 
     public static PluginClassLoader openV2(List<Path> orderedArchives,
                                             SharedHostContractIndex host, ClassLoader parent) throws IOException {
+        return openV2(orderedArchives, host, parent, null);
+    }
+
+    static PluginClassLoader openV2(List<Path> orderedArchives, SharedHostContractIndex host,
+                                    ClassLoader parent, AutoCloseable preparedArtifact) throws IOException {
         List<Path> archives = List.copyOf(orderedArchives);
         PluginArtifactIndex plugin = PluginArtifactIndex.create(archives);
         if (plugin.classes().keySet().stream().anyMatch(name ->
-                name.equals("org.pacos.runtime.spring.IsolatedSpringRuntime")
-                        || name.startsWith("org.pacos.runtime.spring.IsolatedSpringRuntime$"))) {
+                name.startsWith("org.pacos.runtime.spring."))) {
             throw new IllegalArgumentException("Plugin artifact contains private runtime bridge");
         }
         PluginArtifactOwnership ownership = PluginArtifactOwnershipValidator.validate(plugin, host);
+        if (!ownership.valid()) {
+            throw new IllegalArgumentException("Invalid V2 artifact ownership: " + ownership.diagnostics());
+        }
         IsolatedV2LoadingPolicy v2 = new IsolatedV2LoadingPolicy(ownership, host);
         var urls = new ArrayList<URL>();
         host.artifacts().stream().filter(artifact -> artifact.id().equals("org.pacos:pacos-core"))
@@ -83,8 +101,7 @@ public final class PluginClassLoader extends URLClassLoader {
         for (Path archive : archives) {
             urls.add(archive.toUri().toURL());
         }
-        return new PluginClassLoader(urls.toArray(URL[]::new), parent,
-                PluginClassLoadingPolicy.legacy(), v2, null);
+        return new PluginClassLoader(urls.toArray(URL[]::new), parent, v2, preparedArtifact);
     }
 
     // Release extracted libraries even if classloader creation fails with a linkage Error; rethrow the original failure.
@@ -286,6 +303,15 @@ public final class PluginClassLoader extends URLClassLoader {
         }
         if (libraries != null) {
             libraries.close();
+        }
+        if (preparedArtifact != null) {
+            try {
+                preparedArtifact.close();
+            } catch (IOException failure) {
+                throw failure;
+            } catch (Exception failure) {
+                throw new IOException("Unable to remove private V2 libraries", failure);
+            }
         }
     }
 }

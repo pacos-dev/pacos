@@ -13,6 +13,7 @@ import org.pacos.config.property.WorkingDir;
 import org.pacos.config.repository.data.AppArtifact;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.runtime.PluginClassLoader;
+import org.pacos.core.component.plugin.manager.runtime.PluginClasspathDescriptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,6 +27,12 @@ public class PluginJar {
     private final String isolatedPluginName;
     private final URL[] runtimeUrls;
     private URLClassLoader urlClassLoader;
+
+    public static PluginJar isolatedV2(PluginDTO plugin, PluginClassLoader loader) {
+        PluginJar jar = new PluginJar(plugin, null);
+        jar.urlClassLoader = loader;
+        return jar;
+    }
 
     public PluginJar(PluginDTO plugin) {
         this(plugin, null);
@@ -56,6 +63,12 @@ public class PluginJar {
         try (var jar = new JarFile(path.toFile())) {
             return jar.stream().anyMatch(entry -> !entry.isDirectory()
                     && entry.getName().startsWith("META-INF/pacos/lib/"));
+        }
+    }
+
+    public boolean hasV2Descriptor() throws IOException {
+        try (var jar = new JarFile(path.toFile())) {
+            return jar.getEntry(PluginClasspathDescriptor.ENTRY) != null;
         }
     }
 

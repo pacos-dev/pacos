@@ -1,7 +1,6 @@
 package org.pacos.core.component.plugin.manager;
 
 import java.net.MalformedURLException;
-import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -15,7 +14,9 @@ import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.pacos.core.component.plugin.manager.data.PluginShutdownTimeout;
 import org.pacos.core.component.plugin.manager.data.PluginStatus;
 import org.pacos.core.component.plugin.manager.runtime.IsolatedPluginRuntimeFactory;
+import org.pacos.core.component.plugin.manager.runtime.IsolatedV2RuntimePreparer;
 import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
+import org.pacos.core.component.plugin.manager.runtime.PluginRuntimeFormat;
 import org.pacos.core.component.plugin.manager.runtime.SpringPluginRuntime;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.session.service.ServiceListener;
@@ -41,6 +42,7 @@ public class PluginLifecycle {
     private final ApplicationContext coreContext;
     private final PluginRuntimeFactory runtimeFactory;
     private final IsolatedPluginRuntimeFactory isolatedRuntimeFactory;
+    private final IsolatedV2RuntimePreparer isolatedV2Preparer = new IsolatedV2RuntimePreparer();
     private final SwaggerUIConfigReload swaggerUIConfigReload;
     private final PluginState pluginState;
     private final PluginExtensionRegistry extensionRegistry = new PluginExtensionRegistry();
@@ -207,11 +209,14 @@ public class PluginLifecycle {
                 changePluginStatus(plugin, missing ? PluginStatusEnum.FILE_MISSING : PluginStatusEnum.ERROR);
                 return CompletableFuture.completedFuture(false);
             }
-            boolean isolated = usesIsolatedRuntime(plugin) || jarPath.hasPrivateLibraries();
-            if (isolated) {
+            PluginRuntimeFormat format = PluginRuntimeFormat.detect(jarPath, plugin.getArtifactName());
+            boolean isolated = format != PluginRuntimeFormat.LEGACY;
+            if (format == PluginRuntimeFormat.ISOLATED_V2) {
+                jarPath = isolatedV2Preparer.prepare(plugin, jarPath);
+            } else if (isolated) {
                 jarPath = isolatedRuntimeFactory.archive(plugin);
             }
-            LOG.info("Plugin {} runtime: {}", plugin.getArtifactName(), isolated ? "isolated" : "legacy");
+            LOG.info("Plugin {} runtime: {}", plugin.getArtifactName(), format);
             pluginData = isolated ? initializeIsolatedRuntime(plugin, jarPath) : initializePluginContext(plugin, jarPath);
             extensionRegistry.register(pluginData);
 
@@ -227,12 +232,6 @@ public class PluginLifecycle {
             handleStartupFailure(plugin, pluginData, jarPath, failure);
             return CompletableFuture.completedFuture(false);
         }
-    }
-
-    private static boolean usesIsolatedRuntime(PluginDTO plugin) {
-        return Arrays.stream(System.getProperty("pacos.plugin.isolated-runtimes", "").split(","))
-                .map(String::strip).filter(name -> !name.isEmpty())
-                .anyMatch(name -> name.equals(plugin.getArtifactName()));
     }
 
     private PluginDataLoader initializeIsolatedRuntime(PluginDTO plugin, PluginJar jar) throws Exception {
