@@ -17,6 +17,11 @@ def build(phase='package'):
     with zipfile.ZipFile(jar) as archive:
         names = archive.namelist()
         descriptor = json.loads(archive.read('META-INF/pacos/plugin-classpath.json'))
+        catalogs = [root.parent / 'pacos-config/src/main/resources/META-INF/pacos' / name
+                    for name in ('shared-contracts-v1.txt', 'platform-isolated-artifacts-v1.txt')]
+        platform_ids = {line for catalog in catalogs for line in catalog.read_text().splitlines()[1:]}
+        assert not platform_ids.intersection(':'.join(library['gav'].split(':')[:2])
+                                            for library in descriptor['libraries'])
         for library in descriptor['libraries']:
             data = archive.read(library['path'])
             assert hashlib.sha256(data).hexdigest() == library['sha256']
@@ -57,7 +62,7 @@ try:
     shared_dependency = '<dependency><groupId>example</groupId><artifactId>shared-provider</artifactId><version>1.0</version></dependency>'
     assert scenario(shared_dependency) == ['example:shared-provider:1.0']
     shared_descriptor = build()
-    assert 'org.pacos:pacos-base:3.8.0' in shared_descriptor['sharedContracts']
+    assert set(shared_descriptor) == {'formatVersion', 'libraries'}
     assert all(not library['gav'].startswith('org.pacos:pacos-base:') for library in shared_descriptor['libraries'])
     assert scenario(lang.replace('</dependency>', '<scope>runtime</scope></dependency>')) == ['org.apache.commons:commons-lang3:3.17.0']
     assert scenario(lang.replace('</dependency>', '<scope>test</scope></dependency>')) == []
@@ -73,7 +78,7 @@ try:
     pom.write_text(original.replace('<dependencies><dependency><groupId>org.apache.commons</groupId><artifactId>commons-lang3</artifactId><version>3.17.0</version></dependency></dependencies>', ''))
     empty = build()
     assert empty['libraries'] == []
-    assert empty['sharedContracts']
+    assert set(empty) == {'formatVersion', 'libraries'}
     pom.write_text(original)
     assert build() == first
     build('install')

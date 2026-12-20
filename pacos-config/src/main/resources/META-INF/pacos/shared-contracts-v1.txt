@@ -1,4 +1,5 @@
 version=1
+com.fasterxml.jackson.core:jackson-annotations
 org.pacos:pacos-base
 org.pacos:pacos-common
 org.pacos:pacos-core

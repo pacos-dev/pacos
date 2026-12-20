@@ -73,7 +73,7 @@ class PluginArtifactStructuralValidatorTest {
     @Test
     void whenCallPrepareThenRejectsMalformedJsonDuplicateKeysAndMissingFields() throws Exception {
         for (String json : List.of("{", "{\"formatVersion\":2,\"formatVersion\":2,\"libraries\":[],\"sharedContracts\":[]}",
-                "{\"formatVersion\":2,\"libraries\":[]}")) {
+                "{\"formatVersion\":2}")) {
             Path outer = outer(json, Map.of());
             assertThrows(IOException.class, () -> PluginArtifactStructuralValidator.prepare(outer, directory));
         }
@@ -219,7 +219,7 @@ class PluginArtifactStructuralValidatorTest {
 
     private static String descriptor(List<String> libraries) {
         return "{\"formatVersion\":2,\"libraries\":[" + String.join(",", libraries)
-                + "],\"sharedContracts\":[\"org.pacos:pacos-base:3.8.0\"]}";
+                + "]}";
     }
 
     private static String library(String gav, String name, byte[] bytes) throws Exception {

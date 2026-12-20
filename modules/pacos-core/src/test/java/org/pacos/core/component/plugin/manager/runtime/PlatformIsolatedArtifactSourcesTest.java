@@ -82,6 +82,22 @@ class PlatformIsolatedArtifactSourcesTest {
 
     @Test
     @EnabledIfSystemProperty(named = "pacos.test.engineJar", matches = ".+")
+    void resolvesRuntimeNestedEngineClasspath() throws Exception {
+        Path engine = Path.of(System.getProperty("pacos.test.engineJar"));
+        org.springframework.boot.loader.net.protocol.Handlers.register();
+        URL nested = new URL("jar:nested:" + engine.toAbsolutePath()
+                + "/!BOOT-INF/lib/spring-core-7.1.0.jar!/");
+        try (var loader = new org.springframework.boot.loader.launch.LaunchedClassLoader(false,
+                new URL[]{nested}, getClass().getClassLoader());
+             var sources = PlatformIsolatedArtifactSources.fromRuntime(loader, temp)) {
+            assertEquals(PlatformIsolatedArtifactSources.catalog(), new ArrayList<>(sources.archives().keySet()));
+            assertTrue(sources.orderedArchives().getFirst().startsWith(temp),
+                    () -> "Selected " + sources.orderedArchives().getFirst() + " from " + nested);
+        }
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "pacos.test.engineJar", matches = ".+")
     void resolvesCompletePackagedEngineAndReleasesExtraction() throws Exception {
         Path engine = Path.of(System.getProperty("pacos.test.engineJar"));
         Path extraction;

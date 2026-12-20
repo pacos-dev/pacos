@@ -12,7 +12,6 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.jar.JarEntry;
@@ -56,7 +55,7 @@ class IsolatedV2RuntimePreparerTest {
     @Test
     void whenCallPrepareThenCreatesV2LoaderWithoutPrivateLibrariesAndReusesHostIndex() throws Exception {
         try (URLClassLoader parent = host(false)) {
-            IsolatedV2RuntimePreparer preparer = new IsolatedV2RuntimePreparer(parent);
+            IsolatedV2RuntimePreparer preparer = preparer(parent);
             PluginJar first = plugin("first", descriptor("org.pacos:pacos-base:3.8.0"), true);
             PluginJar second = plugin("second", descriptor("org.pacos:pacos-base:3.8.0"), true);
             PluginJar firstRuntime = preparer.prepare(firstPlugin(), first);
@@ -77,7 +76,7 @@ class IsolatedV2RuntimePreparerTest {
     @Test
     void whenCallPrepareConcurrentlyThenSharesOneHostIndex() throws Exception {
         try (URLClassLoader parent = host(false); var executor = Executors.newFixedThreadPool(2)) {
-            IsolatedV2RuntimePreparer preparer = new IsolatedV2RuntimePreparer(parent);
+            IsolatedV2RuntimePreparer preparer = preparer(parent);
             PluginJar first = plugin("first", descriptor("org.pacos:pacos-base:3.8.0"), true);
             PluginJar second = plugin("second", descriptor("org.pacos:pacos-base:3.8.0"), true);
             var a = executor.submit(() -> preparer.prepare(firstPlugin(), first));
@@ -93,21 +92,17 @@ class IsolatedV2RuntimePreparerTest {
     @Test
     void whenCallPrepareThenRejectsInvalidDescriptorAndMissingContractWithoutFallback() throws Exception {
         try (URLClassLoader parent = host(false)) {
-            IsolatedV2RuntimePreparer preparer = new IsolatedV2RuntimePreparer(parent);
+            IsolatedV2RuntimePreparer preparer = preparer(parent);
             PluginJar invalid = plugin("invalid", "{bad", false);
             assertTrue(invalid.hasV2Descriptor());
             assertThrows(IOException.class, () -> preparer.prepare(pluginDto("invalid"), invalid));
-            PluginJar missing = plugin("missing", descriptor("missing:contract:1.0.0"), false);
-            IOException failure = assertThrows(IOException.class,
-                    () -> preparer.prepare(pluginDto("missing"), missing));
-            assertTrue(failure.getMessage().contains("Missing host shared contract"));
         }
     }
 
     @Test
     void whenCallPrepareThenRejectsSharedClassCopy() throws Exception {
         try (URLClassLoader parent = host(true)) {
-            IsolatedV2RuntimePreparer preparer = new IsolatedV2RuntimePreparer(parent);
+            IsolatedV2RuntimePreparer preparer = preparer(parent);
             PluginJar archive = plugin("collision", descriptor("org.pacos:pacos-base:3.8.0"), true);
             long before = extractedDirectories();
             IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
@@ -120,7 +115,7 @@ class IsolatedV2RuntimePreparerTest {
     @Test
     void whenCallPrepareThenRejectsUnsupportedVersionWithoutFallback() throws Exception {
         try (URLClassLoader parent = host(false)) {
-            IsolatedV2RuntimePreparer preparer = new IsolatedV2RuntimePreparer(parent);
+            IsolatedV2RuntimePreparer preparer = preparer(parent);
             PluginJar archive = plugin("version", descriptor("org.pacos:pacos-base:3.8.0")
                     .replace("\"formatVersion\":2", "\"formatVersion\":3"), false);
             assertTrue(archive.hasV2Descriptor());
@@ -133,7 +128,7 @@ class IsolatedV2RuntimePreparerTest {
     @Test
     void whenCallPrepareAfterFailedPreparationThenAllowsRetry() throws Exception {
         try (URLClassLoader parent = host(false)) {
-            IsolatedV2RuntimePreparer preparer = new IsolatedV2RuntimePreparer(parent);
+            IsolatedV2RuntimePreparer preparer = preparer(parent);
             PluginJar invalid = plugin("retry", "{bad", true);
             assertThrows(IOException.class, () -> preparer.prepare(pluginDto("retry"), invalid));
             PluginJar corrected = plugin("retry", descriptor("org.pacos:pacos-base:3.8.0"), true);
@@ -150,7 +145,7 @@ class IsolatedV2RuntimePreparerTest {
     @Test
     void whenCallPrepareAndCloseFourTimesThenReleasePrivateLibrariesAndClassLoaders() throws Exception {
         try (URLClassLoader parent = host(false)) {
-            IsolatedV2RuntimePreparer preparer = new IsolatedV2RuntimePreparer(parent);
+            IsolatedV2RuntimePreparer preparer = preparer(parent);
             Set<Path> baseline = extractedPaths();
             List<WeakReference<ClassLoader>> retired = new ArrayList<>();
             for (int cycle = 0; cycle < 4; cycle++) {
@@ -209,7 +204,7 @@ class IsolatedV2RuntimePreparerTest {
         String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
         String descriptor = "{\"formatVersion\":2,\"libraries\":[{\"gav\":\"test:private:" + version
                 + "\",\"path\":\"META-INF/pacos/lib/private.jar\",\"sha256\":\"" + hash
-                + "\"}],\"sharedContracts\":[]}";
+                + "\"}]}";
         try (JarOutputStream output = new JarOutputStream(Files.newOutputStream(archive))) {
             output.putNextEntry(new JarEntry(PluginClasspathDescriptor.ENTRY));
             output.write(descriptor.getBytes(StandardCharsets.UTF_8));
@@ -255,21 +250,23 @@ class IsolatedV2RuntimePreparerTest {
         return new PluginJar(plugin);
     }
 
+    private IsolatedV2RuntimePreparer preparer(URLClassLoader parent) throws IOException {
+        var preparer = new IsolatedV2RuntimePreparer(parent);
+        ReflectionTestUtils.setField(preparer, "isolated",
+                PlatformIsolatedArtifactSources.fromClassLoader(getClass().getClassLoader()));
+        return preparer;
+    }
+
     private URLClassLoader host(boolean includePayload) throws Exception {
         previousWorkingDir = System.getProperty("workingDir");
         System.setProperty("workingDir", directory.toString());
         List<URL> urls = new ArrayList<>();
         for (String id : SharedContractArtifacts.IDS) {
-            String[] parts = id.split(":", 2);
-            Path archive = Files.createTempFile(directory, "host-", ".jar");
-            Properties properties = new Properties();
-            properties.setProperty("groupId", parts[0]);
-            properties.setProperty("artifactId", parts[1]);
-            properties.setProperty("version", "3.8.0");
-            try (JarOutputStream output = new JarOutputStream(Files.newOutputStream(archive))) {
-                output.putNextEntry(new JarEntry("META-INF/maven/" + parts[0] + "/" + parts[1] + "/pom.properties"));
-                properties.store(output, null);
-                output.closeEntry();
+            String artifact = id.substring(id.indexOf(':') + 1);
+            Path archive = directory.resolve(artifact + "-3.8.0.jar");
+            var manifest = new java.util.jar.Manifest();
+            manifest.getMainAttributes().put(java.util.jar.Attributes.Name.MANIFEST_VERSION, "1.0");
+            try (JarOutputStream output = new JarOutputStream(Files.newOutputStream(archive), manifest)) {
                 if (includePayload && id.equals("org.pacos:pacos-base")) {
                     String entry = Payload.class.getName().replace('.', '/') + ".class";
                     output.putNextEntry(new JarEntry(entry));
@@ -285,7 +282,7 @@ class IsolatedV2RuntimePreparerTest {
     }
 
     private static String descriptor(String contract) {
-        return "{\"formatVersion\":2,\"libraries\":[],\"sharedContracts\":[\"" + contract + "\"]}";
+        return "{\"formatVersion\":2,\"libraries\":[]}";
     }
 
     private PluginDTO firstPlugin() { return pluginDto("first"); }

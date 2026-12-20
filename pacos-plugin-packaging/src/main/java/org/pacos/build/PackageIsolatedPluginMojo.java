@@ -56,16 +56,16 @@ public final class PackageIsolatedPluginMojo extends AbstractMojo {
             List<Artifact> artifacts = project.getArtifacts().stream()
                     .filter(a -> !Artifact.SCOPE_TEST.equals(a.getScope()) && !Artifact.SCOPE_SYSTEM.equals(a.getScope()))
                     .sorted(Comparator.comparing(PackageIsolatedPluginMojo::gav)).toList();
-            Set<String> sharedIds = loadCatalog();
+            Set<String> platformIds = loadCatalog("shared-contracts-v1.txt");
+            platformIds.addAll(loadCatalog("platform-isolated-artifacts-v1.txt"));
             List<String> libraries = new ArrayList<>();
-            List<String> contracts = new ArrayList<>();
             Set<String> paths = new HashSet<>();
             for (Artifact a : artifacts) {
                 String id = a.getGroupId() + ":" + a.getArtifactId();
                 String coordinate = gav(a);
                 if (a.hasClassifier())
                     throw new MojoExecutionException("Unsupported classified dependency: " + a);
-                if (sharedIds.contains(id)) { contracts.add(coordinate); continue; }
+                if (platformIds.contains(id)) continue;
                 if (Artifact.SCOPE_PROVIDED.equals(a.getScope())) {
                     boolean explicitlyProvided = project.getOriginalModel().getDependencies().stream()
                             .anyMatch(d -> d.getGroupId().equals(a.getGroupId())
@@ -88,9 +88,7 @@ public final class PackageIsolatedPluginMojo extends AbstractMojo {
                         + "\",\"sha256\":\"" + sha256(target) + "\"}");
             }
             if (libraries.size() > 256) throw new MojoExecutionException("Too many private libraries: " + libraries.size());
-            String json = "{\"formatVersion\":2,\"libraries\":[" + String.join(",", libraries)
-                    + "],\"sharedContracts\":[" + contracts.stream().map(c -> "\"" + c + "\"")
-                    .collect(java.util.stream.Collectors.joining(",")) + "]}";
+            String json = "{\"formatVersion\":2,\"libraries\":[" + String.join(",", libraries) + "]}";
             if (json.getBytes(StandardCharsets.UTF_8).length > 65_536)
                 throw new MojoExecutionException("V2 descriptor exceeds 64 KiB");
             Path descriptor = stagingDirectory.resolve("META-INF/pacos/plugin-classpath.json");
@@ -101,15 +99,15 @@ public final class PackageIsolatedPluginMojo extends AbstractMojo {
         }
     }
 
-    private static Set<String> loadCatalog() throws IOException, MojoExecutionException {
-        try (InputStream input = PackageIsolatedPluginMojo.class.getResourceAsStream("/META-INF/pacos/shared-contracts-v1.txt")) {
-            if (input == null) throw new MojoExecutionException("Missing shared contract catalog");
+    private static Set<String> loadCatalog(String name) throws IOException, MojoExecutionException {
+        try (InputStream input = PackageIsolatedPluginMojo.class.getResourceAsStream("/META-INF/pacos/" + name)) {
+            if (input == null) throw new MojoExecutionException("Missing platform artifact catalog " + name);
             List<String> lines = new String(input.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
-            if (lines.isEmpty() || !"version=1".equals(lines.getFirst())) throw new MojoExecutionException("Unsupported shared contract catalog");
+            if (lines.isEmpty() || !"version=1".equals(lines.getFirst())) throw new MojoExecutionException("Unsupported platform artifact catalog " + name);
             List<String> ids = lines.subList(1, lines.size());
             Set<String> result = new HashSet<>(ids);
             if (ids.isEmpty() || ids.stream().anyMatch(id -> !id.matches("[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+")) || result.size() != ids.size())
-                throw new MojoExecutionException("Invalid shared contract catalog");
+                throw new MojoExecutionException("Invalid platform artifact catalog " + name);
             return result;
         }
     }

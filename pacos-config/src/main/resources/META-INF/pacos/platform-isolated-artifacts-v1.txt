@@ -1,4 +1,8 @@
 version=1
+commons-logging:commons-logging
+io.micrometer:micrometer-commons
+io.micrometer:micrometer-observation
+org.jspecify:jspecify
 com.zaxxer:HikariCP
 org.aspectj:aspectjweaver
 org.flywaydb:flyway-core

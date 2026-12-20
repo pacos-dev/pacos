@@ -330,17 +330,30 @@ public class PluginLifecycle {
         }
         platformClosing = true;
         if (getPluginResource() == null) {
+            closeV2HostSources();
             return;
         }
+        boolean allStopped = true;
         for (PluginDTO plugin : pluginState.getPlugins()) {
             try {
                 boolean stopped = lifecycleLock.execute(plugin, () -> stopPluginLocked(plugin).join());
                 if (!stopped) {
                     LOG.error("Plugin resources remain during platform shutdown: {}", plugin);
+                    allStopped = false;
                 }
             } catch (RuntimeException failure) {
                 LOG.error("Plugin shutdown failed during platform close: {}", plugin, failure);
+                allStopped = false;
             }
+        }
+        if (allStopped) closeV2HostSources();
+    }
+
+    private void closeV2HostSources() {
+        try {
+            isolatedV2Preparer.close();
+        } catch (java.io.IOException failure) {
+            LOG.error("Unable to release V2 host artifact sources", failure);
         }
     }
 

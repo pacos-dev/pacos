@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.List;
-import java.util.Properties;
 import java.util.jar.JarFile;
 
 import org.pacos.core.component.plugin.manager.runtime.artifact.SharedContractArtifacts;
@@ -20,96 +19,70 @@ import org.pacos.core.component.plugin.manager.runtime.artifact.SharedHostContra
 final class HostContractRuntimeIndex {
 
     private final SharedHostContractIndex index;
-    private final Map<String, String> versions;
-    private final HostContractVersionPolicy versionPolicy = new ExactGavHostContractVersionPolicy();
+    private final List<Path> copies;
 
-    private HostContractRuntimeIndex(SharedHostContractIndex index, Map<String, String> versions) {
+    private HostContractRuntimeIndex(SharedHostContractIndex index, List<Path> copies) {
         this.index = index;
-        this.versions = Map.copyOf(versions);
+        this.copies = List.copyOf(copies);
     }
 
     static HostContractRuntimeIndex create(ClassLoader loader) throws IOException {
         Map<String, Path> archives = new LinkedHashMap<>();
-        Map<String, String> versions = new LinkedHashMap<>();
         List<Path> copies = new ArrayList<>();
         try {
+            List<URL> manifests = new ArrayList<>();
+            var resources = loader.getResources("META-INF/MANIFEST.MF");
+            while (resources.hasMoreElements()) manifests.add(resources.nextElement());
             for (String id : SharedContractArtifacts.IDS) {
-                String[] parts = id.split(":", 2);
-                String metadata = "META-INF/maven/" + parts[0] + "/" + parts[1] + "/pom.properties";
-                URL resource = loader.getResource(metadata);
                 Path witnessed = witnessedSource(loader, id, copies);
                 if (witnessed != null && Files.isDirectory(witnessed)) {
-                    Path buildMetadata = witnessed.resolveSibling("maven-archiver").resolve("pom.properties");
-                    if (!witnessed.getFileName().toString().equals("classes")
-                            || !Files.isRegularFile(buildMetadata)) {
-                        throw new IOException("Cannot verify development host contract " + id + " at " + witnessed);
-                    }
-                    Properties properties = new Properties();
-                    try (var input = Files.newInputStream(buildMetadata)) {
-                        properties.load(input);
-                    }
-                    verifyCoordinates(properties, parts, buildMetadata.toString());
-                    String version = properties.getProperty("version");
-                    if (version == null || version.isBlank()) {
-                        throw new IOException("Missing development host version for " + id);
-                    }
-                    versions.put(id, version);
                     archives.put(id, witnessed);
                     continue;
                 }
-                if (resource == null) {
-                    if (id.equals("org.hibernate.orm:hibernate-core")) {
-                        Path hibernate = sourceOfClass(loader, "org/hibernate/Session.class", id, copies);
-                        try (JarFile jar = new JarFile(hibernate.toFile())) {
-                            var attributes = jar.getManifest().getMainAttributes();
-                            if (!"org.hibernate.orm.core".equals(attributes.getValue("Bundle-SymbolicName"))) {
-                                throw new IOException("Unverified Hibernate host contract at " + hibernate);
-                            }
-                            String version = attributes.getValue("Bundle-Version");
-                            if (version == null || version.isBlank()) {
-                                throw new IOException("Missing Hibernate host contract version at " + hibernate);
-                            }
-                            versions.put(id, version);
-                            archives.put(id, hibernate);
-                        }
-                        continue;
+                String artifact = id.substring(id.indexOf(':') + 1);
+                List<URL> matching = new ArrayList<>();
+                for (URL manifest : manifests) {
+                    var opened = manifest.openConnection();
+                    opened.setUseCaches(false);
+                    if (opened instanceof JarURLConnection connection) {
+                        String filename = connection.getJarFileURL().toExternalForm();
+                        filename = filename.substring(filename.lastIndexOf('/') + 1);
+                        if (filename.matches(java.util.regex.Pattern.quote(artifact)
+                                + "-[0-9][A-Za-z0-9._+-]*\\.jar")) matching.add(manifest);
                     }
-                    throw new IOException("Missing host shared contract " + id + " (" + metadata + ")");
                 }
-                Properties properties = new Properties();
-                try (var input = resource.openStream()) {
-                    properties.load(input);
+                if (matching.size() > 1) {
+                    String[] groupParts = id.substring(0, id.indexOf(':')).split("\\.");
+                    String groupPath = groupParts[0] + "/" + groupParts[1] + "/";
+                    List<URL> groupMatches = new ArrayList<>();
+                    for (URL manifest : matching) {
+                        var connection = (JarURLConnection) manifest.openConnection();
+                        connection.setUseCaches(false);
+                        try (JarFile jar = connection.getJarFile()) {
+                            if (jar.stream().anyMatch(entry -> entry.getName().startsWith(groupPath)
+                                    && entry.getName().endsWith(".class"))) groupMatches.add(manifest);
+                        }
+                    }
+                    matching = groupMatches;
                 }
-                verifyCoordinates(properties, parts, resource.toString());
-                String version = properties.getProperty("version");
-                if (version == null || version.isBlank()) {
-                    throw new IOException("Missing host version for shared contract " + id);
-                }
-                versions.put(id, version);
-                Path archive = source(resource, id, copies);
+                if (matching.size() != 1)
+                    throw new IOException("Expected one host shared contract " + id + ", found " + matching);
+                Path archive = source(matching.getFirst(), id, copies);
                 if (witnessed != null && !archive.equals(witnessed)) {
-                    throw new IOException("Host shared contract " + id + " metadata source differs from loaded class");
+                    if (Files.mismatch(witnessed, archive) != -1)
+                        throw new IOException("Host shared contract " + id + " witness source differs from archive");
+                    Files.deleteIfExists(witnessed);
+                    copies.remove(witnessed);
                 }
                 archives.put(id, archive);
             }
-            return new HostContractRuntimeIndex(SharedContractArtifacts.create(archives), versions);
+            return new HostContractRuntimeIndex(SharedContractArtifacts.create(archives), copies);
         } catch (IOException | RuntimeException | Error failure) {
             for (Path copy : copies) {
-                try {
-                    Files.deleteIfExists(copy);
-                } catch (IOException cleanupFailure) {
-                    failure.addSuppressed(cleanupFailure);
-                }
+                try { Files.deleteIfExists(copy); }
+                catch (IOException cleanupFailure) { failure.addSuppressed(cleanupFailure); }
             }
             throw failure;
-        }
-    }
-
-    private static void verifyCoordinates(Properties properties, String[] parts, String source) throws IOException {
-        if (!parts[0].equals(properties.getProperty("groupId"))
-                || !parts[1].equals(properties.getProperty("artifactId"))) {
-            throw new IOException("Host shared contract metadata does not match "
-                    + parts[0] + ":" + parts[1] + " at " + source);
         }
     }
 
@@ -138,14 +111,6 @@ final class HostContractRuntimeIndex {
             } catch (java.net.URISyntaxException failure) {
                 throw new IOException("Invalid host class resource " + resource, failure);
             }
-        }
-        return source(resource, id, copies);
-    }
-
-    private static Path sourceOfClass(ClassLoader loader, String name, String id, List<Path> copies) throws IOException {
-        URL resource = loader.getResource(name);
-        if (resource == null) {
-            throw new IOException("Missing host shared contract class " + name);
         }
         return source(resource, id, copies);
     }
@@ -209,18 +174,15 @@ final class HostContractRuntimeIndex {
         return index;
     }
 
-    void requireContracts(PluginClasspathDescriptor descriptor) throws IOException {
-        for (String gav : descriptor.sharedContracts()) {
-            String[] parts = gav.split(":", 3);
-            String id = parts[0] + ":" + parts[1];
-            String available = versions.get(id);
-            if (available == null) {
-                throw new IOException("Missing host shared contract " + gav);
-            }
-            if (!versionPolicy.compatible(gav, id + ":" + available)) {
-                throw new IOException("Incompatible host shared contract " + gav + "; available " + id + ":" + available);
+    void close() throws IOException {
+        IOException failure = null;
+        for (Path copy : copies) {
+            try { Files.deleteIfExists(copy); }
+            catch (IOException cause) {
+                if (failure == null) failure = cause;
+                else failure.addSuppressed(cause);
             }
         }
+        if (failure != null) throw failure;
     }
-
 }

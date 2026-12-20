@@ -95,6 +95,27 @@ public final class PlatformIsolatedArtifactSources implements AutoCloseable {
         return fromClasspath(paths.stream().distinct().toList());
     }
 
+    /** Select the packaged engine or ordinary IDE classpath from the running host loader. */
+    public static PlatformIsolatedArtifactSources fromRuntime(ClassLoader loader, Path temporaryRoot) throws IOException {
+        var resources = loader.getResources("META-INF/MANIFEST.MF");
+        Path engine = null;
+        while (resources.hasMoreElements()) {
+            var opened = resources.nextElement().openConnection();
+            opened.setUseCaches(false);
+            if (opened instanceof JarURLConnection connection
+                    && "nested".equals(connection.getJarFileURL().getProtocol())) {
+                String location = connection.getJarFileURL().toExternalForm().substring("nested:".length());
+                int boundary = location.indexOf("/!");
+                if (boundary < 0) throw new IOException("Invalid nested platform archive " + location);
+                Path candidate = Path.of(location.substring(0, boundary));
+                if (engine != null && !engine.equals(candidate))
+                    throw new IOException("Multiple packaged engine archives on host classpath");
+                engine = candidate;
+            }
+        }
+        return engine == null ? fromClassLoader(loader) : fromEngine(engine, temporaryRoot);
+    }
+
     /** Packaged engine mode. Extract once per host source set, never once per activation. */
     public static PlatformIsolatedArtifactSources fromEngine(Path engine, Path temporaryRoot) throws IOException {
         Path directory = Files.createTempDirectory(temporaryRoot, "pacos-platform-isolated-");

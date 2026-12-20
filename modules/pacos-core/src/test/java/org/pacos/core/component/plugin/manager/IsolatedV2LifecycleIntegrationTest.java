@@ -69,7 +69,7 @@ class IsolatedV2LifecycleIntegrationTest {
         plugin.setVersion("1.0");
         Path archive = new PluginJar(plugin).getLibPath();
         Files.createDirectories(archive.getParent());
-        writeV2(archive);
+        writeV2(archive, false);
         assertTrue(Files.exists(archive));
         try (GenericWebApplicationContext host = host(); var worker = Executors.newSingleThreadExecutor()) {
             PluginState state = new PluginState();
@@ -182,6 +182,15 @@ class IsolatedV2LifecycleIntegrationTest {
     @Test void whenCallStartTwoV2SpringContextsThenKeepVersionsSeparateAndReleaseLoaders() throws Exception {
         previousDir = System.getProperty("workingDir");
         System.setProperty("workingDir", temp.toString());
+        List<WeakReference<ClassLoader>> retired = runTwoV2Activations();
+        for (int attempt = 0; attempt < 30 && retired.stream().anyMatch(ref -> ref.get() != null); attempt++) {
+            System.gc();
+            Thread.sleep(100);
+        }
+        assertEquals(0, retired.stream().filter(ref -> ref.get() != null).count());
+    }
+
+    private List<WeakReference<ClassLoader>> runTwoV2Activations() throws Exception {
         PluginDTO first = plugin("alpha");
         PluginDTO second = plugin("bravo");
         writeVersionedV2(new PluginJar(first).getLibPath(), AlphaProbe.class, "1.0");
@@ -229,11 +238,7 @@ class IsolatedV2LifecycleIntegrationTest {
             assertNull(resource().get(first));
             assertNull(resource().get(second));
         }
-        for (int attempt = 0; attempt < 30 && retired.stream().anyMatch(ref -> ref.get() != null); attempt++) {
-            System.gc();
-            Thread.sleep(100);
-        }
-        assertEquals(0, retired.stream().filter(ref -> ref.get() != null).count());
+        return retired;
     }
 
     private static Object versionBean(PluginDTO plugin) {
@@ -250,7 +255,7 @@ class IsolatedV2LifecycleIntegrationTest {
     private static void writeVersionedV2(Path archive, Class<?> configuration, String version) throws Exception {
         Files.createDirectories(archive.getParent());
         Path source = Files.createTempFile("pacos-spring-libraries", ".jar");
-        writeV2(source);
+        writeV2(source, false);
         byte[] privateJar;
         try (var bytes = new java.io.ByteArrayOutputStream(); JarOutputStream out = new JarOutputStream(bytes)) {
             String name = VersionLibrary.class.getName().replace('.', '/') + ".class";
@@ -264,9 +269,10 @@ class IsolatedV2LifecycleIntegrationTest {
              JarOutputStream out = new JarOutputStream(Files.newOutputStream(archive))) {
             String descriptor = new String(bundle.getInputStream(bundle.getJarEntry(
                     "META-INF/pacos/plugin-classpath.json")).readAllBytes(), StandardCharsets.UTF_8);
-            descriptor = descriptor.replace("],\"sharedContracts\"",
-                    ",{\"gav\":\"test:version:" + version + "\",\"path\":\"META-INF/pacos/lib/version.jar\",\"sha256\":\""
-                            + hash + "\"}],\"sharedContracts\"");
+            descriptor = descriptor.replace("\"libraries\":[]",
+                    "\"libraries\":[{\"gav\":\"test:version:" + version
+                            + "\",\"path\":\"META-INF/pacos/lib/version.jar\",\"sha256\":\""
+                            + hash + "\"}]");
             add(out, "META-INF/pacos/plugin-classpath.json", descriptor.getBytes(StandardCharsets.UTF_8));
             for (var entry : bundle.stream().filter(e -> !e.isDirectory()
                     && !e.getName().equals("META-INF/pacos/plugin-classpath.json")).toList()) {
@@ -348,7 +354,7 @@ class IsolatedV2LifecycleIntegrationTest {
     private static void writeMinimal(Path archive, Class<?> configuration, boolean spring, boolean v2) throws Exception {
         Files.createDirectories(archive.getParent());
         Path source = Files.createTempFile("pacos-spring-libraries", ".jar");
-        if (spring) writeV2(source);
+        if (spring) writeV2(source, !v2);
         try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(archive))) {
             if (spring) {
                 try (JarFile bundle = new JarFile(source.toFile())) {
@@ -403,10 +409,10 @@ class IsolatedV2LifecycleIntegrationTest {
         return host;
     }
 
-    private static void writeV2(Path archive) throws Exception {
+    private static void writeV2(Path archive, boolean bundleSpring) throws Exception {
         List<String> libraries = new ArrayList<>();
         List<Map.Entry<String, byte[]>> entries = new ArrayList<>();
-        try (JarFile bundle = new JarFile(Path.of(System.getProperty("pacos.test.v2.bundle.jar")).toFile())) {
+        if (bundleSpring) try (JarFile bundle = new JarFile(Path.of(System.getProperty("pacos.test.v2.bundle.jar")).toFile())) {
             for (var entry : bundle.stream().filter(e -> (e.getName().startsWith("META-INF/pacos/lib/")
                     || e.getName().startsWith("BOOT-INF/lib/"))
                     && e.getName().endsWith(".jar")).toList()) {
@@ -421,7 +427,7 @@ class IsolatedV2LifecycleIntegrationTest {
                         + "\",\"sha256\":\"" + digest + "\"}");
             }
         }
-        for (String type : List.of("org.apache.commons.logging.LogFactory", "org.jspecify.annotations.Nullable",
+        if (bundleSpring) for (String type : List.of("org.apache.commons.logging.LogFactory", "org.jspecify.annotations.Nullable",
                 "com.fasterxml.jackson.annotation.JsonView",
                 "io.micrometer.observation.transport.RequestReplyReceiverContext")) {
             Path dependency = Path.of(Class.forName(type).getProtectionDomain().getCodeSource().getLocation().toURI());
@@ -433,7 +439,7 @@ class IsolatedV2LifecycleIntegrationTest {
                             MessageDigest.getInstance("SHA-256").digest(bytes)) + "\"}");
         }
         String descriptor = "{\"formatVersion\":2,\"libraries\":[" + String.join(",", libraries)
-                + "],\"sharedContracts\":[]}";
+                + "]}";
         try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(archive))) {
             add(out, "META-INF/pacos/plugin-classpath.json", descriptor.getBytes(StandardCharsets.UTF_8));
             String probe = V2InitializationProbe.class.getName().replace('.', '/') + ".class";

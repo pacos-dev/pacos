@@ -17,7 +17,7 @@ final class PluginClasspathDescriptorParser {
     private static final ObjectMapper MAPPER = new ObjectMapper()
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
-    private static final Set<String> ROOT_FIELDS = Set.of("formatVersion", "libraries", "sharedContracts");
+    private static final Set<String> ROOT_FIELDS = Set.of("formatVersion", "libraries");
     private static final Set<String> LIBRARY_FIELDS = Set.of("gav", "path", "sha256");
     private static final String LIBRARY_PREFIX = "META-INF/pacos/lib/";
 
@@ -39,9 +39,8 @@ final class PluginClasspathDescriptorParser {
             throw new IOException("Unsupported plugin classpath format version: " + version);
         }
         JsonNode libraries = root.get("libraries");
-        JsonNode contracts = root.get("sharedContracts");
-        if (!libraries.isArray() || !contracts.isArray()) {
-            throw new IOException("Libraries and shared contracts must be arrays");
+        if (!libraries.isArray()) {
+            throw new IOException("Libraries must be an array");
         }
         List<PluginClasspathDescriptor.Library> parsedLibraries = new ArrayList<>();
         Set<String> paths = new HashSet<>();
@@ -63,16 +62,7 @@ final class PluginClasspathDescriptorParser {
             }
             parsedLibraries.add(new PluginClasspathDescriptor.Library(gav, path, sha256));
         }
-        List<String> parsedContracts = new ArrayList<>();
-        Set<String> uniqueContracts = new HashSet<>();
-        for (JsonNode contract : contracts) {
-            String gav = text(contract, "shared contract");
-            if (!validGav(gav) || !uniqueContracts.add(gav)) {
-                throw new IOException("Invalid or duplicate shared contract: " + gav);
-            }
-            parsedContracts.add(gav);
-        }
-        return new PluginClasspathDescriptor(version.intValue(), parsedLibraries, parsedContracts);
+        return new PluginClasspathDescriptor(version.intValue(), parsedLibraries);
     }
 
     private static boolean validGav(String gav) {
