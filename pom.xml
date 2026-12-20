@@ -13,7 +13,6 @@
 
     <modules>
         <module>pacos-bom</module>
-        <module>pacos-plugin-contracts</module>
         <module>pacos-plugin-packaging</module>
         <module>pacos-plugin-parent</module>
         <module>pacos-config</module>

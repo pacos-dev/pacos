@@ -1,7 +1,7 @@
 package org.pacos.build;
 
 import org.apache.maven.artifact.Artifact;
-import org.pacos.contracts.SharedContractCatalog;
+
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
@@ -56,6 +56,7 @@ public final class PackageIsolatedPluginMojo extends AbstractMojo {
             List<Artifact> artifacts = project.getArtifacts().stream()
                     .filter(a -> !Artifact.SCOPE_TEST.equals(a.getScope()) && !Artifact.SCOPE_SYSTEM.equals(a.getScope()))
                     .sorted(Comparator.comparing(PackageIsolatedPluginMojo::gav)).toList();
+            Set<String> sharedIds = loadCatalog();
             List<String> libraries = new ArrayList<>();
             List<String> contracts = new ArrayList<>();
             Set<String> paths = new HashSet<>();
@@ -64,7 +65,7 @@ public final class PackageIsolatedPluginMojo extends AbstractMojo {
                 String coordinate = gav(a);
                 if (a.hasClassifier())
                     throw new MojoExecutionException("Unsupported classified dependency: " + a);
-                if (SharedContractCatalog.IDS.contains(id)) { contracts.add(coordinate); continue; }
+                if (sharedIds.contains(id)) { contracts.add(coordinate); continue; }
                 if (Artifact.SCOPE_PROVIDED.equals(a.getScope())) {
                     boolean explicitlyProvided = project.getOriginalModel().getDependencies().stream()
                             .anyMatch(d -> d.getGroupId().equals(a.getGroupId())
@@ -97,6 +98,19 @@ public final class PackageIsolatedPluginMojo extends AbstractMojo {
             Files.writeString(descriptor, json, StandardCharsets.UTF_8);
         } catch (IOException | NoSuchAlgorithmException e) {
             throw new MojoExecutionException("Unable to package isolated plugin", e);
+        }
+    }
+
+    private static Set<String> loadCatalog() throws IOException, MojoExecutionException {
+        try (InputStream input = PackageIsolatedPluginMojo.class.getResourceAsStream("/META-INF/pacos/shared-contracts-v1.txt")) {
+            if (input == null) throw new MojoExecutionException("Missing shared contract catalog");
+            List<String> lines = new String(input.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
+            if (lines.isEmpty() || !"version=1".equals(lines.getFirst())) throw new MojoExecutionException("Unsupported shared contract catalog");
+            List<String> ids = lines.subList(1, lines.size());
+            Set<String> result = new HashSet<>(ids);
+            if (ids.isEmpty() || ids.stream().anyMatch(id -> !id.matches("[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+")) || result.size() != ids.size())
+                throw new MojoExecutionException("Invalid shared contract catalog");
+            return result;
         }
     }
 

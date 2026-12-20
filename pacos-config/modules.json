@@ -13,11 +13,6 @@
     },
     {
       "groupId": "org.pacos",
-      "artifactName": "pacos-plugin-contracts",
-      "version": "3.8.0"
-    },
-    {
-      "groupId": "org.pacos",
       "artifactName": "pacos-core",
       "version": "3.8.0"
     },
