@@ -112,3 +112,9 @@ Granice wymagające dalszego audytu ABI przed użyciem indeksu do polityki włas
 - Pozostałe Jakarta API i moduły Hibernate obecne w sygnaturach Vaadin/JPA; nie rozszerzono automatycznie zestawu na ich zależności tranzytywne. `jakarta.servlet-api` jest w BOM i publicznych sygnaturach core, lecz nie występuje w grafie `pacos-core`; jego rzeczywiste źródło musi dostarczyć składany runtime hosta.
 - Typy Jackson 3 w `ObjectMapperUtils` potwierdzają databind i core; zakres XML/YAML oraz innych modułów pozostaje do sprawdzenia na rzeczywistych punktach granicznych.
 - `ApplicationContext` występuje w publicznych `PluginListener`, `PluginDependencyShutdownPreparation` i `WindowManager`, a `StringUtils` w metodach domyślnych base. Legacy wymaga tych typów, podczas gdy isolated używa prywatnego Springa. Bez audytu wywołań V2 nie przypisano całego `spring-context` ani `spring-core` do shared i nie zmieniono istniejących kontraktów.
+
+## Implementacja etapu 3C: polityka ładowania Isolated V2
+
+V2 używa zweryfikowanego planu własności i odrębnej polityki delegowania w istniejącym `PluginClassLoader`; ścieżki Legacy i V1 pozostają bez zmian. Platformowy loader JDK jest sprawdzany przed planem własności, a `SHARED`, `PRIVATE` i `UNKNOWN` mają rozłączne ścieżki bez fallbacku. Most `IsolatedSpringRuntime` jest definiowany prywatnie z code source modułu core; kopia mostu w JAR-ze pluginu jest odrzucana.
+
+Indeks hosta przechowuje teraz także zasoby jawnie wskazanych archiwów kontraktowych. Jest to konieczne, aby `getResource(s)` mogło zwrócić ich dokładne wystąpienia bez przeszukiwania całego classpath rodzica. Deskryptory wspólnego interfejsu usług agregują wystąpienia hosta i pluginu; prywatny interfejs widzi tylko plugin. Oryginalne JAR-y i descriptory nie są przepisywane. Zgodność typu providera pozostaje zadaniem rzeczywistego `ServiceLoader`, sprawdzonym w testach kontraktowych. Wariant V2 nie jest jeszcze wybierany podczas aktywacji.

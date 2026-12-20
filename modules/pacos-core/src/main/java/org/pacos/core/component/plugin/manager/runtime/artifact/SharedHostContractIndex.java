@@ -2,6 +2,7 @@ package org.pacos.core.component.plugin.manager.runtime.artifact;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -15,10 +16,16 @@ public final class SharedHostContractIndex {
     private static final String PRIVATE_BRIDGE = "org.pacos.runtime.spring.IsolatedSpringRuntime";
 
     private final Map<String, Source> classes;
+    private final Map<String, List<PluginArtifactIndex.ResourceEntry>> resources;
     private final List<Artifact> artifacts;
 
-    private SharedHostContractIndex(Map<String, Source> classes, List<Artifact> artifacts) {
+    private SharedHostContractIndex(Map<String, Source> classes,
+                                    Map<String, List<PluginArtifactIndex.ResourceEntry>> resources,
+                                    List<Artifact> artifacts) {
         this.classes = Collections.unmodifiableMap(new LinkedHashMap<>(classes));
+        Map<String, List<PluginArtifactIndex.ResourceEntry>> copy = new LinkedHashMap<>();
+        resources.forEach((name, entries) -> copy.put(name, List.copyOf(entries)));
+        this.resources = Collections.unmodifiableMap(copy);
         this.artifacts = List.copyOf(artifacts);
     }
 
@@ -38,6 +45,7 @@ public final class SharedHostContractIndex {
             }
         }
         Map<String, Source> classes = new LinkedHashMap<>();
+        Map<String, List<PluginArtifactIndex.ResourceEntry>> resources = new LinkedHashMap<>();
         for (Artifact artifact : ordered) {
             PluginArtifactIndex archive;
             try {
@@ -58,8 +66,10 @@ public final class SharedHostContractIndex {
                             + artifact.id() + " (" + artifact.path() + ")");
                 }
             }
+            archive.resources().forEach((name, entries) ->
+                    resources.computeIfAbsent(name, ignored -> new ArrayList<>()).addAll(entries));
         }
-        return new SharedHostContractIndex(classes, ordered);
+        return new SharedHostContractIndex(classes, resources, ordered);
     }
 
     private static boolean isPrivateBridge(String binaryName) {
@@ -72,6 +82,10 @@ public final class SharedHostContractIndex {
 
     public Map<String, Source> classes() {
         return classes;
+    }
+
+    public Map<String, List<PluginArtifactIndex.ResourceEntry>> resources() {
+        return resources;
     }
 
     public List<Artifact> artifacts() {
