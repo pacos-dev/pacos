@@ -82,6 +82,25 @@ class HostContractRuntimeIndexTest {
         }
     }
 
+    @Test
+    void whenCallCreateWithDevelopmentVariableFieldClassesThenUsesAdjacentMavenMetadata() throws Exception {
+        String id = "org.vaadin.addons.variable:variable-field";
+        String witness = "org/vaadin/addons/variablefield/provider/VariableProvider.class";
+        Path classes = Files.createDirectories(directory.resolve("variable-field/target/classes"));
+        Path classFile = classes.resolve(witness);
+        Files.createDirectories(classFile.getParent());
+        try (var input = getClass().getClassLoader().getResourceAsStream(witness)) {
+            Files.copy(java.util.Objects.requireNonNull(input), classFile);
+        }
+        Path metadata = classes.resolveSibling("maven-archiver/pom.properties");
+        Files.createDirectories(metadata.getParent());
+        Files.writeString(metadata, "groupId=org.vaadin.addons.variable\nartifactId=variable-field\nversion=2.2\n");
+        try (URLClassLoader loader = loader(0, classes.toUri().toURL(), id)) {
+            HostContractRuntimeIndex host = HostContractRuntimeIndex.create(loader);
+            assertTrue(host.index().artifacts().stream().anyMatch(artifact -> artifact.path().equals(classes)));
+        }
+    }
+
     private static PluginClasspathDescriptor descriptor(String contract) {
         return new PluginClasspathDescriptor(2, List.of(), List.of(contract));
     }
@@ -91,8 +110,14 @@ class HostContractRuntimeIndexTest {
     }
 
     private URLClassLoader loader(int skip) throws IOException {
+        return loader(skip, null, null);
+    }
+
+    private URLClassLoader loader(int skip, URL developmentClasses, String omittedId) throws IOException {
         List<URL> urls = new ArrayList<>();
+        if (developmentClasses != null) urls.add(developmentClasses);
         for (String id : SharedContractArtifacts.IDS.subList(skip, SharedContractArtifacts.IDS.size())) {
+            if (id.equals(omittedId)) continue;
             String[] parts = id.split(":", 2);
             Path archive = Files.createTempFile(directory, "contract-", ".jar");
             Properties properties = new Properties();

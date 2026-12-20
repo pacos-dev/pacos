@@ -120,6 +120,8 @@ final class HostContractRuntimeIndex {
             case "org.pacos:pacos-core" -> "org/pacos/core/component/plugin/manager/PluginLifecycle.class";
             case "org.pacos:pacos-config" -> "org/pacos/config/property/WorkingDir.class";
             case "org.pacos:pacos-theme" -> "org/pacos/theme/PacosColor.class";
+            case "org.vaadin.addons.variable:variable-field" ->
+                    "org/vaadin/addons/variablefield/provider/VariableProvider.class";
             default -> null;
         };
         URL resource = witness == null ? null : loader.getResource(witness);
