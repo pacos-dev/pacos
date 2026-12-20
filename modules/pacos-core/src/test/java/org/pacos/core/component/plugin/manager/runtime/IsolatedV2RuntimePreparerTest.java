@@ -1,17 +1,23 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +29,7 @@ import org.pacos.core.component.plugin.manager.runtime.artifact.SharedContractAr
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -137,6 +144,87 @@ class IsolatedV2RuntimePreparerTest {
             } finally {
                 runtime.closeClassLoader();
             }
+        }
+    }
+
+    @Test
+    void whenCallPrepareAndCloseFourTimesThenReleasePrivateLibrariesAndClassLoaders() throws Exception {
+        try (URLClassLoader parent = host(false)) {
+            IsolatedV2RuntimePreparer preparer = new IsolatedV2RuntimePreparer(parent);
+            Set<Path> baseline = extractedPaths();
+            List<WeakReference<ClassLoader>> retired = new ArrayList<>();
+            for (int cycle = 0; cycle < 4; cycle++) {
+                PluginJar first = privatePlugin("first-" + cycle, "1.0");
+                PluginJar second = privatePlugin("second-" + cycle, "2.0");
+                PluginJar firstRuntime = preparer.prepare(pluginDto("first-" + cycle), first);
+                PluginJar secondRuntime = preparer.prepare(pluginDto("second-" + cycle), second);
+                PluginClassLoader firstLoader = (PluginClassLoader) firstRuntime.getPluginClassLoader();
+                PluginClassLoader secondLoader = (PluginClassLoader) secondRuntime.getPluginClassLoader();
+                assertNotSame(firstLoader, secondLoader);
+                assertSame(firstLoader, firstLoader.loadClass(Payload.class.getName()).getClassLoader());
+                assertSame(secondLoader, secondLoader.loadClass(Payload.class.getName()).getClassLoader());
+                assertNotSame(firstLoader.loadClass(Payload.class.getName()),
+                        secondLoader.loadClass(Payload.class.getName()));
+                assertSame(parent.loadClass("java.lang.String"), firstLoader.loadClass("java.lang.String"));
+                assertEquals("1.0", new String(firstLoader.getResourceAsStream("private-version.txt").readAllBytes(), StandardCharsets.UTF_8));
+                assertEquals("2.0", new String(secondLoader.getResourceAsStream("private-version.txt").readAllBytes(), StandardCharsets.UTF_8));
+                InputStream openStream = firstLoader.getResourceAsStream("private-version.txt");
+                assertNotNull(openStream);
+                retired.add(new WeakReference<>(firstLoader));
+                retired.add(new WeakReference<>(secondLoader));
+                assertEquals(baseline.size() + 2, extractedPaths().size());
+                firstRuntime.closeClassLoader();
+                assertEquals(true, ReflectionTestUtils.getField(firstLoader, "archiveClosed"));
+                assertThrows(IOException.class, openStream::read);
+                assertEquals(baseline.size() + 1, extractedPaths().size());
+                assertEquals("2.0", new String(secondLoader.getResourceAsStream("private-version.txt").readAllBytes(), StandardCharsets.UTF_8));
+                secondRuntime.closeClassLoader();
+                assertEquals(true, ReflectionTestUtils.getField(secondLoader, "archiveClosed"));
+                assertEquals(baseline, extractedPaths());
+            }
+            for (int attempt = 0; attempt < 30 && retired.stream().anyMatch(ref -> ref.get() != null); attempt++) {
+                System.gc();
+                Thread.sleep(100);
+            }
+            assertEquals(0, retired.stream().filter(ref -> ref.get() != null).count());
+        }
+    }
+
+    private PluginJar privatePlugin(String name, String version) throws Exception {
+        Path archive = new PluginJar(pluginDto(name)).getLibPath();
+        Files.createDirectories(archive.getParent());
+        Path nested = Files.createTempFile(directory, "private-", ".jar");
+        try (JarOutputStream output = new JarOutputStream(Files.newOutputStream(nested))) {
+            String entry = Payload.class.getName().replace('.', '/') + ".class";
+            output.putNextEntry(new JarEntry(entry));
+            try (var input = Payload.class.getResourceAsStream("/" + entry)) {
+                input.transferTo(output);
+            }
+            output.closeEntry();
+            output.putNextEntry(new JarEntry("private-version.txt"));
+            output.write(version.getBytes(StandardCharsets.UTF_8));
+            output.closeEntry();
+        }
+        byte[] bytes = Files.readAllBytes(nested);
+        String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        String descriptor = "{\"formatVersion\":2,\"libraries\":[{\"gav\":\"test:private:" + version
+                + "\",\"path\":\"META-INF/pacos/lib/private.jar\",\"sha256\":\"" + hash
+                + "\"}],\"sharedContracts\":[]}";
+        try (JarOutputStream output = new JarOutputStream(Files.newOutputStream(archive))) {
+            output.putNextEntry(new JarEntry(PluginClasspathDescriptor.ENTRY));
+            output.write(descriptor.getBytes(StandardCharsets.UTF_8));
+            output.closeEntry();
+            output.putNextEntry(new JarEntry("META-INF/pacos/lib/private.jar"));
+            output.write(bytes);
+            output.closeEntry();
+        }
+        return new PluginJar(pluginDto(name));
+    }
+
+    private static Set<Path> extractedPaths() throws IOException {
+        try (var files = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
+            return files.filter(path -> path.getFileName().toString().startsWith("pacos-plugin-libs-"))
+                    .collect(Collectors.toSet());
         }
     }
 

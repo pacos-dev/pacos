@@ -2,6 +2,7 @@ package org.pacos.core.component.plugin.manager;
 
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,15 +25,21 @@ import org.junit.jupiter.api.parallel.Isolated;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.pacos.core.component.plugin.manager.runtime.PluginClassLoader;
+import org.pacos.core.component.plugin.manager.runtime.PluginRuntimeFormat;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.repository.PacosPluginRepository;
 import org.pacos.core.component.plugin.service.PluginService;
 import org.pacos.plugin.probe.config.V2InitializationProbe;
+import org.pacos.plugin.alpha.config.AlphaProbe;
+import org.pacos.plugin.bravo.config.BravoProbe;
+import org.pacos.plugin.charlie.config.CharlieProbe;
+import org.springframework.pacostest.VersionLibrary;
 import org.springdoc.core.properties.SwaggerUiConfigProperties;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.context.support.GenericWebApplicationContext;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
@@ -50,7 +57,7 @@ class IsolatedV2LifecycleIntegrationTest {
         set("pacos.test.v2.signal", previousSignal);
     }
 
-    @Test void whenPrivateSpringInitializationFailsThenReleaseAndRestartSameV2Plugin() throws Exception {
+    @Test void whenCallStartWithPrivateSpringFailureThenReleaseAndRestartSameV2Plugin() throws Exception {
         previousDir = System.getProperty("workingDir");
         previousSignal = System.getProperty("pacos.test.v2.signal");
         System.setProperty("workingDir", temp.toString());
@@ -117,11 +124,221 @@ class IsolatedV2LifecycleIntegrationTest {
             assertTrue(PluginResource.loadHttpEndpointForPluginName("probe").isEmpty());
             assertTrue(host.isActive());
             System.clearProperty("pacos.test.v2.signal");
-            assertTrue(manager.startPlugin(plugin).join());
-            assertEquals(PluginStatusEnum.ON, state.getState(plugin));
-            assertTrue(manager.stopPlugin(plugin).join());
-            assertEquals(PluginStatusEnum.OFF, state.getState(plugin));
-            assertEquals(existingLibraries, extractedPaths());
+            for (int cycle = 0; cycle < 4; cycle++) {
+                assertTrue(manager.startPlugin(plugin).join());
+                assertEquals(PluginStatusEnum.ON, state.getState(plugin));
+                assertFalse(PluginResource.loadHttpEndpointForPluginName("probe").isEmpty());
+                assertTrue(manager.stopPlugin(plugin).join());
+                assertEquals(PluginStatusEnum.OFF, state.getState(plugin));
+                assertTrue(PluginResource.loadHttpEndpointForPluginName("probe").isEmpty());
+                assertEquals(existingLibraries, extractedPaths());
+            }
+        }
+    }
+
+    @Test void whenCallStartThreeFormatsThenRunAndStopEachIndependently() throws Exception {
+        previousDir = System.getProperty("workingDir");
+        System.setProperty("workingDir", temp.toString());
+        PluginDTO legacy = plugin("alpha");
+        PluginDTO v1 = plugin("bravo");
+        PluginDTO v2 = plugin("charlie");
+        writeMinimal(new PluginJar(legacy).getLibPath(), AlphaProbe.class, false, false);
+        writeMinimal(new PluginJar(v1).getLibPath(), BravoProbe.class, true, false);
+        writeMinimal(new PluginJar(v2).getLibPath(), CharlieProbe.class, true, true);
+        assertEquals(PluginRuntimeFormat.LEGACY, PluginRuntimeFormat.detect(new PluginJar(legacy), "alpha"));
+        assertEquals(PluginRuntimeFormat.ISOLATED_V1, PluginRuntimeFormat.detect(new PluginJar(v1), "bravo"));
+        assertEquals(PluginRuntimeFormat.ISOLATED_V2, PluginRuntimeFormat.detect(new PluginJar(v2), "charlie"));
+        Set<Path> baseline = extractedPaths();
+        try (GenericWebApplicationContext host = host()) {
+            PluginState state = new PluginState();
+            PluginLifecycle lifecycle = new PluginLifecycle(
+                    new SwaggerUIConfigReload(new SwaggerUiConfigProperties(), state), host, state);
+            PluginManager manager = new PluginManager(new PluginService(mock(PacosPluginRepository.class), state),
+                    state, lifecycle);
+            manager.initializePluginsOnApplicationReadyEvent();
+            installHostIndex(lifecycle);
+            for (PluginDTO plugin : List.of(legacy, v1, v2)) {
+                manager.addPlugin(plugin);
+                assertTrue(manager.startPlugin(plugin).join(), plugin.getArtifactName());
+            }
+            for (PluginDTO plugin : List.of(legacy, v1, v2)) {
+                assertEquals(PluginStatusEnum.ON, state.getState(plugin));
+                assertEquals(1, resource().get(plugin).getRequestHandlers().size(), plugin.getArtifactName());
+            }
+            for (PluginDTO stopped : List.of(legacy, v1, v2)) {
+                assertTrue(manager.stopPlugin(stopped).join());
+                assertEquals(PluginStatusEnum.OFF, state.getState(stopped));
+                assertNull(resource().get(stopped));
+                for (PluginDTO remaining : List.of(legacy, v1, v2)) {
+                    if (state.getState(remaining) == PluginStatusEnum.ON) {
+                        assertEquals(1, resource().get(remaining).getRequestHandlers().size());
+                    }
+                }
+            }
+            assertEquals(baseline, extractedPaths());
+        }
+    }
+
+    @Test void whenCallStartTwoV2SpringContextsThenKeepVersionsSeparateAndReleaseLoaders() throws Exception {
+        previousDir = System.getProperty("workingDir");
+        System.setProperty("workingDir", temp.toString());
+        PluginDTO first = plugin("alpha");
+        PluginDTO second = plugin("bravo");
+        writeVersionedV2(new PluginJar(first).getLibPath(), AlphaProbe.class, "1.0");
+        writeVersionedV2(new PluginJar(second).getLibPath(), BravoProbe.class, "2.0");
+        Set<Path> baseline = extractedPaths();
+        List<WeakReference<ClassLoader>> retired = new ArrayList<>();
+        try (GenericWebApplicationContext host = host()) {
+            PluginState state = new PluginState();
+            PluginLifecycle lifecycle = new PluginLifecycle(
+                    new SwaggerUIConfigReload(new SwaggerUiConfigProperties(), state), host, state);
+            PluginManager manager = new PluginManager(new PluginService(mock(PacosPluginRepository.class), state),
+                    state, lifecycle);
+            manager.initializePluginsOnApplicationReadyEvent();
+            installHostIndex(lifecycle);
+            manager.addPlugin(first);
+            manager.addPlugin(second);
+            assertTrue(manager.startPlugin(first).join());
+            assertTrue(manager.startPlugin(second).join());
+            assertEquals(PluginStatusEnum.ON, state.getState(first));
+            assertEquals(PluginStatusEnum.ON, state.getState(second));
+            Object firstBean = versionBean(first);
+            Object secondBean = versionBean(second);
+            ClassLoader firstLoader = firstBean.getClass().getClassLoader();
+            ClassLoader secondLoader = secondBean.getClass().getClassLoader();
+            assertNotSame(firstLoader, secondLoader);
+            assertEquals("1.0:1:true", firstBean.getClass().getMethod("invoke").invoke(firstBean));
+            assertEquals("2.0:1:true", secondBean.getClass().getMethod("invoke").invoke(secondBean));
+            assertEquals("1.0:2:true", firstBean.getClass().getMethod("invoke").invoke(firstBean));
+            assertSame(com.vaadin.flow.server.RequestHandler.class,
+                    resource().get(first).getRequestHandlers().iterator().next().getClass().getInterfaces()[0]);
+            assertEquals(2, extractedPaths().size() - baseline.size());
+            retired.add(new WeakReference<>(firstLoader));
+            retired.add(new WeakReference<>(secondLoader));
+            firstBean = null;
+            firstLoader = null;
+            assertTrue(manager.stopPlugin(first).join());
+            assertEquals(PluginStatusEnum.ON, state.getState(second));
+            assertEquals("2.0:2:true", secondBean.getClass().getMethod("invoke").invoke(secondBean));
+            assertEquals(1, resource().get(second).getRequestHandlers().size());
+            assertEquals(1, extractedPaths().size() - baseline.size());
+            secondBean = null;
+            secondLoader = null;
+            assertTrue(manager.stopPlugin(second).join());
+            assertEquals(baseline, extractedPaths());
+            assertNull(resource().get(first));
+            assertNull(resource().get(second));
+        }
+        for (int attempt = 0; attempt < 30 && retired.stream().anyMatch(ref -> ref.get() != null); attempt++) {
+            System.gc();
+            Thread.sleep(100);
+        }
+        assertEquals(0, retired.stream().filter(ref -> ref.get() != null).count());
+    }
+
+    private static Object versionBean(PluginDTO plugin) {
+        Object runtime = ReflectionTestUtils.getField(resource().get(plugin), "runtime");
+        Object delegate = ReflectionTestUtils.getField(runtime, "delegate");
+        Object context = ReflectionTestUtils.getField(delegate, "context");
+        try {
+            return context.getClass().getMethod("getBean", String.class).invoke(context, "versionProbe");
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    private static void writeVersionedV2(Path archive, Class<?> configuration, String version) throws Exception {
+        Files.createDirectories(archive.getParent());
+        Path source = Files.createTempFile("pacos-spring-libraries", ".jar");
+        writeV2(source);
+        byte[] privateJar;
+        try (var bytes = new java.io.ByteArrayOutputStream(); JarOutputStream out = new JarOutputStream(bytes)) {
+            String name = VersionLibrary.class.getName().replace('.', '/') + ".class";
+            add(out, name, VersionLibrary.class.getResourceAsStream("/" + name).readAllBytes());
+            add(out, "private-version.txt", version.getBytes(StandardCharsets.UTF_8));
+            out.finish();
+            privateJar = bytes.toByteArray();
+        }
+        String hash = java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(privateJar));
+        try (JarFile bundle = new JarFile(source.toFile());
+             JarOutputStream out = new JarOutputStream(Files.newOutputStream(archive))) {
+            String descriptor = new String(bundle.getInputStream(bundle.getJarEntry(
+                    "META-INF/pacos/plugin-classpath.json")).readAllBytes(), StandardCharsets.UTF_8);
+            descriptor = descriptor.replace("],\"sharedContracts\"",
+                    ",{\"gav\":\"test:version:" + version + "\",\"path\":\"META-INF/pacos/lib/version.jar\",\"sha256\":\""
+                            + hash + "\"}],\"sharedContracts\"");
+            add(out, "META-INF/pacos/plugin-classpath.json", descriptor.getBytes(StandardCharsets.UTF_8));
+            for (var entry : bundle.stream().filter(e -> !e.isDirectory()
+                    && !e.getName().equals("META-INF/pacos/plugin-classpath.json")).toList()) {
+                add(out, entry.getName(), bundle.getInputStream(entry).readAllBytes());
+            }
+            add(out, "META-INF/pacos/lib/version.jar", privateJar);
+            String name = configuration.getName().replace('.', '/') + ".class";
+            for (int slash = name.indexOf('/'); slash >= 0; slash = name.indexOf('/', slash + 1)) {
+                out.putNextEntry(new JarEntry(name.substring(0, slash + 1)));
+                out.closeEntry();
+            }
+            add(out, name, configuration.getResourceAsStream("/" + name).readAllBytes());
+        } finally {
+            Files.deleteIfExists(source);
+        }
+    }
+
+    private static PluginDTO plugin(String name) {
+        PluginDTO plugin = new PluginDTO();
+        plugin.setGroupId("org.pacos.plugin");
+        plugin.setArtifactName(name);
+        plugin.setVersion("1.0");
+        return plugin;
+    }
+
+    private static PluginResource resource() {
+        return (PluginResource) ReflectionTestUtils.getField(PluginResource.class, "pluginResource");
+    }
+
+    private static void installHostIndex(PluginLifecycle lifecycle) throws Exception {
+        Object preparer = ReflectionTestUtils.getField(lifecycle, "isolatedV2Preparer");
+        Path servlet = Path.of(System.getProperty("pacos.test.ideServletJar"));
+        try (URLClassLoader loader = new URLClassLoader(new URL[]{servlet.toUri().toURL()},
+                IsolatedV2LifecycleIntegrationTest.class.getClassLoader())) {
+            Class<?> indexType = Class.forName("org.pacos.core.component.plugin.manager.runtime.HostContractRuntimeIndex");
+            var create = indexType.getDeclaredMethod("create", ClassLoader.class);
+            create.setAccessible(true);
+            ReflectionTestUtils.setField(preparer, "host", create.invoke(null, loader));
+        }
+    }
+
+    private static void writeMinimal(Path archive, Class<?> configuration, boolean spring, boolean v2) throws Exception {
+        Files.createDirectories(archive.getParent());
+        Path source = Files.createTempFile("pacos-spring-libraries", ".jar");
+        if (spring) writeV2(source);
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(archive))) {
+            if (spring) {
+                try (JarFile bundle = new JarFile(source.toFile())) {
+                    for (var entry : bundle.stream().toList()) {
+                        if (!v2 && entry.getName().equals("META-INF/pacos/plugin-classpath.json")) continue;
+                        if (entry.isDirectory()) continue;
+                        add(out, entry.getName(), bundle.getInputStream(entry).readAllBytes());
+                    }
+                }
+                if (!v2 && configuration == BravoProbe.class) {
+                    try (var bytes = new java.io.ByteArrayOutputStream();
+                         JarOutputStream nested = new JarOutputStream(bytes)) {
+                        String type = VersionLibrary.class.getName().replace('.', '/') + ".class";
+                        add(nested, type, VersionLibrary.class.getResourceAsStream("/" + type).readAllBytes());
+                        nested.finish();
+                        add(out, "META-INF/pacos/lib/version.jar", bytes.toByteArray());
+                    }
+                }
+            }
+            String name = configuration.getName().replace('.', '/') + ".class";
+            for (int slash = name.indexOf('/'); slash >= 0; slash = name.indexOf('/', slash + 1)) {
+                out.putNextEntry(new JarEntry(name.substring(0, slash + 1)));
+                out.closeEntry();
+            }
+            add(out, name, configuration.getResourceAsStream("/" + name).readAllBytes());
+        } finally {
+            Files.deleteIfExists(source);
         }
     }
 
@@ -142,6 +359,7 @@ class IsolatedV2LifecycleIntegrationTest {
         var host = new GenericWebApplicationContext();
         var servlet = new MockServletContext();
         host.setServletContext(servlet);
+        host.registerBean(RequestMappingHandlerAdapter.class);
         host.getEnvironment().setActiveProfiles("prod");
         host.refresh();
         servlet.setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, host);
@@ -152,9 +370,10 @@ class IsolatedV2LifecycleIntegrationTest {
         List<String> libraries = new ArrayList<>();
         List<Map.Entry<String, byte[]>> entries = new ArrayList<>();
         try (JarFile bundle = new JarFile(Path.of(System.getProperty("pacos.test.v2.bundle.jar")).toFile())) {
-            for (var entry : bundle.stream().filter(e -> e.getName().startsWith("META-INF/pacos/lib/")
+            for (var entry : bundle.stream().filter(e -> (e.getName().startsWith("META-INF/pacos/lib/")
+                    || e.getName().startsWith("BOOT-INF/lib/"))
                     && e.getName().endsWith(".jar")).toList()) {
-                String name = entry.getName();
+                String name = "META-INF/pacos/lib/" + Path.of(entry.getName()).getFileName();
                 if (List.of("/spring-core-", "/spring-context-", "/spring-beans-", "/spring-aop-",
                         "/spring-expression-", "/spring-web-", "/spring-webmvc-").stream()
                         .noneMatch(name::contains)) continue;
