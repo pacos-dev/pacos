@@ -118,3 +118,25 @@ Granice wymagające dalszego audytu ABI przed użyciem indeksu do polityki włas
 V2 używa zweryfikowanego planu własności i odrębnej polityki delegowania w istniejącym `PluginClassLoader`; ścieżki Legacy i V1 pozostają bez zmian. Platformowy loader JDK jest sprawdzany przed planem własności, a `SHARED`, `PRIVATE` i `UNKNOWN` mają rozłączne ścieżki bez fallbacku. Most `IsolatedSpringRuntime` jest definiowany prywatnie z code source modułu core; kopia mostu w JAR-ze pluginu jest odrzucana.
 
 Indeks hosta przechowuje teraz także zasoby jawnie wskazanych archiwów kontraktowych. Jest to konieczne, aby `getResource(s)` mogło zwrócić ich dokładne wystąpienia bez przeszukiwania całego classpath rodzica. Deskryptory wspólnego interfejsu usług agregują wystąpienia hosta i pluginu; prywatny interfejs widzi tylko plugin. Oryginalne JAR-y i descriptory nie są przepisywane. Zgodność typu providera pozostaje zadaniem rzeczywistego `ServiceLoader`, sprawdzonym w testach kontraktowych. Wariant V2 nie jest jeszcze wybierany podczas aktywacji.
+
+## Implementacja etapu 4A: deskryptor i walidacja strukturalna V2
+
+Deskryptor ma stałą ścieżkę `META-INF/pacos/plugin-classpath.json`, ścisłe kodowanie UTF-8 bez BOM i maksymalnie 64 KiB rzeczywiście odczytanych bajtów. Wersja schematu jest liczbą całkowitą `formatVersion: 2`; każda inna wersja jest odrzucana bez fallbacku. Obiekt główny wymaga dokładnie trzech pól: `formatVersion`, `libraries` i `sharedContracts`. Nieznane, brakujące i powtórzone klucze są błędem. Dodatkowe pola wymagają nowej wersji schematu.
+
+```json
+{
+  "formatVersion": 2,
+  "libraries": [
+    {
+      "gav": "org.example:private-library:1.2.3",
+      "path": "META-INF/pacos/lib/private-library-1.2.3.jar",
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    }
+  ],
+  "sharedContracts": ["org.pacos:pacos-base:3.8.0"]
+}
+```
+
+`libraries` i `sharedContracts` są wymaganymi tablicami, mogą być puste. Kolejność `libraries` jest kolejnością classpath; kolejność `sharedContracts` jest zachowana. Każda biblioteka wymaga dokładnie `gav`, `path`, `sha256`. GAV ma postać `groupId:artifactId:version`, bez classifiera; wszystkie trzy części są niepuste i ograniczone do liter ASCII, cyfr oraz znaków `._-`, a wersja dopuszcza dodatkowo `+`. Ścieżka biblioteki ma postać `META-INF/pacos/lib/<nazwa>.jar`, bez podkatalogów, separatorów alternatywnych, aliasów i traversal. Nazwa zaczyna się literą lub cyfrą ASCII i może zawierać litery, cyfry, `_ . + -`. SHA-256 to dokładnie 64 małe cyfry szesnastkowe, liczone z oryginalnych bajtów zagnieżdżonego JAR-a. Powtórzone ścieżki, GAV i referencje do kontraktów są błędem. Deskryptor nie zawiera nazw klas ani reguł pakietowych.
+
+Walidacja strukturalna porównuje zadeklarowane ścieżki z rzeczywistymi wpisami pod `META-INF/pacos/lib/`, bez dodatkowych lub brakujących JAR-ów. Obowiązuje limit 256 bibliotek i 256 MiB sumy bajtów faktycznie zapisanych przy ekstrakcji. Wszystkie wpisy outer i prywatnych JAR-ów są czytane w całości z kontrolą CRC i weryfikacją podpisanych wpisów przez `JarFile` otwarty z weryfikacją; obowiązuje limit 100 000 wpisów na archiwum oraz 512 MiB faktycznie odczytanych bajtów osobno dla outer i łącznie dla zawartości prywatnych JAR-ów. Niedozwolone są ścieżki absolutne, `.` lub `..` jako segmenty, podwójne i alternatywne separatory oraz powtórzone nazwy wpisów. Nie wymaga się podpisu od niepodpisanych bibliotek; poprawność podpisu nie oznacza zaufania do wystawcy. Walidator zwraca niezmienny deskryptor i uporządkowane ścieżki do wyekstrahowanych oryginalnych JAR-ów. Wynik należy zamknąć po użyciu; częściowy katalog jest usuwany po błędzie. Ten etap nie indeksuje klas, nie ocenia własności i nie jest podłączony do aktywacji.
