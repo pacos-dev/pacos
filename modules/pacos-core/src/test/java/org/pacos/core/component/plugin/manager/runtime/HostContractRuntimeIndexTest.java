@@ -47,6 +47,16 @@ class HostContractRuntimeIndexTest {
         }
         urls.add(root.resolve("pacos-config/target/classes").toUri().toURL());
         try (JarFile jar = new JarFile(engine.toFile())) {
+            var runtimeVaadin = jar.stream().map(entry -> entry.getName())
+                    .filter(name -> name.matches("BOOT-INF/lib/(vaadin|flow)-.+-[0-9][A-Za-z0-9._+-]*\\.jar"))
+                    .map(name -> name.substring("BOOT-INF/lib/".length()))
+                    .map(name -> name.replaceFirst("-[0-9].*\\.jar$", ""))
+                    .filter(name -> !List.of("vaadin-dev-server", "flow-build-tools", "flow-devloop-daemon").contains(name))
+                    .map(name -> "com.vaadin:" + name).toList();
+            assertTrue(SharedContractArtifacts.IDS.containsAll(runtimeVaadin),
+                    () -> "Missing Vaadin runtime artifacts: " + runtimeVaadin.stream()
+                            .filter(id -> !SharedContractArtifacts.IDS.contains(id)).toList());
+
             for (var entry : jar.stream().filter(e -> e.getName().startsWith("BOOT-INF/lib/")
                     && e.getName().endsWith(".jar")).toList()) {
                 urls.add(new URL("jar:nested:" + engine.toAbsolutePath() + "/!" + entry.getName() + "!/"));
