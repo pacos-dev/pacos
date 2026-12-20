@@ -239,6 +239,17 @@
     <profiles>
         <profile>
             <id>isolated-plugin-package</id>
+            <build><plugins>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-dependency-plugin</artifactId>
+                    <executions><execution><id>package-private-runtime-libraries</id><phase>none</phase></execution></executions>
+                </plugin>
+                <plugin><groupId>org.pacos</groupId><artifactId>pacos-plugin-packaging</artifactId><version>${pacos.version}</version>
+                    <executions><execution><id>package-isolated-v2</id><phase>prepare-package</phase><goals><goal>package-isolated</goal></goals></execution></executions>
+                </plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId>
+                    <configuration><classesDirectory>${project.build.directory}/isolated-v2-staging</classesDirectory></configuration>
+                </plugin>
+            </plugins></build>
         </profile>
     </profiles>
 </project>

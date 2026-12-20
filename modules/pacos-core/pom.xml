@@ -41,6 +41,10 @@
     <dependencies>
         <dependency>
             <groupId>org.pacos</groupId>
+            <artifactId>pacos-plugin-contracts</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.pacos</groupId>
             <artifactId>pacos-base</artifactId>
         </dependency>
         <dependency>

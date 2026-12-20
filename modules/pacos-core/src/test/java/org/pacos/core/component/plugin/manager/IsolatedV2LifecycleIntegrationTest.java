@@ -292,6 +292,43 @@ class IsolatedV2LifecycleIntegrationTest {
         return plugin;
     }
 
+    @Test @EnabledIfSystemProperty(named = "pacos.test.v2.generated.jar", matches = ".+")
+    void whenCallStartGeneratedV2ArtifactThenUsePrivateLibraryAndReleaseResources() throws Exception {
+        previousDir = System.getProperty("workingDir");
+        System.setProperty("workingDir", temp.toString());
+        Path generated = Path.of(System.getProperty("pacos.test.v2.generated.jar"));
+        PluginDTO plugin = plugin("generated");
+        Path installed = new PluginJar(plugin).getLibPath();
+        Files.createDirectories(installed.getParent());
+        Files.copy(generated, installed);
+        try (var prepared = org.pacos.core.component.plugin.manager.runtime.PluginArtifactStructuralValidator
+                .prepare(installed, temp)) {
+            assertEquals(2, prepared.descriptor().formatVersion());
+            assertTrue(prepared.descriptor().libraries().stream()
+                    .anyMatch(library -> library.gav().equals("org.apache.commons:commons-lang3:3.17.0")));
+        }
+        Set<Path> baseline = extractedPaths();
+        try (GenericWebApplicationContext host = host()) {
+            PluginState state = new PluginState();
+            PluginLifecycle lifecycle = new PluginLifecycle(
+                    new SwaggerUIConfigReload(new SwaggerUiConfigProperties(), state), host, state);
+            PluginManager manager = new PluginManager(new PluginService(mock(PacosPluginRepository.class), state),
+                    state, lifecycle);
+            manager.initializePluginsOnApplicationReadyEvent();
+            installHostIndex(lifecycle);
+            manager.addPlugin(plugin);
+            assertTrue(manager.startPlugin(plugin).join());
+            assertEquals(PluginStatusEnum.ON, state.getState(plugin));
+            assertEquals(1, resource().get(plugin).getRequestHandlers().size());
+            var handler = resource().get(plugin).getRequestHandlers().iterator().next();
+            assertInstanceOf(PluginClassLoader.class, handler.getClass().getClassLoader());
+            assertTrue(manager.stopPlugin(plugin).join());
+            assertEquals(PluginStatusEnum.OFF, state.getState(plugin));
+            assertNull(resource().get(plugin));
+            assertEquals(baseline, extractedPaths());
+        }
+    }
+
     private static PluginResource resource() {
         return (PluginResource) ReflectionTestUtils.getField(PluginResource.class, "pluginResource");
     }
