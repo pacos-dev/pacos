@@ -44,40 +44,35 @@ public class PluginRuntimeFactory {
 
     private static ConfigurableApplicationContext loadModuleContext(ApplicationContext parentContext,
                                                                     ClassLoader moduleClassLoader, String pluginName) {
-        ModuleLogger moduleLogger = new ModuleLogger(pluginName);
-        try {
-            moduleLogger.getLogger().info("Starting module initialization: {}", pluginName);
-            try (ModuleContextResource resource = new ModuleContextResource()) {
-                AnnotationConfigApplicationContext moduleContext = resource.context();
-                moduleContext.setClassLoader(moduleClassLoader);
-                moduleContext.setParent(parentContext);
-                moduleContext.scan("org.pacos.plugin." + pluginName + ".config");
-                moduleContext.registerBean(RequestMappingHandlerMapping.class);
-                if (parentContext.getBeanNamesForType(CredentialVaultService.class).length > 0) {
-                    moduleContext.registerBean(CredentialService.class,
-                            () -> new PluginCredentialService(
-                                    parentContext.getBean(CredentialVaultService.class), pluginName),
-                            definition -> definition.setPrimary(true));
-                }
-                if (parentContext.getBeanNamesForType(WorkbenchStateStore.class).length > 0) {
-                    moduleContext.registerBean(WorkbenchStateStore.class,
-                            () -> new PluginWorkbenchStateStore(
-                                    parentContext.getBean(WorkbenchStateStore.class), pluginName),
-                            definition -> definition.setPrimary(true));
-                }
-                if (parentContext.getBeanNamesForType(TabSheetStateStore.class).length > 0) {
-                    moduleContext.registerBean(TabSheetStateStore.class,
-                            () -> new PluginTabSheetStateStore(
-                                    parentContext.getBean(TabSheetStateStore.class), pluginName),
-                            definition -> definition.setPrimary(true));
-                }
-                moduleContext.refresh();
-                moduleLogger.getLogger().info("Package scanning set to org.pacos.plugin.{}.config", pluginName);
-                moduleLogger.getLogger().info("Module initialized successfully: {}", pluginName);
-                return resource.release();
+        LOG.info("Starting module initialization: {}", pluginName);
+        try (ModuleContextResource resource = new ModuleContextResource()) {
+            AnnotationConfigApplicationContext moduleContext = resource.context();
+            moduleContext.setClassLoader(moduleClassLoader);
+            moduleContext.setParent(parentContext);
+            moduleContext.scan("org.pacos.plugin." + pluginName + ".config");
+            moduleContext.registerBean(RequestMappingHandlerMapping.class);
+            if (parentContext.getBeanNamesForType(CredentialVaultService.class).length > 0) {
+                moduleContext.registerBean(CredentialService.class,
+                        () -> new PluginCredentialService(
+                                parentContext.getBean(CredentialVaultService.class), pluginName),
+                        definition -> definition.setPrimary(true));
             }
-        } finally {
-            moduleLogger.stopLogger();
+            if (parentContext.getBeanNamesForType(WorkbenchStateStore.class).length > 0) {
+                moduleContext.registerBean(WorkbenchStateStore.class,
+                        () -> new PluginWorkbenchStateStore(
+                                parentContext.getBean(WorkbenchStateStore.class), pluginName),
+                        definition -> definition.setPrimary(true));
+            }
+            if (parentContext.getBeanNamesForType(TabSheetStateStore.class).length > 0) {
+                moduleContext.registerBean(TabSheetStateStore.class,
+                        () -> new PluginTabSheetStateStore(
+                                parentContext.getBean(TabSheetStateStore.class), pluginName),
+                        definition -> definition.setPrimary(true));
+            }
+            moduleContext.refresh();
+            LOG.info("Package scanning set to org.pacos.plugin.{}.config", pluginName);
+            LOG.info("Module initialized successfully: {}", pluginName);
+            return resource.release();
         }
     }
 

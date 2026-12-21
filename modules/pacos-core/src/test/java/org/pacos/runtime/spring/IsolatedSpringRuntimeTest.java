@@ -168,6 +168,19 @@ class IsolatedSpringRuntimeTest {
         return response;
     }
 
+    @Test
+    void whenCloseThenDeregisterDriverRegisteredDuringVisibilityCheck() throws Exception {
+        var runtime = new IsolatedSpringRuntime(new MockServletConfig(new MockServletContext(), "coverage"),
+                "coverageempty", new String[0], Map.of());
+        var driver = mock(java.sql.Driver.class);
+        try (var drivers = mockStatic(DriverManager.class)) {
+            drivers.when(DriverManager::drivers).thenAnswer(call -> Stream.empty())
+                    .thenAnswer(call -> Stream.of(driver));
+            runtime.close();
+            drivers.verify(() -> DriverManager.deregisterDriver(driver));
+        }
+    }
+
     private static void closeWithoutHostDrivers(IsolatedSpringRuntime runtime) {
         try (var drivers = mockStatic(DriverManager.class)) {
             drivers.when(DriverManager::drivers).thenAnswer(call -> Stream.empty());

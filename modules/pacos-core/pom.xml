@@ -40,6 +40,11 @@
 
     <dependencies>
         <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-loader</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.pacos</groupId>
             <artifactId>pacos-base</artifactId>
         </dependency>

@@ -13,6 +13,7 @@
 
     <modules>
         <module>pacos-bom</module>
+        <module>pacos-plugin-packaging</module>
         <module>pacos-plugin-parent</module>
         <module>pacos-config</module>
         <module>pacos-upgrade-bridge</module>
@@ -92,10 +93,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-loader</artifactId>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>

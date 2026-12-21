@@ -1,0 +1,174 @@
+package org.pacos.core.component.plugin.manager.runtime;
+
+import java.io.IOException;
+import java.lang.ref.WeakReference;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.jar.JarOutputStream;
+import java.util.jar.JarFile;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class PlatformIsolatedArtifactSourcesTest {
+
+    @TempDir Path temp;
+
+    @Test
+    void whenResolvePlatformArtifactsThenIncludeSpringDataQueryParser() throws Exception {
+        try (var sources = PlatformIsolatedArtifactSources.fromClassLoader(getClass().getClassLoader())) {
+            Path parser = sources.archives().get("org.antlr:antlr4-runtime");
+            assertNotNull(parser);
+            try (var archive = new JarFile(parser.toFile())) {
+                assertNotNull(archive.getJarEntry("org/antlr/v4/runtime/tree/ParseTree.class"));
+            }
+        }
+    }
+
+    @Test
+    void resolvesCompleteIdeClasspathAndIndependentDefinitions() throws Exception {
+        try (var sources = PlatformIsolatedArtifactSources.fromClassLoader(getClass().getClassLoader())) {
+            assertEquals(PlatformIsolatedArtifactSources.catalog(), new ArrayList<>(sources.archives().keySet()));
+            URL[] urls = sources.orderedArchives().stream().map(path -> {
+                try { return path.toUri().toURL(); }
+                catch (Exception failure) { throw new IllegalStateException(failure); }
+            }).toArray(URL[]::new);
+            var policy = PluginClassLoadingPolicy.isolated("fixture");
+            try (var first = new PluginClassLoader(urls, getClass().getClassLoader(), policy);
+                 var second = new PluginClassLoader(urls, getClass().getClassLoader(), policy)) {
+                Class<?> firstSpring = first.loadClass("org.springframework.core.ResolvableType");
+                Class<?> secondSpring = second.loadClass("org.springframework.core.ResolvableType");
+                assertNotSame(firstSpring, secondSpring);
+                assertSame(first, firstSpring.getClassLoader());
+                assertSame(second, secondSpring.getClassLoader());
+                assertSame(first.loadClass("com.vaadin.flow.component.Component"),
+                        second.loadClass("com.vaadin.flow.component.Component"));
+                var cache = firstSpring.getDeclaredField("cache");
+                cache.setAccessible(true);
+                var secondCache = secondSpring.getDeclaredField("cache");
+                secondCache.setAccessible(true);
+                assertNotSame(cache.get(null), secondCache.get(null));
+                first.close();
+                assertSame(secondSpring, second.loadClass(secondSpring.getName()));
+            }
+            for (int i = 0; i < 3; i++) {
+                try (var loader = new PluginClassLoader(urls, getClass().getClassLoader(), policy)) {
+                    assertSame(loader, loader.loadClass("org.springframework.core.ResolvableType").getClassLoader());
+                }
+            }
+        }
+    }
+
+    @Test
+    void retiredLoadersHaveNoStrongHostReferences() throws Exception {
+        try (var sources = PlatformIsolatedArtifactSources.fromClassLoader(getClass().getClassLoader())) {
+            URL[] urls = sources.orderedArchives().stream().map(path -> {
+                try { return path.toUri().toURL(); }
+                catch (Exception failure) { throw new IllegalStateException(failure); }
+            }).toArray(URL[]::new);
+            List<WeakReference<ClassLoader>> retired = new ArrayList<>();
+            for (int i = 0; i < 4; i++) retired.add(retire(urls));
+            for (int i = 0; i < 20 && retired.stream().anyMatch(reference -> reference.get() != null); i++) {
+                System.gc();
+                TimeUnit.MILLISECONDS.sleep(50);
+            }
+            assertTrue(retired.stream().allMatch(reference -> reference.get() == null),
+                    "A retired plugin loader remains strongly reachable");
+        }
+    }
+
+    private static WeakReference<ClassLoader> retire(URL[] urls) throws Exception {
+        var loader = new PluginClassLoader(urls, PlatformIsolatedArtifactSourcesTest.class.getClassLoader(),
+                PluginClassLoadingPolicy.isolated("fixture"));
+        loader.loadClass("org.springframework.core.ResolvableType");
+        loader.close();
+        return new WeakReference<>(loader);
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "pacos.test.engineJar", matches = ".+")
+    void resolvesRuntimeNestedEngineClasspath() throws Exception {
+        Path engine = Path.of(System.getProperty("pacos.test.engineJar"));
+        org.springframework.boot.loader.net.protocol.Handlers.register();
+        URL nested = new URL("jar:nested:" + engine.toAbsolutePath()
+                + "/!BOOT-INF/lib/spring-core-7.1.0.jar!/");
+        try (var loader = new org.springframework.boot.loader.launch.LaunchedClassLoader(false,
+                new URL[]{nested}, getClass().getClassLoader());
+             var sources = PlatformIsolatedArtifactSources.fromRuntime(loader, temp)) {
+            assertEquals(PlatformIsolatedArtifactSources.catalog(), new ArrayList<>(sources.archives().keySet()));
+            assertTrue(sources.orderedArchives().getFirst().startsWith(temp),
+                    () -> "Selected " + sources.orderedArchives().getFirst() + " from " + nested);
+        }
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "pacos.test.engineJar", matches = ".+")
+    void resolvesCompletePackagedEngineAndReleasesExtraction() throws Exception {
+        Path engine = Path.of(System.getProperty("pacos.test.engineJar"));
+        Path extraction;
+        try (var sources = PlatformIsolatedArtifactSources.fromEngine(engine, temp)) {
+            assertEquals(PlatformIsolatedArtifactSources.catalog(), new ArrayList<>(sources.archives().keySet()));
+            extraction = sources.orderedArchives().getFirst().getParent();
+            assertTrue(Files.isRegularFile(sources.archives().get("org.springframework:spring-core")));
+            URL[] urls = sources.orderedArchives().stream().map(path -> {
+                try { return path.toUri().toURL(); }
+                catch (Exception failure) { throw new IllegalStateException(failure); }
+            }).toArray(URL[]::new);
+            var policy = PluginClassLoadingPolicy.isolated("fixture");
+            try (var first = new PluginClassLoader(urls, getClass().getClassLoader(), policy);
+                 var second = new PluginClassLoader(urls, getClass().getClassLoader(), policy)) {
+                assertNotSame(first.loadClass("org.springframework.core.ResolvableType"),
+                        second.loadClass("org.springframework.core.ResolvableType"));
+                assertSame(first.loadClass("org.pacos.base.window.config.WindowConfig"),
+                        second.loadClass("org.pacos.base.window.config.WindowConfig"));
+                first.close();
+                assertSame(second, second.loadClass("org.springframework.core.ResolvableType").getClassLoader());
+            }
+        }
+        assertFalse(Files.exists(extraction));
+    }
+
+    @Test
+    void rejectsMissingDuplicateAndInvalidClasspathArtifacts() throws Exception {
+        IOException missing = assertThrows(IOException.class,
+                () -> PlatformIsolatedArtifactSources.fromClasspath(List.of()));
+        assertTrue(missing.getMessage().contains("Expected one platform isolated artifact"));
+        Path invalid = temp.resolve("HikariCP-7.1.0.jar");
+        Files.writeString(invalid, "not a jar");
+        var catalog = PlatformIsolatedArtifactSources.catalog();
+        assertTrue(catalog.contains("com.zaxxer:HikariCP"));
+        List<Path> classpath = new ArrayList<>();
+        try (var valid = PlatformIsolatedArtifactSources.fromClassLoader(getClass().getClassLoader())) {
+            classpath.addAll(valid.orderedArchives());
+        }
+        classpath.removeIf(path -> path.getFileName().toString().startsWith("HikariCP-"));
+        classpath.add(invalid);
+        IOException corrupt = assertThrows(IOException.class,
+                () -> PlatformIsolatedArtifactSources.fromClasspath(classpath));
+        assertTrue(corrupt.getMessage().contains("Invalid platform isolated archive"));
+        try (JarOutputStream output = new JarOutputStream(Files.newOutputStream(invalid))) { }
+        classpath.add(invalid);
+        IOException duplicate = assertThrows(IOException.class,
+                () -> PlatformIsolatedArtifactSources.fromClasspath(classpath));
+        assertTrue(duplicate.getMessage().contains("Expected one platform isolated artifact"));
+    }
+
+    @Test
+    void rejectsIncompleteEngineAndRemovesPartialExtraction() throws Exception {
+        Path engine = temp.resolve("incomplete-engine.jar");
+        try (JarOutputStream ignored = new JarOutputStream(Files.newOutputStream(engine))) { }
+        IOException failure = assertThrows(IOException.class,
+                () -> PlatformIsolatedArtifactSources.fromEngine(engine, temp));
+        assertTrue(failure.getMessage().contains("Expected one platform isolated artifact"));
+        try (var paths = Files.list(temp)) {
+            assertEquals(List.of(engine), paths.toList());
+        }
+    }
+}

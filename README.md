@@ -24,6 +24,8 @@ for the initial configuration.
 The starter resolves the engine and system modules from the configured repository at startup. The engine initializes the Spring Boot application and hosts the Vaadin desktop. The
 core manages the lifecycle of plugin applications, which use the interfaces in `pacos-base` to integrate with the platform.
 
+PacOS owns the common technology stack used by plugins: the Spring Framework, Spring Boot, Spring Data, Vaadin, Hibernate, Jakarta APIs, logging, and public PacOS contracts that are present in the platform distribution. A plugin extends the platform; it supplies its own code and additional libraries that PacOS does not supply. PacOS manages versions of both shared and isolated platform libraries. Each plugin has its own Spring application context and lifecycle; the plugin class loader defines its isolated Spring classes and any additional plugin libraries. The artifact boundary follows the built platform distribution, rather than a Maven BOM entry or a dependency scope alone. See [ADR 180](docs/adr-180-unified-plugin-packaging.md) for the packaging and migration plan.
+
 | Module                | Responsibility                                                   |
 |-----------------------|------------------------------------------------------------------|
 | `starter`             | Resolves system modules and launches the engine                  |
@@ -104,8 +106,8 @@ Jenkins and SonarQube setup.
 ## Build a plugin
 
 Start with the [plugin skeleton](https://github.com/pacos-dev/skeleton). Choose the `org.pacos:pacos-plugin-parent` version published for the PacOS release where the plugin will
-run. The parent aligns Spring Boot, Vaadin, and PacOS dependencies. The host supplies these shared libraries at runtime, so the shaded JAR should contain the plugin and its own
-runtime dependencies. See the [plugin parent documentation](pacos-plugin-parent/README.md) for dependency scopes and local builds.
+run. The parent aligns Spring Boot, Vaadin, and PacOS dependencies. The host supplies the common stack at runtime; a plugin artifact contains its own code and additional runtime
+libraries. Existing Legacy and Isolated V1 packaging remains supported during the V2 migration. See the [plugin parent documentation](pacos-plugin-parent/README.md) for current dependency scopes and local builds.
 
 The skeleton organizes code under `org.pacos.plugin.<module>`.
 

@@ -238,6 +238,8 @@ public final class IsolatedSpringRuntime implements InitializablePluginRuntime, 
 
     private void deregisterOwnedDrivers() {
         ClassLoader owner = getClass().getClassLoader();
+        // DriverManager visibility checks may initialize a local driver after taking its registry snapshot.
+        DriverManager.drivers().toList();
         for (var driver : DriverManager.drivers().filter(candidate -> candidate.getClass().getClassLoader() == owner).toList()) {
             try {
                 DriverManager.deregisterDriver(driver);

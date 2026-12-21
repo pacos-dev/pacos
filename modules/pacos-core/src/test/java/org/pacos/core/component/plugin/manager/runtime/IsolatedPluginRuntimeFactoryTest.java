@@ -268,6 +268,7 @@ class IsolatedPluginRuntimeFactoryTest {
             } finally {
                 runtime.close();
             }
+            assertSame(original, Thread.currentThread().getContextClassLoader());
             verify(jar).closeClassLoader();
         }
     }

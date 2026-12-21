@@ -21,7 +21,6 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
-import ch.qos.logback.classic.Logger;
 
 class PluginRuntimeFactoryTest {
 
@@ -35,27 +34,23 @@ class PluginRuntimeFactoryTest {
         URLClassLoader classLoader = mock(URLClassLoader.class);
         when(pluginJar.getPluginClassLoader()).thenReturn(classLoader);
         PluginRuntimeFactory factory = new PluginRuntimeFactory(coreContext);
-        Logger moduleLogger = mock(ch.qos.logback.classic.Logger.class);
 
-        try (var loggers = mockConstruction(ModuleLogger.class, (logger, context) ->
-                     when(logger.getLogger()).thenReturn(moduleLogger));
-             var contexts = mockConstruction(AnnotationConfigApplicationContext.class)) {
+        try (var contexts = mockConstruction(AnnotationConfigApplicationContext.class)) {
             ConfigurableApplicationContext result = factory.createContext(pluginJar, "sample");
 
             AnnotationConfigApplicationContext context = contexts.constructed().getFirst();
             assertSame(context, result);
-            var order = inOrder(context, loggers.constructed().getFirst());
+            var order = inOrder(context);
             order.verify(context).setClassLoader(classLoader);
             order.verify(context).setParent(coreContext);
             order.verify(context).scan("org.pacos.plugin.sample.config");
             order.verify(context).registerBean(RequestMappingHandlerMapping.class);
             order.verify(context).refresh();
-            order.verify(loggers.constructed().getFirst()).stopLogger();
         }
     }
 
     @Test
-    void whenCallCreateContextAndRefreshFailsThenCloseContextAndStopLogger() throws Exception {
+    void whenCallCreateContextAndRefreshFailsThenCloseContext() throws Exception {
         ApplicationContext coreContext = mock(ApplicationContext.class);
         when(coreContext.getBeanNamesForType(CredentialVaultService.class)).thenReturn(new String[0]);
         when(coreContext.getBeanNamesForType(WorkbenchStateStore.class)).thenReturn(new String[0]);
@@ -65,11 +60,8 @@ class PluginRuntimeFactoryTest {
         PluginRuntimeFactory factory = new PluginRuntimeFactory(coreContext);
         RuntimeException refreshFailure = new IllegalStateException("refresh failed");
         RuntimeException closeFailure = new IllegalStateException("close failed");
-        ch.qos.logback.classic.Logger moduleLogger = mock(ch.qos.logback.classic.Logger.class);
 
-        try (var loggers = mockConstruction(ModuleLogger.class, (logger, context) ->
-                     when(logger.getLogger()).thenReturn(moduleLogger));
-             var contexts = mockConstruction(AnnotationConfigApplicationContext.class, (context, construction) -> {
+        try (var contexts = mockConstruction(AnnotationConfigApplicationContext.class, (context, construction) -> {
                  doThrow(refreshFailure).when(context).refresh();
                  doThrow(closeFailure).when(context).close();
              })) {
@@ -78,10 +70,9 @@ class PluginRuntimeFactoryTest {
 
             AnnotationConfigApplicationContext context = contexts.constructed().getFirst();
             assertArrayEquals(new Throwable[] { closeFailure }, refreshFailure.getSuppressed());
-            var order = inOrder(context, loggers.constructed().getFirst());
+            var order = inOrder(context);
             order.verify(context).refresh();
             order.verify(context).close();
-            order.verify(loggers.constructed().getFirst()).stopLogger();
         }
     }
 }

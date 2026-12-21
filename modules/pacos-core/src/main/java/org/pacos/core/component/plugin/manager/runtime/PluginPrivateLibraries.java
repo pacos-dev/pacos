@@ -6,7 +6,11 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.jar.JarFile;
 
@@ -14,8 +18,8 @@ import java.util.jar.JarFile;
 final class PluginPrivateLibraries implements AutoCloseable {
 
     private static final String PREFIX = "META-INF/pacos/lib/";
-    private static final int MAX_LIBRARIES = 256;
-    private static final long MAX_BYTES = 256L * 1024 * 1024;
+    static final int MAX_LIBRARIES = 256;
+    static final long MAX_BYTES = 256L * 1024 * 1024;
 
     private final Path directory;
 
@@ -38,6 +42,61 @@ final class PluginPrivateLibraries implements AutoCloseable {
             }
             throw failure;
         }
+    }
+
+    @SuppressWarnings("java:S1181")
+    static PluginPrivateLibraries openV2(Path archive, Path temporaryRoot,
+                                         PluginClasspathDescriptor descriptor) throws IOException {
+        var libraries = new PluginPrivateLibraries(Files.createTempDirectory(temporaryRoot, "pacos-plugin-libs-"));
+        try {
+            libraries.extractV2(archive, descriptor);
+            return libraries;
+        } catch (IOException | RuntimeException | Error failure) {
+            try {
+                libraries.close();
+            } catch (IOException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
+        }
+    }
+
+    private void extractV2(Path archive, PluginClasspathDescriptor descriptor) throws IOException {
+        if (descriptor.libraries().size() > MAX_LIBRARIES) {
+            throw new IOException("Too many private libraries");
+        }
+        long remaining = MAX_BYTES;
+        try (var jar = new JarFile(archive.toFile(), true)) {
+            for (var library : descriptor.libraries()) {
+                var entry = jar.getJarEntry(library.path());
+                if (entry == null || entry.isDirectory()) {
+                    throw new IOException("Missing private library: " + library.path());
+                }
+                String name = library.path().substring(PREFIX.length());
+                Path destination = directory.resolve(name);
+                MessageDigest digest = sha256();
+                try (var input = new DigestInputStream(jar.getInputStream(entry), digest)) {
+                    remaining -= copyLibrary(input, destination, remaining);
+                }
+                if (!HexFormat.of().formatHex(digest.digest()).equals(library.sha256())) {
+                    throw new IOException("SHA-256 mismatch for " + library.path());
+                }
+            }
+        }
+    }
+
+    private static MessageDigest sha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException failure) {
+            throw new IllegalStateException("JDK SHA-256 unavailable", failure);
+        }
+    }
+
+    List<Path> paths(PluginClasspathDescriptor descriptor) {
+        return descriptor.libraries().stream()
+                .map(library -> directory.resolve(library.path().substring(PREFIX.length())))
+                .toList();
     }
 
     // Entry count, declared and actual extracted bytes are limited; nested archives are only inspected, not expanded.
