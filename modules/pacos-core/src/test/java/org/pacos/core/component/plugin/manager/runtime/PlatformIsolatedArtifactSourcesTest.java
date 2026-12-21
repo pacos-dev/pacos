@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.jar.JarOutputStream;
+import java.util.jar.JarFile;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -19,6 +20,17 @@ import static org.junit.jupiter.api.Assertions.*;
 class PlatformIsolatedArtifactSourcesTest {
 
     @TempDir Path temp;
+
+    @Test
+    void whenResolvePlatformArtifactsThenIncludeSpringDataQueryParser() throws Exception {
+        try (var sources = PlatformIsolatedArtifactSources.fromClassLoader(getClass().getClassLoader())) {
+            Path parser = sources.archives().get("org.antlr:antlr4-runtime");
+            assertNotNull(parser);
+            try (var archive = new JarFile(parser.toFile())) {
+                assertNotNull(archive.getJarEntry("org/antlr/v4/runtime/tree/ParseTree.class"));
+            }
+        }
+    }
 
     @Test
     void resolvesCompleteIdeClasspathAndIndependentDefinitions() throws Exception {
