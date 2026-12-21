@@ -597,8 +597,8 @@ class PluginLifecycleTest {
             order.verify(context).registerBean(RequestMappingHandlerMapping.class);
             order.verify(context).refresh();
             order.verify(context).close();
-            order.verify(loggers.constructed().getFirst()).stopLogger();
             order.verify(jars.constructed().getFirst()).closeClassLoader();
+            order.verify(loggers.constructed().getFirst()).stopLogger();
             assertArrayEquals(closeFails ? new Throwable[] { closeFailure } : new Throwable[0], failure.getSuppressed());
             assertEquals(PluginStatusEnum.ERROR, pluginState.getState(plugin));
             verifyNoInteractions(swaggerUIConfigReload);
@@ -607,7 +607,7 @@ class PluginLifecycleTest {
     }
 
     @Test
-    void whenCallStartPluginAndClassLoaderCreationFailsThenCloseJarAndMarkError() {
+    void whenCallStartPluginAndClassLoaderCreationFailsThenCloseJarAndMarkError() throws Exception {
         PluginDTO plugin = createPlugin("1.0");
         pluginState.addPlugin(plugin);
 
@@ -621,6 +621,8 @@ class PluginLifecycleTest {
             assertEquals(PluginStatusEnum.ERROR, pluginState.getState(plugin));
             verifyNoInteractions(swaggerUIConfigReload);
         }
+        assertTrue(java.nio.file.Files.readString(tempDir.resolve("module/test/log/plugin_initialization.log"))
+                .contains("invalid jar URL"));
         assertLifecycleLocksReleased();
     }
 

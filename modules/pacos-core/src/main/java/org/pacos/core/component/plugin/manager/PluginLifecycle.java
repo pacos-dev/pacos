@@ -185,6 +185,7 @@ public class PluginLifecycle {
     private CompletableFuture<Boolean> startPluginLocked(PluginDTO plugin) {
         PluginJar jarPath = null;
         PluginDataLoader pluginData = null;
+        ModuleLogger moduleLogger = null;
         try {
             if (isStartBlocked(plugin)) {
                 LOG.warn("Cannot start plugin while platform closes or another runtime is retained: {}", plugin);
@@ -192,6 +193,11 @@ public class PluginLifecycle {
             }
             if (!pluginState.canRun(plugin)) {
                 return CompletableFuture.completedFuture(true);
+            }
+            try {
+                moduleLogger = new ModuleLogger(plugin.getArtifactName());
+            } catch (RuntimeException loggingFailure) {
+                LOG.warn("Cannot open initialization log for {}", plugin, loggingFailure);
             }
             LOG.info("Initializing plugin {}", plugin.getName());
             changePluginStatus(plugin, PluginStatusEnum.INITIALIZATION);
@@ -231,6 +237,8 @@ public class PluginLifecycle {
         } catch (Exception failure) {
             handleStartupFailure(plugin, pluginData, jarPath, failure);
             return CompletableFuture.completedFuture(false);
+        } finally {
+            if (moduleLogger != null) moduleLogger.stopLogger();
         }
     }
 

@@ -54,17 +54,22 @@ public final class PluginArtifactOwnershipValidator {
             List<ServiceOwnership> resolved = new ArrayList<>();
             for (PluginArtifactIndex.ServiceDescriptor descriptor : descriptors) {
                 List<ProviderOwnership> providers = new ArrayList<>();
+                ClassOwnership service = classes.get(name);
+                boolean platformService = ClassLoader.getPlatformClassLoader().getResource(name.replace('.', '/') + ".class") != null;
+                boolean orphan = service == null && !platformService;
+                if (orphan) {
+                    diagnostics.add(new Diagnostic(Problem.ORPHAN_SERVICE_DESCRIPTOR, name, List.of(descriptor.source())));
+                }
                 for (String provider : descriptor.providers()) {
                     ClassOwnership ownership = classes.get(provider);
                     Owner owner = ownership == null ? Owner.UNKNOWN : ownership.owner();
                     Path source = ownership == null ? null : ownership.source();
                     providers.add(new ProviderOwnership(provider, owner, source));
-                    if (owner == Owner.UNKNOWN) {
+                    if (owner == Owner.UNKNOWN && !orphan) {
                         diagnostics.add(new Diagnostic(Problem.MISSING_PROVIDER, provider,
                                 List.of(descriptor.source())));
                     }
                 }
-                ClassOwnership service = classes.get(name);
                 resolved.add(new ServiceOwnership(name, descriptor.source(), descriptor.effectiveEntry(),
                         service == null ? Owner.UNKNOWN : service.owner(), providers));
             }

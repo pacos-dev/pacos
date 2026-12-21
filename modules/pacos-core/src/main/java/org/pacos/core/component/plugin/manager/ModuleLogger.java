@@ -5,7 +5,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.encoder.PatternLayoutEncoder;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.classic.turbo.TurboFilter;
+import ch.qos.logback.core.filter.Filter;
 import ch.qos.logback.core.FileAppender;
 import ch.qos.logback.core.spi.FilterReply;
 import java.io.File;
@@ -17,7 +17,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.pacos.base.exception.PacosException;
 import org.pacos.config.property.WorkingDir;
 import org.slf4j.LoggerFactory;
-import org.slf4j.Marker;
 
 import static org.slf4j.Logger.ROOT_LOGGER_NAME;
 
@@ -45,23 +44,18 @@ public class ModuleLogger {
 
         logFileAppender.setEncoder(encoder);
         logFileAppender.setImmediateFlush(true);
-        logFileAppender.start();
-
-        this.rootLogger = loggerContext.getLogger(ROOT_LOGGER_NAME);
-        rootLogger.setLevel(Level.INFO);
-        rootLogger.addAppender(logFileAppender);
-
-        loggerContext.addTurboFilter(new TurboFilter() {
+        Thread owner = Thread.currentThread();
+        logFileAppender.addFilter(new Filter<ILoggingEvent>() {
             @Override
-            public FilterReply decide(Marker marker, Logger logger, Level level, String format, Object[] params, Throwable t) {
-                if (!capturing.get()) return FilterReply.NEUTRAL;
-
-                if (level.isGreaterOrEqual(Level.INFO)) {
-                    return FilterReply.ACCEPT;
-                }
-                return FilterReply.NEUTRAL;
+            public FilterReply decide(ILoggingEvent event) {
+                return capturing.get() && Thread.currentThread() == owner
+                        && event.getLevel().isGreaterOrEqual(Level.INFO)
+                        ? FilterReply.NEUTRAL : FilterReply.DENY;
             }
         });
+        logFileAppender.start();
+        this.rootLogger = loggerContext.getLogger(ROOT_LOGGER_NAME);
+        rootLogger.addAppender(logFileAppender);
         capturing.set(true);
     }
 

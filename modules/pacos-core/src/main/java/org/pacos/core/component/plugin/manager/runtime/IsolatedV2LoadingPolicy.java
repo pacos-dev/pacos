@@ -58,6 +58,9 @@ public final class IsolatedV2LoadingPolicy {
             host.resources().getOrDefault(name, List.of()).forEach(entry ->
                     result.add(jarUrl(entry.source(), entry.effectiveEntry())));
         }
+        if (result.isEmpty() && !service && !name.endsWith("/") && !name.endsWith(".class")) {
+            return resources(name + "/");
+        }
         return List.copyOf(result);
     }
 

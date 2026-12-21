@@ -10,7 +10,7 @@ import java.util.Map;
 public final class PluginArtifactOwnership {
 
     public enum Owner { SHARED, PRIVATE, UNKNOWN }
-    public enum Problem { SHARED_CLASS_COPY, DUPLICATE_CLASS, SEALED_PACKAGE_CONFLICT, MISSING_PROVIDER }
+    public enum Problem { SHARED_CLASS_COPY, DUPLICATE_CLASS, SEALED_PACKAGE_CONFLICT, MISSING_PROVIDER, ORPHAN_SERVICE_DESCRIPTOR }
 
     private final Map<String, ClassOwnership> classes;
     private final Map<String, List<ResourceOwnership>> resources;
@@ -41,7 +41,7 @@ public final class PluginArtifactOwnership {
     public Map<String, List<ResourceOwnership>> resources() { return resources; }
     public Map<String, List<ServiceOwnership>> services() { return services; }
     public List<Diagnostic> diagnostics() { return diagnostics; }
-    public boolean valid() { return diagnostics.isEmpty(); }
+    public boolean valid() { return diagnostics.stream().allMatch(d -> d.problem() == Problem.ORPHAN_SERVICE_DESCRIPTOR); }
 
     public record ClassOwnership(Owner owner, Path source, String effectiveEntry) { }
     public record ResourceOwnership(Path source, String effectiveEntry, Owner owner) { }

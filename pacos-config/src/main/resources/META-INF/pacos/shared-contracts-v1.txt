@@ -68,5 +68,7 @@ jakarta.servlet:jakarta.servlet-api
 jakarta.persistence:jakarta.persistence-api
 org.hibernate.orm:hibernate-core
 org.slf4j:slf4j-api
+ch.qos.logback:logback-classic
+ch.qos.logback:logback-core
 tools.jackson.core:jackson-core
 tools.jackson.core:jackson-databind

@@ -335,6 +335,77 @@ class IsolatedV2LifecycleIntegrationTest {
         }
     }
 
+    @Test @EnabledIfSystemProperty(named = "pacos.test.v2.mockserver.jar", matches = ".+")
+    void whenCallStartPackagedMockServerThenActivateAndReleaseResources() throws Exception {
+        previousDir = System.getProperty("workingDir");
+        System.setProperty("workingDir", temp.toString());
+        Path source = Path.of(System.getProperty("pacos.test.v2.mockserver.jar"));
+        PluginDTO plugin = plugin("mockserver");
+        try (JarFile jar = new JarFile(source.toFile())) {
+            plugin.setVersion(jar.getManifest().getMainAttributes().getValue("Implementation-Version"));
+        }
+        Path installed = new PluginJar(plugin).getLibPath();
+        Files.createDirectories(installed.getParent());
+        Files.copy(source, installed);
+        Set<Path> baseline = extractedPaths();
+        try (GenericWebApplicationContext host = host()) {
+            PluginState state = new PluginState();
+            PluginLifecycle lifecycle = new PluginLifecycle(
+                    new SwaggerUIConfigReload(new SwaggerUiConfigProperties(), state), host, state);
+            PluginManager manager = new PluginManager(new PluginService(mock(PacosPluginRepository.class), state),
+                    state, lifecycle);
+            manager.initializePluginsOnApplicationReadyEvent();
+            installHostIndex(lifecycle);
+            manager.addPlugin(plugin);
+            try {
+                for (int cycle = 0; cycle < 4; cycle++) {
+                    assertTrue(manager.startPlugin(plugin).join());
+                    assertEquals(PluginStatusEnum.ON, state.getState(plugin));
+                    var data = resource().get(plugin);
+                    Object runtime = org.springframework.test.util.ReflectionTestUtils.getField(data, "runtime");
+                    ClassLoader loader = (ClassLoader) org.springframework.test.util.ReflectionTestUtils.getField(runtime, "loader");
+                    Thread thread = Thread.currentThread();
+                    ClassLoader previous = thread.getContextClassLoader();
+                    thread.setContextClassLoader(loader);
+                    try {
+                        Class<?> contextType = loader.loadClass("org.graalvm.polyglot.Context");
+                        try (AutoCloseable context = (AutoCloseable) contextType.getMethod("create", String[].class)
+                                .invoke(null, (Object) new String[]{"js"})) {
+                            Object value = contextType.getMethod("eval", String.class, CharSequence.class)
+                                    .invoke(context, "js", "6 * 7");
+                            assertEquals(42, value.getClass().getMethod("asInt").invoke(value));
+                        }
+                        Class<?> configuration = loader.loadClass("com.github.tomakehurst.wiremock.core.WireMockConfiguration");
+                        Object options = configuration.getMethod("options").invoke(null);
+                        configuration.getMethod("dynamicPort").invoke(options);
+                        Class<?> serverType = loader.loadClass("com.github.tomakehurst.wiremock.WireMockServer");
+                        Object server = serverType.getConstructor(loader.loadClass("com.github.tomakehurst.wiremock.core.Options")).newInstance(options);
+                        try {
+                            serverType.getMethod("start").invoke(server);
+                            int port = (int) serverType.getMethod("port").invoke(server);
+                            try (var client = java.net.http.HttpClient.newHttpClient()) {
+                            var response = client.send(
+                                    java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://127.0.0.1:" + port + "/__admin/mappings")).build(),
+                                    java.net.http.HttpResponse.BodyHandlers.ofString());
+                            assertEquals(200, response.statusCode());
+                            }
+                        } finally {
+                            serverType.getMethod("stop").invoke(server);
+                        }
+                    } finally {
+                        thread.setContextClassLoader(previous);
+                    }
+                    assertTrue(manager.stopPlugin(plugin).join());
+                    assertEquals(PluginStatusEnum.OFF, state.getState(plugin));
+                    assertNull(resource().get(plugin));
+                    assertEquals(baseline, extractedPaths());
+                }
+            } finally {
+                lifecycle.onPlatformClosing(new org.springframework.context.event.ContextClosedEvent(host));
+            }
+        }
+    }
+
     private static PluginResource resource() {
         return (PluginResource) ReflectionTestUtils.getField(PluginResource.class, "pluginResource");
     }
@@ -403,6 +474,7 @@ class IsolatedV2LifecycleIntegrationTest {
         var servlet = new MockServletContext();
         host.setServletContext(servlet);
         host.registerBean(RequestMappingHandlerAdapter.class);
+        host.registerBean(org.pacos.base.variable.VariableProcessor.class, () -> mock(org.pacos.base.variable.VariableProcessor.class));
         host.getEnvironment().setActiveProfiles("prod");
         host.refresh();
         servlet.setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, host);

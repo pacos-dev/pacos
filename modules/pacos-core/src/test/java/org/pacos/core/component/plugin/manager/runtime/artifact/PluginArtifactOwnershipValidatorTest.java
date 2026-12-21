@@ -112,7 +112,7 @@ class PluginArtifactOwnershipValidatorTest {
     }
 
     @Test
-    void whenCallValidateThenReportsMissingProviderAndUnknownService() throws IOException {
+    void whenCallValidateThenWarnsAboutOrphanServiceDescriptor() throws IOException {
         Path host = jar("host", false, Map.of());
         Path plugin = jar("plugin", false, Map.of(
                 "META-INF/services/absent.Service", "absent.Provider\n"));
@@ -122,8 +122,27 @@ class PluginArtifactOwnershipValidatorTest {
         assertEquals(PluginArtifactOwnership.Owner.UNKNOWN,
                 ownership.services().get("absent.Service").getFirst().providers().getFirst().owner());
         assertEquals(new PluginArtifactOwnership.Diagnostic(
-                PluginArtifactOwnership.Problem.MISSING_PROVIDER, "absent.Provider", List.of(plugin)),
+                PluginArtifactOwnership.Problem.ORPHAN_SERVICE_DESCRIPTOR, "absent.Service", List.of(plugin)),
                 ownership.diagnostics().getFirst());
+        assertTrue(ownership.valid());
+    }
+
+    @Test
+    void whenCallValidateWithMissingProviderForKnownServiceThenRejectArtifact() throws IOException {
+        Path host = jar("host", false, Map.of("api/Service.class", ""));
+        Path plugin = jar("plugin", false, Map.of("META-INF/services/api.Service", "absent.Provider\n"));
+        PluginArtifactOwnership ownership = validate(List.of(plugin), host);
+        assertFalse(ownership.valid());
+        assertEquals(PluginArtifactOwnership.Problem.MISSING_PROVIDER, ownership.diagnostics().getFirst().problem());
+    }
+
+    @Test
+    void whenCallValidateWithMissingProviderForJdkServiceThenRejectArtifact() throws IOException {
+        Path host = jar("host", false, Map.of());
+        Path plugin = jar("plugin", false, Map.of("META-INF/services/java.sql.Driver", "absent.Provider\n"));
+        PluginArtifactOwnership ownership = validate(List.of(plugin), host);
+        assertFalse(ownership.valid());
+        assertEquals(PluginArtifactOwnership.Problem.MISSING_PROVIDER, ownership.diagnostics().getFirst().problem());
     }
 
     @Test

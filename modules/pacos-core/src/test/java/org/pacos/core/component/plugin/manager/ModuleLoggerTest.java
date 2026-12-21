@@ -71,6 +71,27 @@ class ModuleLoggerTest {
     }
 
     @Test
+    void whenConcurrentPluginInitializesThenKeepLogsSeparate() throws Exception {
+        try (var executor = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            executor.submit(() -> {
+                ModuleLogger other = new ModuleLogger("otherPlugin");
+                try {
+                    other.getLogger().error("other plugin failure");
+                } finally {
+                    other.stopLogger();
+                }
+            }).get();
+        }
+        moduleLogger.getLogger().error("own plugin failure");
+        String own = Files.readString(logFilePath);
+        String other = Files.readString(rootDir.resolve("module/otherPlugin/log/plugin_initialization.log"));
+        assertTrue(own.contains("own plugin failure"));
+        assertFalse(own.contains("other plugin failure"));
+        assertTrue(other.contains("other plugin failure"));
+        assertFalse(other.contains("own plugin failure"));
+    }
+
+    @Test
     void whenLogBelowInfoThenNotCaptured() throws IOException {
         Logger logger = moduleLogger.getLogger();
         logger.debug("Debug message");

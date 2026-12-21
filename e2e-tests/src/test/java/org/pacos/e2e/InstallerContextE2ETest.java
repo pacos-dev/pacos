@@ -557,6 +557,86 @@ class InstallerContextE2ETest {
         return loader;
     }
 
+    @Test
+    @Order(8)
+    @EnabledIfSystemProperty(named = "pacos.e2e.skeletonJar", matches = ".+")
+    @DisabledIfSystemProperty(named = "pacos.e2e.browser", matches = "true")
+    void whenSkeletonIsInstalledAndUninstalledFourTimesThenAllClassLoadersBecomeCollectible() throws Exception {
+        Path sourceJar = Path.of(System.getProperty("pacos.e2e.skeletonJar")).toAbsolutePath().normalize();
+        assertTrue(Files.isRegularFile(sourceJar), "Provide an actual packaged Skeleton JAR");
+        PluginDTO plugin = readSkeletonArtifact(sourceJar);
+
+        if (!registryProxy.isInstalled()) {
+            InstallerSettings settings = new InstallerSettings();
+            settings.setInstallationMode(InstallationMode.SINGLE);
+            settings.getAdditionalSettings().setAutoUpdateEnabled(false);
+            settings.getAdditionalSettings().setSendingErrorLogAllowed(false);
+            assertTrue(installerService.configure(settings, ignored -> { }));
+        }
+
+        logStep("VM soft reference policy: " + java.lang.management.ManagementFactory
+                .getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class)
+                .getVMOption("SoftRefLRUPolicyMSPerMB").getValue());
+        logStep("Skeleton artifact: " + sourceJar + "; SHA-256: " + sha256(sourceJar));
+        logStep("JVM: " + Runtime.version() + "; host revision: "
+                + System.getProperty("pacos.e2e.hostRevision", "not supplied")
+                + "; Skeleton revision: " + System.getProperty("pacos.e2e.skeletonRevision", "not supplied"));
+        logStep("Isolated working directory: " + tempDir);
+        assertTrue(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()).isEmpty());
+
+        List<WeakReference<ClassLoader>> loaders = new ArrayList<>();
+        for (int cycle = 1; cycle <= 4; cycle++) {
+            loaders.add(installStartAndUninstallSkeleton(sourceJar, plugin));
+            logStep("Completed Skeleton unload cycle " + cycle);
+        }
+
+        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (loaders.stream().anyMatch(reference -> !reference.refersTo(null))
+                && System.nanoTime() < deadline) {
+            System.gc();
+            Thread.sleep(100);
+        }
+
+        List<Integer> retainedCycles = new ArrayList<>();
+        for (int i = 0; i < loaders.size(); i++) {
+            if (!loaders.get(i).refersTo(null)) {
+                retainedCycles.add(i + 1);
+            }
+        }
+        if (!retainedCycles.isEmpty() && System.getProperty("pacos.e2e.skeletonHeap") != null) {
+            java.lang.management.ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class)
+                    .dumpHeap(System.getProperty("pacos.e2e.skeletonHeap"), true);
+        }
+        assertTrue(retainedCycles.isEmpty(), () -> "Old Skeleton classloaders retained after bounded GC observation: "
+                + retainedCycles + "; PID=" + ProcessHandle.current().pid()
+                + "; capture live heap and inspect strong paths to GC roots");
+    }
+
+    private WeakReference<ClassLoader> installStartAndUninstallSkeleton(Path sourceJar, PluginDTO plugin) throws Exception {
+        Path target = WorkingDir.getLibPath().resolve(plugin.toArtifact().getJarPath());
+        Files.createDirectories(target.getParent());
+        Files.copy(sourceJar, target);
+        pluginInstallService.savePlugin(plugin);
+        assertTrue(pluginManager.startPlugin(plugin).get(PLUGIN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS),
+                "Skeleton startup failed");
+        assertEquals(PluginStatusEnum.ON, pluginState.getState(plugin));
+
+        var docs = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
+                URI.create("http://localhost:" + port + "/plugin/skeleton/v3/api-docs")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, docs.statusCode(), docs.body());
+        assertTrue(docs.body().contains("/plugin/skeleton/alive"));
+        WeakReference<ClassLoader> loader = verifySkeletonRuntime(plugin);
+        assertTrue(pluginManager.stopPlugin(plugin).get(PLUGIN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS),
+                "Skeleton shutdown failed");
+        assertEquals(PluginStatusEnum.OFF, pluginState.getState(plugin));
+        pluginManager.uninstallPlugin(plugin).get(PLUGIN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+        assertFalse(pluginState.getPlugins().contains(plugin));
+        assertTrue(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()).isEmpty());
+        assertFalse(Files.exists(target), "Uninstall must delete the installed archive");
+        return loader;
+    }
+
     private static WeakReference<ClassLoader> capturePluginClassLoader(PluginDTO plugin) {
         PluginResource resource = (PluginResource) ReflectionTestUtils.getField(PluginResource.class, "pluginResource");
         assertNotNull(resource);
@@ -584,6 +664,59 @@ class InstallerContextE2ETest {
             plugin.setAuthor("PacOS E2E");
             return plugin;
         }
+    }
+
+    private static PluginDTO readSkeletonArtifact(Path sourceJar) throws IOException {
+        try (JarFile jar = new JarFile(sourceJar.toFile())) {
+            var attributes = jar.getManifest().getMainAttributes();
+            assertEquals("org.pacos.plugin", attributes.getValue("Implementation-Group"));
+            assertEquals("skeleton", attributes.getValue("Implementation-Title"));
+            assertNotNull(jar.getJarEntry("META-INF/pacos/plugin-classpath.json"));
+            PluginDTO plugin = new PluginDTO();
+            plugin.setGroupId("org.pacos.plugin");
+            plugin.setArtifactName("skeleton");
+            plugin.setVersion(attributes.getValue("Implementation-Version"));
+            plugin.setName("Skeleton E2E");
+            plugin.setAuthor("PacOS E2E");
+            return plugin;
+        }
+    }
+
+    private static WeakReference<ClassLoader> verifySkeletonRuntime(PluginDTO plugin) throws Exception {
+        PluginResource resource = (PluginResource) ReflectionTestUtils.getField(PluginResource.class, "pluginResource");
+        assertNotNull(resource);
+        var data = resource.get(plugin);
+        assertNotNull(data);
+        Object runtime = ReflectionTestUtils.getField(data, "runtime");
+        assertNotNull(runtime);
+        ClassLoader loader = (ClassLoader) ReflectionTestUtils.getField(runtime, "loader");
+        assertNotNull(loader);
+        Object delegate = ReflectionTestUtils.getField(runtime, "delegate");
+        assertNotNull(delegate);
+        Object context = ReflectionTestUtils.getField(delegate, "context");
+        assertNotNull(context);
+        Thread thread = Thread.currentThread();
+        ClassLoader previous = thread.getContextClassLoader();
+        try {
+            thread.setContextClassLoader(loader);
+            Class<?> serviceType = loader.loadClass("org.pacos.plugin.skeleton.backend.todo.ToDoService");
+            Class<?> dtoType = loader.loadClass("org.pacos.plugin.skeleton.backend.todo.dto.ToDoDTO");
+            Object service = context.getClass().getMethod("getBean", Class.class).invoke(context, serviceType);
+            Object dto = dtoType.getConstructor().newInstance();
+            dtoType.getMethod("setName", String.class).invoke(dto, "V2 lifecycle probe");
+            dtoType.getMethod("setUserId", int.class).invoke(dto, 1);
+            int id = (int) serviceType.getMethod("saveNewToDo", dtoType).invoke(service, dto);
+            dtoType.getMethod("setId", int.class).invoke(dto, id);
+            dtoType.getMethod("setName", String.class).invoke(dto, "Updated V2 probe");
+            serviceType.getMethod("updateToDo", dtoType).invoke(service, dto);
+            var rows = (List<?>) serviceType.getMethod("loadForUser", int.class).invoke(service, 1);
+            assertTrue(rows.contains(dto));
+            serviceType.getMethod("removeToDo", dtoType).invoke(service, dto);
+            assertFalse(((List<?>) serviceType.getMethod("loadForUser", int.class).invoke(service, 1)).contains(dto));
+        } finally {
+            thread.setContextClassLoader(previous);
+        }
+        return new WeakReference<>(loader);
     }
 
     private static String sha256(Path path) throws Exception {

@@ -88,6 +88,8 @@ public final class PluginClassLoader extends URLClassLoader {
         if (!ownership.valid()) {
             throw new IllegalArgumentException("Invalid V2 artifact ownership: " + ownership.diagnostics());
         }
+        ownership.diagnostics().forEach(diagnostic ->
+                org.slf4j.LoggerFactory.getLogger(PluginClassLoader.class).warn("V2 artifact warning: {}", diagnostic));
         IsolatedV2LoadingPolicy v2 = new IsolatedV2LoadingPolicy(ownership, host);
         var urls = new ArrayList<URL>();
         host.artifacts().stream().filter(artifact -> artifact.id().equals("org.pacos:pacos-core"))
