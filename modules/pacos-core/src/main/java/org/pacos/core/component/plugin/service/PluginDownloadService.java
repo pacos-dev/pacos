@@ -1,5 +1,9 @@
 package org.pacos.core.component.plugin.service;
 
+import java.io.IOException;
+
+import org.pacos.config.property.WorkingDir;
+import org.pacos.config.repository.DependencyResolverException;
 import org.pacos.config.repository.PomDependencyResolver;
 import org.pacos.config.repository.data.AppArtifact;
 import org.pacos.config.repository.data.AppRepository;
@@ -18,13 +22,21 @@ public class PluginDownloadService {
     }
 
     public static PluginDTO downloadPlugin(AppRepository repository, AppArtifact artifact, PluginDTO pluginDTO) {
-        if (!PomDependencyResolver.resolve(artifact, repository, "jar")) {
-            pluginDTO.setErrMsg("Can't resolve jar for plugin " + artifact);
-            return pluginDTO;
-        } else {
-            LOG.info("Downloaded plugin {}", artifact);
+        try {
+            if (artifact.isSnapshot()) {
+                AppArtifact resolved = PomDependencyResolver.resolveSnapshot(artifact, repository, "jar");
+                LOG.info("Downloaded plugin {}", resolved);
+                return pluginDTO.forInstalledVersion(resolved.version());
+            }
+            artifact.getLocalFile(WorkingDir.getLibPath(), "jar", false);
+            if (PomDependencyResolver.resolve(artifact, repository, "jar")) {
+                LOG.info("Downloaded plugin {}", artifact);
+                return pluginDTO;
+            }
+        } catch (DependencyResolverException | IOException failure) {
+            LOG.warn("Cannot download plugin {}", artifact, failure);
         }
+        pluginDTO.setErrMsg("Can't resolve jar for plugin " + artifact);
         return pluginDTO;
     }
-
 }

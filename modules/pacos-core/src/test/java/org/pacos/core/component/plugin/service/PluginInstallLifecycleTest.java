@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.pacos.config.property.WorkingDir;
+import org.pacos.config.repository.PomDependencyResolver;
 import org.pacos.config.repository.data.AppRepository;
 import org.pacos.config.repository.info.Plugin;
 import org.pacos.core.component.plugin.domain.AppPlugin;
@@ -17,6 +18,7 @@ import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.PluginManager;
 import org.pacos.core.component.plugin.manager.PluginManager.ArtifactOperations;
 import org.pacos.core.component.plugin.manager.PluginState;
+import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.repository.PacosPluginRepository;
 import org.springframework.context.ApplicationEventPublisher;
@@ -94,6 +96,34 @@ class PluginInstallLifecycleTest {
             download.verifyNoInteractions();
         }
         assertFalse(installService.isInstallationInProgress());
+    }
+
+    @Test
+    void whenInstallSnapshotThenUseResolvedArchive() throws Exception {
+        var requested = plugin();
+        requested.setVersion("3.2-SNAPSHOT");
+        var resolved = requested.toArtifact().forVersion("3.2-20261217.123123-4");
+        var repo = AppRepository.pluginRepo();
+        Path libRoot = Files.createDirectory(tempDir.resolve("lib"));
+        Path archive = libRoot.resolve(resolved.getJarPath());
+        Files.createDirectories(archive.getParent());
+        Files.writeString(archive, "timestamped build");
+        try (var workingDir = mockStatic(WorkingDir.class);
+             var resolver = mockStatic(PomDependencyResolver.class)) {
+            workingDir.when(WorkingDir::getLibPath).thenReturn(libRoot);
+            resolver.when(() -> PomDependencyResolver.resolveSnapshot(
+                    requested.toArtifact(), repo, "jar")).thenReturn(resolved);
+            installService.downloadAndInstallPluginFromRemote(requested, repo);
+
+            var installed = pluginState.getPlugins().iterator().next();
+            assertEquals(resolved, installed.toArtifact());
+            var jar = new PluginJar(installed);
+            assertEquals("timestamped build", Files.readString(jar.getLibPath()));
+            verify(repository).save(org.mockito.ArgumentMatchers.argThat(
+                    rec -> resolved.version().equals(rec.getVersion())));
+            assertEquals("3.2-SNAPSHOT", requested.getVersion());
+            assertFalse(Files.exists(libRoot.resolve(requested.toArtifact().getJarPath())));
+        }
     }
 
     @Test

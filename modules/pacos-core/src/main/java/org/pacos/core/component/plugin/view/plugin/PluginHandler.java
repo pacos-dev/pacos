@@ -22,6 +22,12 @@ public record PluginHandler(List<PluginDTO> installed, List<PluginDTO> marketPla
     public boolean isToUpdate(PluginDTO pluginDTO) {
         Optional<PluginDTO> installedPlugin = installed.stream().filter(p -> p.equalsWithoutVersion(pluginDTO)).findAny();
         if (installedPlugin.isPresent() && pluginDTO.getVersion() != null) {
+            var offered = pluginDTO.toArtifact();
+            var active = installedPlugin.get().toArtifact();
+            if (offered.isSnapshot() && !offered.isTimestampedSnapshot()
+                    && offered.baseVersion().equals(active.baseVersion())) {
+                return true;
+            }
             SemanticVersion marketPluginVersion = new SemanticVersion(pluginDTO.getVersion());
             SemanticVersion installedPluginVersion = new SemanticVersion(installedPlugin.get().getVersion());
             return marketPluginVersion.isNewestThan(installedPluginVersion);

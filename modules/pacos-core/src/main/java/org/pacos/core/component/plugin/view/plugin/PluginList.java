@@ -73,11 +73,14 @@ public class PluginList extends Div {
 
     private void installedNotifier(Object event) {
         PluginDTO pluginDTO = (PluginDTO) event;
-        Button btn = btnMap.get(pluginDTO);
+        var artifact = pluginDTO.toArtifact();
+        PluginDTO catalogPlugin = artifact.isTimestampedSnapshot()
+                ? pluginDTO.forInstalledVersion(artifact.baseVersion()) : pluginDTO;
+        Button btn = btnMap.get(catalogPlugin);
         if (btn == null) {
             return;
         }
-        setBtnStatus(pluginDTO, btn, details, DownloadPluginStatus.FINISHED, installerContext);
+        setBtnStatus(catalogPlugin, btn, details, DownloadPluginStatus.FINISHED, installerContext);
         refreshRowStatus(btn);
     }
 
@@ -197,10 +200,12 @@ public class PluginList extends Div {
                 btn.setEnabled(hasInstallPermission(installerContext));
             }
             case FINISHED -> {
-                btn.setText(INSTALLED);
+                boolean refreshableSnapshot = pluginDTO.toArtifact().isSnapshot()
+                        && !pluginDTO.toArtifact().isTimestampedSnapshot();
+                btn.setText(refreshableSnapshot ? "Check for update" : INSTALLED);
                 btn.removeThemeVariants(ButtonVariant.LUMO_PRIMARY);
                 btn.addThemeVariants(ButtonVariant.LUMO_SUCCESS);
-                btn.setEnabled(false);
+                btn.setEnabled(refreshableSnapshot && hasInstallPermission(installerContext));
             }
         }
         details.synchronizeIfSelected(btn);

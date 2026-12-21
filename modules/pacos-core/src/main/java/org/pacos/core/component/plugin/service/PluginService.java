@@ -1,14 +1,9 @@
 package org.pacos.core.component.plugin.service;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.util.List;
 import java.util.Objects;
 
 import org.pacos.base.exception.PacosException;
-import org.pacos.config.property.WorkingDir;
-import org.pacos.config.repository.data.AppArtifact;
 import org.pacos.core.component.plugin.domain.AppPlugin;
 import org.pacos.core.component.plugin.dto.PacosPluginDTOMapper;
 import org.pacos.core.component.plugin.dto.PluginDTO;
@@ -66,17 +61,8 @@ public class PluginService {
                 .forEach(this::requireInactive);
         List<AppPlugin> plugins = pluginRepository.findByArtifactNameAndGroupId(
                 pluginDTO.getArtifactName(), pluginDTO.getGroupId());
+        plugins.forEach(plugin -> PluginFileStorageService.deleteArchive(PacosPluginDTOMapper.map(plugin).toArtifact()));
         pluginRepository.deleteAll(plugins);
-
-        plugins.forEach(plugin -> {
-            AppArtifact artifact = new AppArtifact(plugin.getGroupId(), plugin.getArtifactName(), plugin.getVersion());
-            try {
-                Files.deleteIfExists(WorkingDir.getLibPath().resolve(artifact.getJarPath()));
-                LOG.info("Plugin file has been deleted {}", artifact.getJarPath());
-            } catch (IOException exception) {
-                throw new UncheckedIOException("Failed to delete plugin archive " + artifact.getJarPath(), exception);
-            }
-        });
     }
 
     @Transactional("coreTransactionManager")
@@ -87,17 +73,11 @@ public class PluginService {
                 .stream()
                 .filter(plugin -> Objects.equals(plugin.getVersion(), pluginDTO.getVersion()))
                 .toList();
+        PluginFileStorageService.deleteArchive(pluginDTO.toArtifact());
         pluginRepository.deleteAll(matchingPlugins);
-
-        AppArtifact artifact = new AppArtifact(
-                pluginDTO.getGroupId(), pluginDTO.getArtifactName(), pluginDTO.getVersion());
-        try {
-            Files.deleteIfExists(WorkingDir.getLibPath().resolve(artifact.getJarPath()));
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Failed to delete plugin archive " + artifact.getJarPath(), exception);
-        }
     }
 
+    /** Removes stale registration during installation, where the archive may be the incoming file. */
     @Transactional("coreTransactionManager")
     public void removePlugin(AppPlugin plugin) {
         requireInactive(PacosPluginDTOMapper.map(plugin));

@@ -1,6 +1,30 @@
 package org.pacos.core.component.plugin.manager;
 
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.pacos.config.property.WorkingDir;
+import org.pacos.core.component.plugin.domain.AppPlugin;
+import org.pacos.core.component.plugin.dto.PluginDTO;
+import org.pacos.core.component.plugin.manager.data.PluginJar;
+import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
+import org.pacos.core.component.plugin.repository.PacosPluginRepository;
+import org.pacos.core.component.plugin.service.PluginFileStorageService;
+import org.pacos.core.component.plugin.service.PluginService;
+import org.pacos.core.component.plugin.service.UploadedPluginInfo;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -12,27 +36,18 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import java.util.List;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicReference;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.mockito.InOrder;
-import org.pacos.core.component.plugin.dto.PluginDTO;
-import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
-import org.pacos.core.component.plugin.service.PluginService;
-
 class PluginManagerTest {
+
+    @TempDir
+    Path tempDir;
 
     private PluginService pluginService;
     private PluginState pluginState;
@@ -178,19 +193,117 @@ class PluginManagerTest {
     }
 
     @Test
-    void whenUninstallIsVetoedThenDoNotDeleteCatalogOrArchive() {
+    void whenUninstallPluginFailsToStopThenPreserveArchive() throws Exception {
         PluginDTO plugin = createPlugin("1.0");
-        manager.addPlugin(plugin);
-        when(pluginLifecycle.stopInOperation(plugin)).thenReturn(false);
+        var repository = mock(PacosPluginRepository.class);
+        var uninstallManager = prepareUninstall(plugin, repository, false);
+        try (var workingDir = mockStatic(WorkingDir.class)) {
+            workingDir.when(WorkingDir::getLibPath).thenReturn(tempDir);
+            Path archive = writeArchive(plugin);
+            assertThrows(IllegalStateException.class, () -> uninstallManager.uninstallPlugin(plugin));
+            assertEquals("original archive", Files.readString(archive));
+            assertEquals(Set.of(plugin), pluginState.getPlugins());
+            verifyNoInteractions(repository);
+        }
+    }
+
+    @Test
+    void whenArchiveDeletionFailsThenRejectUninstallation() throws Exception {
+        PluginDTO plugin = createPlugin("1.0");
+        var repository = mock(PacosPluginRepository.class);
+        var uninstallManager = prepareUninstall(plugin, repository, true);
+        Path archive = tempDir.resolve(plugin.toArtifact().getJarPath());
+        Files.createDirectories(archive);
+        Path data = Files.writeString(archive.resolve("keep"), "data");
+        try (var workingDir = mockStatic(WorkingDir.class)) {
+            workingDir.when(WorkingDir::getLibPath).thenReturn(tempDir);
+            assertThrows(UncheckedIOException.class, () -> uninstallManager.uninstallPlugin(plugin));
+        }
+        assertEquals("data", Files.readString(data));
+        assertEquals(Set.of(plugin), pluginState.getPlugins());
+        verify(repository, never()).deleteAll(any());
+    }
+
+    @Test
+    void whenUninstallPluginThenAllowReinstallWithDifferentArchiveContent() throws Exception {
+        PluginDTO plugin = createPlugin("1.0");
+        var repository = mock(PacosPluginRepository.class);
+        var uninstallManager = prepareUninstall(plugin, repository, true);
+        try (var workingDir = mockStatic(WorkingDir.class)) {
+            workingDir.when(WorkingDir::getLibPath).thenReturn(tempDir);
+            Path archive = writeArchive(plugin);
+            uninstallManager.uninstallPlugin(plugin).join();
+            assertFalse(Files.exists(archive));
+            when(repository.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()))
+                    .thenReturn(List.of());
+            new PluginFileStorageService(repository).storePluginFile(
+                    new UploadedPluginInfo(plugin, "new archive".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                            archive.getFileName().toString()));
+            assertEquals("new archive", Files.readString(archive));
+        }
+    }
+
+    @Test
+    void whenUninstallPluginThenPreservePersistentData() throws Exception {
+        PluginDTO plugin = createPlugin("1.0");
+        var repository = mock(PacosPluginRepository.class);
+        var uninstallManager = prepareUninstall(plugin, repository, true);
+        Path module = Files.createDirectories(tempDir.resolve("module/test"));
+        for (String file : List.of("database.db", "plugin.properties", "plugin.log", "documents.txt")) {
+            Files.writeString(module.resolve(file), file);
+        }
+        Path lib = Files.createDirectory(tempDir.resolve("lib"));
+        try (var workingDir = mockStatic(WorkingDir.class)) {
+            workingDir.when(WorkingDir::getLibPath).thenReturn(lib);
+            var jar = new PluginJar(plugin);
+            Files.createDirectories(jar.getLibPath().getParent());
+            Files.writeString(jar.getLibPath(), "archive");
+            uninstallManager.uninstallPlugin(plugin).join();
+            assertFalse(jar.exists());
+        }
+        for (String file : List.of("database.db", "plugin.properties", "plugin.log", "documents.txt")) {
+            assertEquals(file, Files.readString(module.resolve(file)));
+        }
+    }
+
+    @Test
+    void whenUninstallTimestampedSnapshotThenDeleteInstalledArchive() throws Exception {
+        PluginDTO plugin = createPlugin("3.2-20261217.123123-4");
+        var repository = mock(PacosPluginRepository.class);
+        var uninstallManager = prepareUninstall(plugin, repository, true);
+        var rec = new AppPlugin(plugin.getGroupId(), plugin.getArtifactName(), plugin.getVersion());
+        when(repository.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()))
+                .thenReturn(List.of(rec));
+        try (var workingDir = mockStatic(WorkingDir.class)) {
+            workingDir.when(WorkingDir::getLibPath).thenReturn(tempDir);
+            Path archive = writeArchive(plugin);
+            Path other = writeArchive(createPlugin("3.2-20261217.123123-5"));
+            uninstallManager.uninstallPlugin(plugin).join();
+            assertFalse(Files.exists(archive));
+            assertEquals("original archive", Files.readString(other));
+        }
+        verify(repository).deleteAll(List.of(rec));
+        assertNull(pluginState.getState(plugin));
+    }
+
+    private PluginManager prepareUninstall(PluginDTO plugin, PacosPluginRepository repository, boolean stopped) {
+        pluginState.addPlugin(plugin);
+        when(pluginLifecycle.stopInOperation(plugin)).thenReturn(stopped);
         when(pluginLifecycle.executeArtifactOperation(eq(plugin), any(Runnable.class))).thenAnswer(invocation -> {
             invocation.getArgument(1, Runnable.class).run();
             return CompletableFuture.completedFuture(null);
         });
+        doAnswer(invocation -> {
+            invocation.getArgument(1, Runnable.class).run();
+            return null;
+        }).when(pluginLifecycle).removePlugin(eq(plugin), any(Runnable.class));
+        return new PluginManager(new PluginService(repository, pluginState), pluginState, pluginLifecycle);
+    }
 
-        assertThrows(IllegalStateException.class, () -> manager.uninstallPlugin(plugin));
-
-        verify(pluginService, never()).removePluginVersion(plugin);
-        assertEquals(PluginStatusEnum.OFF, pluginState.getState(plugin));
+    private Path writeArchive(PluginDTO plugin) throws Exception {
+        Path archive = new PluginJar(plugin).getLibPath();
+        Files.createDirectories(archive.getParent());
+        return Files.writeString(archive, "original archive");
     }
 
     @Test
@@ -209,10 +322,11 @@ class PluginManagerTest {
 
         manager.uninstallPlugin(plugin).join();
 
-        var order = inOrder(pluginLifecycle, pluginService);
+        var order = inOrder(pluginLifecycle, pluginService, pluginState);
         order.verify(pluginLifecycle).stopInOperation(plugin);
-        order.verify(pluginService).removePluginVersion(plugin);
         order.verify(pluginLifecycle).removePlugin(eq(plugin), any(Runnable.class));
+        order.verify(pluginService).removePluginVersion(plugin);
+        order.verify(pluginState).removePlugin(plugin);
         assertNull(pluginState.getState(plugin));
     }
 

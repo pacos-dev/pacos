@@ -1,18 +1,8 @@
 package org.pacos.core.component.plugin.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.when;
-
-import java.nio.file.Path;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,6 +17,17 @@ import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.PluginState;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.repository.PacosPluginRepository;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class PluginServiceTest {
 
@@ -84,12 +85,19 @@ class PluginServiceTest {
     }
 
     @Test
-    void removePluginVersionDeletesOnlyMatchingVersionAndItsFile() {
+    void whenRemovePluginVersionThenDeleteOnlyMatchingArchive() throws Exception {
         PluginDTO dto = plugin("1.0");
         AppPlugin matching = new AppPlugin("com.example", "plugin", "1.0");
         AppPlugin otherVersion = new AppPlugin("com.example", "plugin", "2.0");
         when(repository.findByArtifactNameAndGroupId("plugin", "com.example"))
                 .thenReturn(List.of(matching, otherVersion));
+
+        Path jar = tempDir.resolve(dto.toArtifact().getJarPath());
+        Path other = tempDir.resolve(plugin("2.0").toArtifact().getJarPath());
+        Files.createDirectories(jar.getParent());
+        Files.createDirectories(other.getParent());
+        Files.writeString(jar, "old archive");
+        Files.writeString(other, "other archive");
 
         try (MockedStatic<WorkingDir> workingDir = mockStatic(WorkingDir.class)) {
             workingDir.when(WorkingDir::getLibPath).thenReturn(tempDir);
@@ -97,6 +105,25 @@ class PluginServiceTest {
         }
 
         verify(repository).deleteAll(List.of(matching));
+        assertFalse(Files.exists(jar));
+        assertEquals("other archive", Files.readString(other));
+    }
+
+    @Test
+    void whenRemovePluginVersionThroughSymbolicLinkThenPreserveTargetAndRegistration() throws Exception {
+        PluginDTO dto = plugin("1.0");
+        var library = Files.createDirectory(tempDir.resolve("lib"));
+        var outside = Files.createDirectory(tempDir.resolve("outside"));
+        Path jar = outside.resolve(dto.toArtifact().getJarPath());
+        Files.createDirectories(jar.getParent());
+        Files.writeString(jar, "other archive");
+        Files.createSymbolicLink(library.resolve("com"), outside.resolve("com"));
+        try (var workingDir = mockStatic(WorkingDir.class)) {
+            workingDir.when(WorkingDir::getLibPath).thenReturn(library);
+            assertThrows(UncheckedIOException.class, () -> pluginService.removePluginVersion(dto));
+        }
+        assertEquals("other archive", Files.readString(jar));
+        verify(repository, never()).deleteAll(any());
     }
 
     @Test

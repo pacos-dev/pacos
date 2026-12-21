@@ -13,6 +13,7 @@ import org.pacos.core.component.plugin.manager.PluginState;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.service.data.PluginUpdateResult;
 import org.pacos.core.component.plugin.service.data.PluginsToUpdate;
+import org.pacos.core.system.service.SemanticVersion;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -79,7 +80,8 @@ public class PluginUpdateService {
                     .findByArtifactNameAndGroupId(requestedPlugin.getArtifactName(), requestedPlugin.getGroupId())
                     .stream()
                     .anyMatch(installed -> Objects.equals(installed.getVersion(), requestedPlugin.getVersion()));
-            if (sameVersionInstalled) {
+            if (sameVersionInstalled && (!requestedPlugin.toArtifact().isSnapshot()
+                    || requestedPlugin.toArtifact().isTimestampedSnapshot())) {
                 requestedPlugin.setErrMsg("The requested plugin version is already installed");
                 failedPlugins.add(requestedPlugin);
                 return null;
@@ -110,7 +112,16 @@ public class PluginUpdateService {
                         pluginState.getPlugins().stream().filter(newPlugin::equalsWithoutVersion))
                         .distinct().toList();
                 if (installed.contains(newPlugin)) {
+                    if (newPlugin.toArtifact().isSnapshot()) {
+                        return;
+                    }
                     throw new IllegalStateException("Replacement version is already installed: " + newPlugin);
+                }
+                if (newPlugin.toArtifact().isSnapshot()) {
+                    var candidate = new SemanticVersion(newPlugin.getVersion());
+                    if (installed.stream().anyMatch(current -> !candidate.isNewestThan(new SemanticVersion(current.getVersion())))) {
+                        throw new IllegalStateException("Snapshot replacement is not newer than the installed version: " + newPlugin);
+                    }
                 }
                 List<PluginDTO> currentOldPlugins = Stream.concat(oldPlugins.stream(), installed.stream())
                         .filter(plugin -> !plugin.equals(newPlugin))
