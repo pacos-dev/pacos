@@ -36,6 +36,12 @@ public class PluginDTO implements Serializable {
         this.icon = plugin.icon();
     }
 
+    public PluginDTO forInstalledVersion(String installedVersion) {
+        PluginDTO installed = new PluginDTO(new Plugin(groupId, artifactName, name, installedVersion, author, icon));
+        installed.setRepoUrl(repoUrl);
+        return installed;
+    }
+
     public String getName() {
         return name;
     }

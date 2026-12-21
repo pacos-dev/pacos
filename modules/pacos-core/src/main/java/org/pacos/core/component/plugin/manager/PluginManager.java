@@ -71,8 +71,10 @@ public class PluginManager {
             if (!operations.stop(plugin)) {
                 throw new IllegalStateException("Plugin could not be stopped: " + plugin);
             }
-            pluginService.removePluginVersion(plugin);
-            operations.remove(plugin);
+            pluginLifecycle.removePlugin(plugin, () -> {
+                pluginService.removePluginVersion(plugin);
+                pluginState.removePlugin(plugin);
+            });
         });
     }
 

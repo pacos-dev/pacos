@@ -9,6 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
+import org.pacos.config.repository.PomDependencyResolver;
 import org.pacos.config.repository.RepositoryClient;
 import org.pacos.config.repository.data.AppRepository;
 import org.pacos.config.repository.info.Plugin;
@@ -77,6 +78,44 @@ class PluginVersionCheckerTest {
             assertTrue(result.plugins().isEmpty());
             assertEquals(selectedRepository, result.repository());
             repositoryClient.verify(() -> RepositoryClient.loadPluginList(selectedRepository));
+        }
+    }
+
+    @Test
+    void whenCheckSnapshotPluginUpdatesThenCompareResolvedBuilds() {
+        var listed = new Plugin("org.pacos", "test", "", "3.2-SNAPSHOT", "", "");
+        var artifact = listed.toAppArtifact();
+        var installedBuild = artifact.forVersion("3.2-20261217.123123-4");
+        var newBuild = artifact.forVersion("3.2-20261217.123123-5");
+        var installed = new PluginDTO(listed).forInstalledVersion(installedBuild.version());
+        var repository = new AppRepository("snapshots", "https://repo.example.com/snapshots");
+        when(pluginService.findEnabledPlugin()).thenReturn(List.of(installed));
+        when(pluginRepositoryService.getSelectedAppRepository()).thenReturn(repository);
+        try (var catalog = mockStatic(RepositoryClient.class);
+             var resolver = mockStatic(PomDependencyResolver.class)) {
+            catalog.when(() -> RepositoryClient.loadPluginList(repository)).thenReturn(List.of(listed));
+            resolver.when(() -> PomDependencyResolver.resolveSnapshotVersion(artifact, repository, "jar"))
+                    .thenReturn(installedBuild, newBuild);
+
+            assertTrue(pluginVersionChecker.checkPluginsToUpdate().plugins().isEmpty());
+            assertEquals(newBuild, pluginVersionChecker.checkPluginsToUpdate().plugins().getFirst().toArtifact());
+        }
+    }
+
+    @Test
+    void whenCheckUpdatesWithMultipleInstalledVersionsThenCompareAgainstNewest() {
+        var listed = new Plugin("org.pacos", "test", "", "3.2-SNAPSHOT", "", "");
+        var artifact = listed.toAppArtifact();
+        var older = new PluginDTO(listed).forInstalledVersion("3.2-20261217.123123-4");
+        var newer = new PluginDTO(listed).forInstalledVersion("3.2-20261217.123123-6");
+        var repository = AppRepository.pluginRepo();
+        when(pluginService.findEnabledPlugin()).thenReturn(List.of(older, newer));
+        try (var catalog = mockStatic(RepositoryClient.class);
+             var resolver = mockStatic(PomDependencyResolver.class)) {
+            catalog.when(() -> RepositoryClient.loadPluginList(repository)).thenReturn(List.of(listed));
+            resolver.when(() -> PomDependencyResolver.resolveSnapshotVersion(artifact, repository, "jar"))
+                    .thenReturn(artifact.forVersion("3.2-20261217.123123-5"));
+            assertTrue(pluginVersionChecker.checkPluginsToUpdate().plugins().isEmpty());
         }
     }
 

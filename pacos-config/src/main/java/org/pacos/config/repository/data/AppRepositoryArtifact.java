@@ -8,7 +8,7 @@ public record AppRepositoryArtifact(AppArtifact artifact, AppRepository reposito
 
     public String getFileUrl(String extension) {
         String groupPart = artifact.groupId().replace(".", "/");
-        return buildUrlPath(repository.url(), groupPart, artifact.artifactName(), artifact.version(), artifact.getFileName(extension));
+        return buildUrlPath(repository.url(), groupPart, artifact.artifactName(), artifact.baseVersion(), artifact.getFileName(extension));
     }
 
     private String buildUrlPath(String... args) {

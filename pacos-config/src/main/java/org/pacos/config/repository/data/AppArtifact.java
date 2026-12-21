@@ -1,6 +1,13 @@
 package org.pacos.config.repository.data;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.regex.Pattern;
 
 public record AppArtifact(
@@ -33,15 +40,67 @@ public record AppArtifact(
     }
 
     public String getJarPath() {
-        validateCoordinates();
-        String groupPart = groupId.replace(".", File.separator);
-        return buildPath(groupPart, artifactName, version, getJarFileName());
+        return buildPath(getDirPath(), getJarFileName());
     }
 
     public String getDirPath() {
         validateCoordinates();
         String groupPart = groupId.replace(".", File.separator);
         return buildPath(groupPart, artifactName, version);
+    }
+
+    /** Resolves a library entry without accepting links or special files below the library root. */
+    public Path getLocalFile(Path libraryRoot, String extension, boolean createDirectories) throws IOException {
+        Path directory = Path.of(getDirPath());
+        String fileName = getFileName(extension);
+        if (!Files.isDirectory(libraryRoot, LinkOption.NOFOLLOW_LINKS)) {
+            if (!createDirectories && Files.notExists(libraryRoot, LinkOption.NOFOLLOW_LINKS)) {
+                return libraryRoot.resolve(directory).resolve(fileName);
+            }
+            throw new IOException("Invalid library directory: " + libraryRoot);
+        }
+        Path current = libraryRoot;
+        for (Path component : directory) {
+            current = current.resolve(component);
+            createDirIfNeeded(createDirectories, current);
+            Path resolvedLibraryRoot = resolveDirectory(libraryRoot, createDirectories, current, directory, fileName);
+            if (resolvedLibraryRoot != null) {
+                return resolvedLibraryRoot;
+            }
+        }
+        Path file = current.resolve(fileName);
+        try {
+            if (!Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).isRegularFile()) {
+                throw new IOException("Invalid artifact file: " + file);
+            }
+        } catch (NoSuchFileException missing) {
+            return file;
+        }
+        return file;
+    }
+
+    private static Path resolveDirectory(Path libraryRoot, boolean createDirectories, Path current, Path directory, String fileName) throws IOException {
+        try {
+            if (!Files.readAttributes(current, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).isDirectory()) {
+                throw new IOException("Invalid artifact directory: " + current);
+            }
+        } catch (NoSuchFileException missing) {
+            if (createDirectories) {
+                throw missing;
+            }
+            return libraryRoot.resolve(directory).resolve(fileName);
+        }
+        return null;
+    }
+
+    private static void createDirIfNeeded(boolean createDirectories, Path current) throws IOException {
+        if (createDirectories) {
+            try {
+                Files.createDirectory(current);
+            } catch (FileAlreadyExistsException existing) {
+                // Validate the existing entry below, including links.
+            }
+        }
     }
 
     private void validateCoordinates() {

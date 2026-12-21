@@ -1,8 +1,6 @@
 package org.pacos.core.component.plugin.service;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -10,7 +8,6 @@ import java.util.stream.Stream;
 
 import org.eclipse.sisu.PostConstruct;
 import org.pacos.base.event.ModuleEvent;
-import org.pacos.config.property.WorkingDir;
 import org.pacos.config.repository.data.AppArtifact;
 import org.pacos.config.repository.data.AppRepository;
 import org.pacos.core.component.plugin.domain.AppPlugin;
@@ -88,11 +85,12 @@ public class PluginInstallService {
     @Async("pluginDownloadExecutor")
     public void downloadAndInstallPluginFromRemote(PluginDTO plugin, AppRepository appRepository) {
         PluginKey key = PluginKey.from(plugin);
+        boolean refreshSnapshot = plugin.toArtifact().isSnapshot() && !plugin.toArtifact().isTimestampedSnapshot();
         boolean acquired = false;
         while (!acquired) {
             DownloadPluginStatus current = downloadStatus.get(key);
             boolean staleFinishedEntry = current == DownloadPluginStatus.FINISHED
-                    && !pluginState.getPlugins().contains(plugin);
+                    && (refreshSnapshot || !pluginState.getPlugins().contains(plugin));
             if (staleFinishedEntry) {
                 downloadStatus.remove(key, DownloadPluginStatus.FINISHED);
             } else if (current != null) {
@@ -107,10 +105,10 @@ public class PluginInstallService {
             notifyDownloadState(plugin, DownloadPluginStatus.DOWNLOADING);
             plugin.setErrMsg(null);
             AppArtifact artifact = new AppArtifact(plugin.getGroupId(), plugin.getArtifactName(), plugin.getVersion());
-            PluginDownloadService.downloadPlugin(appRepository, artifact, plugin);
+            PluginDTO downloaded = PluginDownloadService.downloadPlugin(appRepository, artifact, plugin);
 
-            if (plugin.getErrMsg() == null) {
-                installDownloadedPlugin(plugin, key);
+            if (downloaded.getErrMsg() == null) {
+                installDownloadedPlugin(downloaded, plugin, key);
             } else {
                 downloadStatus.remove(key);
                 notifyDownloadState(plugin, DownloadPluginStatus.ERROR);
@@ -123,16 +121,22 @@ public class PluginInstallService {
         }
     }
 
-    private void installDownloadedPlugin(PluginDTO plugin, PluginKey key) {
+    private void installDownloadedPlugin(PluginDTO plugin, PluginDTO requested, PluginKey key) {
         List<PluginDTO> installed = pluginService.findByArtifactNameAndGroupId(
                 plugin.getArtifactName(), plugin.getGroupId());
+        if (plugin.toArtifact().isSnapshot()
+                && (installed.contains(plugin) || pluginState.getPlugins().contains(plugin))) {
+            downloadStatus.put(key, DownloadPluginStatus.FINISHED);
+            notifyDownloadState(requested, DownloadPluginStatus.FINISHED);
+            return;
+        }
         List<PluginDTO> previousVersions = Stream.concat(installed.stream(), pluginState.getPlugins().stream())
                 .filter(plugin::equalsWithoutVersion)
                 .filter(previous -> !previous.equals(plugin))
                 .distinct()
                 .toList();
         downloadStatus.put(key, DownloadPluginStatus.INSTALLING);
-        notifyDownloadState(plugin, DownloadPluginStatus.INSTALLING);
+        notifyDownloadState(requested, DownloadPluginStatus.INSTALLING);
         if (previousVersions.isEmpty()) {
             persistDownloadedPlugin(plugin);
             eventPublisher.publishEvent(new PluginStartRequestedEvent(plugin));
@@ -164,18 +168,8 @@ public class PluginInstallService {
 
     void cleanupDownloadedArtifact(PluginDTO plugin, RuntimeException originalFailure) {
         try {
-            Path libRoot = WorkingDir.getLibPath().toAbsolutePath().normalize();
-            Path artifactPath = libRoot.resolve(plugin.toArtifact().getJarPath()).normalize();
-            if (!artifactPath.startsWith(libRoot)) {
-                throw new IOException("Plugin artifact path escapes the library directory");
-            }
-            Path realLibRoot = libRoot.toRealPath();
-            Path realArtifactParent = artifactPath.getParent().toRealPath();
-            if (!realArtifactParent.startsWith(realLibRoot)) {
-                throw new IOException("Plugin artifact path resolves outside the library directory");
-            }
-            Files.deleteIfExists(artifactPath);
-        } catch (IOException | RuntimeException cleanupFailure) {
+            PluginFileStorageService.deleteArchive(plugin.toArtifact());
+        } catch (RuntimeException cleanupFailure) {
             originalFailure.addSuppressed(cleanupFailure);
         }
     }

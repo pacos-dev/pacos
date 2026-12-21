@@ -22,7 +22,10 @@ import org.pacos.config.property.WorkingDir;
 import org.pacos.config.repository.data.AppArtifact;
 import org.pacos.config.repository.data.AppRepository;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Isolated("Uses JVM-wide repository and working directory properties")
 class SnapshotDependencyResolverTest {
@@ -143,6 +146,48 @@ class SnapshotDependencyResolverTest {
         assertEquals(List.of(), PomDependencyResolver.resolveModules(List.of()));
     }
 
+    @Test
+    void whenResolveNewSnapshotBuildThenDoNotReusePreviousArchive() throws Exception {
+        publish("original");
+        assertEquals(RESOLVED, PomDependencyResolver.resolveSnapshot(REQUESTED, repository, "jar"));
+        var newBuild = REQUESTED.forVersion("1.0-20261214.120000-2");
+        publish(newBuild.version(), "replacement");
+        assertEquals(newBuild, PomDependencyResolver.resolveSnapshot(REQUESTED, repository, "jar"));
+        assertEquals("original", Files.readString(destination()));
+        assertEquals("replacement", Files.readString(WorkingDir.getLibPath().resolve(newBuild.getJarPath())));
+    }
+
+    @Test
+    void whenResolveReleaseThenPreserveExistingBehavior() throws Exception {
+        var release = REQUESTED.forVersion("1.0");
+        var archive = WorkingDir.getLibPath().resolve(release.getJarPath());
+        String remote = PREFIX + "1.0/probe-1.0.jar";
+        put(remote, "original");
+        assertTrue(PomDependencyResolver.resolve(release, repository, "jar"));
+        put(remote, "replacement");
+        assertTrue(PomDependencyResolver.resolve(release, repository, "jar"));
+        assertEquals("original", Files.readString(archive));
+        Files.delete(archive);
+        assertTrue(PomDependencyResolver.resolve(release, repository, "jar"));
+        assertEquals("replacement", Files.readString(archive));
+    }
+
+    @Test
+    void whenResolveLegacySnapshotThenKeepTimestampedCacheCopyAfterNormalizedArchiveDeletion() throws Exception {
+        publish("original");
+        assertTrue(PomDependencyResolver.resolve(REQUESTED, repository, "jar"));
+        var normalized = WorkingDir.getLibPath().resolve(REQUESTED.getJarPath());
+        var cached = normalized.resolveSibling(RESOLVED.getJarFileName());
+        assertEquals("original", Files.readString(normalized));
+        Files.delete(normalized);
+        assertEquals("original", Files.readString(cached));
+        publish("replacement");
+        assertTrue(PomDependencyResolver.resolve(REQUESTED, repository, "jar"));
+        assertEquals("original", Files.readString(normalized));
+        assertEquals(RESOLVED, PomDependencyResolver.resolveSnapshot(REQUESTED, repository, "jar"));
+        assertEquals("replacement", Files.readString(destination()));
+    }
+
     private Path destination() {
         return WorkingDir.getLibPath().resolve(RESOLVED.getJarPath());
     }
@@ -154,14 +199,18 @@ class SnapshotDependencyResolverTest {
     }
 
     private void publish(String content) throws Exception {
+        publish(EXACT, content);
+    }
+
+    private void publish(String version, String content) throws Exception {
         put(PREFIX + BASE + "/maven-metadata.xml", """
                 <metadata><groupId>org.test</groupId><artifactId>probe</artifactId><version>1.0-SNAPSHOT</version>
                 <versioning><snapshot><timestamp>20261214.120000</timestamp><buildNumber>1</buildNumber></snapshot>
                 <lastUpdated>20261214120000</lastUpdated><snapshotVersions><snapshotVersion>
-                <extension>jar</extension><value>1.0-20261214.120000-1</value><updated>20261214120000</updated>
+                <extension>jar</extension><value>%s</value><updated>20261214120000</updated>
                 </snapshotVersion></snapshotVersions></versioning></metadata>
-                """);
-        put(PREFIX + BASE + "/probe-" + EXACT + ".jar", content);
+                """.formatted(version));
+        put(PREFIX + BASE + "/probe-" + version + ".jar", content);
     }
 
     private void put(String path, String content) throws Exception {

@@ -22,3 +22,8 @@ or via IDE run `org.pacos.core.Application.main`
 Ensure that the configuration and dependencies are set up as per the pacos-config guidelines.
 ### Deployment
 The engine module is optimized for production environments, with all libraries and resources consolidated into a single JAR for streamlined deployment and simplified dependency management.
+
+### Vaadin Flow overrides
+
+The engine maintains targeted Flow class overrides to prevent retired plugin classloaders from being retained by the shared runtime.
+See [Vaadin Flow classloader-retention patches](VAADIN-PATCHES.md) for the inventory, upstream differences and upgrade procedure.

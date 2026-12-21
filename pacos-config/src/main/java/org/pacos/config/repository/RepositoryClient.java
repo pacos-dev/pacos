@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -140,13 +141,50 @@ public final class RepositoryClient {
         AppRepositoryArtifact repositoryArtifact = new AppRepositoryArtifact(artifact, repository);
         Metadata metadata = MetadataLoader.loadMetadata(repositoryArtifact);
 
-        String latestVersion = metadata.versioning().release();
+        String latestVersion = selectPluginVersion(metadata.versioning(), repository, artifact);
 
         AppArtifact newestPluginInfo = artifact.forVersion(latestVersion);
         repositoryArtifact = new AppRepositoryArtifact(newestPluginInfo, repository);
-        PluginConfiguration configuration = RepositoryClient.requestPluginList(repositoryArtifact.getFileUrl("json"));
+        PluginConfiguration configuration = RepositoryClient.requestPluginList(repositoryArtifact);
         return loadNewestVersionForPlugins(configuration, repository);
 
+    }
+
+    private static String selectPluginVersion(Versioning versioning, AppRepository repository, AppArtifact artifact) {
+        if (versioning != null) {
+            String release = versioning.release();
+            if (isValidPluginVersion(artifact, release) && !artifact.forVersion(release).isSnapshot()) {
+                return release;
+            }
+            List<String> versions = versioning.versions() == null || versioning.versions().version() == null
+                    ? List.of() : versioning.versions().version();
+            var candidates = Stream.concat(versions.stream(), Stream.of(versioning.latest(), release))
+                    .filter(version -> isValidPluginVersion(artifact, version))
+                    .toList();
+            var byVersion = Comparator.comparing(ComparableVersion::new);
+            var newestRelease = candidates.stream()
+                    .filter(version -> !artifact.forVersion(version).isSnapshot()).max(byVersion);
+            if (newestRelease.isPresent()) {
+                return newestRelease.get();
+            }
+            if (repository.allowsAutomaticSnapshotSelection()) {
+                var snapshot = candidates.stream().map(version -> artifact.forVersion(version).baseVersion())
+                        .max(byVersion);
+                if (snapshot.isPresent()) {
+                    return snapshot.get();
+                }
+            }
+        }
+        throw new DependencyResolverException("No eligible version for " + artifact);
+    }
+
+    private static boolean isValidPluginVersion(AppArtifact artifact, String version) {
+        try {
+            artifact.forVersion(version).getJarFileName();
+            return true;
+        } catch (IllegalArgumentException invalidCoordinates) {
+            return false;
+        }
     }
 
     private static List<Plugin> loadNewestVersionForPlugins(PluginConfiguration configuration, AppRepository repository) {
@@ -155,7 +193,7 @@ public final class RepositoryClient {
             try {
                 AppRepositoryArtifact repositoryArtifact = new AppRepositoryArtifact(plugin.toAppArtifact(), repository);
                 Metadata metadata = MetadataLoader.loadMetadata(repositoryArtifact);
-                String latestVersion = metadata.versioning().release();
+                String latestVersion = selectPluginVersion(metadata.versioning(), repository, plugin.toAppArtifact());
                 String icon = resolvePluginIcon(plugin, repository, latestVersion);
                 pluginListWithVersion.add(
                         new Plugin(plugin.groupId(), plugin.artifactName(), plugin.name(), latestVersion, plugin.author(), icon));
@@ -168,7 +206,20 @@ public final class RepositoryClient {
 
     private static String resolvePluginIcon(Plugin plugin, AppRepository repository, String latestVersion) {
         String catalogIcon = plugin.icon();
-        if (catalogIcon == null || latestVersion == null || !catalogIcon.endsWith(".png")) {
+        AppArtifact artifact = plugin.toAppArtifact().forVersion(latestVersion);
+        if (artifact.isSnapshot()) {
+            try {
+                AppArtifact resolved = PomDependencyResolver.resolveSnapshotVersion(artifact, repository, "png");
+                String url = new AppRepositoryArtifact(resolved, repository).getFileUrl("png");
+                if (HttpFileLoader.exists(URI.create(url).toURL())) {
+                    return url;
+                }
+            } catch (DependencyResolverException | IOException failure) {
+                LOG.debug("Cannot resolve snapshot icon for {}", plugin.artifactName(), failure);
+            }
+            return catalogIcon;
+        }
+        if (catalogIcon == null || !catalogIcon.endsWith(".png")) {
             return catalogIcon;
         }
 
@@ -184,13 +235,12 @@ public final class RepositoryClient {
         }
 
         try {
-            AppArtifact artifact = plugin.toAppArtifact();
             var oldIcon = new AppRepositoryArtifact(artifact.forVersion(catalogVersion), repository);
             if (!catalogIcon.equals(oldIcon.getFileUrl("png"))) {
                 return catalogIcon;
             }
 
-            var release = new AppRepositoryArtifact(artifact.forVersion(latestVersion), repository);
+            var release = new AppRepositoryArtifact(artifact, repository);
             String releaseIcon = release.getFileUrl("png");
             if (HttpFileLoader.exists(URI.create(releaseIcon).toURL())) {
                 return releaseIcon;
@@ -201,14 +251,23 @@ public final class RepositoryClient {
         return catalogIcon;
     }
 
+    private static AppRepositoryArtifact resolvePluginSnapshot(AppRepositoryArtifact artifact, String extension) {
+        AppArtifact requested = artifact.artifact().forVersion(artifact.artifact().baseVersion());
+        AppArtifact resolved = PomDependencyResolver.resolveSnapshot(requested, artifact.repository(), extension);
+        return new AppRepositoryArtifact(resolved, artifact.repository());
+    }
+
+    private static InputStream openPluginFile(AppRepositoryArtifact artifact, String extension) throws IOException {
+        if (artifact.artifact().isSnapshot()) {
+            AppArtifact resolved = resolvePluginSnapshot(artifact, extension).artifact();
+            return Files.newInputStream(resolved.getLocalFile(WorkingDir.getLibPath(), extension, false));
+        }
+        return URI.create(artifact.getFileUrl(extension)).toURL().openStream();
+    }
+
     public static PluginInfo loadInfo(AppRepositoryArtifact artifact) {
-        String url = artifact.getFileUrl("xml");
-        LOG.info("Load plugin info from : {}", url);
-        try (InputStream inputStream = URI.create(url).toURL().openStream()) {
-            XmlMapper xmlMapper = new XmlMapper();
-            PluginInfo pluginInfoDTO = xmlMapper.readValue(inputStream.readAllBytes(), PluginInfo.class);
-            LOG.debug("Received info about plugin: {}", pluginInfoDTO);
-            return pluginInfoDTO;
+        try (InputStream inputStream = openPluginFile(artifact, "xml")) {
+            return new XmlMapper().readValue(inputStream.readAllBytes(), PluginInfo.class);
         } catch (Exception e) {
             LOG.error("Error when reading info about plugin {}", artifact);
             throw new DependencyResolverException("Error when reading info about plugin", e);
@@ -221,15 +280,19 @@ public final class RepositoryClient {
         return MetadataLoader.loadMetadata(new AppRepositoryArtifact(artifact, repositoryArtifact.repository()));
     }
 
-    private static PluginConfiguration requestPluginList(String urlString) {
+    private static PluginConfiguration requestPluginList(AppRepositoryArtifact artifact) {
         try {
-            URL url = new URI(urlString).toURL();
-            String response = HttpFileLoader.getFileContent(url);
-
+            String response;
+            if (artifact.artifact().isSnapshot()) {
+                try (InputStream input = openPluginFile(artifact, "json")) {
+                    response = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+                }
+            } else {
+                response = HttpFileLoader.getFileContent(new URI(artifact.getFileUrl("json")).toURL());
+            }
             return new Gson().fromJson(response, PluginConfiguration.class);
         } catch (IOException | URISyntaxException e) {
-            LOG.error("Error while fetching plugin.json file from given url {}", urlString);
-            throw new DependencyResolverException(e);
+            throw new DependencyResolverException("Error while fetching plugin.json for " + artifact, e);
         }
     }
 
