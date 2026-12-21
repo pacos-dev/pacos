@@ -66,7 +66,7 @@ final class PluginClasspathDescriptorParser {
     }
 
     private static boolean validGav(String gav) {
-        return gav.matches("[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9][A-Za-z0-9._+-]*");
+        return gav.matches("[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9][A-Za-z0-9._+-]*(:[A-Za-z0-9][A-Za-z0-9._+-]*)?");
     }
 
     private static String text(JsonNode node, String label) throws IOException {

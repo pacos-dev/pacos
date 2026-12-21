@@ -79,13 +79,15 @@ public final class PackageIsolatedPluginMojo extends AbstractMojo {
                     if (!explicitlyProvided) continue;
                     throw new MojoExecutionException("Provided dependency is not a host contract: " + coordinate);
                 }
-                if (a.hasClassifier())
+                if (a.hasClassifier() && (!a.getClassifier().matches("[A-Za-z0-9][A-Za-z0-9_.+-]*")
+                        || Set.of("sources", "javadoc", "tests").contains(a.getClassifier())))
                     throw new MojoExecutionException("Unsupported classified dependency: " + a);
                 if (!"jar".equals(a.getType()))
                     throw new MojoExecutionException("Unsupported private dependency: " + a);
                 if (a.getFile() == null || !a.getFile().isFile())
                     throw new MojoExecutionException("Missing private archive: " + coordinate);
-                String name = a.getArtifactId() + "-" + a.getVersion() + ".jar";
+                String name = a.getArtifactId() + "-" + a.getVersion()
+                        + (a.hasClassifier() ? "-" + a.getClassifier() : "") + ".jar";
                 String entry = LIB + name;
                 if (!paths.add(entry)) throw new MojoExecutionException("Duplicate archive path: " + entry);
                 Path target = stagingDirectory.resolve(entry);
@@ -119,7 +121,8 @@ public final class PackageIsolatedPluginMojo extends AbstractMojo {
         }
     }
 
-    private static String gav(Artifact a) { return a.getGroupId() + ":" + a.getArtifactId() + ":" + a.getVersion(); }
+    private static String gav(Artifact a) { return a.getGroupId() + ":" + a.getArtifactId() + ":" + a.getVersion()
+            + (a.hasClassifier() ? ":" + a.getClassifier() : ""); }
     private static String sha256(Path file) throws IOException, NoSuchAlgorithmException {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         try (InputStream in = new DigestInputStream(Files.newInputStream(file), digest)) { in.transferTo(java.io.OutputStream.nullOutputStream()); }

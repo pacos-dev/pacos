@@ -51,6 +51,19 @@ class PluginArtifactStructuralValidatorTest {
     }
 
     @Test
+    void whenCallPrepareWithClassifiedLibrariesThenPreserveBothArchives() throws Exception {
+        byte[] linux = jarBytes("linux", Map.of("META-INF/native/linux.so", new byte[]{1}));
+        byte[] mac = jarBytes("mac", Map.of("META-INF/native/mac.dylib", new byte[]{2}));
+        Path outer = outer(descriptor(List.of(library("g:native:1:linux-x86_64", "native-1-linux-x86_64.jar", linux),
+                library("g:native:1:osx-aarch_64", "native-1-osx-aarch_64.jar", mac))), Map.of(
+                "META-INF/pacos/lib/native-1-linux-x86_64.jar", linux,
+                "META-INF/pacos/lib/native-1-osx-aarch_64.jar", mac));
+        try (var prepared = PluginArtifactStructuralValidator.prepare(outer, directory)) {
+            assertEquals(2, prepared.privateLibraries().size());
+        }
+    }
+
+    @Test
     void whenCallPrepareThenAcceptsPluginWithoutLibraries() throws Exception {
         Path outer = outer(descriptor(List.of()), Map.of("a/Plugin.class", new byte[]{1}));
         try (var prepared = PluginArtifactStructuralValidator.prepare(outer, directory)) {

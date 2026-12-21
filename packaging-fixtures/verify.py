@@ -25,7 +25,7 @@ def build(phase='package'):
         for library in descriptor['libraries']:
             data = archive.read(library['path'])
             assert hashlib.sha256(data).hexdigest() == library['sha256']
-            local = Path.home() / '.m2/repository' / Path(library['gav'].split(':')[0].replace('.', '/')) / library['gav'].split(':')[1] / library['gav'].split(':')[2] / (library['gav'].split(':')[1] + '-' + library['gav'].split(':')[2] + '.jar')
+            local = Path.home() / '.m2/repository' / Path(library['gav'].split(':')[0].replace('.', '/')) / library['gav'].split(':')[1] / library['gav'].split(':')[2] / ('-'.join(library['gav'].split(':')[1:]) + '.jar')
             assert data == local.read_bytes()
         assert 'example/Plugin.class' in names
         assert not any(name.endswith('junit.jar') for name in names)
@@ -76,6 +76,8 @@ try:
     pom.write_text(prefix + '<dependencies>' + provided + '</dependencies>' + suffix)
     failure = subprocess.run(['mvn', '-q', '-f', str(pom), '-Pisolated-plugin-package', 'package'], capture_output=True, text=True)
     assert failure.returncode != 0 and 'Provided dependency is not a host contract' in failure.stdout + failure.stderr
+    native = '<dependency><groupId>io.netty</groupId><artifactId>netty-codec-native-quic</artifactId><version>4.2.20.Final</version><classifier>linux-x86_64</classifier><scope>runtime</scope></dependency>'
+    assert 'io.netty:netty-codec-native-quic:4.2.20.Final:linux-x86_64' in scenario(native)
     classifier = lang.replace('</dependency>', '<classifier>sources</classifier></dependency>')
     pom.write_text(prefix + '<dependencies>' + classifier + '</dependencies>' + suffix)
     failure = subprocess.run(['mvn', '-q', '-f', str(pom), '-Pisolated-plugin-package', 'package'], capture_output=True, text=True)
