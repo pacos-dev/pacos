@@ -282,3 +282,9 @@ Wcześniejszy test runtime fixture zbudowanego przez profil V2 przeszedł bez pr
 Wcześniejsza regresja przed przeniesieniem katalogu: 2113 testów `pacos-core`, 0 porażek, 0 błędów, 30 pominiętych. Warunkowe testy 4B, 4C i aktywacja produktu etapu 5 były wykonane. Po zmianie katalogu pełny przebieg `pacos-core` przeszedł: 2113 testów, 0 porażek, 0 błędów, 30 pominiętych. Testy z lokalnym serwerem wymagały uruchomienia poza sandboxem. Skrypt fixture potwierdził graf zależności, ServiceLoader i Multi-Release JAR. Domyślny profil Legacy/V1 pakował się poprawnie.
 
 `pacos-plugin-packaging` zachowuje własne `distributionManagement` i pozostaje wyłącznie narzędziem build-time. Osobny artefakt katalogu nie jest publikowany. Przy wydaniu `pacos-config` i pozostałe moduły platformowe muszą być dostępne przed pluginem Maven i parentem pluginów; nie wykonano zdalnej publikacji.
+
+### Zależności deweloperskie
+
+Katalog build-time `development-only-artifacts-v1.txt` w `pacos-config` dopuszcza `com.vaadin:vaadin-dev` w zakresie `provided`. Nie jest to kategoria classloadera. Maven pozostawia bibliotekę dostępną dla lokalnego launchera i testów; Mojo pomija ją i tranzytywne zależności o zakresie provided. Biblioteki wymagane niezależnie w compile/runtime nadal podlegają zwykłym regułom pakowania. Nieznane jawne provided nadal jest odrzucane. Walidacja klasyfikatorów dotyczy bibliotek faktycznie pakowanych. Nie potrzeba profilu local-development ani zmian klas startowych.
+
+Fixture grafu Maven oraz clean verify Skeleton (63), Database (1277) i Proxy (481) przeszły. W wynikowych JAR-ach brak vaadin-dev, flow-build-tools i flow-devloop. Właściciel potwierdził lokalny start Skeleton z AppShell. ApiNity: 1458 testów zaliczonych, pakowanie zatrzymane przez natywny klasyfikator Netty QUIC; wymaga osobnej decyzji dotyczącej przenośności bibliotek prywatnych.

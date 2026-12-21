@@ -66,6 +66,12 @@ try:
     assert all(not library['gav'].startswith('org.pacos:pacos-base:') for library in shared_descriptor['libraries'])
     assert scenario(lang.replace('</dependency>', '<scope>runtime</scope></dependency>')) == ['org.apache.commons:commons-lang3:3.17.0']
     assert scenario(lang.replace('</dependency>', '<scope>test</scope></dependency>')) == []
+    dev = '<dependency><groupId>com.vaadin</groupId><artifactId>vaadin-dev</artifactId><scope>provided</scope><optional>true</optional></dependency>'
+    assert scenario(dev) == []
+    assert scenario(dev + lang) == ['org.apache.commons:commons-lang3:3.17.0']
+    pom.write_text(prefix + '<dependencies>' + dev.replace('provided', 'compile') + '</dependencies>' + suffix)
+    failure = subprocess.run(['mvn', '-q', '-f', str(pom), '-Pisolated-plugin-package', 'package'], capture_output=True, text=True)
+    assert failure.returncode != 0 and 'Development dependency must use provided scope' in failure.stdout + failure.stderr
     provided = lang.replace('</dependency>', '<scope>provided</scope></dependency>')
     pom.write_text(prefix + '<dependencies>' + provided + '</dependencies>' + suffix)
     failure = subprocess.run(['mvn', '-q', '-f', str(pom), '-Pisolated-plugin-package', 'package'], capture_output=True, text=True)

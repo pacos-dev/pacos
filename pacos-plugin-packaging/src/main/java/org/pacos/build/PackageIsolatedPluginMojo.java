@@ -58,14 +58,19 @@ public final class PackageIsolatedPluginMojo extends AbstractMojo {
                     .sorted(Comparator.comparing(PackageIsolatedPluginMojo::gav)).toList();
             Set<String> platformIds = loadCatalog("shared-contracts-v1.txt");
             platformIds.addAll(loadCatalog("platform-isolated-artifacts-v1.txt"));
+            Set<String> developmentIds = loadCatalog("development-only-artifacts-v1.txt");
+            for (Artifact artifact : artifacts) {
+                String id = artifact.getGroupId() + ":" + artifact.getArtifactId();
+                if (developmentIds.contains(id) && !Artifact.SCOPE_PROVIDED.equals(artifact.getScope()))
+                    throw new MojoExecutionException("Development dependency must use provided scope: " + gav(artifact));
+            }
             List<String> libraries = new ArrayList<>();
             Set<String> paths = new HashSet<>();
             for (Artifact a : artifacts) {
                 String id = a.getGroupId() + ":" + a.getArtifactId();
                 String coordinate = gav(a);
-                if (a.hasClassifier())
-                    throw new MojoExecutionException("Unsupported classified dependency: " + a);
                 if (platformIds.contains(id)) continue;
+                if (developmentIds.contains(id)) continue;
                 if (Artifact.SCOPE_PROVIDED.equals(a.getScope())) {
                     boolean explicitlyProvided = project.getOriginalModel().getDependencies().stream()
                             .anyMatch(d -> d.getGroupId().equals(a.getGroupId())
@@ -74,7 +79,9 @@ public final class PackageIsolatedPluginMojo extends AbstractMojo {
                     if (!explicitlyProvided) continue;
                     throw new MojoExecutionException("Provided dependency is not a host contract: " + coordinate);
                 }
-                if (!"jar".equals(a.getType()) || a.hasClassifier())
+                if (a.hasClassifier())
+                    throw new MojoExecutionException("Unsupported classified dependency: " + a);
+                if (!"jar".equals(a.getType()))
                     throw new MojoExecutionException("Unsupported private dependency: " + a);
                 if (a.getFile() == null || !a.getFile().isFile())
                     throw new MojoExecutionException("Missing private archive: " + coordinate);
