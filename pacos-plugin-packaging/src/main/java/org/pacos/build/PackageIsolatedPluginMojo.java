@@ -1,15 +1,5 @@
 package org.pacos.build;
 
-import org.apache.maven.artifact.Artifact;
-
-import org.apache.maven.plugin.AbstractMojo;
-import org.apache.maven.plugin.MojoExecutionException;
-import org.apache.maven.plugins.annotations.LifecyclePhase;
-import org.apache.maven.plugins.annotations.Mojo;
-import org.apache.maven.plugins.annotations.Parameter;
-import org.apache.maven.plugins.annotations.ResolutionScope;
-import org.apache.maven.project.MavenProject;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -25,11 +15,20 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import org.apache.maven.artifact.Artifact;
+import org.apache.maven.plugin.AbstractMojo;
+import org.apache.maven.plugin.MojoExecutionException;
+import org.apache.maven.plugins.annotations.LifecyclePhase;
+import org.apache.maven.plugins.annotations.Mojo;
+import org.apache.maven.plugins.annotations.Parameter;
+import org.apache.maven.plugins.annotations.ResolutionScope;
+import org.apache.maven.project.MavenProject;
+
 @Mojo(name = "package-isolated", defaultPhase = LifecyclePhase.PREPARE_PACKAGE,
         requiresDependencyResolution = ResolutionScope.TEST, threadSafe = true)
 public final class PackageIsolatedPluginMojo extends AbstractMojo {
     private static final String LIB = "META-INF/pacos/lib/";
-
+    private static final Path DESCRIPTOR = Path.of("META-INF", "pacos", "plugin-classpath.json");
 
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private MavenProject project;
@@ -39,73 +38,149 @@ public final class PackageIsolatedPluginMojo extends AbstractMojo {
     private Path stagingDirectory;
 
     @Override public void execute() throws MojoExecutionException {
+        validateConfiguration();
         try {
-            deleteTree(stagingDirectory);
-            Files.createDirectories(stagingDirectory);
-            if (Files.exists(classesDirectory)) {
-                try (Stream<Path> paths = Files.walk(classesDirectory)) {
-                    for (Path source : paths.sorted().toList()) {
-                        Path relative = classesDirectory.relativize(source);
-                        if (relative.startsWith("META-INF/pacos/lib") || relative.toString().equals("META-INF/pacos/plugin-classpath.json")) continue;
-                        Path target = stagingDirectory.resolve(relative);
-                        if (Files.isDirectory(source)) Files.createDirectories(target);
-                        else { Files.createDirectories(target.getParent()); Files.copy(source, target); }
-                    }
-                }
-            }
-            List<Artifact> artifacts = project.getArtifacts().stream()
-                    .filter(a -> !Artifact.SCOPE_TEST.equals(a.getScope()) && !Artifact.SCOPE_SYSTEM.equals(a.getScope()))
-                    .sorted(Comparator.comparing(PackageIsolatedPluginMojo::gav)).toList();
+            prepareStagingDirectory();
+            List<Artifact> artifacts = resolvedArtifacts();
             Set<String> platformIds = loadCatalog("shared-contracts-v1.txt");
             platformIds.addAll(loadCatalog("platform-isolated-artifacts-v1.txt"));
             Set<String> developmentIds = loadCatalog("development-only-artifacts-v1.txt");
-            for (Artifact artifact : artifacts) {
-                String id = artifact.getGroupId() + ":" + artifact.getArtifactId();
-                if (developmentIds.contains(id) && !Artifact.SCOPE_PROVIDED.equals(artifact.getScope()))
-                    throw new MojoExecutionException("Development dependency must use provided scope: " + gav(artifact));
-            }
-            List<String> libraries = new ArrayList<>();
-            Set<String> paths = new HashSet<>();
-            for (Artifact a : artifacts) {
-                String id = a.getGroupId() + ":" + a.getArtifactId();
-                String coordinate = gav(a);
-                if (platformIds.contains(id)) continue;
-                if (developmentIds.contains(id)) continue;
-                if (Artifact.SCOPE_PROVIDED.equals(a.getScope())) {
-                    boolean explicitlyProvided = project.getOriginalModel().getDependencies().stream()
-                            .anyMatch(d -> d.getGroupId().equals(a.getGroupId())
-                                    && d.getArtifactId().equals(a.getArtifactId())
-                                    && Artifact.SCOPE_PROVIDED.equals(d.getScope()));
-                    if (!explicitlyProvided) continue;
-                    throw new MojoExecutionException("Provided dependency is not a host contract: " + coordinate);
-                }
-                if (a.hasClassifier() && (!a.getClassifier().matches("[A-Za-z0-9][A-Za-z0-9_.+-]*")
-                        || Set.of("sources", "javadoc", "tests").contains(a.getClassifier())))
-                    throw new MojoExecutionException("Unsupported classified dependency: " + a);
-                if (!"jar".equals(a.getType()))
-                    throw new MojoExecutionException("Unsupported private dependency: " + a);
-                if (a.getFile() == null || !a.getFile().isFile())
-                    throw new MojoExecutionException("Missing private archive: " + coordinate);
-                String name = a.getArtifactId() + "-" + a.getVersion()
-                        + (a.hasClassifier() ? "-" + a.getClassifier() : "") + ".jar";
-                String entry = LIB + name;
-                if (!paths.add(entry)) throw new MojoExecutionException("Duplicate archive path: " + entry);
-                Path target = stagingDirectory.resolve(entry);
-                Files.createDirectories(target.getParent());
-                Files.copy(a.getFile().toPath(), target);
-                libraries.add("{\"gav\":\"" + coordinate + "\",\"path\":\"" + entry
-                        + "\",\"sha256\":\"" + sha256(target) + "\"}");
-            }
-            if (libraries.size() > 256) throw new MojoExecutionException("Too many private libraries: " + libraries.size());
-            String json = "{\"formatVersion\":2,\"libraries\":[" + String.join(",", libraries) + "]}";
-            if (json.getBytes(StandardCharsets.UTF_8).length > 65_536)
-                throw new MojoExecutionException("V2 descriptor exceeds 64 KiB");
-            Path descriptor = stagingDirectory.resolve("META-INF/pacos/plugin-classpath.json");
-            Files.createDirectories(descriptor.getParent());
-            Files.writeString(descriptor, json, StandardCharsets.UTF_8);
+            validateDevelopmentScopes(artifacts, developmentIds);
+            List<String> libraries = preparePrivateLibraries(artifacts, platformIds, developmentIds);
+            writeDescriptor(libraries);
         } catch (IOException | NoSuchAlgorithmException e) {
             throw new MojoExecutionException("Unable to package isolated plugin", e);
         }
+    }
+
+    private void validateConfiguration() throws MojoExecutionException {
+        if (project == null || classesDirectory == null || stagingDirectory == null) {
+            throw new MojoExecutionException("Isolated packaging requires a project, classes directory and staging directory");
+        }
+    }
+
+    /** Stages the files consumed by maven-jar-plugin during the package phase. */
+    private void prepareStagingDirectory() throws IOException {
+        deleteTree(stagingDirectory);
+        Files.createDirectories(stagingDirectory);
+        if (!Files.exists(classesDirectory)) {
+            return;
+        }
+        try (Stream<Path> paths = Files.walk(classesDirectory)) {
+            for (Path source : paths.sorted().toList()) {
+                Path relative = classesDirectory.relativize(source);
+                if (isGeneratedPath(relative)) {
+                    continue;
+                }
+                Path target = stagingDirectory.resolve(relative);
+                if (Files.isDirectory(source)) {
+                    Files.createDirectories(target);
+                } else {
+                    Files.createDirectories(target.getParent());
+                    Files.copy(source, target);
+                }
+            }
+        }
+    }
+
+    private static boolean isGeneratedPath(Path relative) {
+        return relative.startsWith(Path.of("META-INF", "pacos", "lib")) || relative.equals(DESCRIPTOR);
+    }
+
+    private List<Artifact> resolvedArtifacts() {
+        return project.getArtifacts().stream()
+                .filter(artifact -> !Artifact.SCOPE_TEST.equals(artifact.getScope())
+                        && !Artifact.SCOPE_SYSTEM.equals(artifact.getScope()))
+                .sorted(Comparator.comparing(PackageIsolatedPluginMojo::gav))
+                .toList();
+    }
+
+    private static void validateDevelopmentScopes(List<Artifact> artifacts, Set<String> developmentIds)
+            throws MojoExecutionException {
+        for (Artifact artifact : artifacts) {
+            if (developmentIds.contains(id(artifact)) && !Artifact.SCOPE_PROVIDED.equals(artifact.getScope())) {
+                throw new MojoExecutionException("Development dependency must use provided scope: " + gav(artifact));
+            }
+        }
+    }
+
+    private List<String> preparePrivateLibraries(List<Artifact> artifacts, Set<String> platformIds,
+                                                 Set<String> developmentIds)
+            throws MojoExecutionException, IOException, NoSuchAlgorithmException {
+        List<String> libraries = new ArrayList<>();
+        Set<String> paths = new HashSet<>();
+        for (Artifact artifact : artifacts) {
+            if (isPrivateDependency(artifact, platformIds, developmentIds)) {
+                libraries.add(stagePrivateLibrary(artifact, paths));
+            }
+        }
+        return libraries;
+    }
+
+    private boolean isPrivateDependency(Artifact artifact, Set<String> platformIds, Set<String> developmentIds)
+            throws MojoExecutionException {
+        String id = id(artifact);
+        if (platformIds.contains(id) || developmentIds.contains(id)) {
+            return false;
+        }
+        if (!Artifact.SCOPE_PROVIDED.equals(artifact.getScope())) {
+            return true;
+        }
+        boolean explicitlyProvided = project.getOriginalModel().getDependencies().stream()
+                .anyMatch(dependency -> dependency.getGroupId().equals(artifact.getGroupId())
+                        && dependency.getArtifactId().equals(artifact.getArtifactId())
+                        && Artifact.SCOPE_PROVIDED.equals(dependency.getScope()));
+        if (explicitlyProvided) {
+            throw new MojoExecutionException("Provided dependency is not a host contract: " + gav(artifact));
+        }
+        return false;
+    }
+
+    private String stagePrivateLibrary(Artifact artifact, Set<String> paths)
+            throws MojoExecutionException, IOException, NoSuchAlgorithmException {
+        validatePrivateArchive(artifact);
+        String coordinate = gav(artifact);
+        String name = artifact.getArtifactId() + "-" + artifact.getVersion()
+                + (artifact.hasClassifier() ? "-" + artifact.getClassifier() : "") + ".jar";
+        String entry = LIB + name;
+        if (!paths.add(entry)) {
+            throw new MojoExecutionException("Duplicate archive path: " + entry);
+        }
+        Path target = stagingDirectory.resolve(entry);
+        Files.createDirectories(target.getParent());
+        Files.copy(artifact.getFile().toPath(), target);
+        return "{\"gav\":\"" + coordinate + "\",\"path\":\"" + entry
+                + "\",\"sha256\":\"" + sha256(target) + "\"}";
+    }
+
+    private static void validatePrivateArchive(Artifact artifact) throws MojoExecutionException {
+        if (artifact.hasClassifier() && (!artifact.getClassifier().matches("[A-Za-z0-9][A-Za-z0-9_.+-]*")
+                || Set.of("sources", "javadoc", "tests").contains(artifact.getClassifier()))) {
+            throw new MojoExecutionException("Unsupported classified dependency: " + artifact);
+        }
+        if (!"jar".equals(artifact.getType())) {
+            throw new MojoExecutionException("Unsupported private dependency: " + artifact);
+        }
+        if (artifact.getFile() == null || !artifact.getFile().isFile()) {
+            throw new MojoExecutionException("Missing private archive: " + gav(artifact));
+        }
+    }
+
+    private void writeDescriptor(List<String> libraries) throws MojoExecutionException, IOException {
+        if (libraries.size() > 256) {
+            throw new MojoExecutionException("Too many private libraries: " + libraries.size());
+        }
+        String json = "{\"formatVersion\":2,\"libraries\":[" + String.join(",", libraries) + "]}";
+        if (json.getBytes(StandardCharsets.UTF_8).length > 65_536) {
+            throw new MojoExecutionException("V2 descriptor exceeds 64 KiB");
+        }
+        Path descriptor = stagingDirectory.resolve(DESCRIPTOR);
+        Files.createDirectories(descriptor.getParent());
+        Files.writeString(descriptor, json, StandardCharsets.UTF_8);
+    }
+
+    private static String id(Artifact artifact) {
+        return artifact.getGroupId() + ":" + artifact.getArtifactId();
     }
 
     private static Set<String> loadCatalog(String name) throws IOException, MojoExecutionException {

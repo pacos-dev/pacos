@@ -15,8 +15,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PluginArtifactOwnershipValidatorTest {
 
@@ -155,9 +155,12 @@ class PluginArtifactOwnershipValidatorTest {
         assertEquals(first.diagnostics(), second.diagnostics());
         assertEquals(first.classes(), second.classes());
         assertEquals(first.resources(), second.resources());
-        assertThrows(UnsupportedOperationException.class, () -> first.classes().clear());
-        assertThrows(UnsupportedOperationException.class, () -> first.resources().get("same.txt").clear());
-        assertThrows(UnsupportedOperationException.class, () -> first.diagnostics().clear());
+        var classes = first.classes();
+        var resources = first.resources().get("same.txt");
+        var diagnostics = first.diagnostics();
+        assertThrows(UnsupportedOperationException.class, classes::clear);
+        assertThrows(UnsupportedOperationException.class, resources::clear);
+        assertThrows(UnsupportedOperationException.class, diagnostics::clear);
     }
 
     private PluginArtifactOwnership validate(List<Path> pluginArchives, Path hostArchive) throws IOException {

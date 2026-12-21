@@ -11,7 +11,13 @@ import org.pacos.core.component.plugin.manager.data.PluginJar;
 public final class IsolatedV2RuntimePreparer implements AutoCloseable {
 
     private final ClassLoader parent;
+    // Volatile publishes the immutable index to the fast path. Initialization and close share this monitor.
+    // PluginLifecycle drains admitted activations before closing host sources.
+    @SuppressWarnings("java:S3077")
     private volatile HostContractRuntimeIndex host;
+    // Volatile publishes the source set after initialization under this monitor, which also guards close.
+    // The source set synchronizes archive access and stays open until PluginLifecycle shuts down.
+    @SuppressWarnings("java:S3077")
     private volatile PlatformIsolatedArtifactSources isolated;
 
     public IsolatedV2RuntimePreparer() {
@@ -22,6 +28,9 @@ public final class IsolatedV2RuntimePreparer implements AutoCloseable {
         this.parent = parent;
     }
 
+    // Class loading and initialization may fail with LinkageError.
+    // Cleanup must also run for these failures before the original error is propagated.
+    @SuppressWarnings("java:S1181")
     public PluginJar prepare(PluginDTO plugin, PluginJar archive) throws IOException {
         Path path = archive.getLibPath();
         HostContractRuntimeIndex contracts = host();

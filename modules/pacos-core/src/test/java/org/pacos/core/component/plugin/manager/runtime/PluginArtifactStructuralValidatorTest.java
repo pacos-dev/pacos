@@ -1,9 +1,9 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
@@ -44,8 +44,9 @@ class PluginArtifactStructuralValidatorTest {
             extracted = prepared.privateLibraries();
             assertEquals(List.of("first.jar", "second.jar"),
                     extracted.stream().map(path -> path.getFileName().toString()).toList());
-            assertThrows(UnsupportedOperationException.class, () -> prepared.privateLibraries().clear());
-            assertThrows(UnsupportedOperationException.class, () -> prepared.descriptor().libraries().clear());
+            List<PluginClasspathDescriptor.Library> declared = prepared.descriptor().libraries();
+            assertThrows(UnsupportedOperationException.class, extracted::clear);
+            assertThrows(UnsupportedOperationException.class, declared::clear);
         }
         assertTrue(extracted.stream().noneMatch(Files::exists));
     }

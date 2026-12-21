@@ -1,5 +1,9 @@
 package org.pacos.runtime.spring;
 
+import com.vaadin.flow.server.RequestHandler;
+import jakarta.servlet.ServletConfig;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -8,11 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import jakarta.servlet.ServletConfig;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-
-import com.vaadin.flow.server.RequestHandler;
 import org.pacos.base.api.PublicApiDocumentation;
 import org.pacos.base.api.RequiresApiPermission;
 import org.pacos.base.automation.AutomationExecutionListener;
@@ -26,11 +25,11 @@ import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.runtime.ApiRequestAccess;
+import org.pacos.core.component.plugin.manager.runtime.InitializablePluginRuntime;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivationListener;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivationShutdownPreparation;
 import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
 import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
-import org.pacos.core.component.plugin.manager.runtime.InitializablePluginRuntime;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.context.support.ServletContextScope;
@@ -236,9 +235,12 @@ public final class IsolatedSpringRuntime implements InitializablePluginRuntime, 
         servletConfig.clear();
     }
 
+    // The first traversal intentionally triggers JDBC driver visibility checks,
+    // which may register additional plugin-owned drivers.
+    // The second traversal deregisters those drivers and prevents classloader retention.
+    @SuppressWarnings("java:S2201")
     private void deregisterOwnedDrivers() {
         ClassLoader owner = getClass().getClassLoader();
-        // DriverManager visibility checks may initialize a local driver after taking its registry snapshot.
         DriverManager.drivers().toList();
         for (var driver : DriverManager.drivers().filter(candidate -> candidate.getClass().getClassLoader() == owner).toList()) {
             try {

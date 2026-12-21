@@ -13,17 +13,26 @@ import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.listener.PluginListener;
 import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.base.window.config.WindowConfig;
-import org.pacos.core.component.plugin.manager.runtime.PluginActivationListener;
 import org.pacos.core.component.plugin.manager.runtime.ApiRequestAccess;
+import org.pacos.core.component.plugin.manager.runtime.PluginActivationListener;
+import org.pacos.core.component.plugin.manager.runtime.PluginActivationShutdownPreparation;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.web.util.ServletRequestPathUtils;
-import org.pacos.core.component.plugin.manager.runtime.PluginActivationShutdownPreparation;
 import org.springframework.mock.web.MockServletConfig;
 import org.springframework.mock.web.MockServletContext;
+import org.springframework.web.util.ServletRequestPathUtils;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 @Isolated("Initializes a real Spring servlet context in the host test classloader")
 class IsolatedSpringRuntimeTest {
@@ -169,7 +178,7 @@ class IsolatedSpringRuntimeTest {
     }
 
     @Test
-    void whenCloseThenDeregisterDriverRegisteredDuringVisibilityCheck() throws Exception {
+    void whenCloseThenDeregisterDriverRegisteredDuringVisibilityCheck() {
         var runtime = new IsolatedSpringRuntime(new MockServletConfig(new MockServletContext(), "coverage"),
                 "coverageempty", new String[0], Map.of());
         var driver = mock(java.sql.Driver.class);

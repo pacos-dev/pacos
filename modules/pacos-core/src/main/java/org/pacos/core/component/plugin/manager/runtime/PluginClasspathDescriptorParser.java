@@ -1,16 +1,15 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
-
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 final class PluginClasspathDescriptorParser {
 
@@ -46,23 +45,30 @@ final class PluginClasspathDescriptorParser {
         Set<String> paths = new HashSet<>();
         Set<String> coordinates = new HashSet<>();
         for (JsonNode library : libraries) {
-            if (!library.isObject() || !fields(library).equals(LIBRARY_FIELDS)) {
-                throw new IOException("Invalid private library fields");
-            }
-            String gav = text(library.get("gav"), "library gav");
-            String path = text(library.get("path"), "library path");
-            String sha256 = text(library.get("sha256"), "library sha256");
-            if (!validGav(gav) || !path.startsWith(LIBRARY_PREFIX)
-                    || !path.substring(LIBRARY_PREFIX.length()).matches("[A-Za-z0-9][A-Za-z0-9_.+-]*[.]jar")
-                    || !sha256.matches("[0-9a-f]{64}")) {
-                throw new IOException("Invalid private library declaration: " + path);
-            }
+            PluginClasspathDescriptor.Library parsed = parseLibrary(library);
+            String path = parsed.path();
+            String gav = parsed.gav();
             if (!paths.add(path) || !coordinates.add(gav)) {
                 throw new IOException("Duplicate private library path or GAV: " + path + " / " + gav);
             }
-            parsedLibraries.add(new PluginClasspathDescriptor.Library(gav, path, sha256));
+            parsedLibraries.add(parsed);
         }
         return new PluginClasspathDescriptor(version.intValue(), parsedLibraries);
+    }
+
+    private static PluginClasspathDescriptor.Library parseLibrary(JsonNode library) throws IOException {
+        if (!library.isObject() || !fields(library).equals(LIBRARY_FIELDS)) {
+            throw new IOException("Invalid private library fields");
+        }
+        String gav = text(library.get("gav"), "library gav");
+        String path = text(library.get("path"), "library path");
+        String sha256 = text(library.get("sha256"), "library sha256");
+        if (!validGav(gav) || !path.startsWith(LIBRARY_PREFIX)
+                || !path.substring(LIBRARY_PREFIX.length()).matches("[A-Za-z0-9][A-Za-z0-9_.+-]*[.]jar")
+                || !sha256.matches("[0-9a-f]{64}")) {
+            throw new IOException("Invalid private library declaration: " + path);
+        }
+        return new PluginClasspathDescriptor.Library(gav, path, sha256);
     }
 
     private static boolean validGav(String gav) {

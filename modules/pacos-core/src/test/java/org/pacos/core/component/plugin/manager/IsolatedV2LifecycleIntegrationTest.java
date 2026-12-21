@@ -1,8 +1,8 @@
 package org.pacos.core.component.plugin.manager;
 
+import java.lang.ref.WeakReference;
 import java.net.URL;
 import java.net.URLClassLoader;
-import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,7 +11,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
@@ -29,19 +28,26 @@ import org.pacos.core.component.plugin.manager.runtime.PluginRuntimeFormat;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.repository.PacosPluginRepository;
 import org.pacos.core.component.plugin.service.PluginService;
-import org.pacos.plugin.probe.config.V2InitializationProbe;
 import org.pacos.plugin.alpha.config.AlphaProbe;
 import org.pacos.plugin.bravo.config.BravoProbe;
 import org.pacos.plugin.charlie.config.CharlieProbe;
-import org.springframework.pacostest.VersionLibrary;
+import org.pacos.plugin.probe.config.V2InitializationProbe;
 import org.springdoc.core.properties.SwaggerUiConfigProperties;
 import org.springframework.mock.web.MockServletContext;
+import org.springframework.pacostest.VersionLibrary;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.context.support.GenericWebApplicationContext;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 @Isolated("Uses the plugin registry and system properties")
@@ -57,6 +63,8 @@ class IsolatedV2LifecycleIntegrationTest {
         set("pacos.test.v2.signal", previousSignal);
     }
 
+    // The assertions cover one complete lifecycle, including failed startup, rollback and restart.
+    @SuppressWarnings("java:S5961")
     @Test void whenCallStartWithPrivateSpringFailureThenReleaseAndRestartSameV2Plugin() throws Exception {
         previousDir = System.getProperty("workingDir");
         previousSignal = System.getProperty("pacos.test.v2.signal");
@@ -79,7 +87,6 @@ class IsolatedV2LifecycleIntegrationTest {
                     state, lifecycle);
             manager.initializePluginsOnApplicationReadyEvent();
             manager.addPlugin(plugin);
-            Set<Path> existingLibraries = extractedPaths();
             Object preparer = ReflectionTestUtils.getField(lifecycle, "isolatedV2Preparer");
             Path servlet = Path.of(System.getProperty("pacos.test.ideServletJar"));
             try (URLClassLoader loader = new URLClassLoader(new URL[]{servlet.toUri().toURL()}, getClass().getClassLoader())) {
@@ -90,11 +97,11 @@ class IsolatedV2LifecycleIntegrationTest {
             }
             var start = worker.submit(() -> manager.startPlugin(plugin).join());
             Object[] capturedRuntime = new Object[2];
+            Path failedExtraction;
             try {
                 await(marker, start);
                 assertEquals("spring-bean-initialization", Files.readString(marker));
                 assertEquals(PluginStatusEnum.INITIALIZATION, state.getState(plugin));
-                assertNotEquals(existingLibraries, extractedPaths());
                 Map<?, ?> retained = (Map<?, ?>) ReflectionTestUtils.getField(lifecycle, "retainedStartupContexts");
                 Object startup = retained.get(plugin);
                 assertNotNull(startup);
@@ -107,6 +114,8 @@ class IsolatedV2LifecycleIntegrationTest {
                 assertInstanceOf(PluginClassLoader.class, pluginLoader);
                 assertSame(pluginLoader, ((PluginClassLoader) pluginLoader)
                         .loadClass(V2InitializationProbe.class.getName()).getClassLoader());
+                failedExtraction = extractionDirectory(pluginLoader);
+                assertTrue(Files.isDirectory(failedExtraction));
                 capturedRuntime[0] = runtime;
                 capturedRuntime[1] = pluginLoader;
                 assertEquals(false, ReflectionTestUtils.getField(runtime, "runtimeClosed"));
@@ -119,7 +128,7 @@ class IsolatedV2LifecycleIntegrationTest {
             assertTrue(((Map<?, ?>) ReflectionTestUtils.getField(lifecycle, "retainedStartupContexts")).isEmpty());
             assertEquals(true, ReflectionTestUtils.getField(capturedRuntime[0], "runtimeClosed"));
             assertEquals(true, ReflectionTestUtils.getField(capturedRuntime[1], "archiveClosed"));
-            assertEquals(existingLibraries, extractedPaths());
+            assertTrue(Files.notExists(failedExtraction));
             assertTrue(PluginResource.getAllWindowConfig().isEmpty());
             assertTrue(PluginResource.loadHttpEndpointForPluginName("probe").isEmpty());
             assertTrue(host.isActive());
@@ -128,10 +137,11 @@ class IsolatedV2LifecycleIntegrationTest {
                 assertTrue(manager.startPlugin(plugin).join());
                 assertEquals(PluginStatusEnum.ON, state.getState(plugin));
                 assertFalse(PluginResource.loadHttpEndpointForPluginName("probe").isEmpty());
+                Path extraction = extractionDirectory(runtimeLoader(plugin));
                 assertTrue(manager.stopPlugin(plugin).join());
                 assertEquals(PluginStatusEnum.OFF, state.getState(plugin));
                 assertTrue(PluginResource.loadHttpEndpointForPluginName("probe").isEmpty());
-                assertEquals(existingLibraries, extractedPaths());
+                assertTrue(Files.notExists(extraction));
             }
         }
     }
@@ -148,7 +158,6 @@ class IsolatedV2LifecycleIntegrationTest {
         assertEquals(PluginRuntimeFormat.LEGACY, PluginRuntimeFormat.detect(new PluginJar(legacy), "alpha"));
         assertEquals(PluginRuntimeFormat.ISOLATED_V1, PluginRuntimeFormat.detect(new PluginJar(v1), "bravo"));
         assertEquals(PluginRuntimeFormat.ISOLATED_V2, PluginRuntimeFormat.detect(new PluginJar(v2), "charlie"));
-        Set<Path> baseline = extractedPaths();
         try (GenericWebApplicationContext host = host()) {
             PluginState state = new PluginState();
             PluginLifecycle lifecycle = new PluginLifecycle(
@@ -165,6 +174,7 @@ class IsolatedV2LifecycleIntegrationTest {
                 assertEquals(PluginStatusEnum.ON, state.getState(plugin));
                 assertEquals(1, resource().get(plugin).getRequestHandlers().size(), plugin.getArtifactName());
             }
+            List<Path> extractions = List.of(extractionDirectory(runtimeLoader(v1)), extractionDirectory(runtimeLoader(v2)));
             for (PluginDTO stopped : List.of(legacy, v1, v2)) {
                 assertTrue(manager.stopPlugin(stopped).join());
                 assertEquals(PluginStatusEnum.OFF, state.getState(stopped));
@@ -175,10 +185,13 @@ class IsolatedV2LifecycleIntegrationTest {
                     }
                 }
             }
-            assertEquals(baseline, extractedPaths());
+            assertTrue(extractions.stream().allMatch(Files::notExists));
         }
     }
 
+    // Garbage collection is asynchronous and does not expose a deterministic
+    // completion signal. Bounded polling is required to observe classloader reclamation.
+    @SuppressWarnings("java:S2925")
     @Test void whenCallStartTwoV2SpringContextsThenKeepVersionsSeparateAndReleaseLoaders() throws Exception {
         previousDir = System.getProperty("workingDir");
         System.setProperty("workingDir", temp.toString());
@@ -195,7 +208,6 @@ class IsolatedV2LifecycleIntegrationTest {
         PluginDTO second = plugin("bravo");
         writeVersionedV2(new PluginJar(first).getLibPath(), AlphaProbe.class, "1.0");
         writeVersionedV2(new PluginJar(second).getLibPath(), BravoProbe.class, "2.0");
-        Set<Path> baseline = extractedPaths();
         List<WeakReference<ClassLoader>> retired = new ArrayList<>();
         try (GenericWebApplicationContext host = host()) {
             PluginState state = new PluginState();
@@ -221,7 +233,10 @@ class IsolatedV2LifecycleIntegrationTest {
             assertEquals("1.0:2:true", firstBean.getClass().getMethod("invoke").invoke(firstBean));
             assertSame(com.vaadin.flow.server.RequestHandler.class,
                     resource().get(first).getRequestHandlers().iterator().next().getClass().getInterfaces()[0]);
-            assertEquals(2, extractedPaths().size() - baseline.size());
+            Path firstExtraction = extractionDirectory(firstLoader);
+            Path secondExtraction = extractionDirectory(secondLoader);
+            assertTrue(!firstExtraction.equals(secondExtraction)
+                    && Files.isDirectory(firstExtraction) && Files.isDirectory(secondExtraction));
             retired.add(new WeakReference<>(firstLoader));
             retired.add(new WeakReference<>(secondLoader));
             firstBean = null;
@@ -230,11 +245,11 @@ class IsolatedV2LifecycleIntegrationTest {
             assertEquals(PluginStatusEnum.ON, state.getState(second));
             assertEquals("2.0:2:true", secondBean.getClass().getMethod("invoke").invoke(secondBean));
             assertEquals(1, resource().get(second).getRequestHandlers().size());
-            assertEquals(1, extractedPaths().size() - baseline.size());
+            assertTrue(Files.notExists(firstExtraction) && Files.isDirectory(secondExtraction));
             secondBean = null;
             secondLoader = null;
             assertTrue(manager.stopPlugin(second).join());
-            assertEquals(baseline, extractedPaths());
+            assertTrue(Files.notExists(secondExtraction));
             assertNull(resource().get(first));
             assertNull(resource().get(second));
         }
@@ -313,7 +328,6 @@ class IsolatedV2LifecycleIntegrationTest {
             assertTrue(prepared.descriptor().libraries().stream()
                     .anyMatch(library -> library.gav().equals("org.apache.commons:commons-lang3:3.17.0")));
         }
-        Set<Path> baseline = extractedPaths();
         try (GenericWebApplicationContext host = host()) {
             PluginState state = new PluginState();
             PluginLifecycle lifecycle = new PluginLifecycle(
@@ -328,10 +342,11 @@ class IsolatedV2LifecycleIntegrationTest {
             assertEquals(1, resource().get(plugin).getRequestHandlers().size());
             var handler = resource().get(plugin).getRequestHandlers().iterator().next();
             assertInstanceOf(PluginClassLoader.class, handler.getClass().getClassLoader());
+            Path extraction = extractionDirectory(handler.getClass().getClassLoader());
             assertTrue(manager.stopPlugin(plugin).join());
             assertEquals(PluginStatusEnum.OFF, state.getState(plugin));
             assertNull(resource().get(plugin));
-            assertEquals(baseline, extractedPaths());
+            assertTrue(Files.notExists(extraction));
         }
     }
 
@@ -347,7 +362,6 @@ class IsolatedV2LifecycleIntegrationTest {
         Path installed = new PluginJar(plugin).getLibPath();
         Files.createDirectories(installed.getParent());
         Files.copy(source, installed);
-        Set<Path> baseline = extractedPaths();
         try (GenericWebApplicationContext host = host()) {
             PluginState state = new PluginState();
             PluginLifecycle lifecycle = new PluginLifecycle(
@@ -361,9 +375,9 @@ class IsolatedV2LifecycleIntegrationTest {
                 for (int cycle = 0; cycle < 4; cycle++) {
                     assertTrue(manager.startPlugin(plugin).join());
                     assertEquals(PluginStatusEnum.ON, state.getState(plugin));
-                    var data = resource().get(plugin);
-                    Object runtime = org.springframework.test.util.ReflectionTestUtils.getField(data, "runtime");
-                    ClassLoader loader = (ClassLoader) org.springframework.test.util.ReflectionTestUtils.getField(runtime, "loader");
+                    ClassLoader loader = runtimeLoader(plugin);
+                    Path extraction = extractionDirectory(loader);
+                    assertTrue(Files.isDirectory(extraction));
                     Thread thread = Thread.currentThread();
                     ClassLoader previous = thread.getContextClassLoader();
                     thread.setContextClassLoader(loader);
@@ -398,7 +412,7 @@ class IsolatedV2LifecycleIntegrationTest {
                     assertTrue(manager.stopPlugin(plugin).join());
                     assertEquals(PluginStatusEnum.OFF, state.getState(plugin));
                     assertNull(resource().get(plugin));
-                    assertEquals(baseline, extractedPaths());
+                    assertTrue(Files.notExists(extraction));
                 }
             } finally {
                 lifecycle.onPlatformClosing(new org.springframework.context.event.ContextClosedEvent(host));
@@ -456,13 +470,19 @@ class IsolatedV2LifecycleIntegrationTest {
         }
     }
 
-    private static Set<Path> extractedPaths() throws Exception {
-        try (var files = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
-            return files.filter(path -> path.getFileName().toString().startsWith("pacos-plugin-libs-"))
-                    .collect(java.util.stream.Collectors.toSet());
-        }
+    private static ClassLoader runtimeLoader(PluginDTO plugin) {
+        Object runtime = ReflectionTestUtils.getField(resource().get(plugin), "runtime");
+        return (ClassLoader) ReflectionTestUtils.getField(runtime, "loader");
     }
 
+    private static Path extractionDirectory(Object loader) {
+        Object prepared = ReflectionTestUtils.getField(loader, "preparedArtifact");
+        Object libraries = ReflectionTestUtils.getField(prepared == null ? loader : prepared, "libraries");
+        return (Path) ReflectionTestUtils.getField(libraries, "directory");
+    }
+
+    // The isolated probe signals entry through a marker file that this test polls until the deadline.
+    @SuppressWarnings("java:S2925")
     private static void await(Path marker, java.util.concurrent.Future<Boolean> start) throws Exception {
         long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
         while (!Files.exists(marker) && !start.isDone() && System.nanoTime() < deadline) Thread.sleep(10);

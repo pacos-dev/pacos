@@ -1,6 +1,8 @@
 package org.pacos.core.component.plugin.manager.runtime.artifact;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -8,12 +10,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-
 /** Explicit V2 host contracts; coordinates identify archives, never their transitive closure. */
 public final class SharedContractArtifacts {
 
+    // The catalog returns a List.copyOf snapshot of immutable strings.
+    @SuppressWarnings("java:S2386")
     public static final List<String> IDS = loadCatalog();
 
     private static List<String> loadCatalog() {

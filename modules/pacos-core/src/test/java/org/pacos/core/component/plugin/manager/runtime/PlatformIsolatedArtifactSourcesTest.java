@@ -2,20 +2,27 @@ package org.pacos.core.component.plugin.manager.runtime;
 
 import java.io.IOException;
 import java.lang.ref.WeakReference;
+import java.net.URI;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.jar.JarOutputStream;
 import java.util.jar.JarFile;
+import java.util.jar.JarOutputStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PlatformIsolatedArtifactSourcesTest {
 
@@ -66,6 +73,9 @@ class PlatformIsolatedArtifactSourcesTest {
         }
     }
 
+    // Garbage collection is asynchronous and does not expose a deterministic
+    // completion signal. Bounded polling is required to observe classloader reclamation.
+    @SuppressWarnings("java:S2925")
     @Test
     void retiredLoadersHaveNoStrongHostReferences() throws Exception {
         try (var sources = PlatformIsolatedArtifactSources.fromClassLoader(getClass().getClassLoader())) {
@@ -97,8 +107,8 @@ class PlatformIsolatedArtifactSourcesTest {
     void resolvesRuntimeNestedEngineClasspath() throws Exception {
         Path engine = Path.of(System.getProperty("pacos.test.engineJar"));
         org.springframework.boot.loader.net.protocol.Handlers.register();
-        URL nested = new URL("jar:nested:" + engine.toAbsolutePath()
-                + "/!BOOT-INF/lib/spring-core-7.1.0.jar!/");
+        URL nested = URI.create("jar:nested:" + engine.toAbsolutePath()
+                + "/!BOOT-INF/lib/spring-core-7.1.0.jar!/").toURL();
         try (var loader = new org.springframework.boot.loader.launch.LaunchedClassLoader(false,
                 new URL[]{nested}, getClass().getClassLoader());
              var sources = PlatformIsolatedArtifactSources.fromRuntime(loader, temp)) {
@@ -153,7 +163,9 @@ class PlatformIsolatedArtifactSourcesTest {
         IOException corrupt = assertThrows(IOException.class,
                 () -> PlatformIsolatedArtifactSources.fromClasspath(classpath));
         assertTrue(corrupt.getMessage().contains("Invalid platform isolated archive"));
-        try (JarOutputStream output = new JarOutputStream(Files.newOutputStream(invalid))) { }
+        try (JarOutputStream output = new JarOutputStream(Files.newOutputStream(invalid))) {
+            // Closing the stream creates the empty JAR used to test duplicate sources.
+        }
         classpath.add(invalid);
         IOException duplicate = assertThrows(IOException.class,
                 () -> PlatformIsolatedArtifactSources.fromClasspath(classpath));
@@ -163,7 +175,9 @@ class PlatformIsolatedArtifactSourcesTest {
     @Test
     void rejectsIncompleteEngineAndRemovesPartialExtraction() throws Exception {
         Path engine = temp.resolve("incomplete-engine.jar");
-        try (JarOutputStream ignored = new JarOutputStream(Files.newOutputStream(engine))) { }
+        try (JarOutputStream ignored = new JarOutputStream(Files.newOutputStream(engine))) {
+            // The empty engine intentionally has no platform libraries.
+        }
         IOException failure = assertThrows(IOException.class,
                 () -> PlatformIsolatedArtifactSources.fromEngine(engine, temp));
         assertTrue(failure.getMessage().contains("Expected one platform isolated artifact"));

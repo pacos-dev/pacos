@@ -17,7 +17,6 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PluginArtifactIndexTest {
 
@@ -105,7 +104,8 @@ class PluginArtifactIndexTest {
     void whenCallCreateThenRejectsDamagedArchive() throws IOException {
         Path broken = directory.resolve("broken.jar");
         Files.writeString(broken, "not a jar");
-        assertThrows(IOException.class, () -> PluginArtifactIndex.create(List.of(broken)));
+        List<Path> archives = List.of(broken);
+        assertThrows(IOException.class, () -> PluginArtifactIndex.create(archives));
     }
 
     @Test
@@ -117,9 +117,12 @@ class PluginArtifactIndexTest {
         assertEquals(first.classes(), second.classes());
         assertEquals(first.resources(), second.resources());
         assertEquals(first.collisions(), second.collisions());
-        assertThrows(UnsupportedOperationException.class, () -> first.classes().clear());
-        assertThrows(UnsupportedOperationException.class, () -> first.resources().get("same.txt").clear());
-        assertThrows(UnsupportedOperationException.class, () -> first.collisions().get("a.One").clear());
+        var classes = first.classes();
+        var resources = first.resources().get("same.txt");
+        var collisions = first.collisions().get("a.One");
+        assertThrows(UnsupportedOperationException.class, classes::clear);
+        assertThrows(UnsupportedOperationException.class, resources::clear);
+        assertThrows(UnsupportedOperationException.class, collisions::clear);
     }
 
     @Test

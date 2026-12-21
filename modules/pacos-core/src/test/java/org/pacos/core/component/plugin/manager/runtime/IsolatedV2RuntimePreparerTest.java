@@ -28,7 +28,6 @@ import org.pacos.core.component.plugin.manager.runtime.artifact.SharedContractAr
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -56,8 +55,8 @@ class IsolatedV2RuntimePreparerTest {
     void whenCallPrepareThenCreatesV2LoaderWithoutPrivateLibrariesAndReusesHostIndex() throws Exception {
         try (URLClassLoader parent = host(false)) {
             IsolatedV2RuntimePreparer preparer = preparer(parent);
-            PluginJar first = plugin("first", descriptor("org.pacos:pacos-base:3.8.0"), true);
-            PluginJar second = plugin("second", descriptor("org.pacos:pacos-base:3.8.0"), true);
+            PluginJar first = plugin("first", descriptor(), true);
+            PluginJar second = plugin("second", descriptor(), true);
             PluginJar firstRuntime = preparer.prepare(firstPlugin(), first);
             Object host = ReflectionTestUtils.getField(preparer, "host");
             PluginJar secondRuntime = preparer.prepare(secondPlugin(), second);
@@ -77,8 +76,8 @@ class IsolatedV2RuntimePreparerTest {
     void whenCallPrepareConcurrentlyThenSharesOneHostIndex() throws Exception {
         try (URLClassLoader parent = host(false); var executor = Executors.newFixedThreadPool(2)) {
             IsolatedV2RuntimePreparer preparer = preparer(parent);
-            PluginJar first = plugin("first", descriptor("org.pacos:pacos-base:3.8.0"), true);
-            PluginJar second = plugin("second", descriptor("org.pacos:pacos-base:3.8.0"), true);
+            PluginJar first = plugin("first", descriptor(), true);
+            PluginJar second = plugin("second", descriptor(), true);
             var a = executor.submit(() -> preparer.prepare(firstPlugin(), first));
             var b = executor.submit(() -> preparer.prepare(secondPlugin(), second));
             try (var firstRuntime = a.get().getPluginClassLoader();
@@ -95,7 +94,8 @@ class IsolatedV2RuntimePreparerTest {
             IsolatedV2RuntimePreparer preparer = preparer(parent);
             PluginJar invalid = plugin("invalid", "{bad", false);
             assertTrue(invalid.hasV2Descriptor());
-            assertThrows(IOException.class, () -> preparer.prepare(pluginDto("invalid"), invalid));
+            PluginDTO plugin = pluginDto("invalid");
+            assertThrows(IOException.class, () -> preparer.prepare(plugin, invalid));
         }
     }
 
@@ -103,10 +103,11 @@ class IsolatedV2RuntimePreparerTest {
     void whenCallPrepareThenRejectsSharedClassCopy() throws Exception {
         try (URLClassLoader parent = host(true)) {
             IsolatedV2RuntimePreparer preparer = preparer(parent);
-            PluginJar archive = plugin("collision", descriptor("org.pacos:pacos-base:3.8.0"), true);
+            PluginJar archive = plugin("collision", descriptor(), true);
             long before = extractedDirectories();
+            PluginDTO plugin = pluginDto("collision");
             IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
-                    () -> preparer.prepare(pluginDto("collision"), archive));
+                    () -> preparer.prepare(plugin, archive));
             assertTrue(failure.getMessage().contains("SHARED_CLASS_COPY"));
             assertEquals(before, extractedDirectories());
         }
@@ -116,11 +117,12 @@ class IsolatedV2RuntimePreparerTest {
     void whenCallPrepareThenRejectsUnsupportedVersionWithoutFallback() throws Exception {
         try (URLClassLoader parent = host(false)) {
             IsolatedV2RuntimePreparer preparer = preparer(parent);
-            PluginJar archive = plugin("version", descriptor("org.pacos:pacos-base:3.8.0")
+            PluginJar archive = plugin("version", descriptor()
                     .replace("\"formatVersion\":2", "\"formatVersion\":3"), false);
             assertTrue(archive.hasV2Descriptor());
+            PluginDTO plugin = pluginDto("version");
             IOException failure = assertThrows(IOException.class,
-                    () -> preparer.prepare(pluginDto("version"), archive));
+                    () -> preparer.prepare(plugin, archive));
             assertTrue(failure.getMessage().contains("Unsupported plugin classpath format version"));
         }
     }
@@ -130,9 +132,10 @@ class IsolatedV2RuntimePreparerTest {
         try (URLClassLoader parent = host(false)) {
             IsolatedV2RuntimePreparer preparer = preparer(parent);
             PluginJar invalid = plugin("retry", "{bad", true);
-            assertThrows(IOException.class, () -> preparer.prepare(pluginDto("retry"), invalid));
-            PluginJar corrected = plugin("retry", descriptor("org.pacos:pacos-base:3.8.0"), true);
-            PluginJar runtime = preparer.prepare(pluginDto("retry"), corrected);
+            PluginDTO plugin = pluginDto("retry");
+            assertThrows(IOException.class, () -> preparer.prepare(plugin, invalid));
+            PluginJar corrected = plugin("retry", descriptor(), true);
+            PluginJar runtime = preparer.prepare(plugin, corrected);
             try {
                 assertSame(runtime.getPluginClassLoader(),
                         runtime.getPluginClassLoader().loadClass(Payload.class.getName()).getClassLoader());
@@ -142,6 +145,9 @@ class IsolatedV2RuntimePreparerTest {
         }
     }
 
+    // Garbage collection is asynchronous and does not expose a deterministic
+    // completion signal. Bounded polling is required to observe classloader reclamation.
+    @SuppressWarnings("java:S2925")
     @Test
     void whenCallPrepareAndCloseFourTimesThenReleasePrivateLibrariesAndClassLoaders() throws Exception {
         try (URLClassLoader parent = host(false)) {
@@ -281,7 +287,7 @@ class IsolatedV2RuntimePreparerTest {
         return new URLClassLoader(urls.toArray(URL[]::new), null);
     }
 
-    private static String descriptor(String contract) {
+    private static String descriptor() {
         return "{\"formatVersion\":2,\"libraries\":[]}";
     }
 

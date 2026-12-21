@@ -8,6 +8,9 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 public class V2InitializationProbe {
+    // The delay intentionally simulates slow plugin initialization
+    // to exercise the runtime lifecycle under concurrent operations.
+    @SuppressWarnings("java:S2925")
     @Bean
     public Object startupProbe() throws Exception {
         String signal = System.getProperty("pacos.test.v2.signal");

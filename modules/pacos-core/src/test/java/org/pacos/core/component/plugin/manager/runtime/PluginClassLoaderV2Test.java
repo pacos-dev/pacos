@@ -1,5 +1,6 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
+import javax.tools.ToolProvider;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -9,13 +10,12 @@ import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
-import java.util.ServiceLoader;
 import java.util.ServiceConfigurationError;
+import java.util.ServiceLoader;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
-
-import javax.tools.ToolProvider;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -117,12 +117,12 @@ class PluginClassLoaderV2Test {
              PluginClassLoader loader = fixture.open(fixture.pluginA(), parent)) {
             Class<?> shared = parent.loadClass("api.Contract");
             List<?> providers = ServiceLoader.load((Class<Object>) shared, loader).stream()
-                    .map(provider -> provider.get()).toList();
+                    .map(Supplier::get).toList();
             assertEquals(2, providers.size());
             assertTrue(providers.stream().allMatch(shared::isInstance));
             Class<?> privateService = loader.loadClass("api.Private");
             List<?> privateProviders = ServiceLoader.load((Class<Object>) privateService, loader).stream()
-                    .map(provider -> provider.get()).toList();
+                    .map(Supplier::get).toList();
             assertEquals(1, privateProviders.size());
             assertTrue(privateService.isInstance(privateProviders.getFirst()));
         }
@@ -139,7 +139,9 @@ class PluginClassLoaderV2Test {
              PluginClassLoader loader = PluginClassLoader.openV2(List.of(bad), fixture.index(), parent)) {
             Class<?> contract = parent.loadClass("api.Contract");
             ServiceLoader<Object> services = ServiceLoader.load((Class<Object>) contract, loader);
-            assertThrows(ServiceConfigurationError.class, () -> services.stream().toList());
+            try (var providers = services.stream()) {
+                assertThrows(ServiceConfigurationError.class, providers::toList);
+            }
         }
     }
 
@@ -165,12 +167,15 @@ class PluginClassLoaderV2Test {
         Fixture fixture = fixture();
         Path duplicate = jar("duplicate", Map.of("impl/Version.class", new byte[0]));
         try (URLClassLoader parent = fixture.parent()) {
+            var duplicateArchives = List.of(fixture.pluginA(), duplicate);
+            var index = fixture.index();
             assertThrows(IllegalArgumentException.class,
-                    () -> PluginClassLoader.openV2(List.of(fixture.pluginA(), duplicate), fixture.index(), parent));
+                    () -> PluginClassLoader.openV2(duplicateArchives, index, parent));
             Path bridgeCopy = jar("bridge-copy", Map.of(
                     "org/pacos/runtime/spring/IsolatedSpringRuntime.class", new byte[0]));
+            var bridgeArchives = List.of(bridgeCopy);
             assertThrows(IllegalArgumentException.class,
-                    () -> PluginClassLoader.openV2(List.of(bridgeCopy), fixture.index(), parent));
+                    () -> PluginClassLoader.openV2(bridgeArchives, index, parent));
         }
     }
 

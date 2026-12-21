@@ -1,21 +1,25 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
 import java.io.IOException;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.jar.JarOutputStream;
-import java.util.jar.Manifest;
 import java.util.jar.Attributes;
 import java.util.jar.JarFile;
+import java.util.jar.JarOutputStream;
+import java.util.jar.Manifest;
+import java.util.zip.ZipEntry;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 import org.pacos.core.component.plugin.manager.runtime.artifact.SharedContractArtifacts;
+import org.pacos.core.component.plugin.manager.runtime.artifact.SharedHostContractIndex;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -47,7 +51,7 @@ class HostContractRuntimeIndexTest {
         }
         urls.add(root.resolve("pacos-config/target/classes").toUri().toURL());
         try (JarFile jar = new JarFile(engine.toFile())) {
-            var runtimeVaadin = jar.stream().map(entry -> entry.getName())
+            var runtimeVaadin = jar.stream().map(ZipEntry::getName)
                     .filter(name -> name.matches("BOOT-INF/lib/(vaadin|flow)-.+-[0-9][A-Za-z0-9._+-]*\\.jar"))
                     .map(name -> name.substring("BOOT-INF/lib/".length()))
                     .map(name -> name.replaceFirst("-[0-9].*\\.jar$", ""))
@@ -57,16 +61,31 @@ class HostContractRuntimeIndexTest {
                     () -> "Missing Vaadin runtime artifacts: " + runtimeVaadin.stream()
                             .filter(id -> !SharedContractArtifacts.IDS.contains(id)).toList());
 
-            for (var entry : jar.stream().filter(e -> e.getName().startsWith("BOOT-INF/lib/")
-                    && e.getName().endsWith(".jar")).toList()) {
-                urls.add(new URL("jar:nested:" + engine.toAbsolutePath() + "/!" + entry.getName() + "!/"));
+            for (String entry : jar.stream().map(ZipEntry::getName)
+                    .filter(name -> name.startsWith("BOOT-INF/lib/") && name.endsWith(".jar")).toList()) {
+                urls.add(URI.create("jar:nested:" + engine.toAbsolutePath() + "/!" + entry + "!/").toURL());
             }
         }
         try (var loader = new org.springframework.boot.loader.launch.LaunchedClassLoader(false,
                 urls.toArray(URL[]::new), null)) {
             HostContractRuntimeIndex host = HostContractRuntimeIndex.create(loader);
-            assertEquals(SharedContractArtifacts.IDS.size(), host.index().artifacts().size());
-            host.close();
+            List<Path> copies;
+            try {
+                assertEquals(SharedContractArtifacts.IDS.size(), host.index().artifacts().size());
+                copies = host.index().artifacts().stream().map(SharedHostContractIndex.Artifact::path)
+                        .filter(Files::isRegularFile).toList();
+                assertTrue(!copies.isEmpty(), "Expected copies of nested host contracts");
+                for (Path copy : copies) {
+                    Path parent = copy.getParent();
+                    if (Files.getFileStore(parent).supportsFileAttributeView("posix")) {
+                        assertEquals(PosixFilePermissions.fromString("rwx------"), Files.getPosixFilePermissions(parent));
+                    }
+                }
+            } finally {
+                host.close();
+            }
+            assertTrue(copies.stream().noneMatch(Files::exists));
+            assertTrue(copies.stream().map(Path::getParent).noneMatch(Files::exists));
         }
     }
 
@@ -130,7 +149,9 @@ class HostContractRuntimeIndexTest {
             Path archive = directory.resolve(artifact + "-3.8.0.jar");
             Manifest manifest = new Manifest();
             manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
-            try (JarOutputStream ignored = new JarOutputStream(Files.newOutputStream(archive), manifest)) { }
+            try (JarOutputStream ignored = new JarOutputStream(Files.newOutputStream(archive), manifest)) {
+                // Source discovery only needs the manifest in these fixture JARs.
+            }
             urls.add(archive.toUri().toURL());
         }
         return new URLClassLoader(urls.toArray(URL[]::new), null);

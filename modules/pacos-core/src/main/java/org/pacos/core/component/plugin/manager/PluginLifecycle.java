@@ -153,13 +153,7 @@ public class PluginLifecycle {
             if (data == null) {
                 if (pluginState.canStop(plugin) || retainedStartupContexts.containsKey(plugin)) {
                     changePluginStatus(plugin, PluginStatusEnum.SHUTDOWN);
-                    try {
-                        cleanupRetainedStartupContext(plugin);
-                        swaggerUIConfigReload.removeConfiguration(plugin);
-                    } catch (RuntimeException failure) {
-                        markPreparationFailed(plugin, failure);
-                        throw failure;
-                    }
+                    unloadRetainedStartupContext(plugin);
                 }
                 return;
             }
@@ -182,6 +176,16 @@ public class PluginLifecycle {
         }
     }
 
+    private void unloadRetainedStartupContext(PluginDTO plugin) {
+        try {
+            cleanupRetainedStartupContext(plugin);
+            swaggerUIConfigReload.removeConfiguration(plugin);
+        } catch (RuntimeException failure) {
+            markPreparationFailed(plugin, failure);
+            throw failure;
+        }
+    }
+
     private CompletableFuture<Boolean> startPluginLocked(PluginDTO plugin) {
         PluginJar jarPath = null;
         PluginDataLoader pluginData = null;
@@ -194,11 +198,7 @@ public class PluginLifecycle {
             if (!pluginState.canRun(plugin)) {
                 return CompletableFuture.completedFuture(true);
             }
-            try {
-                moduleLogger = new ModuleLogger(plugin.getArtifactName());
-            } catch (RuntimeException loggingFailure) {
-                LOG.warn("Cannot open initialization log for {}", plugin, loggingFailure);
-            }
+            moduleLogger = openInitializationLog(plugin);
             LOG.info("Initializing plugin {}", plugin.getName());
             changePluginStatus(plugin, PluginStatusEnum.INITIALIZATION);
             // Publish admission before the second shutdown check. A closing
@@ -242,6 +242,15 @@ public class PluginLifecycle {
         }
     }
 
+    private ModuleLogger openInitializationLog(PluginDTO plugin) {
+        try {
+            return new ModuleLogger(plugin.getArtifactName());
+        } catch (RuntimeException loggingFailure) {
+            LOG.warn("Cannot open initialization log for {}", plugin, loggingFailure);
+            return null;
+        }
+    }
+
     private PluginDataLoader initializeIsolatedRuntime(PluginDTO plugin, PluginJar jar) throws Exception {
         retainedStartupContexts.put(plugin, new UnregisteredRuntime(jar));
         try {
@@ -252,11 +261,7 @@ public class PluginLifecycle {
             retainedStartupContexts.remove(plugin);
             return data;
         } catch (Exception | LinkageError failure) {
-            try {
-                cleanupRetainedStartupContext(plugin);
-            } catch (RuntimeException cleanupFailure) {
-                failure.addSuppressed(cleanupFailure);
-            }
+            rollbackRetainedStartupContext(plugin, failure);
             throw failure;
         }
     }
@@ -296,11 +301,7 @@ public class PluginLifecycle {
         } catch (RuntimeException e) {
             var retained = new UnregisteredRuntime(pluginContext, pluginJar);
             retainedStartupContexts.put(plugin, retained);
-            try {
-                cleanupRetainedStartupContext(plugin);
-            } catch (RuntimeException cleanupFailure) {
-                e.addSuppressed(cleanupFailure);
-            }
+            rollbackRetainedStartupContext(plugin, e);
             throw e;
         }
     }
@@ -314,6 +315,14 @@ public class PluginLifecycle {
         LOG.error("Plugin shutdown failed; retained teardown state for retry: {}", plugin.toArtifact(), failure);
         if (pluginState.getState(plugin) != PluginStatusEnum.STOP_FAILED) {
             changePluginStatus(plugin, PluginStatusEnum.STOP_FAILED);
+        }
+    }
+
+    private void rollbackRetainedStartupContext(PluginDTO plugin, Throwable failure) {
+        try {
+            cleanupRetainedStartupContext(plugin);
+        } catch (RuntimeException cleanupFailure) {
+            failure.addSuppressed(cleanupFailure);
         }
     }
 

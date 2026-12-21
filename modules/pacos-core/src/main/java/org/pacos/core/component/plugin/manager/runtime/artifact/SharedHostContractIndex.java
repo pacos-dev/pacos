@@ -34,6 +34,16 @@ public final class SharedHostContractIndex {
         if (ordered.isEmpty()) {
             throw new IllegalArgumentException("No shared contract artifacts specified");
         }
+        validateArtifacts(ordered);
+        Map<String, Source> classes = new LinkedHashMap<>();
+        Map<String, List<PluginArtifactIndex.ResourceEntry>> resources = new LinkedHashMap<>();
+        for (Artifact artifact : ordered) {
+            indexArchive(artifact, classes, resources);
+        }
+        return new SharedHostContractIndex(classes, resources, ordered);
+    }
+
+    private static void validateArtifacts(List<Artifact> ordered) {
         Set<String> ids = new LinkedHashSet<>();
         Set<Path> paths = new LinkedHashSet<>();
         for (Artifact artifact : ordered) {
@@ -44,32 +54,35 @@ public final class SharedHostContractIndex {
                 throw new IllegalArgumentException("Ambiguous shared source " + artifact.path());
             }
         }
-        Map<String, Source> classes = new LinkedHashMap<>();
-        Map<String, List<PluginArtifactIndex.ResourceEntry>> resources = new LinkedHashMap<>();
-        for (Artifact artifact : ordered) {
-            PluginArtifactIndex archive;
-            try {
-                archive = PluginArtifactIndex.create(List.of(artifact.path()));
-            } catch (IOException failure) {
-                throw new IOException("Cannot index shared artifact " + artifact.id()
-                        + " at " + artifact.path(), failure);
-            }
-            for (PluginArtifactIndex.ClassEntry entry : archive.classes().values()) {
-                if (isPrivateBridge(entry.binaryName())) {
-                    continue;
-                }
-                Source previous = classes.putIfAbsent(entry.binaryName(),
-                        new Source(artifact.id(), artifact.path(), entry.effectiveEntry()));
-                if (previous != null) {
-                    throw new IllegalArgumentException("Ambiguous shared class " + entry.binaryName()
-                            + " in " + previous.artifactId() + " (" + previous.archive() + ") and "
-                            + artifact.id() + " (" + artifact.path() + ")");
-                }
-            }
-            archive.resources().forEach((name, entries) ->
-                    resources.computeIfAbsent(name, ignored -> new ArrayList<>()).addAll(entries));
+    }
+
+    private static void indexArchive(Artifact artifact, Map<String, Source> classes,
+                                     Map<String, List<PluginArtifactIndex.ResourceEntry>> resources) throws IOException {
+        PluginArtifactIndex archive;
+        try {
+            archive = PluginArtifactIndex.create(List.of(artifact.path()));
+        } catch (IOException failure) {
+            throw new IOException("Cannot index shared artifact " + artifact.id()
+                    + " at " + artifact.path(), failure);
         }
-        return new SharedHostContractIndex(classes, resources, ordered);
+        for (PluginArtifactIndex.ClassEntry entry : archive.classes().values()) {
+            if (isPrivateBridge(entry.binaryName())) {
+                continue;
+            }
+            indexClass(artifact, entry, classes);
+        }
+        archive.resources().forEach((name, entries) ->
+                resources.computeIfAbsent(name, ignored -> new ArrayList<>()).addAll(entries));
+    }
+
+    private static void indexClass(Artifact artifact, PluginArtifactIndex.ClassEntry entry, Map<String, Source> classes) {
+        Source previous = classes.putIfAbsent(entry.binaryName(),
+                new Source(artifact.id(), artifact.path(), entry.effectiveEntry()));
+        if (previous != null) {
+            throw new IllegalArgumentException("Ambiguous shared class " + entry.binaryName()
+                    + " in " + previous.artifactId() + " (" + previous.archive() + ") and "
+                    + artifact.id() + " (" + artifact.path() + ")");
+        }
     }
 
     private static boolean isPrivateBridge(String binaryName) {

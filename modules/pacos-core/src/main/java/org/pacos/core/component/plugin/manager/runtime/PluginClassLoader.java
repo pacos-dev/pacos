@@ -1,5 +1,6 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
+import com.vaadin.flow.internal.ReflectionCache;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
@@ -18,8 +19,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
-
-import com.vaadin.flow.internal.ReflectionCache;
 
 import org.pacos.core.component.plugin.manager.runtime.artifact.PluginArtifactIndex;
 import org.pacos.core.component.plugin.manager.runtime.artifact.PluginArtifactOwnership;
@@ -128,6 +127,8 @@ public final class PluginClassLoader extends URLClassLoader {
         }
     }
 
+    // Keep the delegation order and resolution together under the same class loading lock.
+    @SuppressWarnings("java:S3776")
     @Override
     protected synchronized Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
         if (v2Policy != null) {

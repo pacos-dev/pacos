@@ -79,20 +79,22 @@ class SharedHostContractIndexTest {
 
     @Test
     void whenCallCreateThenReportsMissingAndAmbiguousSources() throws IOException {
+        Map<String, Path> noSources = Map.of();
         IllegalArgumentException missing = assertThrows(IllegalArgumentException.class,
-                () -> SharedContractArtifacts.create(Map.of()));
+                () -> SharedContractArtifacts.create(noSources));
         assertTrue(missing.getMessage().contains("org.pacos:pacos-base"));
         Path first = jar("first", false, Map.of("a/Shared.class", ""));
         Path second = jar("second", false, Map.of("a/Shared.class", ""));
+        var conflictingArchives = List.of(
+                new SharedHostContractIndex.Artifact("host:first", first),
+                new SharedHostContractIndex.Artifact("host:second", second));
         IllegalArgumentException ambiguous = assertThrows(IllegalArgumentException.class,
-                () -> SharedHostContractIndex.create(List.of(
-                        new SharedHostContractIndex.Artifact("host:first", first),
-                        new SharedHostContractIndex.Artifact("host:second", second))));
+                () -> SharedHostContractIndex.create(conflictingArchives));
         assertTrue(ambiguous.getMessage().contains("host:first"));
         assertTrue(ambiguous.getMessage().contains("host:second"));
+        var missingArchives = List.of(new SharedHostContractIndex.Artifact("host:missing", directory.resolve("missing.jar")));
         IOException unavailable = assertThrows(IOException.class,
-                () -> SharedHostContractIndex.create(List.of(
-                        new SharedHostContractIndex.Artifact("host:missing", directory.resolve("missing.jar")))));
+                () -> SharedHostContractIndex.create(missingArchives));
         assertTrue(unavailable.getMessage().contains("host:missing"));
     }
 
@@ -105,8 +107,10 @@ class SharedHostContractIndexTest {
         SharedHostContractIndex second = SharedHostContractIndex.create(artifacts);
         assertEquals(first.classes(), second.classes());
         assertEquals(first.artifacts(), second.artifacts());
-        assertThrows(UnsupportedOperationException.class, () -> first.classes().clear());
-        assertThrows(UnsupportedOperationException.class, () -> first.artifacts().clear());
+        var classes = first.classes();
+        var indexedArtifacts = first.artifacts();
+        assertThrows(UnsupportedOperationException.class, classes::clear);
+        assertThrows(UnsupportedOperationException.class, indexedArtifacts::clear);
     }
 
     private Path jar(String name, boolean multiRelease, Map<String, String> entries) throws IOException {

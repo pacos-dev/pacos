@@ -10,12 +10,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.HashSet;
 import java.util.jar.JarFile;
 import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
 
 import org.pacos.core.component.plugin.manager.runtime.artifact.PluginArtifactIndex;
 
@@ -54,9 +55,7 @@ public final class PlatformIsolatedArtifactSources implements AutoCloseable {
         for (String id : catalog()) {
             String artifact = id.substring(id.indexOf(':') + 1);
             List<Path> matches = paths.stream().filter(path -> matches(artifact, path.getFileName().toString())).toList();
-            if (matches.size() != 1) throw new IOException("Expected one platform isolated artifact " + id
-                    + " on classpath, found " + matches);
-            Path source = matches.getFirst();
+            Path source = requireSingleMatch(id, matches, "on classpath");
             validate(id, source);
             found.put(id, source);
         }
@@ -65,6 +64,12 @@ public final class PlatformIsolatedArtifactSources implements AutoCloseable {
 
     /** Discover ordinary classpath JARs without reading their Maven metadata. */
     public static PlatformIsolatedArtifactSources fromClassLoader(ClassLoader loader) throws IOException {
+        List<Path> paths = discoverLoaderPaths(loader);
+        addManifestPaths(loader, paths);
+        return fromClasspath(paths.stream().distinct().toList());
+    }
+
+    private static List<Path> discoverLoaderPaths(ClassLoader loader) throws IOException {
         List<Path> paths = new ArrayList<>();
         for (ClassLoader current = loader; current != null; current = current.getParent()) {
             if (current instanceof URLClassLoader urls) {
@@ -78,6 +83,10 @@ public final class PlatformIsolatedArtifactSources implements AutoCloseable {
                 }
             }
         }
+        return paths;
+    }
+
+    private static void addManifestPaths(ClassLoader loader, List<Path> paths) throws IOException {
         var resources = loader.getResources("META-INF/MANIFEST.MF");
         while (resources.hasMoreElements()) {
             URL resource = resources.nextElement();
@@ -92,11 +101,15 @@ public final class PlatformIsolatedArtifactSources implements AutoCloseable {
                 }
             }
         }
-        return fromClasspath(paths.stream().distinct().toList());
     }
 
     /** Select the packaged engine or ordinary IDE classpath from the running host loader. */
     public static PlatformIsolatedArtifactSources fromRuntime(ClassLoader loader, Path temporaryRoot) throws IOException {
+        Path engine = findEngine(loader);
+        return engine == null ? fromClassLoader(loader) : fromEngine(engine, temporaryRoot);
+    }
+
+    private static Path findEngine(ClassLoader loader) throws IOException {
         var resources = loader.getResources("META-INF/MANIFEST.MF");
         Path engine = null;
         while (resources.hasMoreElements()) {
@@ -113,38 +126,56 @@ public final class PlatformIsolatedArtifactSources implements AutoCloseable {
                 engine = candidate;
             }
         }
-        return engine == null ? fromClassLoader(loader) : fromEngine(engine, temporaryRoot);
+        return engine;
     }
 
     /** Packaged engine mode. Extract once per host source set, never once per activation. */
+    // Archive loading and indexing can fail with Error. Discard the partial extraction before rethrowing.
+    @SuppressWarnings("java:S1181")
     public static PlatformIsolatedArtifactSources fromEngine(Path engine, Path temporaryRoot) throws IOException {
         Path directory = Files.createTempDirectory(temporaryRoot, "pacos-platform-isolated-");
         try {
-            Map<String, Path> found = new LinkedHashMap<>();
-            try (JarFile jar = new JarFile(engine.toFile(), true)) {
-                List<String> entries = jar.stream().filter(entry -> !entry.isDirectory()
-                        && entry.getName().startsWith(BOOT_LIB)).map(entry -> entry.getName()).toList();
-                for (String id : catalog()) {
-                    String artifact = id.substring(id.indexOf(':') + 1);
-                    List<String> matches = entries.stream().filter(entry -> matches(artifact,
-                            entry.substring(BOOT_LIB.length()))).toList();
-                    if (matches.size() != 1) throw new IOException("Expected one platform isolated artifact " + id
-                            + " in engine, found " + matches);
-                    String entry = matches.getFirst();
-                    Path target = directory.resolve(entry.substring(BOOT_LIB.length()));
-                    try (InputStream input = jar.getInputStream(jar.getJarEntry(entry))) {
-                        Files.copy(input, target);
-                    }
-                    validate(id, target);
-                    found.put(id, target);
-                }
-            }
-            return new PlatformIsolatedArtifactSources(found, directory);
+            return new PlatformIsolatedArtifactSources(extractEngineArchives(engine, directory), directory);
         } catch (IOException | RuntimeException | Error failure) {
-            try { delete(directory); }
-            catch (IOException cleanupFailure) { failure.addSuppressed(cleanupFailure); }
+            try {
+                delete(directory);
+            } catch (IOException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
             throw failure;
         }
+    }
+
+    private static Map<String, Path> extractEngineArchives(Path engine, Path directory) throws IOException {
+        Map<String, Path> found = new LinkedHashMap<>();
+        try (JarFile jar = new JarFile(engine.toFile(), true)) {
+            List<String> entries = jar.stream().filter(entry -> !entry.isDirectory()
+                    && entry.getName().startsWith(BOOT_LIB)).map(ZipEntry::getName).toList();
+            for (String id : catalog()) {
+                String entry = resolveEngineEntry(id, entries);
+                Path target = directory.resolve(entry.substring(BOOT_LIB.length()));
+                try (InputStream input = jar.getInputStream(jar.getJarEntry(entry))) {
+                    Files.copy(input, target);
+                }
+                validate(id, target);
+                found.put(id, target);
+            }
+        }
+        return found;
+    }
+
+    private static String resolveEngineEntry(String id, List<String> entries) throws IOException {
+        String artifact = id.substring(id.indexOf(':') + 1);
+        List<String> matches = entries.stream()
+                .filter(entry -> matches(artifact, entry.substring(BOOT_LIB.length()))).toList();
+        return requireSingleMatch(id, matches, "in engine");
+    }
+
+    private static <T> T requireSingleMatch(String id, List<T> matches, String location) throws IOException {
+        if (matches.size() != 1) {
+            throw new IOException("Expected one platform isolated artifact " + id + " " + location + ", found " + matches);
+        }
+        return matches.getFirst();
     }
 
     private static boolean matches(String artifact, String filename) {

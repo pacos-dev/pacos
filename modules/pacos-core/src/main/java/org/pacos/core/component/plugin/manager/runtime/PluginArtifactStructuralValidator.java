@@ -12,9 +12,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.zip.CRC32;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
+import java.util.zip.CRC32;
 
 /** Validates V2 archive structure and owns extracted libraries until the caller closes the result. */
 public final class PluginArtifactStructuralValidator {
@@ -26,6 +26,10 @@ public final class PluginArtifactStructuralValidator {
 
     private PluginArtifactStructuralValidator() { }
 
+    // PreparedArtifact transfers ownership of the libraries to the runtime, which closes them on shutdown.
+    // Class loading and initialization may fail with LinkageError.
+    // Cleanup must also run for these failures before the original error is propagated.
+    @SuppressWarnings({ "java:S2095", "java:S1181" })
     public static PreparedArtifact prepare(Path archive, Path temporaryRoot) throws IOException {
         PluginClasspathDescriptor descriptor;
         try (JarFile jar = new JarFile(archive.toFile(), true)) {
@@ -42,15 +46,7 @@ public final class PluginArtifactStructuralValidator {
         }
         PluginPrivateLibraries libraries = PluginPrivateLibraries.openV2(archive, temporaryRoot, descriptor);
         try {
-            long remaining = MAX_ARCHIVE_BYTES;
-            for (Path library : libraries.paths(descriptor)) {
-                try (JarFile nested = new JarFile(library.toFile(), true)) {
-                    if (nested.size() == 0) {
-                        throw new IOException("Empty private library: " + library);
-                    }
-                    remaining -= verifyArchive(nested, remaining);
-                }
-            }
+            verifyPrivateLibraries(libraries.paths(descriptor));
             return new PreparedArtifact(descriptor, libraries);
         } catch (IOException | RuntimeException | Error failure) {
             try {
@@ -62,6 +58,18 @@ public final class PluginArtifactStructuralValidator {
                 throw new IOException("Invalid signature in private library", failure);
             }
             throw failure;
+        }
+    }
+
+    private static void verifyPrivateLibraries(List<Path> libraries) throws IOException {
+        long remaining = MAX_ARCHIVE_BYTES;
+        for (Path library : libraries) {
+            try (JarFile nested = new JarFile(library.toFile(), true)) {
+                if (nested.size() == 0) {
+                    throw new IOException("Empty private library: " + library);
+                }
+                remaining -= verifyArchive(nested, remaining);
+            }
         }
     }
 
@@ -93,32 +101,44 @@ public final class PluginArtifactStructuralValidator {
         long remaining = limit;
         for (var iterator = jar.entries(); iterator.hasMoreElements();) {
             JarEntry entry = iterator.nextElement();
-            if (++count > MAX_ARCHIVE_ENTRIES || !names.add(entry.getName())) {
-                throw new IOException("Too many or duplicate archive entries in " + jar.getName());
-            }
-            if (unsafePath(entry.getName())) {
-                throw new IOException("Unsafe archive path: " + entry.getName());
-            }
-            if (entry.isDirectory()) {
-                continue;
-            }
-            CRC32 crc = new CRC32();
-            try (InputStream input = jar.getInputStream(entry)) {
-                byte[] buffer = new byte[8192];
-                int read;
-                while ((read = input.read(buffer)) != -1) {
-                    if (read > remaining) {
-                        throw new IOException("Archive exceeds uncompressed size limit: " + jar.getName());
-                    }
-                    crc.update(buffer, 0, read);
-                    remaining -= read;
-                }
-            }
-            if (entry.getCrc() >= 0 && crc.getValue() != entry.getCrc()) {
-                throw new IOException("CRC mismatch in " + jar.getName() + ": " + entry.getName());
+            validateEntry(jar, entry, ++count, names);
+            if (!entry.isDirectory()) {
+                remaining = verifyEntryIntegrity(jar, entry, remaining);
             }
         }
         return limit - remaining;
+    }
+
+    private static void validateEntry(JarFile jar, JarEntry entry, int count, Set<String> names) throws IOException {
+        if (count > MAX_ARCHIVE_ENTRIES || !names.add(entry.getName())) {
+            throw new IOException("Too many or duplicate archive entries in " + jar.getName());
+        }
+        if (unsafePath(entry.getName())) {
+            throw new IOException("Unsafe archive path: " + entry.getName());
+        }
+    }
+
+    private static long verifyEntryIntegrity(JarFile jar, JarEntry entry, long remaining) throws IOException {
+        CRC32 crc = new CRC32();
+        try (InputStream input = jar.getInputStream(entry)) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                remaining = consumeArchiveBytes(jar, remaining, read);
+                crc.update(buffer, 0, read);
+            }
+        }
+        if (entry.getCrc() >= 0 && crc.getValue() != entry.getCrc()) {
+            throw new IOException("CRC mismatch in " + jar.getName() + ": " + entry.getName());
+        }
+        return remaining;
+    }
+
+    private static long consumeArchiveBytes(JarFile jar, long remaining, int read) throws IOException {
+        if (read > remaining) {
+            throw new IOException("Archive exceeds uncompressed size limit: " + jar.getName());
+        }
+        return remaining - read;
     }
 
     private static boolean unsafePath(String name) {
