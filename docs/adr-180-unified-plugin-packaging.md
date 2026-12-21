@@ -288,3 +288,11 @@ Wcześniejsza regresja przed przeniesieniem katalogu: 2113 testów `pacos-core`,
 Katalog build-time `development-only-artifacts-v1.txt` w `pacos-config` dopuszcza `com.vaadin:vaadin-dev` w zakresie `provided`. Nie jest to kategoria classloadera. Maven pozostawia bibliotekę dostępną dla lokalnego launchera i testów; Mojo pomija ją i tranzytywne zależności o zakresie provided. Biblioteki wymagane niezależnie w compile/runtime nadal podlegają zwykłym regułom pakowania. Nieznane jawne provided nadal jest odrzucane. Walidacja klasyfikatorów dotyczy bibliotek faktycznie pakowanych. Nie potrzeba profilu local-development ani zmian klas startowych.
 
 Fixture grafu Maven oraz clean verify Skeleton (63), Database (1277) i Proxy (481) przeszły. W wynikowych JAR-ach brak vaadin-dev, flow-build-tools i flow-devloop. Właściciel potwierdził lokalny start Skeleton z AppShell. ApiNity: 1458 testów zaliczonych, pakowanie zatrzymane przez natywny klasyfikator Netty QUIC; wymaga osobnej decyzji dotyczącej przenośności bibliotek prywatnych.
+
+### Klasyfikatory bibliotek prywatnych i migracja ApiNity
+
+Aktualna decyzja zastępuje wcześniejszy zakaz classifierów: współrzędne prywatnego JAR-a mogą mieć format `groupId:artifactId:version:classifier`. Nazwa archiwum zawiera classifier. Mojo zachowuje wszystkie rozwiązane warianty runtime, bez selekcji według systemu builda i bez wyjątków dla Netty lub ApiNity. Artefakty sources, javadoc i tests oraz nieobsługiwane typy pozostają odrzucane. Fixture Maven i 16 testów walidacji strukturalnej przeszły.
+
+ApiNity: 1458 testów bez błędów w końcowym przebiegu, 72 prywatne JAR-y, w tym warianty natywne Netty. Właściciel potwierdził instalację i działanie. Dedykowany test importu OpenAPI oraz retencji po użyciu Netty pozostaje bramką regresji. `spring-boot-loader` przeniesiono z głównego POM do scope test w pacos-core; 13 testów indeksów przeszło, biblioteka nie występuje w końcowym JAR ApiNity. Start przebudowanego engine pozostaje do sprawdzenia.
+
+MockServer: pierwszy clean verify V2 — 768 testów bez błędów, 6 prywatnych JAR-ów, w tym oryginalny WireMock Standalone. Aktywacja i uruchomienie serwera pozostają do sprawdzenia.
