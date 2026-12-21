@@ -39,6 +39,9 @@ public final class PackageIsolatedPluginMojo extends AbstractMojo {
 
     @Override public void execute() throws MojoExecutionException {
         validateConfiguration();
+        if (!"jar".equals(project.getPackaging())) {
+            return;
+        }
         try {
             prepareStagingDirectory();
             List<Artifact> artifacts = resolvedArtifacts();

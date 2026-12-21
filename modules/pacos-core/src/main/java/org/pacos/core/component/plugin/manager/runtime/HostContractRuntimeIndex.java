@@ -171,7 +171,10 @@ final class HostContractRuntimeIndex {
     }
 
     // JAR entry paths use '/' independently of the operating system.
-    @SuppressWarnings("java:S1075")
+    // Only platform-supplied Boot archives are copied. Files.createTempDirectory creates a
+    // unique directory with POSIX owner-only access (0700); the fixed-name file is created
+    // without replacement inside that directory and deleted when the host index closes.
+    @SuppressWarnings({"java:S1075", "java:S5443"})
     private static Path copyNestedArchive(URL archive, List<Path> copies) throws IOException {
         String location = archive.toExternalForm().substring("nested:".length());
         int boundary = location.indexOf("/!");

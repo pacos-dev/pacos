@@ -8,11 +8,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.jar.Attributes;
 import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
+import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,7 @@ import org.pacos.core.component.plugin.manager.runtime.artifact.SharedContractAr
 import org.pacos.core.component.plugin.manager.runtime.artifact.SharedHostContractIndex;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -129,6 +132,70 @@ class HostContractRuntimeIndexTest {
         try (URLClassLoader loader = loader(0, classes.toUri().toURL(), id)) {
             HostContractRuntimeIndex host = HostContractRuntimeIndex.create(loader);
             assertTrue(host.index().artifacts().stream().anyMatch(artifact -> artifact.path().equals(classes)));
+        }
+    }
+
+    @Test
+    void whenNestedArchiveHasMatchingGroupThenIndexItsCopyAndDeleteItOnClose() throws Exception {
+        Path nested = directory.resolve("pacos-core-3.8.0.jar");
+        String witness = "org/pacos/core/component/plugin/manager/PluginLifecycle.class";
+        try (URLClassLoader fixtures = loader()) {
+            writeArchive(nested, witness);
+            byte[] contents = Files.readAllBytes(nested);
+            Path outer = directory.resolve("engine.jar");
+            String entryName = "BOOT-INF/lib/" + nested.getFileName();
+            CRC32 crc = new CRC32();
+            crc.update(contents);
+            try (var jar = new JarOutputStream(Files.newOutputStream(outer))) {
+                ZipEntry entry = new ZipEntry(entryName);
+                entry.setMethod(ZipEntry.STORED);
+                entry.setSize(contents.length);
+                entry.setCrc(crc.getValue());
+                jar.putNextEntry(entry);
+                jar.write(contents);
+            }
+
+            Path competing = directory.resolve("pacos-core-9.0.jar");
+            writeArchive(competing, "example/other/Marker.class");
+            List<URL> urls = new ArrayList<>(Arrays.asList(fixtures.getURLs()));
+            urls.remove(nested.toUri().toURL());
+            urls.add(competing.toUri().toURL());
+            org.springframework.boot.loader.net.protocol.Handlers.register();
+            urls.add(URI.create("jar:nested:" + outer.toUri().getRawPath() + "/!" + entryName + "!/").toURL());
+
+            try (var loader = new org.springframework.boot.loader.launch.LaunchedClassLoader(
+                    false, urls.toArray(URL[]::new), null)) {
+                HostContractRuntimeIndex host = HostContractRuntimeIndex.create(loader);
+                Path copy;
+                try {
+                    assertEquals(SharedContractArtifacts.IDS.size(), host.index().artifacts().size());
+                    copy = host.index().artifacts().stream().map(SharedHostContractIndex.Artifact::path)
+                            .filter(path -> path.getFileName().toString().equals("contract.jar"))
+                            .findFirst().orElseThrow();
+                    assertEquals(-1, Files.mismatch(nested, copy));
+                } finally {
+                    host.close();
+                }
+                assertFalse(Files.exists(copy.getParent()));
+            }
+        }
+    }
+
+    @Test
+    void whenWitnessAndSelectedArchiveDifferThenRejectTheIndex() throws Exception {
+        Path witnessArchive = directory.resolve("unexpected.jar");
+        writeArchive(witnessArchive, "org/pacos/core/component/plugin/manager/PluginLifecycle.class");
+        try (URLClassLoader loader = loader(0, witnessArchive.toUri().toURL(), null)) {
+            var failure = assertThrows(IOException.class, () -> HostContractRuntimeIndex.create(loader));
+            assertTrue(failure.getMessage().contains("pacos-core witness source differs from archive"));
+        }
+    }
+
+    private void writeArchive(Path archive, String classEntry) throws IOException {
+        Manifest manifest = new Manifest();
+        manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
+        try (var jar = new JarOutputStream(Files.newOutputStream(archive), manifest)) {
+            jar.putNextEntry(new ZipEntry(classEntry));
         }
     }
 

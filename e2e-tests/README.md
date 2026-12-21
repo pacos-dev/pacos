@@ -72,7 +72,7 @@ The test class is isolated because application startup uses JVM-wide system prop
 
 This opt-in probe runs the actual executable engine and separately packaged PacOS modules (the starter's `loader.path` layout), not the Spring test bootstrap. It initializes a fresh platform database on a random loopback port, persists a real API token and plugin catalog entries, verifies HTTP authorization and performs four install/uninstall cycles. It checks classloader reclamation while the platform is still running. No deployed environment is used.
 
-From the repository root, with Java 21 and an actual bundled Proxy archive built using the `isolated-plugin-package` profile:
+From the repository root, with Java 21 and an actual bundled Proxy archive built using the default V2 packaging:
 
 ```bash
 export PROXY_JAR=/absolute/path/to/bundled/proxy.jar
@@ -133,7 +133,9 @@ The two browser contexts use real, independent Vaadin sessions in Single install
 
 ### Six bundled plugins in the same live platform
 
-The browser companion also supports a matrix of Proxy, ApiNity, Database, Explorer, Glogg and MockServer. Build all six archives using the isolated-plugin-package profile, including the ApiNity-owned mapper and Explorer stylesheet-handler fixes. Put exactly one bundled archive per plugin into a fresh directory, and set PROXY_JAR to the Proxy archive in that directory.
+The browser companion also supports a matrix of Proxy, ApiNity, Database, Explorer, Glogg and MockServer. Build all six archives using the default V2 packaging, including the
+ApiNity-owned mapper and Explorer stylesheet-handler fixes. Put exactly one bundled archive per plugin into a fresh directory, and set PROXY_JAR to the Proxy archive in that
+directory.
 
 Use the same packaged-browser command above, with these changes:
 

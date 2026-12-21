@@ -1,11 +1,15 @@
 package org.pacos.core.component.plugin.service;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 import org.pacos.config.repository.data.AppRepository;
 import org.pacos.config.repository.info.Plugin;
@@ -19,11 +23,12 @@ import org.pacos.core.component.plugin.service.data.PluginsToUpdate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -55,6 +60,34 @@ class PluginUpdateServiceTest {
             return null;
         }).when(pluginManager).addPlugin(org.mockito.ArgumentMatchers.any(PluginDTO.class));
         updatePluginService = new PluginUpdateService(pluginInstallService, pluginManager, pluginService, pluginState);
+    }
+
+    @Test
+    void whenConcurrentSnapshotUpdateAlreadyInstalledCandidateThenSkipReplacement() {
+        PluginDTO snapshot = createPlugin();
+        snapshot.setVersion("2.0-20260101.120000-1");
+        pluginState.addPlugin(snapshot);
+
+        updatePluginService.replacePlugin(snapshot, List.of());
+
+        verify(pluginInstallService, never()).savePluginForUpdate(snapshot);
+        verify(operations, never()).start(snapshot);
+    }
+
+    @Test
+    void whenSnapshotCandidateIsOlderThanInstalledVersionThenKeepCurrentVersion() {
+        PluginDTO candidate = createPlugin();
+        candidate.setVersion("2.0-20260101.120000-1");
+        PluginDTO installed = candidate.forInstalledVersion("2.0-20260101.120000-2");
+        pluginState.addPlugin(installed);
+        var previousVersions = List.of(installed);
+
+        var failure = assertThrows(IllegalStateException.class,
+                () -> updatePluginService.replacePlugin(candidate, previousVersions));
+
+        assertTrue(failure.getMessage().contains("Snapshot replacement is not newer"));
+        verify(operations, never()).stop(installed);
+        verify(pluginInstallService, never()).savePluginForUpdate(candidate);
     }
 
     @Test
@@ -255,9 +288,11 @@ class PluginUpdateServiceTest {
         }
     }
 
-    @Test
-    void whenSameVersionIsAlreadyInstalledThenDoNotDownloadAgain() {
+    @ParameterizedTest
+    @ValueSource(strings = { "1.0", "2.0-20260101.120000-1" })
+    void whenSameVersionIsAlreadyInstalledThenDoNotDownloadAgain(String version) {
         PluginDTO plugin = createPlugin();
+        plugin.setVersion(version);
         PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), AppRepository.pluginRepo());
         when(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()))
                 .thenReturn(List.of(plugin));
@@ -434,6 +469,59 @@ class PluginUpdateServiceTest {
         verify(operations, never()).start(oldPlugin);
         verify(pluginService, never()).removePluginVersion(replacement);
         verify(pluginService, never()).removePluginVersion(oldPlugin);
+    }
+
+    @Test
+    void whenConcurrentReleaseUpdateFindsExistingVersionThenPropagateOperationFailure() {
+        PluginDTO replacement = createPlugin();
+        pluginState.addPlugin(replacement);
+        when(pluginManager.executeArtifactOperation(any(PluginDTO.class), any())).thenAnswer(invocation -> {
+            Consumer<ArtifactOperations> action = invocation.getArgument(1);
+            return CompletableFuture.runAsync(() -> action.accept(operations), Runnable::run);
+        });
+
+        List<PluginDTO> previousVersions = List.of();
+        var failure = assertThrows(IllegalStateException.class,
+                () -> updatePluginService.replacePlugin(replacement, previousVersions));
+
+        assertTrue(failure.getMessage().contains("Replacement version is already installed"));
+        verify(pluginInstallService, never()).savePluginForUpdate(replacement);
+    }
+
+    @Test
+    void whenArtifactOperationFailsWithCheckedCauseThenPreserveCompletionException() {
+        PluginDTO replacement = createPlugin();
+        IOException cause = new IOException("Artifact operation failed");
+        when(pluginManager.executeArtifactOperation(any(PluginDTO.class), any()))
+                .thenReturn(CompletableFuture.failedFuture(cause));
+
+        List<PluginDTO> previousVersions = List.of();
+        var failure = assertThrows(CompletionException.class,
+                () -> updatePluginService.replacePlugin(replacement, previousVersions));
+
+        assertSame(cause, failure.getCause());
+    }
+
+    @Test
+    void whenRollbackCannotRestartPreviousVersionThenPreserveBothFailures() {
+        PluginDTO replacement = createPlugin();
+        PluginDTO previous = replacement.forInstalledVersion("0.9");
+        pluginState.addPlugin(previous);
+        pluginState.setState(previous, PluginStatusEnum.ON);
+        when(operations.stop(previous)).thenAnswer(invocation -> {
+            pluginState.setState(previous, PluginStatusEnum.OFF);
+            return true;
+        });
+
+        var previousVersions = List.of(previous);
+        var failure = assertThrows(IllegalStateException.class,
+                () -> updatePluginService.replacePlugin(replacement, previousVersions));
+
+        assertTrue(failure.getMessage().contains("Updated plugin could not be started"));
+        assertEquals(1, failure.getSuppressed().length);
+        assertTrue(failure.getSuppressed()[0].getMessage().contains("Could not restore plugin"));
+        verify(operations).start(previous);
+        verify(pluginService, never()).removePluginVersion(previous);
     }
 
     private PluginDTO createPlugin() {

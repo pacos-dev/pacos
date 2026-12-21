@@ -1,18 +1,23 @@
 package org.pacos.core.component.plugin.view.plugin;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.internal.CurrentInstance;
 import java.util.List;
 
 import org.config.ProxyMock;
 import org.config.VaadinMock;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.session.UserDTO;
 import org.pacos.config.repository.data.AppRepository;
 import org.pacos.config.repository.info.Plugin;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
+import org.pacos.core.component.plugin.service.PluginDownloadState;
 import org.pacos.core.component.plugin.service.PluginInstallService;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -24,6 +29,38 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class PluginListTest {
+
+    @AfterEach
+    void clearVaadinContext() {
+        CurrentInstance.clearAll();
+    }
+
+    @Test
+    void whenDownloadAndInstallationEventsArriveThenUpdateTheMatchingRows() {
+        var uiSystem = VaadinMock.mockSystem();
+        PluginDTO release = prepareInstalledList().getFirst();
+        PluginDTO snapshot = new PluginDTO(new Plugin("org.pacos", "preview", "", "2.0-SNAPSHOT", "", ""));
+        PluginList list = new PluginList(ProxyMock.pluginProxyMock(),
+                new PluginHandler(List.of(), List.of(release, snapshot), AppRepository.pluginRepo()),
+                Mockito.mock(PluginDetails.class));
+        UI.getCurrent().add(list);
+        Button releaseButton = installButton(list);
+        Button snapshotButton = list.getChildren().skip(1).findFirst().orElseThrow().getChildren()
+                .filter(Button.class::isInstance).map(Button.class::cast).findFirst().orElseThrow();
+
+        uiSystem.notify(ModuleEvent.PLUGIN_DOWNLOAD_STATE_CHANGED,
+                new PluginDownloadState(release, DownloadPluginStatus.DOWNLOADING));
+        assertEquals("Downloading", releaseButton.getText());
+        assertFalse(releaseButton.isEnabled());
+        assertEquals("Install", snapshotButton.getText());
+
+        uiSystem.notify(ModuleEvent.PLUGIN_INSTALLED, release);
+        uiSystem.notify(ModuleEvent.PLUGIN_INSTALLED, snapshot.forInstalledVersion("2.0-20260101.120000-1"));
+        assertEquals("Installed", releaseButton.getText());
+        assertFalse(releaseButton.isVisible());
+        assertEquals("Check for update", snapshotButton.getText());
+        assertTrue(snapshotButton.isEnabled());
+    }
 
     @Test
     void whenDisplayInstalledModeThenNoException() {

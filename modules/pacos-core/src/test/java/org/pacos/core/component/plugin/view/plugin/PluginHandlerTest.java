@@ -4,12 +4,16 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.pacos.config.repository.data.AppRepository;
 import org.pacos.config.repository.info.Plugin;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(MockitoExtension.class)
 class PluginHandlerTest {
@@ -30,5 +34,26 @@ class PluginHandlerTest {
     void whenGetPluginToDisplayAndModeIsMarketplaceThenReturnMarketplaceList() {
         List<PluginDTO> result = pluginHandlerMarketplace.getPluginToDisplay();
         assertEquals(marketPlace, result);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "1.0, 1.1, true",
+            "1.0, 1.0, false",
+            "1.1, 1.0, false",
+            "2.0-20260101.120000-1, 2.0-SNAPSHOT, true",
+            "2.0-20260101.120000-2, 2.0-20260101.120000-1, false",
+            "2.0-20260101.120000-1, 1.0-SNAPSHOT, false",
+            "1.0, , false"
+    })
+    void determinesWhetherOfferedVersionCanUpdateInstalledPlugin(
+            String activeVersion, String offeredVersion, boolean update) {
+        PluginDTO active = new PluginDTO(new Plugin("example", "demo", "", activeVersion, "", ""));
+        PluginDTO offered = new PluginDTO(new Plugin("example", "demo", "", offeredVersion, "", ""));
+        PluginHandler handler = new PluginHandler(List.of(active), List.of(offered), repository);
+
+        assertTrue(handler.isInstalled(offered));
+        assertEquals(update, handler.isToUpdate(offered));
+        assertFalse(handler.isToUpdate(plugin1));
     }
 }

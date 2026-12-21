@@ -1,5 +1,6 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.net.URI;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
+import java.util.zip.ZipEntry;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -30,13 +32,49 @@ class PlatformIsolatedArtifactSourcesTest {
 
     @Test
     void whenResolvePlatformArtifactsThenIncludeSpringDataQueryParser() throws Exception {
-        try (var sources = PlatformIsolatedArtifactSources.fromClassLoader(getClass().getClassLoader())) {
+        try (var sources = PlatformIsolatedArtifactSources.fromRuntime(getClass().getClassLoader(), temp)) {
             Path parser = sources.archives().get("org.antlr:antlr4-runtime");
             assertNotNull(parser);
             try (var archive = new JarFile(parser.toFile())) {
                 assertNotNull(archive.getJarEntry("org/antlr/v4/runtime/tree/ParseTree.class"));
             }
         }
+    }
+
+    @Test
+    void whenEngineContainsAllCatalogArchivesThenExtractAndReleaseThem() throws IOException {
+        Path engine = temp.resolve("engine.jar");
+        List<String> catalog = PlatformIsolatedArtifactSources.catalog();
+        var archive = new ByteArrayOutputStream();
+        try (var jar = new JarOutputStream(archive)) {
+            jar.putNextEntry(new ZipEntry("fixture.txt"));
+            jar.write(42);
+        }
+        try (var jar = new JarOutputStream(Files.newOutputStream(engine))) {
+            for (String id : catalog) {
+                String artifact = id.substring(id.indexOf(':') + 1);
+                jar.putNextEntry(new ZipEntry("BOOT-INF/lib/" + artifact + "-1.0.jar"));
+                archive.writeTo(jar);
+            }
+        }
+
+        Path extraction;
+        var sources = PlatformIsolatedArtifactSources.fromEngine(engine, temp);
+        try (sources) {
+            assertEquals(catalog, new ArrayList<>(sources.archives().keySet()));
+            Path firstArchive = sources.orderedArchives().getFirst();
+            extraction = firstArchive.getParent();
+            assertEquals(temp, extraction.getParent());
+            try (var jar = new JarFile(firstArchive.toFile());
+                 var content = jar.getInputStream(jar.getJarEntry("fixture.txt"))) {
+                assertEquals(42, content.read());
+            }
+        }
+
+        sources.close();
+        assertFalse(Files.exists(extraction));
+        assertThrows(IllegalStateException.class, sources::archives);
+        assertThrows(IllegalStateException.class, sources::orderedArchives);
     }
 
     @Test

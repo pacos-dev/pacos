@@ -61,6 +61,9 @@ public final class PluginArtifactStructuralValidator {
         }
     }
 
+    // Nested archives are streamed without extraction. Verification enforces a combined size limit
+    // of 512 MiB and validates entry names, entry counts, checksums and signatures.
+    @SuppressWarnings("java:S5042")
     private static void verifyPrivateLibraries(List<Path> libraries) throws IOException {
         long remaining = MAX_ARCHIVE_BYTES;
         for (Path library : libraries) {
@@ -95,6 +98,9 @@ public final class PluginArtifactStructuralValidator {
         }
     }
 
+    // Archive entries are streamed with a fixed buffer and a cumulative size limit.
+    // Verification rejects duplicate names, unsafe paths and excessive entry counts.
+    @SuppressWarnings("java:S5042")
     private static long verifyArchive(JarFile jar, long limit) throws IOException {
         Set<String> names = new HashSet<>();
         int count = 0;

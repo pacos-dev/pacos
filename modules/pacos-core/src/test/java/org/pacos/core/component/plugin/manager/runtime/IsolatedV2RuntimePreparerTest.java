@@ -2,7 +2,6 @@ package org.pacos.core.component.plugin.manager.runtime;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.ref.WeakReference;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
@@ -12,11 +11,9 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
-import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +27,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -145,49 +143,54 @@ class IsolatedV2RuntimePreparerTest {
         }
     }
 
-    // Garbage collection is asynchronous and does not expose a deterministic
-    // completion signal. Bounded polling is required to observe classloader reclamation.
-    @SuppressWarnings("java:S2925")
     @Test
     void whenCallPrepareAndCloseFourTimesThenReleasePrivateLibrariesAndClassLoaders() throws Exception {
-        try (URLClassLoader parent = host(false)) {
-            IsolatedV2RuntimePreparer preparer = preparer(parent);
-            Set<Path> baseline = extractedPaths();
-            List<WeakReference<ClassLoader>> retired = new ArrayList<>();
+        try (URLClassLoader parent = host(false); IsolatedV2RuntimePreparer preparer = preparer(parent)) {
             for (int cycle = 0; cycle < 4; cycle++) {
-                PluginJar first = privatePlugin("first-" + cycle, "1.0");
-                PluginJar second = privatePlugin("second-" + cycle, "2.0");
-                PluginJar firstRuntime = preparer.prepare(pluginDto("first-" + cycle), first);
-                PluginJar secondRuntime = preparer.prepare(pluginDto("second-" + cycle), second);
-                PluginClassLoader firstLoader = (PluginClassLoader) firstRuntime.getPluginClassLoader();
-                PluginClassLoader secondLoader = (PluginClassLoader) secondRuntime.getPluginClassLoader();
-                assertNotSame(firstLoader, secondLoader);
-                assertSame(firstLoader, firstLoader.loadClass(Payload.class.getName()).getClassLoader());
-                assertSame(secondLoader, secondLoader.loadClass(Payload.class.getName()).getClassLoader());
-                assertNotSame(firstLoader.loadClass(Payload.class.getName()),
-                        secondLoader.loadClass(Payload.class.getName()));
-                assertSame(parent.loadClass("java.lang.String"), firstLoader.loadClass("java.lang.String"));
-                assertEquals("1.0", new String(firstLoader.getResourceAsStream("private-version.txt").readAllBytes(), StandardCharsets.UTF_8));
-                assertEquals("2.0", new String(secondLoader.getResourceAsStream("private-version.txt").readAllBytes(), StandardCharsets.UTF_8));
-                InputStream openStream = firstLoader.getResourceAsStream("private-version.txt");
-                assertNotNull(openStream);
-                retired.add(new WeakReference<>(firstLoader));
-                retired.add(new WeakReference<>(secondLoader));
-                assertEquals(baseline.size() + 2, extractedPaths().size());
-                firstRuntime.closeClassLoader();
-                assertEquals(true, ReflectionTestUtils.getField(firstLoader, "archiveClosed"));
-                assertThrows(IOException.class, openStream::read);
-                assertEquals(baseline.size() + 1, extractedPaths().size());
-                assertEquals("2.0", new String(secondLoader.getResourceAsStream("private-version.txt").readAllBytes(), StandardCharsets.UTF_8));
-                secondRuntime.closeClassLoader();
-                assertEquals(true, ReflectionTestUtils.getField(secondLoader, "archiveClosed"));
-                assertEquals(baseline, extractedPaths());
+                String firstName = "first-" + cycle;
+                String secondName = "second-" + cycle;
+                PluginJar first = privatePlugin(firstName, "1.0");
+                PluginJar second = privatePlugin(secondName, "2.0");
+
+                try (URLClassLoader firstLoader = preparer.prepare(pluginDto(firstName), first).getPluginClassLoader();
+                     URLClassLoader secondLoader = preparer.prepare(pluginDto(secondName), second).getPluginClassLoader()) {
+                    String className = Payload.class.getName();
+                    Class<?> firstClass = firstLoader.loadClass(className);
+                    Class<?> secondClass = secondLoader.loadClass(className);
+                    assertSame(firstLoader, firstClass.getClassLoader());
+                    assertSame(secondLoader, secondClass.getClassLoader());
+                    assertNotSame(firstClass, secondClass);
+                    assertSame(String.class, firstLoader.loadClass("java.lang.String"));
+
+                    Path firstArchive = Path.of(firstClass.getProtectionDomain().getCodeSource().getLocation().toURI());
+                    Path secondArchive = Path.of(secondClass.getProtectionDomain().getCodeSource().getLocation().toURI());
+                    assertTrue(Files.isRegularFile(firstArchive));
+                    assertTrue(Files.isRegularFile(secondArchive));
+                    assertEquals("2.0", readPrivateVersion(secondLoader));
+
+                    try (InputStream openStream = firstLoader.getResourceAsStream("private-version.txt")) {
+                        assertNotNull(openStream);
+                        assertEquals("1.0", new String(openStream.readAllBytes(), StandardCharsets.UTF_8));
+                        firstLoader.close();
+                        assertThrows(IOException.class, openStream::read);
+                    }
+                    assertNull(firstLoader.getResourceAsStream("private-version.txt"));
+                    assertTrue(Files.notExists(firstArchive.getParent()));
+                    assertTrue(Files.isRegularFile(secondArchive));
+                    assertEquals("2.0", readPrivateVersion(secondLoader));
+
+                    secondLoader.close();
+                    assertNull(secondLoader.getResourceAsStream("private-version.txt"));
+                    assertTrue(Files.notExists(secondArchive.getParent()));
+                }
             }
-            for (int attempt = 0; attempt < 30 && retired.stream().anyMatch(ref -> ref.get() != null); attempt++) {
-                System.gc();
-                Thread.sleep(100);
-            }
-            assertEquals(0, retired.stream().filter(ref -> ref.get() != null).count());
+        }
+    }
+
+    private static String readPrivateVersion(URLClassLoader loader) throws IOException {
+        try (InputStream stream = loader.getResourceAsStream("private-version.txt")) {
+            assertNotNull(stream);
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
 
@@ -220,13 +223,6 @@ class IsolatedV2RuntimePreparerTest {
             output.closeEntry();
         }
         return new PluginJar(pluginDto(name));
-    }
-
-    private static Set<Path> extractedPaths() throws IOException {
-        try (var files = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
-            return files.filter(path -> path.getFileName().toString().startsWith("pacos-plugin-libs-"))
-                    .collect(Collectors.toSet());
-        }
     }
 
     private static long extractedDirectories() throws IOException {

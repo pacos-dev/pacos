@@ -13,7 +13,7 @@ original = pom.read_text()
 jar = project / 'target/v2-basic-1.0.jar'
 
 def build(phase='package'):
-    subprocess.run(['mvn', '-q', '-f', str(pom), '-Pisolated-plugin-package', phase], check=True)
+    subprocess.run(['mvn', '-q', '-f', str(pom), phase], check=True)
     with zipfile.ZipFile(jar) as archive:
         names = archive.namelist()
         descriptor = json.loads(archive.read('META-INF/pacos/plugin-classpath.json'))
@@ -70,17 +70,17 @@ try:
     assert scenario(dev) == []
     assert scenario(dev + lang) == ['org.apache.commons:commons-lang3:3.17.0']
     pom.write_text(prefix + '<dependencies>' + dev.replace('provided', 'compile') + '</dependencies>' + suffix)
-    failure = subprocess.run(['mvn', '-q', '-f', str(pom), '-Pisolated-plugin-package', 'package'], capture_output=True, text=True)
+    failure = subprocess.run(['mvn', '-q', '-f', str(pom), 'package'], capture_output=True, text=True)
     assert failure.returncode != 0 and 'Development dependency must use provided scope' in failure.stdout + failure.stderr
     provided = lang.replace('</dependency>', '<scope>provided</scope></dependency>')
     pom.write_text(prefix + '<dependencies>' + provided + '</dependencies>' + suffix)
-    failure = subprocess.run(['mvn', '-q', '-f', str(pom), '-Pisolated-plugin-package', 'package'], capture_output=True, text=True)
+    failure = subprocess.run(['mvn', '-q', '-f', str(pom), 'package'], capture_output=True, text=True)
     assert failure.returncode != 0 and 'Provided dependency is not a host contract' in failure.stdout + failure.stderr
     native = '<dependency><groupId>io.netty</groupId><artifactId>netty-codec-native-quic</artifactId><version>4.2.20.Final</version><classifier>linux-x86_64</classifier><scope>runtime</scope></dependency>'
     assert 'io.netty:netty-codec-native-quic:4.2.20.Final:linux-x86_64' in scenario(native)
     classifier = lang.replace('</dependency>', '<classifier>sources</classifier></dependency>')
     pom.write_text(prefix + '<dependencies>' + classifier + '</dependencies>' + suffix)
-    failure = subprocess.run(['mvn', '-q', '-f', str(pom), '-Pisolated-plugin-package', 'package'], capture_output=True, text=True)
+    failure = subprocess.run(['mvn', '-q', '-f', str(pom), 'package'], capture_output=True, text=True)
     assert failure.returncode != 0 and 'Unsupported classified dependency' in failure.stdout + failure.stderr
     pom.write_text(original)
     pom.write_text(original.replace('<dependencies><dependency><groupId>org.apache.commons</groupId><artifactId>commons-lang3</artifactId><version>3.17.0</version></dependency></dependencies>', ''))
@@ -93,7 +93,7 @@ try:
     service_project = root / 'service-library/pom.xml'
     runtime_project = root / 'runtime/pom.xml'
     subprocess.run(['mvn', '-q', '-f', str(service_project), 'install'], check=True)
-    subprocess.run(['mvn', '-q', '-f', str(runtime_project), '-Pisolated-plugin-package', 'package'], check=True)
+    subprocess.run(['mvn', '-q', '-f', str(runtime_project), 'package'], check=True)
     original_library = (root / 'service-library/target/service-library-1.0.jar').read_bytes()
     runtime_jar = root / 'runtime/target/generated-1.0.jar'
     with zipfile.ZipFile(runtime_jar) as archive:

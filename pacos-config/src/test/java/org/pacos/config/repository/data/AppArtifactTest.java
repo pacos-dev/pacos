@@ -1,13 +1,24 @@
 package org.pacos.config.repository.data;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AppArtifactTest {
+
+    @TempDir
+    private Path temp;
 
     @Test
     void whenGetJarFileNameThenReturnPathWithExtension() {
@@ -96,5 +107,62 @@ class AppArtifactTest {
         AppArtifact artifact = new AppArtifact("group", "name", "version");
 
         assertEquals("Artifact{groupId='group', artifactName='name', version='version'}", artifact.toString());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "1.2.3, false, false, 1.2.3",
+            "1.2.3-SNAPSHOT, true, false, 1.2.3-SNAPSHOT",
+            "1.2.3-20261214.141956-2, true, true, 1.2.3-SNAPSHOT",
+            ", false, false,"
+    })
+    void whenClassifyingVersionThenIdentifySnapshotAndBaseVersion(
+            String version, boolean snapshot, boolean timestamped, String baseVersion) {
+        AppArtifact artifact = new AppArtifact("org.pacos", "name", version);
+
+        assertEquals(snapshot, artifact.isSnapshot());
+        assertEquals(timestamped, artifact.isTimestampedSnapshot());
+        assertEquals(baseVersion, artifact.baseVersion());
+        assertEquals(new AppArtifact("org.pacos", "name", "2.0"), artifact.forVersion("2.0"));
+    }
+
+    @Test
+    void whenLibraryPathIsMissingThenResolveWithoutCreatingDirectories() throws IOException {
+        AppArtifact artifact = new AppArtifact("org.pacos", "name", "1.0");
+        Path library = temp.resolve("lib");
+        Path expected = library.resolve(Path.of("org", "pacos", "name", "1.0", "name-1.0.jar"));
+
+        assertEquals(expected, artifact.getLocalFile(library, "jar", false));
+        assertFalse(Files.exists(library));
+        assertThrows(IOException.class, () -> artifact.getLocalFile(library, "jar", true));
+
+        Files.createDirectory(library);
+        assertEquals(expected, artifact.getLocalFile(library, "jar", false));
+        assertFalse(Files.exists(library.resolve("org")));
+    }
+
+    @Test
+    void whenPreparingArtifactPathThenCreateParentDirectoriesAndAcceptExistingFile() throws IOException {
+        AppArtifact artifact = new AppArtifact("org.pacos", "name", "1.0");
+        Path expected = temp.resolve(Path.of("org", "pacos", "name", "1.0", "name-1.0.jar"));
+
+        assertEquals(expected, artifact.getLocalFile(temp, "jar", true));
+        assertTrue(Files.isDirectory(expected.getParent()));
+        Files.createFile(expected);
+        assertEquals(expected, artifact.getLocalFile(temp, "jar", true));
+    }
+
+    @Test
+    void whenArtifactPathContainsUnexpectedFileTypesThenRejectIt() throws IOException {
+        AppArtifact artifact = new AppArtifact("org.pacos", "name", "1.0");
+        Path library = Files.createDirectory(temp.resolve("lib"));
+        Path group = Files.createFile(library.resolve("org"));
+
+        assertThrows(IOException.class, () -> artifact.getLocalFile(group, "jar", false));
+        assertThrows(IOException.class, () -> artifact.getLocalFile(library, "jar", true));
+
+        Files.delete(group);
+        Files.createDirectories(library.resolve(Path.of("org", "pacos", "name", "1.0", "name-1.0.jar")));
+        assertThrows(IOException.class, () -> artifact.getLocalFile(library, "jar", false));
     }
 }
