@@ -33,7 +33,7 @@ public class UpdateCheckerWorker {
         } catch (RuntimeException exception) {
             LOG.error("Scheduled plugin update failed", exception);
         }
-        Optional<SystemUpdateResult> result = autoUpdateService.updateSystem(false);
+        Optional<SystemUpdateResult> result = autoUpdateService.updateSystemInBackground(false).join();
         if (result.isPresent() && result.get().isToUpdate()) {
             RestartSystemEvent.fireEvent();
         }

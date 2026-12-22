@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import org.apache.maven.repository.internal.MavenRepositorySystemUtils;
+import org.eclipse.aether.ConfigurationProperties;
 import org.eclipse.aether.DefaultRepositorySystemSession;
 import org.eclipse.aether.RepositoryException;
 import org.eclipse.aether.RepositorySystem;
@@ -199,6 +200,8 @@ public final class PomDependencyResolver {
 
     private static DefaultRepositorySystemSession newRepositorySystemSession(Path localRepositoryPath) {
         DefaultRepositorySystemSession defaultSystem = MavenRepositorySystemUtils.newSession();
+        defaultSystem.setConfigProperty(ConfigurationProperties.CONNECT_TIMEOUT, 10_000);
+        defaultSystem.setConfigProperty(ConfigurationProperties.REQUEST_TIMEOUT, 60_000);
 
         LocalRepository localRepo = new LocalRepository(localRepositoryPath.toString());
         LocalRepositoryManager manager = PomDependencyResolver.system.newLocalRepositoryManager(defaultSystem, localRepo);

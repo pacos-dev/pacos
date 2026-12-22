@@ -36,6 +36,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 class SystemUpdateTabLayoutTest {
@@ -73,21 +74,21 @@ class SystemUpdateTabLayoutTest {
 
     @Test
     void whenCheckUpdateTrueThenNotifySystem() {
-        when(autoUpdateService.checkIfUpdateAvailable()).thenReturn(true);
+        when(autoUpdateService.checkIfUpdateAvailableInBackground()).thenReturn(CompletableFuture.completedFuture(true));
         VaadinMock.mockSystem();
         //when
-        new SystemUpdateTabLayout(registryProxy, autoUpdateService).checkUpdateBtnClickEvent();
+        attachedLayoutForCheck().checkUpdateBtnClickEvent();
         //then
         verify(UISystem.getCurrent()).notify(ModuleEvent.UPDATE_AVAILABLE);
     }
 
     @Test
     void whenCheckUpdateFalseThenShowNotification() {
-        when(autoUpdateService.checkIfUpdateAvailable()).thenReturn(false);
+        when(autoUpdateService.checkIfUpdateAvailableInBackground()).thenReturn(CompletableFuture.completedFuture(false));
         //when
         try (MockedStatic<NotificationUtils> utils = mockStatic(NotificationUtils.class)) {
             utils.when(() -> NotificationUtils.info(any())).thenAnswer(invocationOnMock -> null);
-            new SystemUpdateTabLayout(registryProxy, autoUpdateService).checkUpdateBtnClickEvent();
+            attachedLayoutForCheck().checkUpdateBtnClickEvent();
             //then
             utils.verify(() -> NotificationUtils.info(any()));
         }
@@ -119,9 +120,9 @@ class SystemUpdateTabLayoutTest {
     void whenUpdateSystemWithoutErrorThenRestartMachine() {
         VaadinMock.mockSystem();
         SystemUpdateResult updateResult = new SystemUpdateResult("1.0", "1.1");
-        when(autoUpdateService.updateSystem(true)).thenReturn(Optional.of(updateResult));
+        when(autoUpdateService.updateSystemInBackground(true)).thenReturn(CompletableFuture.completedFuture(Optional.of(updateResult)));
         //when
-        new SystemUpdateTabLayout(registryProxy, autoUpdateService).updateSystemBtnClickEvent();
+        attachedLayoutForCheck().updateSystemBtnClickEvent();
         //then
         verify(registryProxy).saveRegistry(RegistryName.RESTART_REQUIRED, true);
         verify(UISystem.getCurrent()).notify(ModuleEvent.RESTART_REQUIRED);
@@ -131,12 +132,12 @@ class SystemUpdateTabLayoutTest {
     void whenNoUpdateSystemThenShowNotification() {
         VaadinMock.mockSystem();
         SystemUpdateResult updateResult = new SystemUpdateResult("1.0", "1.0");
-        when(autoUpdateService.updateSystem(true)).thenReturn(Optional.of(updateResult));
+        when(autoUpdateService.updateSystemInBackground(true)).thenReturn(CompletableFuture.completedFuture(Optional.of(updateResult)));
         //when
         try (MockedStatic<NotificationUtils> utils = mockStatic(NotificationUtils.class)) {
             utils.when(() -> NotificationUtils.info(any())).thenAnswer(invocationOnMock -> null);
             //when
-            new SystemUpdateTabLayout(registryProxy, autoUpdateService).updateSystemBtnClickEvent();
+            attachedLayoutForCheck().updateSystemBtnClickEvent();
             utils.verify(() -> NotificationUtils.info(any()));
         }
 
@@ -186,4 +187,55 @@ class SystemUpdateTabLayoutTest {
         assertFalse(SystemUpdateTabLayout.getSearchIndex().toLowerCase().contains("sa"));
     }
 
+    @Test
+    void whenCheckFailsThenReportError() {
+        when(autoUpdateService.checkIfUpdateAvailableInBackground()).thenReturn(CompletableFuture.failedFuture(new IllegalStateException()));
+        try (var notification = mockStatic(NotificationUtils.class)) {
+            attachedLayoutForCheck().checkUpdateBtnClickEvent();
+            notification.verify(() -> NotificationUtils.error("Update check failed"));
+        }
+    }
+
+    @Test
+    void whenSystemUpdateFailsThenReportErrorWithoutRestart() {
+        when(autoUpdateService.updateSystemInBackground(true)).thenReturn(CompletableFuture.failedFuture(new IllegalStateException()));
+        try (var notification = mockStatic(NotificationUtils.class)) {
+            attachedLayoutForCheck().updateSystemBtnClickEvent();
+            notification.verify(() -> NotificationUtils.error("System update failed"));
+        }
+        verify(registryProxy, never()).saveRegistry(RegistryName.RESTART_REQUIRED, true);
+    }
+
+    @Test
+    void whenPluginUpdateSucceedsThenReportUpdatedCount() {
+        var layout = attachedLayoutForCheck();
+        when(autoUpdateService.updatePluginsInBackground(true)).thenReturn(CompletableFuture.completedFuture(
+                Optional.of(new PluginUpdateResult(List.of(new PluginDTO()), List.of()))));
+        try (var notification = mockStatic(NotificationUtils.class)) {
+            layout.updatePluginBtnClickEvent();
+            notification.verify(() -> NotificationUtils.info("Updated plugins: 1"));
+        }
+    }
+
+    @Test
+    void whenCheckAlreadyRunningThenDoNotSubmitAgain() {
+        when(autoUpdateService.getActiveOperation()).thenReturn(Optional.of("Checking"));
+        var layout = attachedLayoutForCheck();
+        layout.checkUpdateBtnClickEvent();
+        when(autoUpdateService.getActiveOperation()).thenReturn(Optional.empty());
+        layout.checkUpdateBtnClickEvent();
+        verify(autoUpdateService, never()).checkIfUpdateAvailableInBackground();
+    }
+
+    private SystemUpdateTabLayout attachedLayoutForCheck() {
+        VaadinMock.mockSystem();
+        when(UserSession.getCurrent().hasPermission(SystemPermissions.SYSTEM_RESTART)).thenReturn(true);
+        when(UserSession.getCurrent().hasPermission(SystemPermissions.SYSTEM_AUTO_UPDATE)).thenReturn(true);
+        UI ui = UI.getCurrent();
+        doAnswer(invocation -> (SerializableRunnable) invocation.getArgument(0))
+                .when(ui).accessLater(any(SerializableRunnable.class), any(SerializableRunnable.class));
+        var layout = spy(new SystemUpdateTabLayout(registryProxy, autoUpdateService));
+        doReturn(Optional.of(ui)).when(layout).getUI();
+        return layout;
+    }
 }

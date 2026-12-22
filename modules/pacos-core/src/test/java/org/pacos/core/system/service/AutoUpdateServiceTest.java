@@ -1,6 +1,7 @@
 package org.pacos.core.system.service;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -8,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.pacos.config.repository.data.ModuleConfiguration;
 import org.pacos.core.component.plugin.event.CheckAvailableSystemUpdateEvent;
+import org.pacos.core.component.plugin.dto.PluginDTO;
+import org.pacos.core.component.plugin.service.data.PluginUpdateResult;
 import org.pacos.core.component.plugin.service.PluginUpdateService;
 import org.pacos.core.component.plugin.service.PluginVersionChecker;
 import org.pacos.core.component.plugin.service.data.PluginsToUpdate;
@@ -39,7 +42,7 @@ class AutoUpdateServiceTest {
         registryProxy = mock(RegistryProxy.class);
         pluginUpdateService = mock(PluginUpdateService.class);
         when(registryProxy.readRegistryOrDefault(RegistryName.SYSTEM_VERSION, "1.0")).thenReturn("1.0.0");
-        autoUpdateService = new AutoUpdateService(systemUpdateService, pluginVersionChecker, registryProxy, pluginUpdateService);
+        autoUpdateService = new AutoUpdateService(systemUpdateService, pluginVersionChecker, registryProxy, pluginUpdateService, Runnable::run);
     }
 
     @Test
@@ -164,16 +167,16 @@ class AutoUpdateServiceTest {
     }
 
     @Test
-    void whenUpdateSystemWithValidInputsThenReturnUpdatedSystemResult() {
+    void whenUpdateSystemWithValidInputsThenDelegateToSystemUpdateService() {
         ModuleConfiguration systemConfiguration = mock(ModuleConfiguration.class);
         SystemUpdateResult result = new SystemUpdateResult("1.0", "1.1");
 
         when(systemUpdateService.updateSystem(systemConfiguration)).thenReturn(result);
         when(systemConfiguration.version()).thenReturn("1.0.0");
 
-        autoUpdateService.updateSystem(systemConfiguration);
+        assertEquals(result, autoUpdateService.updateSystem(systemConfiguration));
 
-        verify(registryProxy).saveRegistry(RegistryName.RESTART_REQUIRED, true);
+        verify(systemUpdateService).updateSystem(systemConfiguration);
     }
 
     @Test
@@ -188,5 +191,50 @@ class AutoUpdateServiceTest {
 
         verify(registryProxy, never()).saveRegistry(RegistryName.RESTART_REQUIRED, true);
         verify(registryProxy, never()).saveRegistry(RegistryName.LAST_UPDATE_TIME, System.currentTimeMillis());
+    }
+    @Test
+    void whenUpdatePluginsPartiallySucceedsThenRetainFailedUpdateCount() {
+        var request = mock(PluginsToUpdate.class);
+        var updated = mock(PluginDTO.class);
+        var failed = mock(PluginDTO.class);
+        var result = new PluginUpdateResult(List.of(updated), List.of(failed));
+        when(pluginUpdateService.updatePlugins(request)).thenReturn(result);
+
+        assertEquals(result, autoUpdateService.updatePlugins(request));
+
+        verify(registryProxy).saveRegistry(RegistryName.AVAILABLE_PLUGINS_COUNT_TO_UPDATE, 1);
+    }
+    @Test
+    void whenPluginCheckFailsThenStillDetectSystemUpdate() {
+        when(pluginVersionChecker.checkPluginsToUpdate()).thenThrow(new IllegalStateException("Repository unavailable"));
+        when(registryProxy.isSystemToUpdate()).thenReturn(true);
+        try (MockedStatic<CheckAvailableSystemUpdateEvent> event = mockStatic(CheckAvailableSystemUpdateEvent.class)) {
+            assertTrue(autoUpdateService.checkIfUpdateAvailable());
+            event.verify(() -> CheckAvailableSystemUpdateEvent.fireEvent(registryProxy));
+        }
+    }
+
+    @Test
+    void whenSystemCheckFailsThenStillDetectPluginUpdate() {
+        var request = mock(PluginsToUpdate.class);
+        when(request.plugins()).thenReturn(List.of(mock(PluginDTO.class)));
+        when(pluginVersionChecker.checkPluginsToUpdate()).thenReturn(request);
+        try (MockedStatic<CheckAvailableSystemUpdateEvent> event = mockStatic(CheckAvailableSystemUpdateEvent.class)) {
+            event.when(() -> CheckAvailableSystemUpdateEvent.fireEvent(registryProxy))
+                    .thenThrow(new IllegalStateException("Repository unavailable"));
+            assertTrue(autoUpdateService.checkIfUpdateAvailable());
+        }
+    }
+    @Test
+    void whenOperationIsQueuedThenRejectConcurrentUpdateAndReleaseAfterCompletion() {
+        var tasks = new java.util.ArrayList<Runnable>();
+        var service = new AutoUpdateService(systemUpdateService, pluginVersionChecker, registryProxy, pluginUpdateService, tasks::add);
+        var first = service.checkIfUpdateAvailableInBackground();
+        assertTrue(service.getActiveOperation().isPresent());
+        assertTrue(service.updateSystemInBackground(true).isCompletedExceptionally());
+        assertEquals(1, tasks.size());
+        tasks.getFirst().run();
+        assertTrue(first.isDone());
+        assertTrue(service.getActiveOperation().isEmpty());
     }
 }

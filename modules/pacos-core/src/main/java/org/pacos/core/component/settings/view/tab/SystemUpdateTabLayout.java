@@ -1,6 +1,8 @@
 package org.pacos.core.component.settings.view.tab;
 
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.progressbar.ProgressBar;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import java.util.Optional;
 
@@ -44,6 +46,9 @@ public class SystemUpdateTabLayout extends SettingPageLayout {
     private final ListContent infoContent;
     private final ButtonUtils updateSystemBtn;
     private final ButtonUtils updatePluginBtn;
+    private final ButtonUtils checkUpdateBtn;
+    private final Span operationStatus = new Span();
+    private final ProgressBar operationProgress = new ProgressBar();
 
     public SystemUpdateTabLayout(RegistryProxy registryProxy, AutoUpdateService autoUpdateService) {
         this.registryProxy = registryProxy;
@@ -70,7 +75,7 @@ public class SystemUpdateTabLayout extends SettingPageLayout {
                 .asNeutral()
                 .withClickListener(e -> updatePluginBtnClickEvent());
 
-        ButtonUtils checkUpdateBtn = new ButtonUtils(CHECK_UPDATES)
+        this.checkUpdateBtn = new ButtonUtils(CHECK_UPDATES)
                 .asPrimary()
                 .withClickListener(e -> checkUpdateBtnClickEvent());
 
@@ -79,7 +84,14 @@ public class SystemUpdateTabLayout extends SettingPageLayout {
         add(autoUpdatePluginEnabled);
         add(infoContent);
         add(new HorizontalLayout(updateSystemBtn, updatePluginBtn, checkUpdateBtn));
+        operationProgress.setIndeterminate(true);
+        operationProgress.setWidthFull();
+        operationProgress.setVisible(false);
+        operationStatus.setVisible(false);
+        operationStatus.getElement().setAttribute("role", "status");
+        add(operationStatus, operationProgress);
         refreshContent();
+        autoUpdateService.getActiveOperation().ifPresent(this::showOperation);
 
     }
 
@@ -88,8 +100,42 @@ public class SystemUpdateTabLayout extends SettingPageLayout {
     }
 
     void checkUpdateBtnClickEvent() {
-        boolean isToUpdate = autoUpdateService.checkIfUpdateAvailable();
-        if (isToUpdate) {
+        UI ui = getUI().orElse(null);
+        if (ui == null || !checkUpdateBtn.isEnabled()) {
+            return;
+        }
+        if (operationProgress.isVisible()) {
+            if (autoUpdateService.getActiveOperation().isEmpty()) {
+                hideOperation();
+                refreshContent();
+            }
+            return;
+        }
+        if (autoUpdateService.getActiveOperation().isPresent()) {
+            autoUpdateService.getActiveOperation().ifPresent(this::showOperation);
+            return;
+        }
+        checkUpdateBtn.setEnabled(false);
+        showOperation("Checking available updates…");
+        try {
+            autoUpdateService.checkIfUpdateAvailableInBackground().whenComplete((available, failure) ->
+                    ui.accessLater(() -> {
+                        if (getUI().orElse(null) == ui) {
+                            showCheckResult(available, failure);
+                        }
+                    }, () -> {}).run());
+        } catch (RuntimeException failure) {
+            showCheckResult(false, failure);
+        }
+    }
+
+    private void showCheckResult(Boolean available, Throwable failure) {
+        checkUpdateBtn.setEnabled(true);
+        hideOperation();
+        if (failure != null) {
+            LOG.error("Update check failed", failure);
+            NotificationUtils.error("Update check failed");
+        } else if (Boolean.TRUE.equals(available)) {
             UISystem.getCurrent().notify(ModuleEvent.UPDATE_AVAILABLE);
         } else {
             NotificationUtils.info("No updates found");
@@ -99,10 +145,11 @@ public class SystemUpdateTabLayout extends SettingPageLayout {
 
     void updatePluginBtnClickEvent() {
         UI ui = getUI().orElse(null);
-        if (ui == null || !updatePluginBtn.isEnabled()) {
+        if (ui == null || operationProgress.isVisible() || !updatePluginBtn.isEnabled()) {
             return;
         }
         updatePluginBtn.setEnabled(false);
+        showOperation("Downloading and updating plugins…");
         try {
             autoUpdateService.updatePluginsInBackground(true).whenComplete((result, failure) -> {
                 if (failure != null) {
@@ -122,6 +169,7 @@ public class SystemUpdateTabLayout extends SettingPageLayout {
 
     private void showPluginUpdateResult(Optional<PluginUpdateResult> result, Throwable failure) {
         updatePluginBtn.setEnabled(true);
+        hideOperation();
         if (failure != null) {
             NotificationUtils.error("Plugin update failed");
             return;
@@ -129,7 +177,7 @@ public class SystemUpdateTabLayout extends SettingPageLayout {
         result.ifPresent(update -> {
             if (!update.updated().isEmpty()) {
                 NotificationUtils.info("Updated plugins: " + update.updated().size());
-                updatePluginBtn.setVisible(false);
+                updatePluginBtn.setVisible(!update.failed().isEmpty());
             }
             if (!update.failed().isEmpty()) {
                 NotificationUtils.error("Failed plugin updates: " + update.failed().size());
@@ -139,7 +187,32 @@ public class SystemUpdateTabLayout extends SettingPageLayout {
     }
 
     void updateSystemBtnClickEvent() {
-        Optional<SystemUpdateResult> result = autoUpdateService.updateSystem(true);
+        UI ui = getUI().orElse(null);
+        if (ui == null || operationProgress.isVisible() || !updateSystemBtn.isEnabled()) {
+            return;
+        }
+        updateSystemBtn.setEnabled(false);
+        showOperation("Downloading and preparing system update…");
+        try {
+            autoUpdateService.updateSystemInBackground(true).whenComplete((result, failure) ->
+                    ui.accessLater(() -> {
+                        if (getUI().orElse(null) == ui) {
+                            showSystemUpdateResult(result, failure);
+                        }
+                    }, () -> {}).run());
+        } catch (RuntimeException failure) {
+            showSystemUpdateResult(Optional.empty(), failure);
+        }
+    }
+
+    private void showSystemUpdateResult(Optional<SystemUpdateResult> result, Throwable failure) {
+        updateSystemBtn.setEnabled(true);
+        hideOperation();
+        if (failure != null) {
+            LOG.error("Manual system update failed", failure);
+            NotificationUtils.error("System update failed");
+            return;
+        }
         if (result.isEmpty() || !result.get().isToUpdate()) {
             NotificationUtils.info("No updates found");
             refreshInfoContent(registryProxy, infoContent);
@@ -148,6 +221,17 @@ public class SystemUpdateTabLayout extends SettingPageLayout {
             SystemRestartRequiredEvent.fireEvent(registryProxy);
             RestartSystemEvent.fireEvent();
         }
+    }
+
+    private void showOperation(String message) {
+        operationStatus.setText(message);
+        operationStatus.setVisible(true);
+        operationProgress.setVisible(true);
+    }
+
+    private void hideOperation() {
+        operationProgress.setVisible(false);
+        operationStatus.setVisible(false);
     }
 
     private static void refreshInfoContent(RegistryProxy registryProxy, ListContent infoContent) {

@@ -21,8 +21,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mockStatic;
@@ -58,7 +60,10 @@ class SystemUpdateTransactionIntegrationTest extends IntegrationTestContext {
     @Test
     void whenUpdateCommitsThenVersionAndModulesAreActivatedTogether() {
         try (MockedStatic<PomDependencyResolver> resolver = mockStatic(PomDependencyResolver.class)) {
-            resolver.when(() -> PomDependencyResolver.resolveModules(UPDATE.modules())).thenReturn(UPDATE.modules());
+            resolver.when(() -> PomDependencyResolver.resolveModules(UPDATE.modules())).thenAnswer(invocation -> {
+                assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+                return UPDATE.modules();
+            });
             assertTrue(service.updateSystem(UPDATE).isToUpdate());
         }
 

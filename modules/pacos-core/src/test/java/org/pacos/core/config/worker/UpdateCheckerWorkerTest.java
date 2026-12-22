@@ -33,20 +33,20 @@ class UpdateCheckerWorkerTest {
     void whenTriggerTaskThenDownloadNewVersionIfAvailable() {
         when(autoUpdateService.updatePluginsInBackground(false))
                 .thenReturn(CompletableFuture.completedFuture(Optional.empty()));
-        when(autoUpdateService.updateSystem(false)).thenReturn(Optional.empty());
+        when(autoUpdateService.updateSystemInBackground(false)).thenReturn(CompletableFuture.completedFuture(Optional.empty()));
         new UpdateCheckerWorker(autoUpdateService).runCheckTask();
         verify(autoUpdateService).updatePluginsInBackground(false);
-        verify(autoUpdateService).updateSystem(false);
+        verify(autoUpdateService).updateSystemInBackground(false);
     }
 
     @Test
     void whenPluginUpdateFailsThenStillCheckForSystemUpdates() {
         when(autoUpdateService.updatePluginsInBackground(false))
                 .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("Update failed")));
-        when(autoUpdateService.updateSystem(false)).thenReturn(Optional.empty());
+        when(autoUpdateService.updateSystemInBackground(false)).thenReturn(CompletableFuture.completedFuture(Optional.empty()));
 
         new UpdateCheckerWorker(autoUpdateService).runCheckTask();
 
-        verify(autoUpdateService).updateSystem(false);
+        verify(autoUpdateService).updateSystemInBackground(false);
     }
 }

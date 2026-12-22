@@ -8,6 +8,8 @@ import org.pacos.base.session.UserSession;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.settings.view.tab.SystemUpdateTabLayout;
 import org.pacos.core.system.service.AutoUpdateService;
+import org.pacos.core.system.service.StorageCleanupService;
+import org.pacos.core.component.settings.view.tab.StorageCleanupLayout;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -16,9 +18,12 @@ public class SystemUpdateConfig implements SettingTab {
     private final RegistryProxy registryProxy;
     private final AutoUpdateService autoUpdateService;
 
-    public SystemUpdateConfig(RegistryProxy registryProxy, AutoUpdateService autoUpdateService) {
+    private final StorageCleanupService cleanup;
+
+    public SystemUpdateConfig(RegistryProxy registryProxy, AutoUpdateService autoUpdateService, StorageCleanupService cleanup) {
         this.registryProxy = registryProxy;
         this.autoUpdateService = autoUpdateService;
+        this.cleanup = cleanup;
     }
 
     @Override
@@ -33,7 +38,9 @@ public class SystemUpdateConfig implements SettingTab {
 
     @Override
     public SettingPageLayout generateContent() {
-        return new SystemUpdateTabLayout(registryProxy, autoUpdateService);
+        var layout = new SystemUpdateTabLayout(registryProxy, autoUpdateService);
+        layout.add(new StorageCleanupLayout(cleanup));
+        return layout;
     }
 
     @Override

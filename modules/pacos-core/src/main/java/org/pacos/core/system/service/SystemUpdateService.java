@@ -13,7 +13,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class SystemUpdateService {
@@ -22,18 +21,16 @@ public class SystemUpdateService {
 
     private final RegistryProxy registryProxy;
     private final SystemUpdatePersistence updatePersistence;
-    private final PluginProxy pluginProxy;
 
 
     @Autowired
     public SystemUpdateService(PluginProxy pluginProxy, SystemUpdatePersistence updatePersistence) {
         this.registryProxy = pluginProxy.getRegistryProxy();
-        this.pluginProxy = pluginProxy;
         this.updatePersistence = updatePersistence;
     }
 
-    @Transactional("coreTransactionManager")
-    public SystemUpdateResult updateSystem(ModuleConfiguration systemConfiguration) throws DependencyResolverException {
+    /** Resolves artifacts before committing the new module selection. */
+    public synchronized SystemUpdateResult updateSystem(ModuleConfiguration systemConfiguration) throws DependencyResolverException {
         SystemUpdateResult systemUpdateResult = new SystemUpdateResult(registryProxy.readRegistryOrDefault(RegistryName.SYSTEM_VERSION, "1.0"), systemConfiguration.version());
         if (systemUpdateResult.isToUpdate()) {
             LOG.info("Updating system...");
@@ -45,9 +42,7 @@ public class SystemUpdateService {
                 PomDependencyResolver.resolve(modules);
             }
 
-            registryProxy.saveRegistry(RegistryName.SYSTEM_VERSION, systemConfiguration.version());
-            pluginProxy.getPluginService().disablePluginWithDifferentMajorVersion(new SemanticVersion(systemConfiguration.version()));
-            updatePersistence.replaceModules(modules);
+            return updatePersistence.activateModules(systemConfiguration.version(), modules);
         }
         return systemUpdateResult;
     }

@@ -45,6 +45,7 @@ class SystemUpdateServiceTest {
         registryProxy = pluginProxy.getRegistryProxy();
         updatePersistence = mock(SystemUpdatePersistence.class);
         systemUpdateService = new SystemUpdateService(pluginProxy, updatePersistence);
+        when(updatePersistence.activateModules(NEW_VERSION, UPDATE.modules())).thenReturn(new org.pacos.core.system.service.data.SystemUpdateResult(INSTALLED_VERSION, NEW_VERSION));
         when(registryProxy.readRegistryOrDefault(RegistryName.SYSTEM_VERSION, INSTALLED_VERSION))
                 .thenReturn(INSTALLED_VERSION);
     }
@@ -58,9 +59,7 @@ class SystemUpdateServiceTest {
             resolver.verify(() -> PomDependencyResolver.resolve(UPDATE.modules()));
         }
         verify(registryProxy).saveRegistry(RegistryName.AVAILABLE_SYSTEM_VERSION, NEW_VERSION);
-        verify(registryProxy).saveRegistry(RegistryName.SYSTEM_VERSION, NEW_VERSION);
-        verify(pluginProxy.getPluginService()).disablePluginWithDifferentMajorVersion(new SemanticVersion(NEW_VERSION));
-        verify(updatePersistence).replaceModules(UPDATE.modules());
+        verify(updatePersistence).activateModules(NEW_VERSION, UPDATE.modules());
     }
 
     @Test

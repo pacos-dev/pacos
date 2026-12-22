@@ -11,6 +11,7 @@ import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
 import org.pacos.core.component.settings.view.tab.SystemUpdateTabLayout;
 import org.pacos.core.system.service.AutoUpdateService;
+import org.pacos.core.system.service.StorageCleanupService;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -25,7 +26,7 @@ class SystemUpdateConfigTest {
         RegistryProxy registryProxy = mock(RegistryProxy.class);
         when(registryProxy.readRegistry(RegistryName.AVAILABLE_PLUGINS_COUNT_TO_UPDATE, Integer.class, 0)).thenReturn(0);
         AutoUpdateService autoUpdateService = mock(AutoUpdateService.class);
-        systemUpdateConfig = new SystemUpdateConfig(registryProxy, autoUpdateService);
+        systemUpdateConfig = new SystemUpdateConfig(registryProxy, autoUpdateService, mock(StorageCleanupService.class));
         layoutMockedStatic = mockStatic(SystemUpdateTabLayout.class);
     }
 

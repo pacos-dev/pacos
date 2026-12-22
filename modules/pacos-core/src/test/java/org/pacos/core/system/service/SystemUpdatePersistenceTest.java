@@ -42,7 +42,7 @@ class SystemUpdatePersistenceTest {
         when(dataSource.getConnection()).thenReturn(transactionConnection, checkpointConnection);
         when(transactionConnection.prepareStatement(anyString())).thenAnswer(invocation -> mock(PreparedStatement.class));
         when(checkpointConnection.createStatement()).thenReturn(checkpointStatement);
-        persistence = new SystemUpdatePersistence(dataSource);
+        persistence = new SystemUpdatePersistence(dataSource, mock(org.pacos.core.component.plugin.proxy.PluginProxy.class));
     }
 
     @AfterEach
