@@ -1,4 +1,4 @@
-package org.pacos.core.component.plugin.manager.runtime;
+package org.pacos.base.diagnostics;
 
 public enum PluginClassLoaderState {
     ACTIVE,

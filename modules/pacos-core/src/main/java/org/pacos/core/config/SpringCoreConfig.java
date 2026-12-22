@@ -1,5 +1,7 @@
 package org.pacos.core.config;
 
+import org.pacos.base.diagnostics.ClassLoaderDiagnostics;
+import org.pacos.core.component.plugin.manager.runtime.PluginClassLoaderDiagnostics;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +35,11 @@ public class SpringCoreConfig {
     @Autowired
     public SpringCoreConfig(RegistryProxy registryProxy) {
         this.registryProxy = registryProxy;
+    }
+
+    @Bean
+    public ClassLoaderDiagnostics classLoaderDiagnostics() {
+        return PluginClassLoaderDiagnostics.getInstance();
     }
 
     @Bean(name = "pluginContextExecutor", defaultCandidate = false)

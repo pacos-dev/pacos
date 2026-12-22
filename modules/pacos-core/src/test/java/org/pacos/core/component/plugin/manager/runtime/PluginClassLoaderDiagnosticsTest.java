@@ -1,6 +1,11 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
+import java.lang.ref.Reference;
+import java.lang.ref.ReferenceQueue;
+import java.lang.ref.WeakReference;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.pacos.base.diagnostics.PluginClassLoaderState;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -18,16 +23,16 @@ class PluginClassLoaderDiagnosticsTest {
         diagnostics.closed(firstId);
         assertEquals(PluginClassLoaderState.AWAITING_GC, diagnostics.snapshot().getFirst().state());
         assertEquals(PluginClassLoaderState.ACTIVE, diagnostics.snapshot().getLast().state());
-        java.lang.ref.Reference.reachabilityFence(first);
-        java.lang.ref.Reference.reachabilityFence(second);
+        Reference.reachabilityFence(first);
+        Reference.reachabilityFence(second);
     }
 
     @Test
     void whenCallSnapshotAfterCollectionThenReportCollected() throws InterruptedException {
         var diagnostics = new PluginClassLoaderDiagnostics();
-        var queue = new java.lang.ref.ReferenceQueue<ClassLoader>();
+        var queue = new ReferenceQueue<ClassLoader>();
         var reference = openAndClose(diagnostics, queue);
-        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (System.nanoTime() < deadline) {
             System.gc();
             if (reference.refersTo(null) && diagnostics.snapshot().getFirst().state()
@@ -39,12 +44,12 @@ class PluginClassLoaderDiagnosticsTest {
         fail("Classloader was not collected within the diagnostic test deadline");
     }
 
-    private java.lang.ref.WeakReference<ClassLoader> openAndClose(
-            PluginClassLoaderDiagnostics diagnostics, java.lang.ref.ReferenceQueue<ClassLoader> queue) {
+    private WeakReference<ClassLoader> openAndClose(
+            PluginClassLoaderDiagnostics diagnostics, ReferenceQueue<ClassLoader> queue) {
         var loader = new ClassLoader() {};
         long id = diagnostics.opened(loader, "plugin", "1", "ISOLATED_V2");
         diagnostics.closed(id);
-        return new java.lang.ref.WeakReference<>(loader, queue);
+        return new WeakReference<>(loader, queue);
     }
 
     @Test
@@ -58,6 +63,6 @@ class PluginClassLoaderDiagnosticsTest {
         assertEquals(151, diagnostics.snapshot().size());
         assertEquals(active, diagnostics.snapshot().getFirst().id());
         assertEquals(10, diagnostics.discardedHistory());
-        java.lang.ref.Reference.reachabilityFence(loader);
+        Reference.reachabilityFence(loader);
     }
 }
