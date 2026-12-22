@@ -228,6 +228,26 @@ class SystemUpdateTabLayoutTest {
         verify(autoUpdateService, never()).checkIfUpdateAvailableInBackground();
     }
 
+    @Test
+    void whenSystemUpdateIsPendingThenReturnWithoutWaitingAndPreventDuplicateSubmission() {
+        var result = new CompletableFuture<ManualUpdateOutcome>();
+        when(autoUpdateService.updateAndRestartSystemInBackground()).thenReturn(result);
+        var layout = attachedLayoutForCheck();
+        var button = layout.getChildren().flatMap(Component::getChildren)
+                .filter(ButtonUtils.class::isInstance).map(ButtonUtils.class::cast)
+                .filter(candidate -> "Update system now and restart".equals(candidate.getText())).findFirst().orElseThrow();
+        layout.updateSystemBtnClickEvent();
+        layout.updateSystemBtnClickEvent();
+        assertFalse(result.isDone());
+        assertFalse(button.isEnabled());
+        verify(autoUpdateService).updateAndRestartSystemInBackground();
+        try (var notifications = mockStatic(NotificationUtils.class)) {
+            result.completeExceptionally(new IllegalStateException("Transfer failed"));
+            notifications.verify(() -> NotificationUtils.error("System update failed"));
+        }
+        assertTrue(button.isEnabled());
+    }
+
     private SystemUpdateTabLayout attachedLayoutForCheck() {
         VaadinMock.mockSystem();
         when(UserSession.getCurrent().hasPermission(SystemPermissions.SYSTEM_RESTART)).thenReturn(true);

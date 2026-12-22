@@ -34,7 +34,7 @@ class PluginDownloadServiceTest {
     void init() {
         this.artifact = new AppArtifact("org.pacos", "test", "1.0");
         this.plugin = new Plugin("org.pacos", "test", "test", "1.0", "", "");
-        this.repository = new AppRepository("id", "url");
+        this.repository = new AppRepository("id", "https://example.test/repo");
     }
 
     @Test

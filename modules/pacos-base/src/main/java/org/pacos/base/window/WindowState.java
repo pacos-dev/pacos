@@ -25,7 +25,7 @@ public class WindowState {
     protected boolean warning = false;
     protected OnConfirmEvent confirmEvent;
     protected int width = 400;
-    protected int height = 240;
+    protected Integer height;
 
     protected final List<Component> footerComponent = new ArrayList<>();
     private String confirmationBtnLabel = "Ok";
@@ -108,7 +108,9 @@ public class WindowState {
         if (width > 0) {
             dialog.setWidth(width, Unit.PIXELS);
         }
-        if (height > 0) {
+        if (height == null) {
+            dialog.setHeight("auto");
+        } else if (height > 0) {
             dialog.setHeight(height, Unit.PIXELS);
         }
 

@@ -1,5 +1,6 @@
 package org.pacos.core.component.repository.service;
 
+import com.vaadin.flow.server.VaadinSession;
 import java.net.URI;
 import java.util.List;
 import java.util.Optional;
@@ -13,8 +14,6 @@ import org.pacos.core.component.repository.domain.PluginRepository;
 import org.pacos.core.component.repository.repository.PluginRepositoryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import com.vaadin.flow.server.VaadinSession;
 
 @Service
 @Transactional("coreTransactionManager")
@@ -152,7 +151,7 @@ public class PluginRepositoryService {
         return normalized;
     }
 
-    static String normalizeUrl(String url) {
+    public static String normalizeUrl(String url) {
         if (url == null || url.isBlank()) {
             throw new RepositoryFieldException(RepositoryFieldException.Field.URL, "Repository URL is required");
         }

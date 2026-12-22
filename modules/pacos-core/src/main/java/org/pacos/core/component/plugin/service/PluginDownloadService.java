@@ -23,6 +23,7 @@ public class PluginDownloadService {
 
     public static PluginDTO downloadPlugin(AppRepository repository, AppArtifact artifact, PluginDTO pluginDTO) {
         try {
+            pluginDTO.setRepoUrl(repository.url());
             if (artifact.isSnapshot()) {
                 AppArtifact resolved = PomDependencyResolver.resolveSnapshot(artifact, repository, "jar");
                 LOG.info("Downloaded plugin {}", resolved);

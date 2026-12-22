@@ -4,7 +4,6 @@ import com.vaadin.flow.component.Unit;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Hr;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
@@ -57,14 +56,12 @@ public class SystemBackgroundLayout extends SettingPageLayout {
         }
         add(grid);
 
-        add(new Hr());
         add(new InfoBox(INFO3));
         Button dailyWallpaper = new Button("Enable daily wallpaper");
         dailyWallpaper.addThemeVariants(ButtonVariant.PRIMARY);
         dailyWallpaper.addClickListener(e -> updateImage(DAILY_WALLPAPER));
         add(dailyWallpaper);
 
-        add(new Hr());
         add(new InfoBox(INFO2));
         TextFieldUtils manualUrl = new TextFieldUtils();
         manualUrl.setPlaceholder("https://example.com/image.jpg");

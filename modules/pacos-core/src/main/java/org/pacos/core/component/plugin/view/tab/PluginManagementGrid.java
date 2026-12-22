@@ -10,14 +10,18 @@ import com.vaadin.flow.component.html.H4;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.menubar.MenuBar;
 import com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.popover.Popover;
 import com.vaadin.flow.component.popover.PopoverVariant;
+import com.vaadin.flow.component.shared.Tooltip;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.stream.Collectors;
 
 import org.pacos.base.component.Spinner;
 import org.pacos.base.event.UISystem;
@@ -28,12 +32,14 @@ import org.pacos.base.utils.component.CheckboxUtils;
 import org.pacos.base.utils.component.ImageUtils;
 import org.pacos.base.utils.notification.NotificationUtils;
 import org.pacos.config.property.WorkingDir;
+import org.pacos.config.repository.data.AppRepository;
 import org.pacos.core.component.plugin.PluginPermissions;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.event.RemovePluginEvent;
 import org.pacos.core.component.plugin.manager.PluginManager;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
+import org.pacos.core.component.repository.domain.PluginRepository;
 import org.pacos.theme.PacosButtonVariant;
 import org.pacos.theme.PacosColor;
 import org.pacos.theme.PacosMenuBarVariant;
@@ -43,17 +49,24 @@ import org.pacos.theme.PacosSvgIcon;
 /** Lists installed plugins and offers their lifecycle and recovery actions. */
 public class PluginManagementGrid extends Grid<PluginDTO> {
 
+    private static final String DISPLAY = "display";
+    private static final String MIN_WIDTH = "min-width";
+    private static final String FONT_SIZE = "font-size";
     private static final String WAITING = "Waiting";
 
     @SuppressWarnings("java:S1948")
     private final PluginProxy pluginProxy;
     @SuppressWarnings("java:S1948")
     private final PluginManager pluginManager;
+    private final Map<String, String> repositoryNames;
 
     public PluginManagementGrid(PluginProxy pluginProxy, PluginManager pluginManager) {
         super(PluginDTO.class, false);
         this.pluginManager = pluginManager;
         this.pluginProxy = pluginProxy;
+        var repositoryService = pluginProxy.getPluginRepositoryService();
+        this.repositoryNames = repositoryService == null ? Map.of() : repositoryService.findAll().stream()
+                .collect(Collectors.toMap(PluginRepository::getUrl, PluginRepository::getName, (first, second) -> first));
         this.setSizeFull();
         addColumn(new ComponentRenderer<>(this::createPluginCell))
                 .setHeader("Plugin").setWidth("180px").setFlexGrow(1);
@@ -72,10 +85,22 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         Span name = new Span(plugin.getName() == null || plugin.getName().isBlank()
                 ? plugin.getArtifactName() : plugin.getName());
         Span version = new Span(plugin.getVersion());
-        version.getStyle().set("font-size", "0.85em").set("color", "var(--pacos-color-secondary)");
+        version.getStyle().set(FONT_SIZE, "0.85em").set("color", "var(--pacos-color-secondary)");
         name.getStyle().set("overflow-wrap", "anywhere");
-        Div description = new Div(name, version);
-        description.getStyle().set("display", "flex").set("flex-direction", "column").set("min-width", "0");
+        String url = plugin.getRepoUrl();
+        String sourceName = resolveSourceName(url);
+        Span source = new Span(VaadinIcon.GLOBE.create(), new Span(sourceName));
+        source.getStyle().set(DISPLAY, "inline-flex").set("align-items", "center").set("gap", "4px")
+                .set(MIN_WIDTH, "0").set("overflow", "hidden");
+        source.addClassName("pacos-plugin-source");
+        Tooltip.forComponent(source).withText(url == null ? "Manual installation" : url);
+        source.getElement().getChild(0).getStyle().set("width", "12px").set("height", "12px");
+        Div metadata = new Div(version, new Span("·"), source);
+        metadata.getStyle().set(DISPLAY, "flex").set("align-items", "center").set("gap", "6px")
+                .set(FONT_SIZE, "0.85em").set("color", "var(--pacos-color-secondary)");
+        version.getStyle().remove(FONT_SIZE);
+        Div description = new Div(name, metadata);
+        description.getStyle().set(DISPLAY, "flex").set("flex-direction", "column").set(MIN_WIDTH, "0");
         Image image = getImage(plugin);
         image.getStyle().set("flex-shrink", "0");
         HorizontalLayout cell = new HorizontalLayout(image, description);
@@ -84,12 +109,22 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         return cell;
     }
 
+    private String resolveSourceName(String url) {
+        if (url == null) {
+            return "Manual";
+        }
+        if (AppRepository.DEFAULT_PLUGIN_REPOSITORY_URL.equals(url)) {
+            return "PacOS";
+        }
+        return repositoryNames.getOrDefault(url, "External");
+    }
+
     Component createActionsCell(PluginDTO plugin) {
         PluginStatusEnum status = pluginProxy.getPluginState().getState(plugin);
         MenuBar menu = new MenuBar();
         menu.addThemeName(PacosMenuBarVariant.COMPACT.getVariantName());
         menu.setWidthFull();
-        menu.getStyle().set("min-width", "max-content");
+        menu.getStyle().set(MIN_WIDTH, "max-content");
         MenuItem root = menu.addItem("Actions");
         var submenu = root.getSubMenu();
         MenuItem lifecycle = submenu.addItem(

@@ -37,7 +37,10 @@ public class LogoutWindow extends DesktopWindow {
         setDraggable(false);
         setResizable(false);
         setModality(ModalityMode.STRICT);
-        setSize(450, 250);
+        setWidth("450px");
+        setMaxWidth("calc(100vw - 32px)");
+        setHeight("auto");
+        setMaxHeight("calc(100dvh - 32px)");
         setCloseOnOutsideClick(false);
 
         Button cancel = new ButtonUtils("Cancel")
@@ -67,33 +70,35 @@ public class LogoutWindow extends DesktopWindow {
         DivUtils windowBlock = new DivUtils();
         if (!runningWindows.isEmpty()) {
             windowBlock.add(new Paragraph("The following apps are still running:"));
+            DivUtils icons = new DivUtils().withStyle("display", "flex")
+                    .withStyle("flex-wrap", "wrap").withStyle("gap", "10px");
+            windowBlock.add(icons);
             for (WindowConfig config : runningWindows) {
                 final Image icon = getImage(config.icon());
-                windowBlock.add(icon);
+                icons.add(icon);
             }
         }
-        add(new DivUtils().withStyle("padding", "20px").withComponents(
-                new DivUtils().withStyle("display", "inline")
-                        .withStyle("float", "left")
-                        .withStyle("padding-top", "10px")
-                        .withStyle("padding-right", "10px")
-                        .withComponents(getImage(PacosIcon.POWER_OFF.getUrl())),
-                new DivUtils().withStyle("display", "inline")
-                        .withStyle("float", "left").withComponents(
-                                new Paragraph("Are you sure you want to Log Out?"),
-                                new ParagraphUtils("This will close any open apps and destroy your session")
-                                        .withStyle("color", "rgb(149 149 149)")
-                                        .withStyle("margin-top", "-7px"),
-                                windowBlock
-                        )
-        ));
+        add(new DivUtils().withStyle("padding", "20px")
+                .withStyle("display", "flex").withStyle("align-items", "flex-start")
+                .withStyle("gap", "16px").withStyle("box-sizing", "border-box")
+                .withComponents(
+                        getImage(PacosIcon.POWER_OFF.getUrl()),
+                        new DivUtils().withStyle("flex", "1").withStyle("min-width", "0")
+                                .withComponents(
+                                        new Paragraph("Are you sure you want to Log Out?"),
+                                        new ParagraphUtils("This will close any open apps and destroy your session")
+                                                .withStyle("color", "rgb(149 149 149)")
+                                                .withStyle("margin-top", "-7px"),
+                                        windowBlock
+                                )
+                ));
     }
 
     private static Image getImage(String iconPath) {
         final Image icon = new ImageUtils(iconPath, "icon");
         icon.setWidth(40, Unit.PIXELS);
         icon.setHeight(40, Unit.PIXELS);
-        icon.getStyle().set("padding-right", "10px");
+        icon.getStyle().set("flex-shrink", "0");
         return icon;
     }
 

@@ -223,4 +223,19 @@ class PlatformIsolatedArtifactSourcesTest {
             assertEquals(List.of(engine), paths.toList());
         }
     }
+
+    @Test
+    void whenEngineContainsTraversalEntryThenRejectAndCleanExtraction() throws IOException {
+        Path engine = temp.resolve("unsafe-engine.jar");
+        String id = PlatformIsolatedArtifactSources.catalog().getFirst();
+        String artifact = id.substring(id.indexOf(':') + 1);
+        try (var jar = new JarOutputStream(Files.newOutputStream(engine))) {
+            jar.putNextEntry(new ZipEntry("BOOT-INF/lib/../" + artifact + "-1.0.jar"));
+            jar.write(42);
+        }
+        assertThrows(IOException.class, () -> PlatformIsolatedArtifactSources.fromEngine(engine, temp));
+        try (var paths = Files.list(temp)) {
+            assertEquals(List.of(engine), paths.toList());
+        }
+    }
 }

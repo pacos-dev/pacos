@@ -17,6 +17,7 @@ import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.service.data.PluginsToUpdate;
 import org.pacos.core.component.registry.service.RegistryName;
 import org.pacos.core.component.registry.service.RegistryService;
+import org.pacos.core.component.repository.domain.PluginRepository;
 import org.pacos.core.component.repository.service.PluginRepositoryService;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,8 +40,18 @@ class PluginVersionCheckerTest {
         this.pluginService = Mockito.mock(PluginService.class);
         this.registryService = Mockito.mock(RegistryService.class);
         this.pluginRepositoryService = Mockito.mock(PluginRepositoryService.class);
-        Mockito.when(pluginRepositoryService.getSelectedAppRepository()).thenReturn(AppRepository.pluginRepo());
+        configureRepositories(AppRepository.pluginRepo());
         this.pluginVersionChecker = new PluginVersionChecker(pluginService, registryService, pluginRepositoryService);
+    }
+
+    private void configureRepositories(AppRepository... repositories) {
+        var configured = new java.util.ArrayList<PluginRepository>();
+        for (var repository : repositories) {
+            var entity = new PluginRepository(repository.id(), repository.url());
+            configured.add(entity);
+            when(pluginRepositoryService.toAppRepository(entity)).thenReturn(repository);
+        }
+        when(pluginRepositoryService.findAll()).thenReturn(configured);
     }
 
     @Test
@@ -64,11 +75,12 @@ class PluginVersionCheckerTest {
     }
 
     @Test
-    void whenCheckPluginsToUpdateThenUseSelectedRepository() {
+    void whenCheckPluginsToUpdateThenUseSourceRepository() {
         PluginDTO installed = new PluginDTO(new Plugin("org.pacos", "test", "", "1.0", "", ""));
         AppRepository selectedRepository = new AppRepository("partner", "https://repo.example.com/maven");
         when(pluginService.findEnabledPlugin()).thenReturn(List.of(installed));
-        when(pluginRepositoryService.getSelectedAppRepository()).thenReturn(selectedRepository);
+        configureRepositories(selectedRepository);
+        installed.setRepoUrl(selectedRepository.url());
 
         try (MockedStatic<RepositoryClient> repositoryClient = mockStatic(RepositoryClient.class)) {
             repositoryClient.when(() -> RepositoryClient.loadPluginList(selectedRepository)).thenReturn(List.of());
@@ -76,7 +88,7 @@ class PluginVersionCheckerTest {
             PluginsToUpdate result = pluginVersionChecker.checkPluginsToUpdate();
 
             assertTrue(result.plugins().isEmpty());
-            assertEquals(selectedRepository, result.repository());
+            assertEquals(selectedRepository, result.repositories().get(selectedRepository.url()));
             repositoryClient.verify(() -> RepositoryClient.loadPluginList(selectedRepository));
         }
     }
@@ -90,7 +102,8 @@ class PluginVersionCheckerTest {
         var installed = new PluginDTO(listed).forInstalledVersion(installedBuild.version());
         var repository = new AppRepository("snapshots", "https://repo.example.com/snapshots");
         when(pluginService.findEnabledPlugin()).thenReturn(List.of(installed));
-        when(pluginRepositoryService.getSelectedAppRepository()).thenReturn(repository);
+        configureRepositories(repository);
+        installed.setRepoUrl(repository.url());
         try (var catalog = mockStatic(RepositoryClient.class);
              var resolver = mockStatic(PomDependencyResolver.class)) {
             catalog.when(() -> RepositoryClient.loadPluginList(repository)).thenReturn(List.of(listed));
@@ -109,6 +122,8 @@ class PluginVersionCheckerTest {
         var older = new PluginDTO(listed).forInstalledVersion("3.2-20261217.123123-4");
         var newer = new PluginDTO(listed).forInstalledVersion("3.2-20261217.123123-6");
         var repository = AppRepository.pluginRepo();
+        older.setRepoUrl(repository.url());
+        newer.setRepoUrl(repository.url());
         when(pluginService.findEnabledPlugin()).thenReturn(List.of(older, newer));
         try (var catalog = mockStatic(RepositoryClient.class);
              var resolver = mockStatic(PomDependencyResolver.class)) {
@@ -116,6 +131,49 @@ class PluginVersionCheckerTest {
             resolver.when(() -> PomDependencyResolver.resolveSnapshotVersion(artifact, repository, "jar"))
                     .thenReturn(artifact.forVersion("3.2-20261217.123123-5"));
             assertTrue(pluginVersionChecker.checkPluginsToUpdate().plugins().isEmpty());
+        }
+    }
+
+    @Test
+    void whenCheckPluginsWithFailedRepositoryThenReturnUpdatesFromHealthySource() {
+        var bad = new AppRepository("bad", "https://bad.example/repo");
+        var good = new AppRepository("good", "https://good.example/repo");
+        configureRepositories(bad, good);
+        var first = new PluginDTO(new Plugin("org.pacos", "first", "", "1.0", "", ""));
+        first.setRepoUrl(bad.url());
+        var second = new PluginDTO(new Plugin("org.pacos", "second", "", "1.0", "", ""));
+        second.setRepoUrl(good.url());
+        when(pluginService.findEnabledPlugin()).thenReturn(List.of(first, second));
+        try (var catalog = mockStatic(RepositoryClient.class)) {
+            catalog.when(() -> RepositoryClient.loadPluginList(bad)).thenThrow(new IllegalStateException("Unavailable"));
+            catalog.when(() -> RepositoryClient.loadPluginList(good)).thenReturn(List.of(
+                    new Plugin("org.pacos", "first", "", "2.0", "", ""),
+                    new Plugin("org.pacos", "second", "", "2.0", "", "")));
+            var result = pluginVersionChecker.checkPluginsToUpdate();
+            assertEquals(1, result.plugins().size());
+            assertEquals("second", result.plugins().getFirst().getArtifactName());
+            assertEquals(good, result.repositoryFor(result.plugins().getFirst()));
+        }
+    }
+
+    @Test
+    void whenCheckManualPluginThenNeverQueryRepository() {
+        var installed = new PluginDTO(new Plugin("org.pacos", "manual", "", "1.0", "", ""));
+        when(pluginService.findEnabledPlugin()).thenReturn(List.of(installed));
+        try (var catalog = mockStatic(RepositoryClient.class)) {
+            assertTrue(pluginVersionChecker.checkPluginsToUpdate().plugins().isEmpty());
+            catalog.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void whenCheckPluginWithRemovedSourceThenNeverUseOtherRepository() {
+        var installed = new PluginDTO(new Plugin("org.pacos", "external", "", "1.0", "", ""));
+        installed.setRepoUrl("https://removed.example/repo");
+        when(pluginService.findEnabledPlugin()).thenReturn(List.of(installed));
+        try (var catalog = mockStatic(RepositoryClient.class)) {
+            assertTrue(pluginVersionChecker.checkPluginsToUpdate().plugins().isEmpty());
+            catalog.verifyNoInteractions();
         }
     }
 
@@ -127,6 +185,7 @@ class PluginVersionCheckerTest {
     })
     void whenMarketVersionComparedThenExpectedUpdateCountIsReturned(String marketVersion, int expectedUpdateCount) {
         PluginDTO installed = new PluginDTO(new Plugin("org.pacos", "test", "", "1.0", "", ""));
+        installed.setRepoUrl(AppRepository.pluginRepo().url());
         Plugin inMarket = new Plugin("org.pacos", "test", "", marketVersion, "", "");
         when(pluginService.findEnabledPlugin()).thenReturn(List.of(installed));
 

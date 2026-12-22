@@ -1,8 +1,11 @@
 package org.pacos.core.component.plugin.service;
 
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.pacos.config.repository.DependencyResolverException;
 import org.pacos.config.repository.PomDependencyResolver;
@@ -44,16 +47,35 @@ public class PluginVersionChecker {
      * Calculates the list of plugins to update. Checks only installed and enabled plugins
      */
     public PluginsToUpdate checkPluginsToUpdate() throws DependencyResolverException {
-        List<PluginDTO> pluginDTOList = pluginService.findEnabledPlugin();
-        if (pluginDTOList.isEmpty()) {
-            registryService.saveRegistryImmediately(RegistryName.AVAILABLE_PLUGINS_COUNT_TO_UPDATE, 0);
-            return new PluginsToUpdate(Collections.emptyList(), null);
+        var installed = pluginService.findEnabledPlugin().stream()
+                .filter(plugin -> plugin.getRepoUrl() != null)
+                .collect(Collectors.groupingBy(PluginDTO::getRepoUrl, LinkedHashMap::new, Collectors.toList()));
+        Map<String, AppRepository> repositories = installed.isEmpty() ? Map.of() :
+                pluginRepositoryService.findAll().stream()
+                        .map(pluginRepositoryService::toAppRepository)
+                        .collect(Collectors.toMap(repository -> PluginRepositoryService.normalizeUrl(repository.url()),
+                                Function.identity(), (first, second) -> first));
+        List<PluginDTO> updates = new ArrayList<>();
+        RuntimeException failure = null;
+        int successfulChecks = 0;
+        for (var entry : installed.entrySet()) {
+            AppRepository repository = repositories.get(entry.getKey());
+            if (repository == null) {
+                continue;
+            }
+            try {
+                updates.addAll(comparePlugins(RepositoryClient.loadPluginList(repository), entry.getValue(), repository));
+                successfulChecks++;
+            } catch (RuntimeException exception) {
+                LOG.warn("Cannot check plugin updates from {}", repository.url(), exception);
+                failure = exception;
+            }
         }
-        AppRepository repository = pluginRepositoryService.getSelectedAppRepository();
-        List<Plugin> list = RepositoryClient.loadPluginList(repository);
-        List<PluginDTO> pluginToInstall = comparePlugins(list, pluginDTOList, repository);
-        registryService.saveRegistryImmediately(RegistryName.AVAILABLE_PLUGINS_COUNT_TO_UPDATE, pluginToInstall.size());
-        return new PluginsToUpdate(pluginToInstall, repository);
+        if (failure != null && successfulChecks == 0) {
+            throw failure;
+        }
+        registryService.saveRegistryImmediately(RegistryName.AVAILABLE_PLUGINS_COUNT_TO_UPDATE, updates.size());
+        return new PluginsToUpdate(updates, repositories);
     }
 
     private static List<PluginDTO> comparePlugins(List<Plugin> plugins, List<PluginDTO> installed, AppRepository repository) {
@@ -63,6 +85,7 @@ public class PluginVersionChecker {
         }
         for (Plugin plugin : plugins) {
             PluginDTO offered = new PluginDTO(plugin);
+            offered.setRepoUrl(repository.url());
             List<PluginDTO> current = installed.stream().filter(offered::equalsWithoutVersion).toList();
             if (current.isEmpty()) {
                 continue;

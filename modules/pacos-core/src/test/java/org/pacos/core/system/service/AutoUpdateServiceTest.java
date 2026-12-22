@@ -294,4 +294,48 @@ class AutoUpdateServiceTest {
             restart.verifyNoInteractions();
         }
     }
+
+    @Test
+    void whenWorkerIsBlockedThenCallerRemainsResponsiveAndConcurrentUpdateIsRejected() throws Exception {
+        var started = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        try (var executor = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            var service = new AutoUpdateService(systemUpdateService, pluginVersionChecker, registryProxy, pluginUpdateService, executor);
+            try {
+                var update = service.submit("System update", () -> {
+                    started.countDown();
+                    try {
+                        if (!release.await(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                            throw new IllegalStateException("Timed out");
+                        }
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException(exception);
+                    }
+                    return "done";
+                });
+                assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS));
+                assertFalse(update.isDone());
+                assertTrue(service.updatePluginsInBackground(true).isCompletedExceptionally());
+                assertTrue(service.getActiveOperation().isPresent());
+                release.countDown();
+                assertEquals("done", update.get(5, java.util.concurrent.TimeUnit.SECONDS));
+                assertTrue(service.getActiveOperation().isEmpty());
+            } finally {
+                release.countDown();
+            }
+        }
+    }
+
+    @Test
+    void whenCancelReturnedFutureThenReleaseOperationAfterWorkerFinishes() {
+        var tasks = new ArrayList<Runnable>();
+        var service = new AutoUpdateService(systemUpdateService, pluginVersionChecker, registryProxy, pluginUpdateService, tasks::add);
+        var result = service.submit("Update", () -> "done");
+        result.cancel(false);
+        assertTrue(service.getActiveOperation().isPresent());
+        tasks.getFirst().run();
+        assertTrue(service.getActiveOperation().isEmpty());
+    }
+
 }

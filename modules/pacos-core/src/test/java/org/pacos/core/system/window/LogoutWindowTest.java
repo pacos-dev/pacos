@@ -55,4 +55,20 @@ class LogoutWindowTest {
 
         verify(uiSystem).notify(ModuleEvent.MODULE_SHUTDOWN, window);
     }
+
+    @Test
+    void whenManyApplicationsAreRunningThenRenderAllIconsInWrappingContainer() {
+        var system = VaadinMock.mockSystem();
+        var windows = java.util.stream.IntStream.range(0, 12)
+                .mapToObj(index -> (DesktopWindow) new TestWindow(new TestWindowConfig())).toList();
+        when(system.getWindowManager().getAllInitializedWindows()).thenReturn(windows);
+        var window = new LogoutWindow(new LogoutWindowConfig(), registryProxy);
+        var content = window.getContent().getChildren().findFirst().orElseThrow();
+        var description = content.getChildren().skip(1).findFirst().orElseThrow();
+        var running = description.getChildren().skip(2).findFirst().orElseThrow();
+        var icons = running.getChildren().skip(1).findFirst().orElseThrow();
+        org.junit.jupiter.api.Assertions.assertEquals("auto", window.getHeight());
+        org.junit.jupiter.api.Assertions.assertEquals("wrap", icons.getElement().getStyle().get("flex-wrap"));
+        org.junit.jupiter.api.Assertions.assertEquals(12, icons.getChildren().count());
+    }
 }

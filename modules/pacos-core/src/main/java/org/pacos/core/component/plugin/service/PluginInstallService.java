@@ -108,6 +108,7 @@ public class PluginInstallService {
             PluginDTO downloaded = PluginDownloadService.downloadPlugin(appRepository, artifact, plugin);
 
             if (downloaded.getErrMsg() == null) {
+                downloaded.setRepoUrl(appRepository.url());
                 installDownloadedPlugin(downloaded, plugin, key);
             } else {
                 downloadStatus.remove(key);

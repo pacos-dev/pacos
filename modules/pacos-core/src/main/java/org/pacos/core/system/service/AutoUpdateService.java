@@ -113,7 +113,7 @@ public class AutoUpdateService {
         }
         try {
             return CompletableFuture.supplyAsync(action, downloadExecutor)
-                    .whenComplete((value, failure) -> activeOperation.set(null));
+                    .whenComplete((value, failure) -> activeOperation.set(null)).copy();
         } catch (RuntimeException failure) {
             activeOperation.set(null);
             return CompletableFuture.failedFuture(failure);

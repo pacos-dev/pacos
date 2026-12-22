@@ -156,4 +156,19 @@ class PluginDTOTest {
 
         assertTrue(plugin1.equalsWithoutVersion(plugin2));
     }
+
+    @org.junit.jupiter.api.Test
+    void whenSetRepoUrlWithWhitespaceThenNormalizeSource() {
+        PluginDTO plugin = new PluginDTO();
+        plugin.setRepoUrl("  https://example.test/Case///  ");
+        org.junit.jupiter.api.Assertions.assertEquals("https://example.test/Case", plugin.getRepoUrl());
+    }
+
+    @org.junit.jupiter.api.Test
+    void whenSetBlankRepoUrlThenTreatAsManualInstallation() {
+        PluginDTO plugin = new PluginDTO();
+        plugin.setRepoUrl("  ");
+        org.junit.jupiter.api.Assertions.assertNull(plugin.getRepoUrl());
+    }
+
 }

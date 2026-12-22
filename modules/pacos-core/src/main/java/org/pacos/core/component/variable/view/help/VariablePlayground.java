@@ -1,5 +1,6 @@
 package org.pacos.core.component.variable.view.help;
 
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
@@ -45,6 +46,8 @@ final class VariablePlayground extends VerticalLayout {
             expression.clear();
             resetResult();
         });
+        test.addThemeVariants(ButtonVariant.SMALL);
+        clear.addThemeVariants(ButtonVariant.SMALL);
         copy.setIcon(PacosSvgIcon.COPY.create());
         copy.setEnabled(false);
 

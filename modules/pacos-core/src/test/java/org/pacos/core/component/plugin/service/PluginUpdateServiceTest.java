@@ -93,7 +93,7 @@ class PluginUpdateServiceTest {
     @Test
     void whenNoPluginsToUpdateThenReturnEmptyList() {
         PluginUpdateResult result =
-                updatePluginService.updatePlugins(new PluginsToUpdate(List.of(), AppRepository.pluginRepo()));
+                updatePluginService.updatePlugins(new PluginsToUpdate(List.of(), java.util.Map.of(AppRepository.pluginRepo().url(), AppRepository.pluginRepo())));
 
         assertTrue(result.updated().isEmpty());
         assertTrue(result.failed().isEmpty());
@@ -102,13 +102,14 @@ class PluginUpdateServiceTest {
     @Test
     void whenPluginUpdateCompletesThenReturnPluginAsUpdated() {
         PluginDTO plugin = createPlugin();
-        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), AppRepository.pluginRepo());
+        plugin.setRepoUrl(AppRepository.pluginRepo().url());
+        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), java.util.Map.of(AppRepository.pluginRepo().url(), AppRepository.pluginRepo()));
         when(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()))
                 .thenReturn(List.of());
         when(operations.start(plugin)).thenReturn(true);
 
         try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
-            download.when(() -> PluginDownloadService.downloadPlugin(request.repository(), plugin.toArtifact(), plugin))
+            download.when(() -> PluginDownloadService.downloadPlugin(request.repositoryFor(plugin), plugin.toArtifact(), plugin))
                     .thenReturn(plugin);
 
             PluginUpdateResult result = updatePluginService.updatePlugins(request);
@@ -125,7 +126,8 @@ class PluginUpdateServiceTest {
         PluginDTO plugin = createPlugin();
         PluginDTO oldPlugin = createPlugin();
         oldPlugin.setVersion("0.9");
-        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), AppRepository.pluginRepo());
+        plugin.setRepoUrl(AppRepository.pluginRepo().url());
+        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), java.util.Map.of(AppRepository.pluginRepo().url(), AppRepository.pluginRepo()));
         pluginState.addPlugin(oldPlugin);
         pluginState.setState(oldPlugin, PluginStatusEnum.ON);
         when(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()))
@@ -144,7 +146,7 @@ class PluginUpdateServiceTest {
         });
 
         try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
-            download.when(() -> PluginDownloadService.downloadPlugin(request.repository(), plugin.toArtifact(), plugin))
+            download.when(() -> PluginDownloadService.downloadPlugin(request.repositoryFor(plugin), plugin.toArtifact(), plugin))
                     .thenReturn(plugin);
 
             PluginUpdateResult result = updatePluginService.updatePlugins(request);
@@ -162,7 +164,8 @@ class PluginUpdateServiceTest {
         PluginDTO plugin = createPlugin();
         PluginDTO oldPlugin = createPlugin();
         oldPlugin.setVersion("0.9");
-        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), AppRepository.pluginRepo());
+        plugin.setRepoUrl(AppRepository.pluginRepo().url());
+        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), java.util.Map.of(AppRepository.pluginRepo().url(), AppRepository.pluginRepo()));
         pluginState.addPlugin(oldPlugin);
         pluginState.setState(oldPlugin, PluginStatusEnum.ON);
         when(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()))
@@ -171,7 +174,7 @@ class PluginUpdateServiceTest {
         when(operations.start(oldPlugin)).thenReturn(true);
 
         try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
-            download.when(() -> PluginDownloadService.downloadPlugin(request.repository(), plugin.toArtifact(), plugin))
+            download.when(() -> PluginDownloadService.downloadPlugin(request.repositoryFor(plugin), plugin.toArtifact(), plugin))
                     .thenReturn(plugin);
 
             PluginUpdateResult result = updatePluginService.updatePlugins(request);
@@ -190,7 +193,8 @@ class PluginUpdateServiceTest {
         PluginDTO plugin = createPlugin();
         PluginDTO oldPlugin = createPlugin();
         oldPlugin.setVersion("0.9");
-        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), AppRepository.pluginRepo());
+        plugin.setRepoUrl(AppRepository.pluginRepo().url());
+        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), java.util.Map.of(AppRepository.pluginRepo().url(), AppRepository.pluginRepo()));
         pluginState.addPlugin(oldPlugin);
         pluginState.setState(oldPlugin, PluginStatusEnum.ON);
         when(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()))
@@ -208,7 +212,7 @@ class PluginUpdateServiceTest {
         when(operations.start(oldPlugin)).thenReturn(true);
 
         try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
-            download.when(() -> PluginDownloadService.downloadPlugin(request.repository(), plugin.toArtifact(), plugin))
+            download.when(() -> PluginDownloadService.downloadPlugin(request.repositoryFor(plugin), plugin.toArtifact(), plugin))
                     .thenReturn(plugin);
 
             PluginUpdateResult result = updatePluginService.updatePlugins(request);
@@ -227,7 +231,8 @@ class PluginUpdateServiceTest {
         PluginDTO plugin = createPlugin();
         PluginDTO oldPlugin = createPlugin();
         oldPlugin.setVersion("0.9");
-        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), AppRepository.pluginRepo());
+        plugin.setRepoUrl(AppRepository.pluginRepo().url());
+        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), java.util.Map.of(AppRepository.pluginRepo().url(), AppRepository.pluginRepo()));
         when(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()))
                 .thenReturn(List.of(oldPlugin));
         pluginState.addPlugin(oldPlugin);
@@ -244,7 +249,7 @@ class PluginUpdateServiceTest {
         when(operations.start(oldPlugin)).thenReturn(true);
 
         try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
-            download.when(() -> PluginDownloadService.downloadPlugin(request.repository(), plugin.toArtifact(), plugin))
+            download.when(() -> PluginDownloadService.downloadPlugin(request.repositoryFor(plugin), plugin.toArtifact(), plugin))
                     .thenReturn(plugin);
 
             PluginUpdateResult result = updatePluginService.updatePlugins(request);
@@ -263,7 +268,8 @@ class PluginUpdateServiceTest {
         PluginDTO plugin = createPlugin();
         PluginDTO oldPlugin = createPlugin();
         oldPlugin.setVersion("0.9");
-        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), AppRepository.pluginRepo());
+        plugin.setRepoUrl(AppRepository.pluginRepo().url());
+        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), java.util.Map.of(AppRepository.pluginRepo().url(), AppRepository.pluginRepo()));
         when(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()))
                 .thenReturn(List.of(oldPlugin));
         pluginState.addPlugin(oldPlugin);
@@ -276,7 +282,7 @@ class PluginUpdateServiceTest {
         when(operations.start(plugin)).thenReturn(false);
 
         try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
-            download.when(() -> PluginDownloadService.downloadPlugin(request.repository(), plugin.toArtifact(), plugin))
+            download.when(() -> PluginDownloadService.downloadPlugin(request.repositoryFor(plugin), plugin.toArtifact(), plugin))
                     .thenReturn(plugin);
 
             PluginUpdateResult result = updatePluginService.updatePlugins(request);
@@ -293,7 +299,8 @@ class PluginUpdateServiceTest {
     void whenSameVersionIsAlreadyInstalledThenDoNotDownloadAgain(String version) {
         PluginDTO plugin = createPlugin();
         plugin.setVersion(version);
-        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), AppRepository.pluginRepo());
+        plugin.setRepoUrl(AppRepository.pluginRepo().url());
+        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), java.util.Map.of(AppRepository.pluginRepo().url(), AppRepository.pluginRepo()));
         when(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()))
                 .thenReturn(List.of(plugin));
 
@@ -310,11 +317,12 @@ class PluginUpdateServiceTest {
     @Test
     void whenDownloadFailsThenReportFailureWithoutInstalling() {
         PluginDTO plugin = createPlugin();
-        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), AppRepository.pluginRepo());
+        plugin.setRepoUrl(AppRepository.pluginRepo().url());
+        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), java.util.Map.of(AppRepository.pluginRepo().url(), AppRepository.pluginRepo()));
         plugin.setErrMsg("Download failed");
 
         try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
-            download.when(() -> PluginDownloadService.downloadPlugin(request.repository(), plugin.toArtifact(), plugin))
+            download.when(() -> PluginDownloadService.downloadPlugin(request.repositoryFor(plugin), plugin.toArtifact(), plugin))
                     .thenReturn(plugin);
 
             PluginUpdateResult result = updatePluginService.updatePlugins(request);
@@ -328,12 +336,13 @@ class PluginUpdateServiceTest {
     @Test
     void whenDownloadReturnsNullThenReportFailureWithoutInstalling() {
         PluginDTO plugin = createPlugin();
-        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), AppRepository.pluginRepo());
+        plugin.setRepoUrl(AppRepository.pluginRepo().url());
+        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), java.util.Map.of(AppRepository.pluginRepo().url(), AppRepository.pluginRepo()));
         when(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()))
                 .thenReturn(List.of());
 
         try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
-            download.when(() -> PluginDownloadService.downloadPlugin(request.repository(), plugin.toArtifact(), plugin))
+            download.when(() -> PluginDownloadService.downloadPlugin(request.repositoryFor(plugin), plugin.toArtifact(), plugin))
                     .thenReturn(null);
 
             PluginUpdateResult result = updatePluginService.updatePlugins(request);
@@ -348,12 +357,13 @@ class PluginUpdateServiceTest {
     @Test
     void whenDownloadThrowsThenContinueAndReportFailure() {
         PluginDTO plugin = createPlugin();
-        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), AppRepository.pluginRepo());
+        plugin.setRepoUrl(AppRepository.pluginRepo().url());
+        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), java.util.Map.of(AppRepository.pluginRepo().url(), AppRepository.pluginRepo()));
         when(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()))
                 .thenReturn(List.of());
 
         try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
-            download.when(() -> PluginDownloadService.downloadPlugin(request.repository(), plugin.toArtifact(), plugin))
+            download.when(() -> PluginDownloadService.downloadPlugin(request.repositoryFor(plugin), plugin.toArtifact(), plugin))
                     .thenThrow(new IllegalStateException("repository unavailable"));
 
             PluginUpdateResult result = updatePluginService.updatePlugins(request);
@@ -369,7 +379,8 @@ class PluginUpdateServiceTest {
         PluginDTO plugin = createPlugin();
         PluginDTO oldPlugin = createPlugin();
         oldPlugin.setVersion("0.9");
-        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), AppRepository.pluginRepo());
+        plugin.setRepoUrl(AppRepository.pluginRepo().url());
+        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), java.util.Map.of(AppRepository.pluginRepo().url(), AppRepository.pluginRepo()));
         when(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()))
                 .thenReturn(List.of(oldPlugin));
         pluginState.addPlugin(oldPlugin);
@@ -387,7 +398,7 @@ class PluginUpdateServiceTest {
                 .when(pluginService).removePluginVersion(oldPlugin);
 
         try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
-            download.when(() -> PluginDownloadService.downloadPlugin(request.repository(), plugin.toArtifact(), plugin))
+            download.when(() -> PluginDownloadService.downloadPlugin(request.repositoryFor(plugin), plugin.toArtifact(), plugin))
                     .thenReturn(plugin);
 
             PluginUpdateResult result = updatePluginService.updatePlugins(request);
@@ -401,7 +412,8 @@ class PluginUpdateServiceTest {
     @Test
     void whenFailedUpdateCleanupThrowsThenDoNotDeleteReplacementArchive() {
         PluginDTO plugin = createPlugin();
-        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), AppRepository.pluginRepo());
+        plugin.setRepoUrl(AppRepository.pluginRepo().url());
+        PluginsToUpdate request = new PluginsToUpdate(List.of(plugin), java.util.Map.of(AppRepository.pluginRepo().url(), AppRepository.pluginRepo()));
         when(pluginService.findByArtifactNameAndGroupId(plugin.getArtifactName(), plugin.getGroupId()))
                 .thenReturn(List.of());
         when(operations.start(plugin)).thenReturn(false);
@@ -409,7 +421,7 @@ class PluginUpdateServiceTest {
                 .when(operations).remove(plugin);
 
         try (MockedStatic<PluginDownloadService> download = mockStatic(PluginDownloadService.class)) {
-            download.when(() -> PluginDownloadService.downloadPlugin(request.repository(), plugin.toArtifact(), plugin))
+            download.when(() -> PluginDownloadService.downloadPlugin(request.repositoryFor(plugin), plugin.toArtifact(), plugin))
                     .thenReturn(plugin);
 
             PluginUpdateResult result = updatePluginService.updatePlugins(request);

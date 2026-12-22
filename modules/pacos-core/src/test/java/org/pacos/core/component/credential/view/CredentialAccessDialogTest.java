@@ -1,14 +1,6 @@
 package org.pacos.core.component.credential.view;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
+import com.vaadin.flow.component.combobox.ComboBox;
 import java.lang.reflect.Field;
 import java.time.Instant;
 import java.util.List;
@@ -34,7 +26,14 @@ import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.core.component.security.dto.RoleDTO;
 import org.pacos.core.component.security.service.RoleService;
 
-import com.vaadin.flow.component.combobox.ComboBox;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class CredentialAccessDialogTest {
 
@@ -198,7 +197,7 @@ class CredentialAccessDialogTest {
     private static int windowStateValue(ModalWindowConfig config, String name) throws ReflectiveOperationException {
         Field field = config.getWindowState().getClass().getDeclaredField(name);
         field.setAccessible(true);
-        return field.getInt(config.getWindowState());
+        return (Integer) field.get(config.getWindowState());
     }
 
     private static void invoke(Object target, String name) throws ReflectiveOperationException {

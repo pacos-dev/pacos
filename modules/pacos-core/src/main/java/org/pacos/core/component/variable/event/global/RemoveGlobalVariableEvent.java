@@ -1,6 +1,7 @@
 package org.pacos.core.component.variable.event.global;
 
 import com.vaadin.flow.component.html.Span;
+
 import org.pacos.base.event.UISystem;
 import org.pacos.base.utils.component.VerticalLayoutUtils;
 import org.pacos.base.window.config.impl.ConfirmationWindowConfig;
@@ -26,6 +27,8 @@ public final class RemoveGlobalVariableEvent {
         config.setContent(VerticalLayoutUtils.defaults(
                 new Span("Are you sure you want to remove '" + selectedValue.getName() + "' variable?")
         ));
+        config.setWarning(true);
+        config.getWindowState().withWarningMode(true);
         UISystem.getCurrent().getWindowManager().showModalWindow(config);
     }
 

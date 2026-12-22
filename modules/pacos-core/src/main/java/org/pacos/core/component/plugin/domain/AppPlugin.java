@@ -1,14 +1,14 @@
 package org.pacos.core.component.plugin.domain;
 
-import java.util.Objects;
-import java.util.UUID;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
 import lombok.Getter;
+import java.util.Objects;
+import java.util.UUID;
+
+import org.pacos.core.component.repository.service.PluginRepositoryService;
 
 /**
  * Information about plugin installed in the pacos.
@@ -70,7 +70,7 @@ public class AppPlugin {
     }
 
     public void setRepoUrl(String repoUrl) {
-        this.repoUrl = repoUrl;
+        this.repoUrl = repoUrl == null || repoUrl.isBlank() ? null : PluginRepositoryService.normalizeUrl(repoUrl);
     }
 
     public void setDisabled(boolean disabled) {

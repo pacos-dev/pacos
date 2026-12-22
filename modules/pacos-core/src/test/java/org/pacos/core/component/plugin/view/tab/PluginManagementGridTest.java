@@ -160,4 +160,67 @@ class PluginManagementGridTest {
         assertSame(provider, pluginGrid.getDataProvider());
         assertEquals(1, pluginGrid.getListDataView().getItemCount());
     }
+
+    @Test
+    void whenRenderOfficialPluginThenShowPacosSource() {
+        var plugin = createPlugin();
+        plugin.setRepoUrl(org.pacos.config.repository.data.AppRepository.DEFAULT_PLUGIN_REPOSITORY_URL);
+        var cell = pluginGrid.createPluginCell(plugin);
+        assertTrue(cell.getElement().getTextRecursively().contains("PacOS"));
+        assertTrue(cell.getElement().getTextRecursively().contains("1.0"));
+    }
+
+    @Test
+    void whenRenderManualPluginThenShowManualSource() {
+        var plugin = createPlugin();
+        plugin.setName(" ");
+        var cell = pluginGrid.createPluginCell(plugin);
+        assertTrue(cell.getElement().getTextRecursively().contains("Manual"));
+        assertTrue(cell.getElement().getTextRecursively().contains("monitor"));
+    }
+
+    @Test
+    void whenRenderPluginWithRemovedRepositoryThenShowExternalSource() {
+        var plugin = createPlugin();
+        plugin.setRepoUrl("https://external.example/repo");
+        assertTrue(pluginGrid.createPluginCell(plugin).getElement().getTextRecursively().contains("External"));
+    }
+
+    @Test
+    void whenRenderPluginWithConfiguredRepositoryThenShowRepositoryName() {
+        var repositoryService = Mockito.mock(org.pacos.core.component.repository.service.PluginRepositoryService.class);
+        var repository = new org.pacos.core.component.repository.domain.PluginRepository("Custom", "https://external.example/repo");
+        when(repositoryService.findAll()).thenReturn(java.util.List.of(repository));
+        when(pluginProxy.getPluginRepositoryService()).thenReturn(repositoryService);
+        var grid = new PluginManagementGrid(pluginProxy, pluginProxy.getPluginManager());
+        var plugin = createPlugin();
+        plugin.setRepoUrl(repository.getUrl());
+        assertTrue(grid.createPluginCell(plugin).getElement().getTextRecursively().contains("Custom"));
+    }
+
+    @Test
+    void whenRenderPluginStatusThenReturnStatusComponent() {
+        assertNotNull(PluginManagementGrid.createStatusCell(createPlugin(), PluginStatusEnum.ON));
+    }
+
+    @Test
+    void whenRenderActionsThenShowLifecycleLogsAndUninstall() {
+        var plugin = createPlugin();
+        pluginState.setState(plugin, PluginStatusEnum.ON);
+        var menu = (com.vaadin.flow.component.menubar.MenuBar) pluginGrid.createActionsCell(plugin);
+        var items = menu.getItems().getFirst().getSubMenu().getItems();
+        assertEquals(3, items.size());
+        assertTrue(items.get(0).getElement().getTextRecursively().contains("Turn off"));
+        assertTrue(items.get(1).getElement().getTextRecursively().contains("View logs"));
+        assertTrue(items.get(2).getElement().getTextRecursively().contains("Uninstall plugin"));
+    }
+
+    private PluginDTO createPlugin() {
+        var plugin = new PluginDTO();
+        plugin.setGroupId("org.pacos.plugin");
+        plugin.setArtifactName("monitor");
+        plugin.setName("Monitor");
+        plugin.setVersion("1.0");
+        return plugin;
+    }
 }

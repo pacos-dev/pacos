@@ -1,18 +1,7 @@
 package org.pacos.core.component.credential.view;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
+import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.textfield.PasswordField;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -37,8 +26,18 @@ import org.pacos.core.component.credential.service.CredentialUpdateRequest;
 import org.pacos.core.component.credential.service.CredentialVaultService;
 import org.pacos.core.component.credential.service.CredentialVisibility;
 
-import com.vaadin.flow.component.checkbox.Checkbox;
-import com.vaadin.flow.component.textfield.PasswordField;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class CredentialEditorDialogTest {
 
@@ -271,7 +270,7 @@ class CredentialEditorDialogTest {
         try {
             java.lang.reflect.Field field = config.getWindowState().getClass().getDeclaredField(name);
             field.setAccessible(true);
-            return field.getInt(config.getWindowState());
+            return (Integer) field.get(config.getWindowState());
         } catch (ReflectiveOperationException exception) {
             throw new AssertionError(exception);
         }

@@ -1,7 +1,6 @@
 package org.pacos.core.component.variable.view.global;
 
 import com.vaadin.flow.component.formlayout.FormLayout;
-import com.vaadin.flow.component.html.Hr;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.data.binder.ValidationResult;
@@ -9,12 +8,11 @@ import com.vaadin.flow.data.binder.ValueContext;
 import com.vaadin.flow.data.validator.AbstractValidator;
 import com.vaadin.flow.data.validator.RegexpValidator;
 import com.vaadin.flow.data.value.ValueChangeMode;
+import com.vaadin.flow.shared.Registration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
-
-import com.vaadin.flow.shared.Registration;
 
 import org.pacos.base.component.editor.ContentMode;
 import org.pacos.base.component.editor.NativeCodeMirror;
@@ -42,6 +40,7 @@ public class VariableForm extends VerticalLayout {
     public VariableForm(GlobalVariableSystem system, SystemVariableDTO dto, BooleanSupplier editable) {
         this.binder = new Binder<>(SystemVariableDTO.class);
         this.dto = dto;
+        this.setHeightFull();
         nameField = new TextFieldUtils("Variable name");
         nameField.setValueChangeMode(ValueChangeMode.EAGER);
         binder.forField(nameField)
@@ -68,6 +67,7 @@ public class VariableForm extends VerticalLayout {
         transformClass.getElement().getStyle()
                 .set("display", "block")
                 .set("min-height", "180px")
+                .set("height", "calc(100% - 90px)")
                 .set("min-width", "0")
                 .set("flex-shrink", "0")
                 .set("overflow", "hidden")
@@ -80,12 +80,11 @@ public class VariableForm extends VerticalLayout {
         getStyle().set("min-height", "0").set("overflow-y", "auto");
         add(new FormLayout(nameField, descriptionField));
         add(transformClass);
-        add(new Hr());
 
         TextFieldUtils generationResult = new TextFieldUtils();
         generationResult.setEnabled(false);
 
-        ButtonUtils testBtn = new ButtonUtils("Test").asNeutral().withClickListener(e -> {
+        ButtonUtils testBtn = new ButtonUtils("Test").asPrimary().withClickListener(e -> {
             try {
                 generationResult.setValue(DynamicJavaScriptRunner.runCode(transformClass.getValue()));
             } catch (DynamicJavaScriptException error) {

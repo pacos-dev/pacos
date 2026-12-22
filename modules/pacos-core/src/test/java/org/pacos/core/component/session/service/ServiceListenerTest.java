@@ -475,7 +475,8 @@ class ServiceListenerTest {
         PluginService plugins = mock(PluginService.class);
         when(plugins.findByArtifactNameAndGroupId("database", "org.pacos.plugin")).thenReturn(List.of(installed));
         PluginVersionChecker checker = mock(PluginVersionChecker.class);
-        when(checker.checkPluginsToUpdate()).thenReturn(new PluginsToUpdate(List.of(candidate), repository));
+        candidate.setRepoUrl(repository.url());
+        when(checker.checkPluginsToUpdate()).thenReturn(new PluginsToUpdate(List.of(candidate), java.util.Map.of(repository.url(), repository)));
         RegistryProxy registry = mock(RegistryProxy.class);
         when(registry.readBoolean(RegistryName.AUTO_UPDATE_PLUGIN_ENABLED, false)).thenReturn(true);
         var updateService = new PluginUpdateService(mock(PluginInstallService.class), manager, plugins, state);

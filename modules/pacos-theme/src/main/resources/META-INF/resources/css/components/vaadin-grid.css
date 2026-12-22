@@ -122,3 +122,11 @@ vaadin-grid[theme~="app-tree"]::part(active-element first-column-cell),
 vaadin-grid[theme~="app-tree"]::part(clipboard-selected first-column-cell) {
     box-shadow: inset 3px 0 0 var(--pacos-grid-selection-accent) !important;
 }
+
+.pacos-plugin-source {
+    transition: color 120ms ease;
+}
+
+.pacos-plugin-source:hover {
+    color: var(--pacos-color-info);
+}

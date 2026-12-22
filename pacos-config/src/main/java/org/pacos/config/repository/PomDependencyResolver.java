@@ -100,9 +100,17 @@ public final class PomDependencyResolver {
         return withFreshRepository(requested, repository, extension, (session, remote, artifact, libraryRoot) -> {
             ArtifactResult result = system.resolveArtifact(session, new ArtifactRequest(artifact, List.of(remote), null));
             AppArtifact resolved = verifiedVersion(requested, result.getArtifact().getVersion());
-            Path downloaded = result.getArtifact().getFile().toPath();
+            Path stagingRoot = Path.of(session.getLocalRepository().getBasedir().getAbsolutePath()).toRealPath();
+            Path downloaded = result.getArtifact().getFile().toPath().toRealPath();
+            if (!downloaded.startsWith(stagingRoot) || !Files.isRegularFile(downloaded)) {
+                throw new IOException("Resolved artifact escapes staging directory");
+            }
             synchronized (IMMUTABLE_ARTIFACT_PUBLICATION) {
-                Path destination = resolved.getLocalFile(libraryRoot, extension, true);
+                Path root = libraryRoot.toAbsolutePath().normalize();
+                Path destination = resolved.getLocalFile(root, extension, true).normalize();
+                if (!destination.startsWith(root) || destination.equals(root)) {
+                    throw new IOException("Artifact destination escapes library root");
+                }
                 if (Files.exists(destination)) {
                     if (Files.mismatch(downloaded, destination) != -1) {
                         throw new DependencyResolverException("Snapshot content changed for immutable coordinate " + resolved);

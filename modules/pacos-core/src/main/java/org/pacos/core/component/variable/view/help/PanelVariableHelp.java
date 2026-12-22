@@ -2,6 +2,7 @@ package org.pacos.core.component.variable.view.help;
 
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.Unit;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.ListItem;
 import com.vaadin.flow.component.html.OrderedList;
@@ -34,6 +35,7 @@ public class PanelVariableHelp extends DesktopWindow {
         VariablePlayground playground = new VariablePlayground(processor, collections);
         ButtonUtils openPlayground = new ButtonUtils("Open Playground", event -> tabs.setSelectedTab(tabs.getTab(playground)))
                 .asPrimary();
+        openPlayground.addThemeVariants(ButtonVariant.SMALL);
         tabs.add("Overview", createOverview(openPlayground));
         Tab playgroundTab = tabs.add("Playground", playground);
         tabs.addSelectedChangeListener(event -> {

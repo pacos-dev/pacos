@@ -51,6 +51,7 @@ public record AppArtifact(
 
     /** Resolves a library entry without accepting links or special files below the library root. */
     public Path getLocalFile(Path libraryRoot, String extension, boolean createDirectories) throws IOException {
+        libraryRoot = libraryRoot.toAbsolutePath().normalize();
         Path directory = Path.of(getDirPath());
         String fileName = getFileName(extension);
         if (!Files.isDirectory(libraryRoot, LinkOption.NOFOLLOW_LINKS)) {
@@ -61,14 +62,20 @@ public record AppArtifact(
         }
         Path current = libraryRoot;
         for (Path component : directory) {
-            current = current.resolve(component);
+            current = current.resolve(component).normalize();
+            if (!current.startsWith(libraryRoot) || current.equals(libraryRoot)) {
+                throw new IOException("Artifact directory escapes library root");
+            }
             createDirIfNeeded(createDirectories, current);
             Path resolvedLibraryRoot = resolveDirectory(libraryRoot, createDirectories, current, directory, fileName);
             if (resolvedLibraryRoot != null) {
                 return resolvedLibraryRoot;
             }
         }
-        Path file = current.resolve(fileName);
+        Path file = current.resolve(fileName).normalize();
+        if (!file.startsWith(libraryRoot) || !current.equals(file.getParent())) {
+            throw new IOException("Artifact file escapes library directory");
+        }
         try {
             if (!Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).isRegularFile()) {
                 throw new IOException("Invalid artifact file: " + file);

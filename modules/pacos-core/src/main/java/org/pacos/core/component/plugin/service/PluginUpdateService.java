@@ -87,17 +87,27 @@ public class PluginUpdateService {
                 return null;
             }
 
+            var repository = request.repositoryFor(requestedPlugin);
+            if (repository == null) {
+                requestedPlugin.setErrMsg("Plugin source repository is not configured");
+                failedPlugins.add(requestedPlugin);
+                return null;
+            }
             PluginDTO downloaded = PluginDownloadService.downloadPlugin(
-                    request.repository(), requestedPlugin.toArtifact(), requestedPlugin);
+                    repository, requestedPlugin.toArtifact(), requestedPlugin);
             if (downloaded == null) {
                 requestedPlugin.setErrMsg("Plugin download returned no result");
                 failedPlugins.add(requestedPlugin);
             } else if (downloaded.getErrMsg() != null) {
                 failedPlugins.add(downloaded);
             }
+            if (downloaded != null && downloaded.getErrMsg() == null) {
+                downloaded.setRepoUrl(requestedPlugin.getRepoUrl());
+            }
             return downloaded;
         } catch (RuntimeException exception) {
             LOG.error("Failed to download plugin {}", requestedPlugin, exception);
+            requestedPlugin.setErrMsg("Plugin download failed");
             failedPlugins.add(requestedPlugin);
             return null;
         }

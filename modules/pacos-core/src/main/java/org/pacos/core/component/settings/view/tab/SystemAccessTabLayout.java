@@ -1,6 +1,5 @@
 package org.pacos.core.component.settings.view.tab;
 
-import com.vaadin.flow.component.html.Hr;
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.utils.component.CheckboxUtils;
 import org.pacos.base.utils.component.InfoBox;
@@ -45,8 +44,6 @@ public class SystemAccessTabLayout extends SettingPageLayout {
 
         add(guestModeCheckBox);
         add(registrationEnabledCheckBox);
-        add(new Hr());
-
     }
 
     public static String getSearchIndex() {

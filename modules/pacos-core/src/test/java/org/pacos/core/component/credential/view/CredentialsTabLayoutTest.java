@@ -276,7 +276,7 @@ class CredentialsTabLayoutTest {
             throws ReflectiveOperationException {
         java.lang.reflect.Field field = config.getWindowState().getClass().getDeclaredField(name);
         field.setAccessible(true);
-        return field.getInt(config.getWindowState());
+        return (Integer) field.get(config.getWindowState());
     }
 
     private static Object windowStateValueObject(ConfirmationWindowConfig config, String name)

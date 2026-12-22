@@ -8,6 +8,7 @@ import org.pacos.config.property.WorkingDir;
 import org.pacos.config.repository.data.AppArtifact;
 import org.pacos.config.repository.info.Plugin;
 import org.pacos.config.repository.info.PluginInfo;
+import org.pacos.core.component.repository.service.PluginRepositoryService;
 
 public class PluginDTO implements Serializable {
 
@@ -123,7 +124,7 @@ public class PluginDTO implements Serializable {
     }
 
     public void setRepoUrl(String repoUrl) {
-        this.repoUrl = repoUrl;
+        this.repoUrl = repoUrl == null || repoUrl.isBlank() ? null : PluginRepositoryService.normalizeUrl(repoUrl);
     }
 
     public void setPluginInfoDTO(PluginInfo pluginInfoDTO) {

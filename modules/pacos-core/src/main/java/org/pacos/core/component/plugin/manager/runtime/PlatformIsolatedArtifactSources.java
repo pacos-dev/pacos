@@ -153,7 +153,11 @@ public final class PlatformIsolatedArtifactSources implements AutoCloseable {
                     && entry.getName().startsWith(BOOT_LIB)).map(ZipEntry::getName).toList();
             for (String id : catalog()) {
                 String entry = resolveEngineEntry(id, entries);
-                Path target = directory.resolve(entry.substring(BOOT_LIB.length()));
+                Path root = directory.toAbsolutePath().normalize();
+                Path target = root.resolve(entry.substring(BOOT_LIB.length())).normalize();
+                if (!target.startsWith(root) || !root.equals(target.getParent())) {
+                    throw new IOException("Invalid platform isolated archive extraction path: " + entry);
+                }
                 try (InputStream input = jar.getInputStream(jar.getJarEntry(entry))) {
                     Files.copy(input, target);
                 }

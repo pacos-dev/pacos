@@ -20,22 +20,22 @@ class PluginsToUpdateTest {
 
         List<PluginDTO> plugins = List.of(pluginDTO);
 
-        PluginsToUpdate pluginsToUpdate = new PluginsToUpdate(plugins, repository);
+        PluginsToUpdate pluginsToUpdate = new PluginsToUpdate(plugins, java.util.Map.of(repository.url(), repository));
 
         assertEquals(plugins, pluginsToUpdate.plugins());
-        assertEquals(repository, pluginsToUpdate.repository());
+        assertEquals(repository, pluginsToUpdate.repositories().get(repository.url()));
     }
 
     @Test
     void whenCompareEqualPluginsToUpdateThenShouldBeEqual() {
         Plugin plugin = new Plugin("org.pacos", "test", "", "1.0", "", "");
         PluginDTO pluginDTO = new PluginDTO(plugin);
-        AppRepository repository = new AppRepository("repo", "repo");
+        AppRepository repository = new AppRepository("repo", "https://example.test/repo");
 
         List<PluginDTO> plugins = List.of(pluginDTO);
 
-        PluginsToUpdate pluginsToUpdate1 = new PluginsToUpdate(plugins, repository);
-        PluginsToUpdate pluginsToUpdate2 = new PluginsToUpdate(plugins, repository);
+        PluginsToUpdate pluginsToUpdate1 = new PluginsToUpdate(plugins, java.util.Map.of(repository.url(), repository));
+        PluginsToUpdate pluginsToUpdate2 = new PluginsToUpdate(plugins, java.util.Map.of(repository.url(), repository));
 
         assertEquals(pluginsToUpdate1, pluginsToUpdate2);
         assertEquals(pluginsToUpdate1.hashCode(), pluginsToUpdate2.hashCode());
@@ -48,12 +48,11 @@ class PluginsToUpdateTest {
         Plugin plugin2 = new Plugin("org.pacos", "test", "", "2.0", "", "");
         PluginDTO pluginDTO2 = new PluginDTO(plugin2);
 
+        AppRepository repository1 = new AppRepository("repo", "https://example.test/repo");
+        AppRepository repository2 = new AppRepository("repo2", "https://example.test/repo2");
 
-        AppRepository repository1 = new AppRepository("repo", "repo");
-        AppRepository repository2 = new AppRepository("repo2", "repo");
-
-        PluginsToUpdate pluginsToUpdate1 = new PluginsToUpdate(List.of(pluginDTO1), repository1);
-        PluginsToUpdate pluginsToUpdate2 = new PluginsToUpdate(List.of(pluginDTO2), repository2);
+        PluginsToUpdate pluginsToUpdate1 = new PluginsToUpdate(List.of(pluginDTO1), java.util.Map.of(repository1.url(), repository1));
+        PluginsToUpdate pluginsToUpdate2 = new PluginsToUpdate(List.of(pluginDTO2), java.util.Map.of(repository2.url(), repository2));
 
         assertNotEquals(pluginsToUpdate1, pluginsToUpdate2);
     }
