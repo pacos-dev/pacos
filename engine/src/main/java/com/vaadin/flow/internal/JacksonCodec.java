@@ -13,14 +13,17 @@
  * License for the specific language governing permissions and limitations under
  * the License.
  */
-// PacOS patch for Flow 25.4.0: encode direct DOM references without caching component subclasses.
+// PacOS patch for Flow 25.4.1: encode direct DOM references without caching component subclasses.
 package com.vaadin.flow.internal;
 
-import java.io.Serializable;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.dom.Element;
+import com.vaadin.flow.dom.JsFunction;
+import com.vaadin.flow.dom.Node;
+import com.vaadin.flow.internal.nodefeature.ReturnChannelRegistration;
+import com.vaadin.flow.js.JsCall;
+import com.vaadin.flow.js.JsSnippet;
+import com.vaadin.flow.js.internal.JsDefinitionProxy;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.SerializableString;
 import tools.jackson.core.type.TypeReference;
@@ -34,15 +37,10 @@ import tools.jackson.databind.node.NullNode;
 import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.node.POJONode;
 import tools.jackson.databind.util.RawValue;
-
-import com.vaadin.flow.component.Component;
-import com.vaadin.flow.dom.Element;
-import com.vaadin.flow.dom.JsFunction;
-import com.vaadin.flow.dom.Node;
-import com.vaadin.flow.internal.nodefeature.ReturnChannelRegistration;
-import com.vaadin.flow.js.JsCall;
-import com.vaadin.flow.js.JsSnippet;
-import com.vaadin.flow.js.internal.JsDefinitionProxy;
+import java.io.Serializable;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Utility for encoding objects to and from JSON.

@@ -1,6 +1,6 @@
 # Vaadin Flow classloader-retention patches
 
-Reviewed baseline: **Vaadin Flow 25.4.0** (PacOS 3.8.0). The four classes below are maintained copies of upstream Flow sources, not plugin APIs.
+Reviewed baseline: **Vaadin Flow 25.4.1** (PacOS 3.9.0). The four classes below are maintained copies of upstream Flow sources, not plugin APIs.
 
 ## Why the engine overrides Flow
 
@@ -36,7 +36,7 @@ Upstream `warnedAboutDeps` is a static ConcurrentHashMap-backed set of component
 plugin loader.
 
 PacOS uses a synchronized set backed by WeakHashMap. Warning deduplication remains effective while the class is alive, without making the warning registry its owner. The rest of
-the UI lifecycle, including pending JavaScript invocation ownership and detach cleanup, follows upstream Flow 25.4.0; those mechanisms are not additional PacOS retention patches.
+the UI lifecycle, including pending JavaScript invocation ownership and detach cleanup, follows upstream Flow 25.4.1; those mechanisms are not additional PacOS retention patches.
 
 ### BeanPropertySet — Binder reflection cache
 
@@ -87,3 +87,6 @@ references remain alive. GC timing is nondeterministic.
 The patches were introduced in the isolation work (`276b3f38`) and rebased onto Flow 25.4.0 in `1ac3ae3c`. Subsequent quality-gate changes include `cc672a42`, `316356a7` and
 `5a6e2b67`. The inventory above was checked against the actual Flow 25.4.0 Maven source JARs and the PacOS main sources, rather than inferred from the presence of copied classes.
 Formatting, Sonar suppressions and equivalent syntax refactoring are not separate retention mechanisms.
+
+For 25.4.1, the four upstream source files were compared against 25.4.0. Only UIInternals changed; its view-transition flag and accessors were incorporated while preserving the
+PacOS weak-reference patch.

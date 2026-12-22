@@ -13,9 +13,11 @@
  * License for the specific language governing permissions and limitations under
  * the License.
  */
-// PacOS patch for Flow 25.4.0: bind property metadata to the bean class lifetime.
+// PacOS patch for Flow 25.4.1: bind property metadata to the bean class lifetime.
 package com.vaadin.flow.data.binder;
 
+import com.vaadin.flow.function.ValueProvider;
+import com.vaadin.flow.internal.BeanUtil;
 import java.beans.IntrospectionException;
 import java.beans.PropertyDescriptor;
 import java.io.IOException;
@@ -34,9 +36,6 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
-import com.vaadin.flow.function.ValueProvider;
-import com.vaadin.flow.internal.BeanUtil;
 
 /**
  * A {@link PropertySet} that uses reflection to find bean properties.

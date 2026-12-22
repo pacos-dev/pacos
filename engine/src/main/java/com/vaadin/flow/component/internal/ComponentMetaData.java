@@ -13,20 +13,8 @@
  * License for the specific language governing permissions and limitations under
  * the License.
  */
-// PacOS patch for Flow 25.4.0: dependency annotations are service-independent; avoid service-destroy callbacks retaining unloaded plugin classes.
+// PacOS patch for Flow 25.4.1: dependency annotations are service-independent; avoid service-destroy callbacks retaining unloaded plugin classes.
 package com.vaadin.flow.component.internal;
-
-import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.Objects;
-import java.util.stream.Stream;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Synchronize;
@@ -39,6 +27,17 @@ import com.vaadin.flow.dom.DisabledUpdateMode;
 import com.vaadin.flow.internal.AnnotationReader;
 import com.vaadin.flow.internal.ReflectTools;
 import com.vaadin.flow.server.VaadinService;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Immutable meta data related to a component class.

@@ -15,7 +15,7 @@ class VaadinUiRetentionPatchTest {
 
     @Test
     void whenLoadUiRetentionClassesThenUseEnginePatchesForReviewedFlowVersion() {
-        assertEquals("25.4.0", ComponentUtil.class.getPackage().getImplementationVersion());
+        assertEquals("25.4.1", ComponentUtil.class.getPackage().getImplementationVersion());
         var engine = Application.class.getProtectionDomain().getCodeSource().getLocation();
         assertEquals(engine, UIInternals.class.getProtectionDomain().getCodeSource().getLocation());
         assertEquals(engine, JacksonCodec.class.getProtectionDomain().getCodeSource().getLocation());
@@ -41,5 +41,19 @@ class VaadinUiRetentionPatchTest {
         assertEquals(JacksonUtils.getMapper().valueToTree(component), expected);
         ui.remove(component);
         assertTrue(JacksonCodec.encodeWithTypeInfo(component).isNull());
+    }
+
+    @Test
+    void whenSetViewTransitionRequestedThenPreserveUpstreamFlag() {
+        var ui = new UI();
+        var session = org.mockito.Mockito.mock(com.vaadin.flow.server.VaadinSession.class);
+        var internals = ui.getInternals();
+        internals.setSession(session);
+        org.junit.jupiter.api.Assertions.assertFalse(internals.isViewTransitionRequested());
+        internals.setViewTransitionRequested(true);
+        assertTrue(internals.isViewTransitionRequested());
+        internals.setViewTransitionRequested(false);
+        org.junit.jupiter.api.Assertions.assertFalse(internals.isViewTransitionRequested());
+        org.mockito.Mockito.verify(session, org.mockito.Mockito.times(2)).checkHasLock();
     }
 }

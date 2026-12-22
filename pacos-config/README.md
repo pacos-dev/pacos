@@ -38,6 +38,6 @@ mvn -pl pacos-config org.apache.maven.plugins:maven-deploy-plugin:3.1.1:deploy-f
 or
 
 mvn -s ~/.m2/settings.xml deploy:deploy-file -DgroupId=org.pacos.info -DartifactId=module \
-  -Dversion=3.8.0 -Dpackaging=json -Dfile=modules.json \
+  -Dversion=3.9.0 -Dpackaging=json -Dfile=modules.json \
   -DrepositoryId=pacos-snapshots-repo -Durl=https://repo.pacos.dev/repository/pacos-maven-repo-snapshot
 ```

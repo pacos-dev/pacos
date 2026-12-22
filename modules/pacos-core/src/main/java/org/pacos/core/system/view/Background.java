@@ -25,10 +25,27 @@ public class Background{
                 let active = true;
                 let timer;
                 const controller = new AbortController();
-                const credit = document.createElement('a');
-                credit.style.cssText = 'position:absolute;right:12px;bottom:48px;z-index:1;background:#0009;color:white;padding:4px 8px;border-radius:4px;font-size:11px;max-width:60%;';
-                credit.target = '_blank'; credit.rel = 'noopener noreferrer';
-                desktop.__pacosWallpaper = () => { active = false; clearTimeout(timer); controller.abort(); credit.remove(); };
+                let creditTimer;
+                let currentImage;
+                const credit = document.createElement('details');
+                credit.style.cssText = 'position:absolute;right:12px;bottom:48px;z-index:1;background:rgba(0,0,0,.45);color:white;padding:3px 6px;border-radius:4px;font-size:11px;line-height:1.4;max-width:60%;';
+                const summary = document.createElement('summary');
+                summary.textContent = 'Photo credits';
+                summary.style.cursor = 'pointer';
+                const content = document.createElement('div');
+                content.style.overflowWrap = 'anywhere';
+                const link = () => {
+                    const anchor = document.createElement('a');
+                    anchor.target = '_blank';
+                    anchor.rel = 'noopener noreferrer';
+                    anchor.style.cssText = 'color:inherit;text-decoration:underline;font-size:inherit;';
+                    return anchor;
+                };
+                const sourceLink = link();
+                const licenseLink = link();
+                content.append(sourceLink, document.createTextNode(' · '), licenseLink);
+                credit.append(summary, content);
+                desktop.__pacosWallpaper = () => { active = false; clearTimeout(timer); clearTimeout(creditTimer); controller.abort(); credit.remove(); };
                 const api = async params => {
                     const response = await fetch('https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({...params, format:'json', formatversion:'2', origin:'*'}), {signal:controller.signal});
                     if (!response.ok) throw new Error('Wallpaper unavailable');
@@ -51,14 +68,25 @@ public class Background{
                         const source = new URL(info.descriptionurl);
                         if (!/^CC BY(-SA)? [0-9.]+$|^CC0$|^Public domain$/i.test(license) || !author || restrictions || !info.mime.startsWith('image/') || !['https://upload.wikimedia.org', 'https://thumb.wikimedia.org'].includes(url.origin) || source.origin !== 'https://commons.wikimedia.org') throw new Error('Unsupported wallpaper license');
                         if (!active || !desktop.isConnected) return;
-                        credit.textContent = name + ' · ' + author + ' · ' + license;
-                        credit.href = source.href;
-                        credit.title = plain(meta.LicenseUrl?.value);
-                        desktop.appendChild(credit);
+                        const licenseUrl = new URL(plain(meta.LicenseUrl?.value) || 'https://commons.wikimedia.org/wiki/Commons:Licensing', source);
+                        if (!['https:', 'http:'].includes(licenseUrl.protocol)) throw new Error('Unsupported license URL');
+                        sourceLink.textContent = name + ' · ' + author;
+                        sourceLink.href = source.href;
+                        licenseLink.textContent = license;
+                        licenseLink.href = licenseUrl.href;
+                        if (currentImage !== url.href || !credit.isConnected) {
+                            currentImage = url.href;
+                            credit.open = true;
+                            clearTimeout(creditTimer);
+                            creditTimer = setTimeout(() => {
+                                if (!credit.matches(':hover') && !credit.contains(document.activeElement)) credit.open = false;
+                            }, 60000);
+                        }
+                        if (!credit.isConnected) desktop.appendChild(credit);
                         desktop.style.backgroundImage = 'url(' + JSON.stringify(url.href) + ')';
                     } catch (error) {
                         if (active) console.warn('PacOS daily wallpaper unavailable', error);
-                        if (active) { desktop.style.backgroundImage = 'url(img/wallpaper/9.jpeg)'; credit.remove(); }
+                        if (active) { desktop.style.backgroundImage = 'url(img/wallpaper/9.jpeg)'; clearTimeout(creditTimer); credit.remove(); }
                     } finally {
                         if (active && desktop.isConnected) timer = setTimeout(refresh, 3600000);
                     }

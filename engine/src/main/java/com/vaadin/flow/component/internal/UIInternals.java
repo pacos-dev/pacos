@@ -13,7 +13,7 @@
  * License for the specific language governing permissions and limitations under
  * the License.
  */
-// PacOS patch for Flow 25.4.0: warning deduplication must not retain retired component classes.
+// PacOS patch for Flow 25.4.1: warning deduplication must not retain retired component classes.
 package com.vaadin.flow.component.internal;
 
 import com.vaadin.flow.component.Component;
@@ -393,6 +393,8 @@ public class UIInternals implements Serializable {
     private ArrayDeque<ModalityEntry> modalityStack;
 
     private Element wrapperElement;
+
+    private boolean viewTransitionRequested;
 
     /*
      * Unlike the rest of the UI state, this is not protected by the session
@@ -1438,6 +1440,35 @@ public class UIInternals implements Serializable {
      */
     public void clearPendingStyleSheetRemovals() {
         pendingStyleSheetRemovals.clear();
+    }
+
+    /**
+     * Checks whether the changes sent to the client in the response currently
+     * being built should be applied within a view transition.
+     *
+     * @return {@code true} if the changes should be applied within a view
+     *         transition, {@code false} otherwise
+     * @since 25.4
+     */
+    public boolean isViewTransitionRequested() {
+        return viewTransitionRequested;
+    }
+
+    /**
+     * Sets whether the changes sent to the client in the response currently
+     * being built should be applied within a view transition.
+     * <p>
+     * The flag is reset once the response has been written, so it only affects
+     * a single response.
+     *
+     * @param viewTransitionRequested
+     *            {@code true} to apply the changes within a view transition,
+     *            {@code false} otherwise
+     * @since 25.4
+     */
+    public void setViewTransitionRequested(boolean viewTransitionRequested) {
+        session.checkHasLock();
+        this.viewTransitionRequested = viewTransitionRequested;
     }
 
     /**

@@ -1,5 +1,13 @@
 package org.pacos.core;
 
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.ComponentUtil;
+import com.vaadin.flow.component.internal.ComponentMetaData;
+import com.vaadin.flow.function.DeploymentConfiguration;
+import com.vaadin.flow.internal.ReflectionCache;
+import com.vaadin.flow.server.ServiceDestroyEvent;
+import com.vaadin.flow.server.VaadinServlet;
+import com.vaadin.flow.server.VaadinServletService;
 import java.lang.ref.Reference;
 import java.lang.ref.WeakReference;
 import java.net.URL;
@@ -11,14 +19,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import com.vaadin.flow.component.Component;
-import com.vaadin.flow.component.ComponentUtil;
-import com.vaadin.flow.component.internal.ComponentMetaData;
-import com.vaadin.flow.function.DeploymentConfiguration;
-import com.vaadin.flow.internal.ReflectionCache;
-import com.vaadin.flow.server.ServiceDestroyEvent;
-import com.vaadin.flow.server.VaadinServlet;
-import com.vaadin.flow.server.VaadinServletService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -51,7 +51,7 @@ class VaadinMetadataPatchTest {
 
     @Test
     void whenLoadComponentMetadataThenUseEnginePatchForReviewedFlowVersion() {
-        assertEquals("25.4.0", ComponentUtil.class.getPackage().getImplementationVersion(),
+        assertEquals("25.4.1", ComponentUtil.class.getPackage().getImplementationVersion(),
                 "Review or remove the engine ComponentMetaData patch when Flow changes");
         assertEquals(Application.class.getProtectionDomain().getCodeSource().getLocation(),
                 ComponentMetaData.class.getProtectionDomain().getCodeSource().getLocation());

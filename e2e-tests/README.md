@@ -82,7 +82,7 @@ mvn -o -pl engine -am test-compile -Dvaadin.skip=true -Dmdep.skip=true
 work="$(mktemp -d)"
 mkdir -p "$work/probe/org/pacos/core" "$work/runtime"
 cp engine/target/test-classes/org/pacos/core/Packaged{PluginLifecycleProbe,PluginMatrix,SessionStressProbe}.class "$work/probe/org/pacos/core/"
-cp engine/target/engine-25.4.0-SNAPSHOT.jar "$work/runtime/"
+cp engine/target/engine-25.4.1-SNAPSHOT.jar "$work/runtime/"
 cp pacos-config/target/pacos-config-3.8.0-SNAPSHOT.jar \
   modules/pacos-core/target/pacos-core-3.8.0-SNAPSHOT.jar \
   modules/pacos-base/target/pacos-base-3.8.0-SNAPSHOT.jar \
@@ -97,7 +97,7 @@ cp pacos-config/target/pacos-config-3.8.0-SNAPSHOT.jar \
     -Dpacos.test.packaged.heap="$work/retained.hprof" \
     -Dloader.path="$work/probe,$work/runtime/pacos-core-3.8.0-SNAPSHOT.jar,$work/runtime/pacos-config-3.8.0-SNAPSHOT.jar,$work/runtime/pacos-base-3.8.0-SNAPSHOT.jar,$work/runtime/pacos-common-3.8.0-SNAPSHOT.jar,$work/runtime/pacos-theme-3.8.0-SNAPSHOT.jar" \
     -Dloader.main=org.pacos.core.PackagedPluginLifecycleProbe \
-    -jar "$work/runtime/engine-25.4.0-SNAPSHOT.jar"
+    -jar "$work/runtime/engine-25.4.1-SNAPSHOT.jar"
 )
 ```
 
@@ -125,7 +125,7 @@ javac -cp "$browsercp" -d "$work/browser-probe" \
     -Dpacos.test.packaged.heap="$work/retained.hprof" \
     -Dloader.path="$work/probe,$work/runtime/pacos-core-3.8.0-SNAPSHOT.jar,$work/runtime/pacos-config-3.8.0-SNAPSHOT.jar,$work/runtime/pacos-base-3.8.0-SNAPSHOT.jar,$work/runtime/pacos-common-3.8.0-SNAPSHOT.jar,$work/runtime/pacos-theme-3.8.0-SNAPSHOT.jar" \
     -Dloader.main=org.pacos.core.PackagedPluginLifecycleProbe \
-    -jar "$work/runtime/engine-25.4.0-SNAPSHOT.jar" >engine.log 2>&1 && wait "$browserpid"
+    -jar "$work/runtime/engine-25.4.1-SNAPSHOT.jar" >engine.log 2>&1 && wait "$browserpid"
 )
 ```
 
