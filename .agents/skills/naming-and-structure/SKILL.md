@@ -37,3 +37,4 @@ For renames search declarations, imports, bean references, component scans, rout
 
 Compile success alone does not prove reflection-based or string-based consumers remain valid.
 
+- Do not declare nested Java classes, enums, records or interfaces. Define each named type in its own Java source file, with an appropriate package and visibility.

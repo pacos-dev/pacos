@@ -1,5 +1,9 @@
 package org.pacos.core.component.settings.view.tab;
 
+import com.vaadin.flow.component.html.H4;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.textfield.IntegerField;
+import com.vaadin.flow.shared.Registration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -7,10 +11,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
 
-import com.vaadin.flow.component.html.H4;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
-import com.vaadin.flow.component.textfield.IntegerField;
-import com.vaadin.flow.shared.Registration;
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.component.setting.SettingsCloseDecision;
 import org.pacos.base.component.tab.EditorTabLimit;
@@ -26,7 +26,7 @@ import org.slf4j.LoggerFactory;
 public class ResourceManagementLayout extends SettingPageLayout {
 
     private static final Logger LOG = LoggerFactory.getLogger(ResourceManagementLayout.class);
-    private static final String INFO = "Configure resource limits to maintain system performance and stability.";
+    private static final String INFO = "Configure editor workspace behavior and limits.";
     private static final String LIMIT_LABEL = "Maximum open tabs";
     private static final String HELP = "Maximum open tabs per editor workspace. Unmodified tabs are closed "
             + "when opening new documents. Unsaved changes are preserved. Restoring tabs is not limited.";
@@ -77,7 +77,7 @@ public class ResourceManagementLayout extends SettingPageLayout {
             baseline = limit;
             maximumOpenTabs.setInvalid(false);
             publishState();
-            NotificationUtils.success("Resource limits updated");
+            NotificationUtils.success("Workspace settings updated");
             return true;
         } catch (RuntimeException exception) {
             LOG.warn("Could not save resource limits", exception);
@@ -125,7 +125,7 @@ public class ResourceManagementLayout extends SettingPageLayout {
     @Override
     public CompletionStage<Boolean> requestPageClose() {
         if (!disposed && hasUnsavedChanges()) {
-            NotificationUtils.info("Save or cancel resource management changes before closing Settings.");
+            NotificationUtils.info("Save or cancel workspace changes before closing Settings.");
             return CompletableFuture.completedFuture(false);
         }
         return CompletableFuture.completedFuture(true);

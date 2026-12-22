@@ -3,7 +3,6 @@ package org.pacos.core.component.plugin.view.tab;
 import org.pacos.base.component.setting.SettingPageLayout;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
-import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.component.InfoBox;
 import org.pacos.base.utils.component.TabSheetUtils;
 import org.pacos.base.utils.component.VerticalLayoutUtils;
@@ -26,12 +25,10 @@ public class PluginManagementTabLayout extends SettingPageLayout {
     public static final String PLUGIN_MANAGEMENT = "Plugin management";
 
     private final PluginManagementGrid pluginsGrid;
-    private final UserSession userSession;
 
     public PluginManagementTabLayout(PluginManager pluginManager, PluginProxy pluginProxy) {
         VerticalLayoutUtils.configure(this);
 
-        this.userSession = UserSession.getCurrent();
         this.pluginsGrid = new PluginManagementGrid(pluginProxy, pluginManager);
 
         UISystem.getCurrent().subscribeOnAttached(this, ModuleEvent.PLUGIN_INSTALL_STATE_CHANGED, this::pluginStatusChanged);
@@ -69,10 +66,11 @@ public class PluginManagementTabLayout extends SettingPageLayout {
     }
 
     void refreshItem(PluginDTO pluginDTO) {
-        userSession.getUIs().forEach(ui -> ui.access(() -> {
-            pluginsGrid.refreshPluginRow(pluginDTO);
-            ui.push();
-        }));
+        getUI().ifPresent(ui -> ui.accessLater(() -> {
+            if (getUI().orElse(null) == ui) {
+                pluginsGrid.refreshPluginRow(pluginDTO);
+            }
+        }, () -> {}).run());
     }
 
 

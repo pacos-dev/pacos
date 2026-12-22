@@ -32,7 +32,7 @@ For navigation-only workspaces such as Explorer, setEmptyDocumentFactory can reo
 
 ### Open-tab retention (#144)
 
-Settings → System → Resource Management provides a system-wide limit (default
+Settings → System → Workspace provides a system-wide limit (default
 25, allowed range 1–100) for each independent PacosEditorTabSheet. Only the
 administrator or root role can change it. The limit is read on a new document
 open, not on selection of an existing document, changing the setting, or

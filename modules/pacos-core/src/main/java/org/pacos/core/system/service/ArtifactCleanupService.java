@@ -15,7 +15,7 @@ final class ArtifactCleanupService {
 
     record Candidate(AppArtifact artifact, Path path, long bytes) {}
 
-    record Scan(List<Candidate> candidates, long totalBytes, int unknownCount, long unknownBytes) {}
+    record Scan(List<Candidate> candidates, long totalBytes, int unknownCount, long unknownBytes, List<StorageCleanupService.LibraryFile> unknownFiles) {}
 
     List<Candidate> inventory(Path root, Set<AppArtifact> protectedArtifacts) throws IOException {
         return scan(root, protectedArtifacts).candidates();
@@ -23,12 +23,13 @@ final class ArtifactCleanupService {
 
     Scan scan(Path root, Set<AppArtifact> protectedArtifacts) throws IOException {
         if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
-            return new Scan(List.of(), 0, 0, 0);
+            return new Scan(List.of(), 0, 0, 0, List.of());
         }
         var candidates = new ArrayList<Candidate>();
         long total = 0;
         long unknownBytes = 0;
         int unknownCount = 0;
+        var unknownFiles = new ArrayList<StorageCleanupService.LibraryFile>();
         try (var files = Files.walk(root)) {
             for (Path file : files.filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)).sorted().toList()) {
                 long bytes = Files.size(file);
@@ -36,6 +37,7 @@ final class ArtifactCleanupService {
                 AppArtifact artifact = recognize(root, file, protectedArtifacts);
                 if (artifact == null) {
                     unknownCount++;
+                    unknownFiles.add(new StorageCleanupService.LibraryFile(root.relativize(file).toString(), bytes));
                     unknownBytes += bytes;
                 } else if (!protectedArtifacts.contains(artifact)
                         && protectedArtifacts.stream().noneMatch(active -> sameSnapshot(active, artifact))) {
@@ -43,7 +45,28 @@ final class ArtifactCleanupService {
                 }
             }
         }
-        return new Scan(List.copyOf(candidates), total, unknownCount, unknownBytes);
+        return new Scan(List.copyOf(candidates), total, unknownCount, unknownBytes, List.copyOf(unknownFiles));
+    }
+
+    long cleanUnknown(Path root, Set<AppArtifact> protectedArtifacts,
+                      List<StorageCleanupService.LibraryFile> approved) throws IOException {
+        var current = scan(root, protectedArtifacts).unknownFiles();
+        if (!current.containsAll(approved)) {
+            throw new IllegalStateException("Selected files changed; refresh before cleaning");
+        }
+        long removed = 0;
+        for (var file : new java.util.LinkedHashSet<>(approved)) {
+            Path path = root.resolve(file.path()).normalize();
+            if (!path.startsWith(root.normalize()) || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
+                    || !path.toRealPath().equals(root.toRealPath().resolve(root.relativize(path)))
+                    || Files.size(path) != file.bytes()) {
+                throw new IOException("Unsafe or changed library file");
+            }
+            if (Files.deleteIfExists(path)) {
+                removed += file.bytes();
+            }
+        }
+        return removed;
     }
 
     private AppArtifact recognize(Path root, Path file, Set<AppArtifact> protectedArtifacts) {

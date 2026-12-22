@@ -1,8 +1,5 @@
 package org.pacos.e2e;
 
-import java.util.List;
-import java.util.UUID;
-
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.BrowserType;
@@ -11,6 +8,9 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.WaitForSelectorState;
+import java.util.List;
+import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.parallel.Isolated;
@@ -40,16 +40,16 @@ class DeployedEditorE2ETest {
             assertThat(exactText(page, "API access")).isVisible();
             Locator search = page.locator("vaadin-text-field.pacos-search-field:visible input");
             search.click();
-            page.keyboard().insertText("Resource Management");
-            assertThat(exactText(page, "Resource Management")).isVisible();
+            page.keyboard().insertText("Workspace");
+            assertThat(exactText(page, "Workspace")).isVisible();
             assertThat(exactText(page, "API access")).hasCount(0);
-            exactText(page, "Resource Management").click();
+            exactText(page, "Workspace").click();
             assertThat(exactText(page, "Maximum open tabs").first()).isVisible();
 
             search.click();
             search.press("ControlOrMeta+a");
             page.keyboard().insertText("no-matching-qa-regression");
-            assertThat(exactText(page, "Resource Management")).hasCount(0);
+            assertThat(exactText(page, "Workspace")).hasCount(0);
             assertThat(exactText(page, "API access")).hasCount(0);
 
             search.press("ControlOrMeta+a");
@@ -225,7 +225,7 @@ class DeployedEditorE2ETest {
     private static Locator openResourceManagement(Page page) {
         openApplication(page, "Settings");
         exactText(page, "System").first().click();
-        exactText(page, "Resource Management").click();
+        exactText(page, "Workspace").click();
         Locator field = page.locator("vaadin-integer-field input:visible");
         field.waitFor();
         return field;

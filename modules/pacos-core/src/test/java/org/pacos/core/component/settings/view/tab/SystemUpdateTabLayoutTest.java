@@ -1,7 +1,7 @@
 package org.pacos.core.component.settings.view.tab;
 
-import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.function.SerializableRunnable;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,7 +23,7 @@ import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
 import org.pacos.core.component.security.SystemPermissions;
 import org.pacos.core.system.service.AutoUpdateService;
-import org.pacos.core.system.service.data.SystemUpdateResult;
+import org.pacos.core.system.service.ManualUpdateOutcome;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -34,9 +34,9 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 class SystemUpdateTabLayoutTest {
@@ -117,22 +117,22 @@ class SystemUpdateTabLayoutTest {
     }
 
     @Test
-    void whenUpdateSystemWithoutErrorThenRestartMachine() {
-        VaadinMock.mockSystem();
-        SystemUpdateResult updateResult = new SystemUpdateResult("1.0", "1.1");
-        when(autoUpdateService.updateSystemInBackground(true)).thenReturn(CompletableFuture.completedFuture(Optional.of(updateResult)));
-        //when
-        attachedLayoutForCheck().updateSystemBtnClickEvent();
-        //then
-        verify(registryProxy).saveRegistry(RegistryName.RESTART_REQUIRED, true);
-        verify(UISystem.getCurrent()).notify(ModuleEvent.RESTART_REQUIRED);
+    void whenRestartFailsAfterUpdateThenReportManualRestart() {
+        when(autoUpdateService.updateAndRestartSystemInBackground())
+                .thenReturn(CompletableFuture.completedFuture(ManualUpdateOutcome.RESTART_FAILED));
+
+        try (var notifications = mockStatic(NotificationUtils.class)) {
+            attachedLayoutForCheck().updateSystemBtnClickEvent();
+            notifications.verify(() -> NotificationUtils.error(
+                    "System updated, but automatic restart failed. Restart PacOS manually."));
+        }
     }
 
     @Test
     void whenNoUpdateSystemThenShowNotification() {
         VaadinMock.mockSystem();
-        SystemUpdateResult updateResult = new SystemUpdateResult("1.0", "1.0");
-        when(autoUpdateService.updateSystemInBackground(true)).thenReturn(CompletableFuture.completedFuture(Optional.of(updateResult)));
+        when(autoUpdateService.updateAndRestartSystemInBackground())
+                .thenReturn(CompletableFuture.completedFuture(ManualUpdateOutcome.NO_UPDATE));
         //when
         try (MockedStatic<NotificationUtils> utils = mockStatic(NotificationUtils.class)) {
             utils.when(() -> NotificationUtils.info(any())).thenAnswer(invocationOnMock -> null);
@@ -198,7 +198,8 @@ class SystemUpdateTabLayoutTest {
 
     @Test
     void whenSystemUpdateFailsThenReportErrorWithoutRestart() {
-        when(autoUpdateService.updateSystemInBackground(true)).thenReturn(CompletableFuture.failedFuture(new IllegalStateException()));
+        when(autoUpdateService.updateAndRestartSystemInBackground())
+                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException()));
         try (var notification = mockStatic(NotificationUtils.class)) {
             attachedLayoutForCheck().updateSystemBtnClickEvent();
             notification.verify(() -> NotificationUtils.error("System update failed"));

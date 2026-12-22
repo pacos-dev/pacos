@@ -2,8 +2,8 @@ package org.pacos.core.component.settings.view.tab;
 
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.progressbar.ProgressBar;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.progressbar.ProgressBar;
 import java.util.Optional;
 
 import org.pacos.base.component.setting.SettingPageLayout;
@@ -15,14 +15,12 @@ import org.pacos.base.utils.component.InfoBox;
 import org.pacos.base.utils.component.ListContent;
 import org.pacos.base.utils.notification.NotificationUtils;
 import org.pacos.base.window.shortcut.ShortcutType;
-import org.pacos.core.component.plugin.event.SystemRestartRequiredEvent;
 import org.pacos.core.component.plugin.service.data.PluginUpdateResult;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
 import org.pacos.core.component.security.SystemPermissions;
-import org.pacos.core.system.event.RestartSystemEvent;
 import org.pacos.core.system.service.AutoUpdateService;
-import org.pacos.core.system.service.data.SystemUpdateResult;
+import org.pacos.core.system.service.ManualUpdateOutcome;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -194,18 +192,18 @@ public class SystemUpdateTabLayout extends SettingPageLayout {
         updateSystemBtn.setEnabled(false);
         showOperation("Downloading and preparing system update…");
         try {
-            autoUpdateService.updateSystemInBackground(true).whenComplete((result, failure) ->
+            autoUpdateService.updateAndRestartSystemInBackground().whenComplete((result, failure) ->
                     ui.accessLater(() -> {
                         if (getUI().orElse(null) == ui) {
                             showSystemUpdateResult(result, failure);
                         }
                     }, () -> {}).run());
         } catch (RuntimeException failure) {
-            showSystemUpdateResult(Optional.empty(), failure);
+            showSystemUpdateResult(null, failure);
         }
     }
 
-    private void showSystemUpdateResult(Optional<SystemUpdateResult> result, Throwable failure) {
+    private void showSystemUpdateResult(ManualUpdateOutcome result, Throwable failure) {
         updateSystemBtn.setEnabled(true);
         hideOperation();
         if (failure != null) {
@@ -213,14 +211,12 @@ public class SystemUpdateTabLayout extends SettingPageLayout {
             NotificationUtils.error("System update failed");
             return;
         }
-        if (result.isEmpty() || !result.get().isToUpdate()) {
+        if (result == ManualUpdateOutcome.NO_UPDATE) {
             NotificationUtils.info("No updates found");
-            refreshInfoContent(registryProxy, infoContent);
-        } else {
-            LOG.info("System updated. Restarting....");
-            SystemRestartRequiredEvent.fireEvent(registryProxy);
-            RestartSystemEvent.fireEvent();
+        } else if (result == ManualUpdateOutcome.RESTART_FAILED) {
+            NotificationUtils.error("System updated, but automatic restart failed. Restart PacOS manually.");
         }
+        refreshContent();
     }
 
     private void showOperation(String message) {

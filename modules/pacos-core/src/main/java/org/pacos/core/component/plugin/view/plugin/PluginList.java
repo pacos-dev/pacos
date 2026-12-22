@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.RejectedExecutionException;
 
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
@@ -169,7 +170,19 @@ public class PluginList extends Div {
         if (!requireInstallPermission(installerContext)) {
             return;
         }
-        pluginProxy.getPluginInstallService().downloadAndInstallPluginFromRemote(pluginDTO, pluginHandler.repository());
+        Button button = btnMap.get(pluginDTO);
+        if (button == null || !button.isEnabled()) {
+            return;
+        }
+        try {
+            pluginProxy.getPluginInstallService().downloadAndInstallPluginFromRemote(pluginDTO, pluginHandler.repository());
+            button.setEnabled(false);
+            button.setText("Waiting…");
+            button.setTooltipText(null);
+            details.synchronizeIfSelected(button);
+        } catch (RejectedExecutionException rejected) {
+            NotificationUtils.error("Plugin installation queue is busy. Try again.");
+        }
     }
 
     static void setBtnStatus(PluginDTO pluginDTO, Button btn, PluginDetails details, DownloadPluginStatus status) {
@@ -188,8 +201,9 @@ public class PluginList extends Div {
                 btn.removeThemeVariants(ButtonVariant.LUMO_SUCCESS);
             }
             case INSTALLING -> {
+                btn.setEnabled(false);
                 btn.setText("Installing ...");
-                btn.setTooltipText("The plugin is started");
+                btn.setTooltipText(null);
                 btn.getStyle().set("color", "var(--pacos-color-disabled)");
             }
             case ERROR -> {

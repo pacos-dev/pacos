@@ -13,6 +13,7 @@ import org.pacos.config.property.WorkingDir;
 import org.pacos.config.repository.data.AppArtifact;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.runtime.PluginClassLoader;
+import org.pacos.core.component.plugin.manager.runtime.PluginClassLoaderDiagnostics;
 import org.pacos.core.component.plugin.manager.runtime.PluginClasspathDescriptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,10 +28,14 @@ public class PluginJar {
     private final String isolatedPluginName;
     private final URL[] runtimeUrls;
     private URLClassLoader urlClassLoader;
+    private final String artifactName;
+    private final String version;
+    private long diagnosticId;
 
     public static PluginJar isolatedV2(PluginDTO plugin, PluginClassLoader loader) {
         PluginJar jar = new PluginJar(plugin, null);
         jar.urlClassLoader = loader;
+        jar.track("ISOLATED_V2");
         return jar;
     }
 
@@ -43,6 +48,8 @@ public class PluginJar {
     }
 
     private PluginJar(PluginDTO plugin, String isolatedPluginName, URL... runtimeUrls) {
+        this.artifactName = plugin.getArtifactName();
+        this.version = plugin.getVersion();
         this.runtimeUrls = runtimeUrls.clone();
         this.isolatedPluginName = isolatedPluginName;
         AppArtifact artifact = new AppArtifact(plugin.getGroupId(), plugin.getArtifactName(), plugin.getVersion());
@@ -85,8 +92,13 @@ public class PluginJar {
                     throw new UncheckedIOException("Unable to open private plugin libraries: " + path, failure);
                 }
             }
+            track(isolatedPluginName == null ? "LEGACY" : "ISOLATED_V1");
         }
         return urlClassLoader;
+    }
+
+    private void track(String format) {
+        diagnosticId = PluginClassLoaderDiagnostics.getInstance().opened(urlClassLoader, artifactName, version, format);
     }
 
     public void closeClassLoader() {
@@ -95,6 +107,7 @@ public class PluginJar {
             LOG.info("Closing URLClassLoader for jar {}", path.toAbsolutePath());
             try {
                 this.urlClassLoader.close();
+                PluginClassLoaderDiagnostics.getInstance().closed(diagnosticId);
                 LOG.info("Closed URLClassLoader for jar {} in {} ms",
                         path.toAbsolutePath(), (System.nanoTime() - closeStartedAt) / 1_000_000);
             } catch (IOException e) {

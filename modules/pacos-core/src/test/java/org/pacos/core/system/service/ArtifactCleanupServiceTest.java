@@ -97,6 +97,50 @@ class ArtifactCleanupServiceTest {
         assertTrue(service.inventory(root, Set.of(logical)).isEmpty());
     }
 
+    @Test
+    void whenCallCleanUnknownThenDeleteOnlySelectedFiles() throws IOException {
+        var selected = Files.write(root.resolve("selected.txt"), new byte[5]);
+        var retained = Files.write(root.resolve("retained.txt"), new byte[7]);
+        var current = write(active);
+        assertEquals(5, service.cleanUnknown(root, Set.of(active),
+                java.util.List.of(new StorageCleanupService.LibraryFile("selected.txt", 5))));
+        assertTrue(Files.notExists(selected));
+        assertTrue(Files.exists(retained));
+        assertTrue(Files.exists(current));
+    }
+
+    @Test
+    void whenCallCleanUnknownWithChangedSizeThenRejectDeletion() throws IOException {
+        var file = Files.write(root.resolve("changed.txt"), new byte[5]);
+        var selected = java.util.List.of(new StorageCleanupService.LibraryFile("changed.txt", 3));
+        var protectedArtifacts = Set.of(active);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> service.cleanUnknown(root, protectedArtifacts, selected));
+        assertTrue(Files.exists(file));
+    }
+
+    @Test
+    void whenCallCleanUnknownWithProtectedArchiveThenRejectDeletion() throws IOException {
+        var file = write(active);
+        var selected = java.util.List.of(new StorageCleanupService.LibraryFile(root.relativize(file).toString(), 3));
+        var protectedArtifacts = Set.of(active);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> service.cleanUnknown(root, protectedArtifacts, selected));
+        assertTrue(Files.exists(file));
+    }
+
+    @Test
+    void whenCallCleanUnknownWithSymbolicLinkThenRejectDeletion() throws IOException {
+        var target = Files.write(root.resolve("target.txt"), new byte[5]);
+        var link = Files.createSymbolicLink(root.resolve("link.txt"), target);
+        var selected = java.util.List.of(new StorageCleanupService.LibraryFile("link.txt", 5));
+        var protectedArtifacts = Set.of(active);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> service.cleanUnknown(root, protectedArtifacts, selected));
+        assertTrue(Files.exists(target));
+        assertTrue(Files.isSymbolicLink(link));
+    }
+
     private Path write(AppArtifact artifact) throws IOException {
         return Files.write(artifact.getLocalFile(root, "jar", true), new byte[]{1, 2, 3});
     }

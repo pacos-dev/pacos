@@ -1,9 +1,13 @@
 package org.pacos.core.component.dock.view.dock;
 
+import com.vaadin.flow.component.HtmlContainer;
+import com.vaadin.flow.component.Tag;
+import com.vaadin.flow.component.dnd.DropTarget;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.RejectedExecutionException;
 
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
@@ -15,10 +19,6 @@ import org.pacos.core.component.dock.proxy.DockServiceProxy;
 import org.pacos.core.component.plugin.manager.PluginResource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import com.vaadin.flow.component.HtmlContainer;
-import com.vaadin.flow.component.Tag;
-import com.vaadin.flow.component.dnd.DropTarget;
 
 /**
  * This class creates dock element on the bottom of the pacos primary desktop view
@@ -54,29 +54,46 @@ public class OsDock extends HtmlContainer implements DropTarget<HtmlContainer> {
     }
 
     private void removeDockElementIfPluginUninstalled() {
-        Set<WindowConfig> availableModules = PluginResource.getAppWindowConfigForUser(userSession);
-        dockElementMap.keySet().forEach(windowConfig -> {
-            if (!availableModules.contains(windowConfig)) {
-                getUI().ifPresent(ui -> ui.access(() -> {
-                    removeDockElement(windowConfig, true);
-                    ui.push();
-                }));
+        getUI().ifPresent(ui -> ui.accessLater(() -> {
+            if (getUI().orElse(null) == ui) {
+                Set<WindowConfig> availableModules = PluginResource.getAppWindowConfigForUser(userSession);
+                List.copyOf(dockElementMap.keySet()).stream()
+                        .filter(config -> !availableModules.contains(config))
+                        .forEach(config -> removeDockElement(config, true));
+            }
+        }, () -> {}).run());
+    }
+
+    private void addWindowToDockIfPluginInstalled() {
+        getUI().ifPresent(ui -> {
+            int userId = userSession.getUserId();
+            try {
+                ui.getSession().getService().getExecutor().execute(() -> {
+                    try {
+                        List<DockConfigurationDTO> configurations = dockServiceProxy.loadConfigurations(userId);
+                        ui.accessLater(() -> {
+                            if (getUI().orElse(null) == ui) {
+                                addAvailableDockIcons(configurations);
+                            }
+                        }, () -> {}).run();
+                    } catch (RuntimeException failure) {
+                        LOG.warn("Could not reload dock configuration after plugin installation", failure);
+                    }
+                });
+            } catch (RejectedExecutionException failure) {
+                LOG.warn("Could not schedule dock refresh after plugin installation", failure);
             }
         });
     }
 
-    private void addWindowToDockIfPluginInstalled() {
+    private void addAvailableDockIcons(List<DockConfigurationDTO> configurations) {
         Set<WindowConfig> availableModules = PluginResource.getAppWindowConfigForUser(userSession);
-        List<DockConfigurationDTO> userDockConfig = dockServiceProxy.loadConfigurations(userSession.getUserId());
-
-        for (DockConfigurationDTO dockConfig : userDockConfig) {
-            availableModules.stream().filter(config -> idDockConfigMath(config, dockConfig)).findFirst()
-                    .ifPresent(config -> getUI().ifPresent(ui -> ui.access(() -> {
-                        if (!dockElementMap.containsKey(config)) {
-                            addWindowIconToDock(config, dockConfig);
-                        }
-                        ui.push();
-                    })));
+        for (DockConfigurationDTO dockConfig : configurations) {
+            availableModules.stream()
+                    .filter(config -> idDockConfigMath(config, dockConfig))
+                    .filter(config -> !dockElementMap.containsKey(config))
+                    .findFirst()
+                    .ifPresent(config -> addWindowIconToDock(config, dockConfig));
         }
     }
 
@@ -84,13 +101,7 @@ public class OsDock extends HtmlContainer implements DropTarget<HtmlContainer> {
      * Adds all user-configured items that are available to the user in a given session
      */
     private void addActivatorsForActiveModule() {
-        List<DockConfigurationDTO> userDockConfig =
-                dockServiceProxy.loadConfigurations(UserSession.getCurrent().getUserId());
-        Set<WindowConfig> availableModules = PluginResource.getAppWindowConfigForUser(userSession);
-        for (DockConfigurationDTO dockConfig : userDockConfig) {
-            availableModules.stream().filter(config -> idDockConfigMath(config, dockConfig)).findFirst()
-                    .ifPresent(config -> addWindowIconToDock(config, dockConfig));
-        }
+        addAvailableDockIcons(dockServiceProxy.loadConfigurations(userSession.getUserId()));
     }
 
     /**

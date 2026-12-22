@@ -3,20 +3,21 @@ package org.pacos.core.component.plugin.view.tab;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.contextmenu.MenuItem;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H4;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
-import com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment;
 import com.vaadin.flow.component.menubar.MenuBar;
-import com.vaadin.flow.component.contextmenu.MenuItem;
+import com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.popover.Popover;
 import com.vaadin.flow.component.popover.PopoverVariant;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 import java.nio.file.Path;
+import java.util.concurrent.RejectedExecutionException;
 
 import org.pacos.base.component.Spinner;
 import org.pacos.base.event.UISystem;
@@ -94,13 +95,21 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         MenuItem lifecycle = submenu.addItem(
                 actionLabel(status.canStop() ? PacosSvgIcon.POWER_OFF.create() : PacosSvgIcon.PLAY_CIRCLE.create(), getButtonText(status)), event -> {
                     PluginStatusEnum current = pluginProxy.getPluginState().getState(plugin);
-                    if (current.canProcess() && UserSession.getCurrent().hasPermission(PluginPermissions.LIFECYCLE_PLUGIN)) {
-                        event.getSource().setEnabled(false);
+                    if (current == null || !current.canProcess()
+                            || !UserSession.getCurrent().hasPermission(PluginPermissions.LIFECYCLE_PLUGIN)) {
+                        return;
+                    }
+                    var action = event.getSource();
+                    action.setEnabled(false);
+                    try {
                         if (current.canRun()) {
                             pluginManager.startPlugin(plugin);
                         } else {
                             pluginManager.stopPlugin(plugin);
                         }
+                    } catch (RejectedExecutionException rejected) {
+                        action.setEnabled(true);
+                        NotificationUtils.error("Plugin lifecycle queue is busy. Try again.");
                     }
                 });
         lifecycle.setEnabled(status.canProcess()
@@ -254,10 +263,12 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
     }
 
     void refreshPluginRow(PluginDTO pluginDTO) {
-        if (this.getDataCommunicator().isItemActive(pluginDTO)) {
-            this.getDataProvider().refreshItem(pluginDTO);
-        } else {
-            this.setItems(pluginProxy.getPluginState().getPlugins());
+        var catalog = pluginProxy.getPluginState().getPlugins();
+        var rows = getListDataView();
+        if (rows.getItemCount() != catalog.size() || !rows.getItems().allMatch(catalog::contains)) {
+            setItems(catalog);
+        } else if (getDataCommunicator().isItemActive(pluginDTO)) {
+            getDataProvider().refreshItem(pluginDTO);
         }
     }
 }

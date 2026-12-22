@@ -1,6 +1,8 @@
 package org.pacos.core.component.plugin.manager.isolation;
 
-import java.io.IOException;
+import jakarta.servlet.ServletConfig;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Proxy;
 import java.net.URL;
@@ -11,20 +13,11 @@ import java.security.MessageDigest;
 import java.sql.DriverManager;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.Enumeration;
-import java.util.HashSet;
 import java.util.HexFormat;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
-import jakarta.servlet.ServletConfig;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import org.hsqldb.jdbc.JDBCDriver;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -33,22 +26,18 @@ import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.credential.CredentialService;
 import org.pacos.base.security.SecretEncryptionService;
-import org.pacos.base.utils.ObjectMapperUtils;
 import org.pacos.base.variable.VariableProcessor;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
-import org.pacos.core.component.plugin.manager.runtime.PluginClassLoader;
-import org.pacos.core.component.plugin.manager.runtime.PluginClassLoadingPolicy;
+import org.pacos.core.component.plugin.manager.runtime.IsolatedV2RuntimePreparer;
 import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
+import org.pacos.core.component.plugin.manager.runtime.V2RuntimeTestSupport;
 import org.pacos.core.component.tabsheet.service.PluginTabSheetStateStore;
 import org.pacos.core.component.variable.service.ProcessVariable;
 import org.pacos.core.component.workbench.service.PluginWorkbenchStateStore;
 import org.pacos.test.fixture.artifact.ArtifactLifecycleFixture;
 import org.springframework.mock.web.MockServletConfig;
 import org.springframework.mock.web.MockServletContext;
-import tools.jackson.core.json.JsonFactory;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.dataformat.xml.XmlMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -99,23 +88,8 @@ class MultiPluginIsolationExperimentTest {
     static URL[] archive(String plugin, Path artifact, Path fixture) throws Exception {
         String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(artifact)));
         System.out.println("ARTIFACT " + plugin + " SHA-256=" + hash);
-        if (Boolean.getBoolean("pacos.test.pluginIsolation.bundledDependencies")) {
-            if (!Boolean.getBoolean("pacos.test.pluginIsolation.productionPolicy")) {
-                throw new IllegalArgumentException("Bundled libraries require the production policy");
-            }
-            return PluginArtifactArchive.createBundled(fixture, artifact,
-                    ArtifactLifecycleFixture.class, ArtifactLifecycleFixture.MvcConfiguration.class);
-        }
-        URL[] urls = PluginArtifactArchive.create(fixture, artifact, true,
+        return PluginArtifactArchive.createBundled(fixture, artifact,
                 ArtifactLifecycleFixture.class, ArtifactLifecycleFixture.MvcConfiguration.class);
-        if (privateMapper(plugin)) {
-            var dependencies = new LinkedHashSet<>(Arrays.asList(urls));
-            for (Class<?> type : List.of(JsonFactory.class, ObjectMapper.class, XmlMapper.class)) {
-                dependencies.add(type.getProtectionDomain().getCodeSource().getLocation());
-            }
-            urls = dependencies.toArray(URL[]::new);
-        }
-        return urls;
     }
 
     private CycleResult runCycle(String plugin, int cycle, URL[] urls, Path workingDir) throws Exception {
@@ -132,36 +106,29 @@ class MultiPluginIsolationExperimentTest {
     static Activation open(String plugin, int cycle, URL[] urls, Path workingDir) throws Exception {
         Class.forName(JDBCDriver.class.getName(), true, MultiPluginIsolationExperimentTest.class.getClassLoader());
         assertTrue(hostDriverRegistered());
-        Set<String> packages = new HashSet<>(Set.of("org.pacos.plugin." + plugin + ".",
-                ArtifactLifecycleFixture.class.getPackageName() + ".", "org.springframework.",
-                "org.aopalliance.", "org.flywaydb.", "org.hsqldb.", "com.zaxxer.hikari.",
-                "com.fasterxml.jackson.core.", "com.fasterxml.jackson.databind.",
-                "com.fasterxml.jackson.dataformat.", "com.fasterxml.jackson.datatype."));
-        if (plugin.equals("apinity")) {
-            packages.add("io.swagger.");
+        var preparer = V2RuntimeTestSupport.createPreparer();
+        URLClassLoader loader;
+        try {
+            loader = V2RuntimeTestSupport.prepareFixture(preparer, plugin, urls);
+        } catch (Exception | Error failure) {
+            preparer.close();
+            throw failure;
         }
-        if (privateMapper(plugin)) {
-            packages.addAll(Set.of("tools.jackson.", ObjectMapperUtils.class.getName()));
-        }
-        URLClassLoader loader = createLoader(plugin, cycle, urls, packages);
         var thread = Thread.currentThread();
         var original = thread.getContextClassLoader();
         thread.setContextClassLoader(loader);
         try {
             Class<?> type = loader.loadClass(ArtifactLifecycleFixture.class.getName());
             assertSame(loader, type.getClassLoader());
-            if (privateMapper(plugin)) {
-                assertSame(loader, loader.loadClass(ObjectMapperUtils.class.getName()).getClassLoader());
-                assertSame(loader, loader.loadClass(ObjectMapper.class.getName()).getClassLoader());
-            }
             var config = new MockServletConfig(new MockServletContext(), plugin + "-isolation");
             var runtime = (ArtifactLifecycleProbe) type
                     .getConstructor(ServletConfig.class, String.class, Path.class, Map.class)
                     .newInstance(config, plugin, workingDir, services(plugin));
-            return new Activation(loader, runtime);
+            return new Activation(loader, runtime, preparer);
         } catch (Exception | Error failure) {
             try {
                 loader.close();
+                preparer.close();
             } catch (Exception cleanupFailure) {
                 failure.addSuppressed(cleanupFailure);
             }
@@ -171,59 +138,16 @@ class MultiPluginIsolationExperimentTest {
         }
     }
 
-    private static URLClassLoader createLoader(String plugin, int cycle, URL[] urls, Set<String> packages) throws Exception {
-        ClassLoader parent = MultiPluginIsolationExperimentTest.class.getClassLoader();
-        if (!Boolean.getBoolean("pacos.test.pluginIsolation.productionPolicy")) {
-            return new SelectivePluginClassLoader(plugin + "-artifact-" + cycle, urls, parent, packages,
-                    Set.of("META-INF/spring.", "META-INF/spring/", "db/migration/" + plugin + "/",
-                            plugin + "-module.properties"));
-        }
-        if (privateMapper(plugin)) {
-            throw new IllegalArgumentException("The private mapper diagnostic is not a production policy");
-        }
-        var fixtureParent = new FixtureFilteringParent(parent);
-        if (Boolean.getBoolean("pacos.test.pluginIsolation.bundledDependencies")) {
-            return PluginClassLoader.openBundled(Path.of(urls[1].toURI()), fixtureParent, plugin, urls[0]);
-        }
-        return new PluginClassLoader(urls, fixtureParent, PluginClassLoadingPolicy.isolated(plugin));
-    }
-
-    private static final class FixtureFilteringParent extends ClassLoader {
-
-        private static final String FIXTURE_PACKAGE = ArtifactLifecycleFixture.class.getPackageName() + ".";
-        private static final String FIXTURE_RESOURCE = FIXTURE_PACKAGE.replace('.', '/');
-
-        private FixtureFilteringParent(ClassLoader parent) {
-            super(parent);
-        }
-
-        @Override
-        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-            if (name.startsWith(FIXTURE_PACKAGE)) {
-                throw new ClassNotFoundException(name);
-            }
-            return super.loadClass(name, resolve);
-        }
-
-        @Override
-        public URL getResource(String name) {
-            return name.startsWith(FIXTURE_RESOURCE) ? null : super.getResource(name);
-        }
-
-        @Override
-        public Enumeration<URL> getResources(String name) throws IOException {
-            return name.startsWith(FIXTURE_RESOURCE) ? Collections.emptyEnumeration() : super.getResources(name);
-        }
-    }
-
     static final class Activation implements AutoCloseable {
 
         private URLClassLoader loader;
         private ArtifactLifecycleProbe runtime;
+        private final IsolatedV2RuntimePreparer preparer;
 
-        private Activation(URLClassLoader loader, ArtifactLifecycleProbe runtime) {
+        private Activation(URLClassLoader loader, ArtifactLifecycleProbe runtime, IsolatedV2RuntimePreparer preparer) {
             this.loader = loader;
             this.runtime = runtime;
+            this.preparer = preparer;
         }
 
         String inspect() throws Exception {
@@ -289,6 +213,7 @@ class MultiPluginIsolationExperimentTest {
                 try {
                     loader.close();
                 } finally {
+                    preparer.close();
                     loader = null;
                     assertTrue(hostDriverRegistered(), "Host JDBC driver must remain registered");
                 }
@@ -310,11 +235,6 @@ class MultiPluginIsolationExperimentTest {
     @FunctionalInterface
     private interface ScopedCall<T, E extends Exception> {
         T call() throws E;
-    }
-
-    private static boolean privateMapper(String plugin) {
-        return plugin.equals("apinity")
-                && Boolean.parseBoolean(System.getProperty("pacos.test.pluginIsolation.privateMapper", "true"));
     }
 
     private static Map<Class<?>, Object> services(String plugin) {

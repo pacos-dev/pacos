@@ -5,6 +5,7 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.internal.CurrentInstance;
 import java.util.List;
+import java.util.concurrent.RejectedExecutionException;
 
 import org.config.ProxyMock;
 import org.config.VaadinMock;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.session.UserDTO;
+import org.pacos.base.utils.notification.NotificationUtils;
 import org.pacos.config.repository.data.AppRepository;
 import org.pacos.config.repository.info.Plugin;
 import org.pacos.core.component.plugin.dto.PluginDTO;
@@ -24,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -115,7 +118,31 @@ class PluginListTest {
         assertTrue(installButton.isEnabled());
         pluginList.installPlugin(plugin);
 
+        assertEquals("Waiting…", installButton.getText());
+        assertFalse(installButton.isEnabled());
+        pluginList.installPlugin(plugin);
         verify(installService).downloadAndInstallPluginFromRemote(plugin, AppRepository.pluginRepo());
+    }
+
+    @Test
+    void whenDownloadQueueRejectsInstallThenKeepInstallButtonAvailable() {
+        VaadinMock.mockSystem();
+        PluginProxy pluginProxy = Mockito.mock(PluginProxy.class);
+        PluginInstallService installService = Mockito.mock(PluginInstallService.class);
+        when(pluginProxy.getPluginInstallService()).thenReturn(installService);
+        PluginDTO plugin = prepareInstalledList().getFirst();
+        AppRepository repository = AppRepository.pluginRepo();
+        doThrow(new RejectedExecutionException()).when(installService).downloadAndInstallPluginFromRemote(plugin, repository);
+        PluginList list = new PluginList(pluginProxy, new PluginHandler(List.of(), List.of(plugin), repository),
+                Mockito.mock(PluginDetails.class));
+
+        try (var notifications = Mockito.mockStatic(NotificationUtils.class)) {
+            installButton(list).click();
+
+            assertEquals("Install", installButton(list).getText());
+            assertTrue(installButton(list).isEnabled());
+            notifications.verify(() -> NotificationUtils.error("Plugin installation queue is busy. Try again."));
+        }
     }
 
     @Test

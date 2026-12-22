@@ -2,11 +2,11 @@ package org.pacos.core.system.service;
 
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
-import java.util.concurrent.Executor;
-import org.springframework.beans.factory.annotation.Qualifier;
 
+import org.pacos.base.event.ModuleEvent;
 import org.pacos.config.repository.data.ModuleConfiguration;
 import org.pacos.core.component.plugin.event.CheckAvailableSystemUpdateEvent;
 import org.pacos.core.component.plugin.service.PluginUpdateService;
@@ -15,10 +15,13 @@ import org.pacos.core.component.plugin.service.data.PluginUpdateResult;
 import org.pacos.core.component.plugin.service.data.PluginsToUpdate;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
+import org.pacos.core.component.session.service.ServiceListener;
+import org.pacos.core.system.event.RestartSystemEvent;
 import org.pacos.core.system.service.data.SystemUpdateResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -77,6 +80,18 @@ public class AutoUpdateService {
         return submit("Downloading and preparing system update…", () -> updateSystem(force));
     }
 
+    /** Completes the manual update and requests restart on the worker, independently of any UI. */
+    public CompletableFuture<ManualUpdateOutcome> updateAndRestartSystemInBackground() {
+        return submit("Updating and restarting system…", () -> {
+            if (updateSystem(true).filter(SystemUpdateResult::isToUpdate).isEmpty()) {
+                return ManualUpdateOutcome.NO_UPDATE;
+            }
+            ServiceListener.notifyAll(ModuleEvent.RESTART_REQUIRED, null);
+            return RestartSystemEvent.fireEvent()
+                    ? ManualUpdateOutcome.RESTART_REQUESTED : ManualUpdateOutcome.RESTART_FAILED;
+        });
+    }
+
     /** Checks repository availability without blocking the UI session. */
     public CompletableFuture<Boolean> checkIfUpdateAvailableInBackground() {
         return submit("Checking available updates…", this::checkIfUpdateAvailable);
@@ -96,25 +111,13 @@ public class AutoUpdateService {
         if (!activeOperation.compareAndSet(null, operation)) {
             return CompletableFuture.failedFuture(new IllegalStateException("Another update operation is already in progress"));
         }
-        var result = new CompletableFuture<T>();
         try {
-            downloadExecutor.execute(() -> {
-                T value;
-                try {
-                    value = action.get();
-                } catch (Throwable failure) {
-                    activeOperation.set(null);
-                    result.completeExceptionally(failure);
-                    return;
-                }
-                activeOperation.set(null);
-                result.complete(value);
-            });
+            return CompletableFuture.supplyAsync(action, downloadExecutor)
+                    .whenComplete((value, failure) -> activeOperation.set(null));
         } catch (RuntimeException failure) {
             activeOperation.set(null);
-            result.completeExceptionally(failure);
+            return CompletableFuture.failedFuture(failure);
         }
-        return result;
     }
 
     /** Checks for and applies plugin updates synchronously. UI callers use the background entry point. */

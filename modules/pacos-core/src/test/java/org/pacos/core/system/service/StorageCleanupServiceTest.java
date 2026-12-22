@@ -54,26 +54,30 @@ class StorageCleanupServiceTest {
     @Test
     void whenRestartPendingThenRejectInventory() {
         when(plugins.getRegistryProxy().isRestartRequired()).thenReturn(true);
-        assertThrows(CompletionException.class, () -> service.inspect().join());
+        var inspect = service.inspect();
+        assertThrows(CompletionException.class, inspect::join);
     }
 
     @Test
     void whenInstallationPendingThenRejectInventory() {
         when(plugins.getPluginInstallService().isInstallationInProgress()).thenReturn(true);
-        assertThrows(CompletionException.class, () -> service.inspect().join());
+        var inspect = service.inspect();
+        assertThrows(CompletionException.class, inspect::join);
     }
 
     @Test
     void whenEngineUnknownThenRejectInventory() {
         when(modules.loadEngineModule()).thenReturn(null);
-        assertThrows(CompletionException.class, () -> service.inspect().join());
+        var inspect = service.inspect();
+        assertThrows(CompletionException.class, inspect::join);
     }
 
     @Test
     void whenCleanWithoutPermissionThenRejectRequest() {
         try (var session = mockStatic(UserSession.class)) {
             session.when(UserSession::getCurrent).thenReturn(mock(UserSession.class));
-            assertThrows(CompletionException.class, () -> service.clean(null).join());
+            var clean = service.clean(null);
+            assertThrows(CompletionException.class, clean::join);
         }
     }
 
@@ -102,8 +106,47 @@ class StorageCleanupServiceTest {
             when(actor.hasPermission(SystemPermissions.SYSTEM_AUTO_UPDATE)).thenReturn(true);
             var approved = service.inspect().join();
             var old = Files.write(engine.forVersion("3.8.0").getLocalFile(root, "jar", true), new byte[3]);
-            assertThrows(CompletionException.class, () -> service.clean(approved).join());
+            var clean = service.clean(approved);
+            assertThrows(CompletionException.class, clean::join);
             assertTrue(Files.exists(old));
+        }
+    }
+
+    @Test
+    void whenCallCleanUnknownThenRemoveUnrecognizedFilesOnly() throws Exception {
+        try (var working = mockStatic(WorkingDir.class); var session = mockStatic(UserSession.class)) {
+            working.when(WorkingDir::getLibPath).thenReturn(root);
+            var actor = mock(UserSession.class);
+            session.when(UserSession::getCurrent).thenReturn(actor);
+            when(actor.isAdminSession()).thenReturn(true);
+            when(actor.hasPermission(SystemPermissions.SYSTEM_AUTO_UPDATE)).thenReturn(true);
+            var current = Files.write(engine.getLocalFile(root, "jar", true), new byte[7]);
+            var unknown = Files.write(root.resolve("unknown.txt"), new byte[5]);
+            var old = Files.write(engine.forVersion("3.8.0").getLocalFile(root, "jar", true), new byte[3]);
+            assertEquals(List.of(new StorageCleanupService.LibraryFile("unknown.txt", 5)), service.files(false).join());
+            assertEquals(1, service.files(true).join().size());
+            var approved = service.inspect().join();
+            assertEquals(5L, service.cleanUnknown(approved).join());
+            assertTrue(Files.notExists(unknown));
+            assertTrue(Files.exists(current));
+            assertTrue(Files.exists(old));
+
+            var unknownClean = service.cleanUnknown(approved);
+            assertThrows(CompletionException.class, unknownClean::join);
+        }
+    }
+
+    @Test
+    void whenCallFilesAndCleanUnknownWithoutAdminThenRejectAccess() {
+        try (var session = mockStatic(UserSession.class)) {
+            var actor = mock(UserSession.class);
+            session.when(UserSession::getCurrent).thenReturn(actor);
+            var files = service.files(false);
+            var unknown = service.cleanUnknown(null);
+            assertThrows(CompletionException.class, files::join);
+            assertThrows(CompletionException.class, unknown::join);
+            when(actor.isAdminSession()).thenReturn(true);
+            assertThrows(CompletionException.class, unknown::join);
         }
     }
 }

@@ -24,7 +24,7 @@ public class DockConfiguration {
     @Transactional("coreTransactionManager")
     public void configure(UserDTO user) {
         Set<String> existing = dockService.findByUserIdOrderByOrderNum(user.getId()).stream()
-                .map(configuration -> configuration.getActivatorClass())
+                .map(org.pacos.core.component.dock.domain.DockConfiguration::getActivatorClass)
                 .collect(Collectors.toSet());
         addMissingActivator(existing, PanelSettings.class.getSimpleName(), user.getId());
         addMissingActivator(existing, PanelVariable.class.getSimpleName(), user.getId());

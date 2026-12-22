@@ -1,11 +1,12 @@
 package org.pacos.core.system.service;
 
+import javax.sql.DataSource;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import javax.sql.DataSource;
 
 import org.pacos.base.session.UserSession;
 import org.pacos.config.jdbc.ModuleJDBCService;
@@ -14,8 +15,8 @@ import org.pacos.config.repository.data.AppArtifact;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.core.component.security.SystemPermissions;
-import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
 
 /** Coordinates explicit library cleanup with platform and plugin updates. */
 @Service
@@ -41,6 +42,40 @@ public class StorageCleanupService {
         public Inventory(int count, long bytes, long totalBytes) {
             this(count, bytes, totalBytes, 0, 0);
         }
+    }
+
+    public record LibraryFile(String path, long bytes) {}
+
+    public CompletableFuture<List<LibraryFile>> files(boolean obsolete) {
+        var session = UserSession.getCurrent();
+        if (session == null || !session.isAdminSession()) {
+            return CompletableFuture.failedFuture(new SecurityException("Storage access denied"));
+        }
+        return updates.submit("Scanning library files…", () -> {
+            var scan = scan();
+            return obsolete ? scan.candidates().stream()
+                    .map(candidate -> new LibraryFile(WorkingDir.getLibPath().relativize(candidate.path()).toString(), candidate.bytes()))
+                    .toList() : scan.unknownFiles();
+        });
+    }
+
+    public CompletableFuture<Long> cleanUnknown(Inventory approvedInventory) {
+        var session = UserSession.getCurrent();
+        if (session == null || !session.isAdminSession()
+                || !session.hasPermission(SystemPermissions.SYSTEM_AUTO_UPDATE)) {
+            return CompletableFuture.failedFuture(new SecurityException("Storage cleanup is not permitted"));
+        }
+        return updates.submit("Cleaning unrecognized library files…", () -> {
+            try {
+                var approved = scan();
+                if (!summarize(approved).equals(approvedInventory)) {
+                    throw new IllegalStateException("Library inventory changed; refresh before cleaning");
+                }
+                return cleanup.cleanUnknown(WorkingDir.getLibPath(), protectedArtifacts(), approved.unknownFiles());
+            } catch (IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
+        });
     }
 
     /** Computes the reclaimable space on the shared download executor. */

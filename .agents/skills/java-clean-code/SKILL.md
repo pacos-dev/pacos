@@ -47,3 +47,5 @@ description: Apply Java import conventions, clean code and SOLID principles when
 - Review every listener registration when adding or refactoring UI components. Verify that closing/removing a tab releases its listeners and that reopening it does not accumulate
   duplicate subscriptions.
 - Do not assume removing a component from a layout automatically unregisters listeners held by an external event publisher.
+
+- Do not declare nested Java classes, enums, records or interfaces. Define each named type in its own Java source file, with an appropriate package and visibility.

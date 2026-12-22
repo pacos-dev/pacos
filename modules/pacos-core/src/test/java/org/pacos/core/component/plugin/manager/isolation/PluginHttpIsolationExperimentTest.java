@@ -1,5 +1,6 @@
 package org.pacos.core.component.plugin.manager.isolation;
 
+import jakarta.persistence.EntityManager;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,8 +11,6 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
 import java.util.stream.Collectors;
-
-import jakarta.persistence.EntityManager;
 
 import org.config.IntegrationTestContext;
 import org.config.VaadinMock;
@@ -27,6 +26,8 @@ import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.pacos.core.component.plugin.manager.runtime.InitializablePluginRuntime;
 import org.pacos.core.component.plugin.manager.runtime.IsolatedPluginRuntimeFactory;
+import org.pacos.core.component.plugin.manager.runtime.IsolatedV2RuntimePreparer;
+import org.pacos.core.component.plugin.manager.runtime.V2RuntimeTestSupport;
 import org.pacos.core.component.security.dto.AppPermissionConfig;
 import org.pacos.core.component.token.dto.ApiTokenForm;
 import org.pacos.core.component.token.service.ApiAuthorizationService;
@@ -37,18 +38,19 @@ import org.pacos.core.config.api.PluginRequestFilter;
 import org.pacos.plugin.apiprobe.config.ApiSecurityProbe;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
-import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
-import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockServletConfig;
 import org.springframework.mock.web.MockServletContext;
+import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
+import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @EnabledIfSystemProperty(named = "pacos.test.apiSecurity.bundles", matches = ".+")
+@EnabledIfSystemProperty(named = "pacos.test.ideServletJar", matches = ".+")
 class PluginHttpIsolationExperimentTest extends IntegrationTestContext {
 
     @TempDir
@@ -68,17 +70,22 @@ class PluginHttpIsolationExperimentTest extends IntegrationTestContext {
 
     private String previousDir;
     private PluginResource resources;
+    private IsolatedV2RuntimePreparer preparer;
 
     @BeforeEach
     void prepare() throws Exception {
         previousDir = System.getProperty("workingDir");
         System.setProperty("workingDir", temporary.toRealPath().toString());
+        preparer = V2RuntimeTestSupport.createPreparer();
         resources = new PluginResource(context);
         VaadinMock.mockSystem();
     }
 
     @AfterEach
-    void restore() {
+    void restore() throws Exception {
+        if (preparer != null) {
+            preparer.close();
+        }
         if (previousDir == null) {
             System.clearProperty("workingDir");
         } else {
@@ -278,7 +285,7 @@ class PluginHttpIsolationExperimentTest extends IntegrationTestContext {
                 Files.copy(bundles.resolve(name + ".jar"), jar.getLibPath());
             }
         }
-        var runtime = factory.open(plugin, jar, new MockServletConfig(new MockServletContext(), name));
+        var runtime = factory.open(plugin, preparer.prepare(plugin, jar), new MockServletConfig(new MockServletContext(), name));
         try {
             runtime.initialize();
             var data = resources.add(plugin, new PluginDataLoader(runtime));
@@ -293,7 +300,8 @@ class PluginHttpIsolationExperimentTest extends IntegrationTestContext {
         try (var inputJar = new JarFile(source.toFile());
              var output = new JarOutputStream(Files.newOutputStream(destination))) {
             for (var entry : inputJar.stream().filter(e -> !e.isDirectory()
-                    && e.getName().startsWith("META-INF/pacos/lib/")).toList()) {
+                    && (e.getName().startsWith("META-INF/pacos/lib/")
+                    || e.getName().equals("META-INF/pacos/plugin-classpath.json"))).toList()) {
                 output.putNextEntry(new JarEntry(entry.getName()));
                 try (var input = inputJar.getInputStream(entry)) {
                     input.transferTo(output);

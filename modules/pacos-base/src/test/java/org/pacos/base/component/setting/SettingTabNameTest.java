@@ -25,7 +25,7 @@ class SettingTabNameTest {
                 "Guest & Registration",
                 "Background",
                 "File picker",
-                "Resource Management",
+                "Workspace",
                 "Restart",
                 "API access",
                 "Roles & Permissions",

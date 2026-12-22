@@ -137,4 +137,27 @@ class PluginManagementGridTest {
         assertEquals("140px", pluginGrid.getColumns().get(3).getWidth());
         assertEquals(0, pluginGrid.getColumns().get(3).getFlexGrow());
     }
+
+    @Test
+    void whenPluginStateChangesThenKeepTheGridDataProvider() {
+        PluginDTO plugin = new PluginDTO();
+        plugin.setGroupId("org.pacos.plugin");
+        plugin.setArtifactName("monitor");
+        plugin.setVersion("1.0");
+        pluginState.addPlugin(plugin);
+        pluginGrid.refreshPluginRow(plugin);
+        var provider = pluginGrid.getDataProvider();
+
+        pluginState.setState(plugin, PluginStatusEnum.INITIALIZATION);
+        pluginGrid.refreshPluginRow(plugin);
+        pluginState.setState(plugin, PluginStatusEnum.ON);
+        pluginGrid.refreshPluginRow(plugin);
+        pluginState.setState(plugin, PluginStatusEnum.SHUTDOWN);
+        pluginGrid.refreshPluginRow(plugin);
+        pluginState.setState(plugin, PluginStatusEnum.OFF);
+        pluginGrid.refreshPluginRow(plugin);
+
+        assertSame(provider, pluginGrid.getDataProvider());
+        assertEquals(1, pluginGrid.getListDataView().getItemCount());
+    }
 }

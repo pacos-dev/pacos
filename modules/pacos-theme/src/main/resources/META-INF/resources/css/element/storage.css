@@ -1,0 +1,22 @@
+ .storage-page { box-sizing: border-box; padding: 12px; gap: 16px; }
+.storage-page h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.storage-volumes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.storage-volume { border: 1px solid var(--pacos-border-color); border-radius: 8px; padding: 12px; background: var(--pacos-background-input); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.storage-volume-title { font-weight: 600; }
+.storage-capacity { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.storage-path { color: var(--pacos-color-secondary); overflow-wrap: anywhere; font-size: 12px; }
+.storage-library { box-sizing: border-box; border: 1px solid var(--pacos-border-color); border-radius: 8px; padding: 12px; background: var(--pacos-background-input); }
+.storage-composition { display: flex; height: 10px; overflow: hidden; border-radius: 5px; background: var(--pacos-background-input); }
+.storage-composition > div { transition: width 250ms ease; }
+.storage-legend { flex-wrap: wrap; padding-top: 12px; }
+.storage-file-modal { box-sizing: border-box; min-height: 0; overflow: hidden; }
+.storage-file-modal > vaadin-grid { flex: 1 1 0; min-height: 0; }
+.storage-file-modal > vaadin-text-field, .storage-file-modal > span { flex-shrink: 0; }
+
+.storage-total { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.storage-total > span:first-child { font-size: 20px; font-weight: 600; }
+.storage-total > span:last-child { color: var(--pacos-color-secondary); font-size: 12px; }
+.storage-detail { padding: 6px 0; box-sizing: border-box; }
+.storage-detail + .storage-detail { border-top: 1px solid var(--pacos-border-color); }
+.storage-link { background: transparent !important; border: 0 !important; color: var(--pacos-color-unsaved); box-shadow: none !important; }
+.storage-summary-hidden { display: none; }

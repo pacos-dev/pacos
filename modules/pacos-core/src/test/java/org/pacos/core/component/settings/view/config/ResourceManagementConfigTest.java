@@ -27,7 +27,7 @@ class ResourceManagementConfigTest {
         var config = new ResourceManagementConfig(service);
 
         assertEquals(SettingTabId.RESOURCE_MANAGEMENT.getId(), config.getId());
-        assertEquals("Resource Management", config.getTitle());
+        assertEquals("Workspace", config.getTitle());
         assertArrayEquals(new String[]{"System"}, config.getGroup());
         assertEquals(30, config.getOrder());
         assertTrue(config.shouldBeDisplayed(new UserSession(new UserDTO(7, "admin", null), Set.of(), Set.of(UserSession.ROOT_ROLE))));

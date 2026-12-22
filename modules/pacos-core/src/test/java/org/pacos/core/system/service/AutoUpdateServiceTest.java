@@ -1,5 +1,6 @@
 package org.pacos.core.system.service;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -7,15 +8,18 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
+import org.pacos.base.event.ModuleEvent;
 import org.pacos.config.repository.data.ModuleConfiguration;
-import org.pacos.core.component.plugin.event.CheckAvailableSystemUpdateEvent;
 import org.pacos.core.component.plugin.dto.PluginDTO;
-import org.pacos.core.component.plugin.service.data.PluginUpdateResult;
+import org.pacos.core.component.plugin.event.CheckAvailableSystemUpdateEvent;
 import org.pacos.core.component.plugin.service.PluginUpdateService;
 import org.pacos.core.component.plugin.service.PluginVersionChecker;
+import org.pacos.core.component.plugin.service.data.PluginUpdateResult;
 import org.pacos.core.component.plugin.service.data.PluginsToUpdate;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
+import org.pacos.core.component.session.service.ServiceListener;
+import org.pacos.core.system.event.RestartSystemEvent;
 import org.pacos.core.system.service.data.SystemUpdateResult;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -43,6 +47,21 @@ class AutoUpdateServiceTest {
         pluginUpdateService = mock(PluginUpdateService.class);
         when(registryProxy.readRegistryOrDefault(RegistryName.SYSTEM_VERSION, "1.0")).thenReturn("1.0.0");
         autoUpdateService = new AutoUpdateService(systemUpdateService, pluginVersionChecker, registryProxy, pluginUpdateService, Runnable::run);
+    }
+
+    @Test
+    void whenCallSubmitWithErrorThenCompleteExceptionallyAndReleaseOperation() {
+        var failure = new AssertionError("Unexpected JVM failure");
+
+        var result = autoUpdateService.submit("Testing error handling", () -> {
+            throw failure;
+        });
+
+        var exception = org.junit.jupiter.api.Assertions.assertThrows(
+                java.util.concurrent.CompletionException.class, result::join);
+        assertEquals(failure, exception.getCause());
+        assertTrue(autoUpdateService.getActiveOperation().isEmpty());
+        assertEquals("recovered", autoUpdateService.submit("Retry", () -> "recovered").join());
     }
 
     @Test
@@ -227,7 +246,7 @@ class AutoUpdateServiceTest {
     }
     @Test
     void whenOperationIsQueuedThenRejectConcurrentUpdateAndReleaseAfterCompletion() {
-        var tasks = new java.util.ArrayList<Runnable>();
+        var tasks = new ArrayList<Runnable>();
         var service = new AutoUpdateService(systemUpdateService, pluginVersionChecker, registryProxy, pluginUpdateService, tasks::add);
         var first = service.checkIfUpdateAvailableInBackground();
         assertTrue(service.getActiveOperation().isPresent());
@@ -236,5 +255,43 @@ class AutoUpdateServiceTest {
         tasks.getFirst().run();
         assertTrue(first.isDone());
         assertTrue(service.getActiveOperation().isEmpty());
+    }
+
+    @Test
+    void whenManualUpdateCommitsWithoutUiThenRequestRestartFromWorker() {
+        var tasks = new ArrayList<Runnable>();
+        var service = new AutoUpdateService(systemUpdateService, pluginVersionChecker, registryProxy, pluginUpdateService, tasks::add);
+        var configuration = mock(ModuleConfiguration.class);
+        when(systemUpdateService.updateSystem(configuration)).thenReturn(new SystemUpdateResult("1.0", "1.1"));
+
+        try (var check = mockStatic(CheckAvailableSystemUpdateEvent.class);
+             var sessions = mockStatic(ServiceListener.class);
+             var restart = mockStatic(RestartSystemEvent.class)) {
+            check.when(() -> CheckAvailableSystemUpdateEvent.fireEvent(registryProxy)).thenReturn(configuration);
+            restart.when(RestartSystemEvent::fireEvent).thenReturn(true);
+
+            var update = service.updateAndRestartSystemInBackground();
+            assertFalse(update.isDone());
+            restart.verifyNoInteractions();
+            tasks.getFirst().run();
+
+            assertEquals(ManualUpdateOutcome.RESTART_REQUESTED, update.join());
+            sessions.verify(() -> ServiceListener.notifyAll(ModuleEvent.RESTART_REQUIRED, null));
+            restart.verify(RestartSystemEvent::fireEvent);
+        }
+    }
+
+    @Test
+    void whenManualUpdateFindsSameVersionThenSkipRestart() {
+        var configuration = mock(ModuleConfiguration.class);
+        when(systemUpdateService.updateSystem(configuration)).thenReturn(new SystemUpdateResult("1.0", "1.0"));
+
+        try (var check = mockStatic(CheckAvailableSystemUpdateEvent.class);
+             var restart = mockStatic(RestartSystemEvent.class)) {
+            check.when(() -> CheckAvailableSystemUpdateEvent.fireEvent(registryProxy)).thenReturn(configuration);
+
+            assertEquals(ManualUpdateOutcome.NO_UPDATE, autoUpdateService.updateAndRestartSystemInBackground().join());
+            restart.verifyNoInteractions();
+        }
     }
 }

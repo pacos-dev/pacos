@@ -21,6 +21,8 @@ import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.runtime.InitializablePluginRuntime;
 import org.pacos.core.component.plugin.manager.runtime.IsolatedPluginRuntimeFactory;
+import org.pacos.core.component.plugin.manager.runtime.IsolatedV2RuntimePreparer;
+import org.pacos.core.component.plugin.manager.runtime.V2RuntimeTestSupport;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.mock.web.MockServletConfig;
@@ -32,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @EnabledIfSystemProperty(named = "pacos.test.automationSpi.bundles", matches = ".+")
+@EnabledIfSystemProperty(named = "pacos.test.ideServletJar", matches = ".+")
 class AutomationSpiArtifactIntegrationTest extends IntegrationTestContext {
 
     @TempDir
@@ -40,17 +43,22 @@ class AutomationSpiArtifactIntegrationTest extends IntegrationTestContext {
     private ApplicationContext context;
     private String previousDir;
     private PluginResource resources;
+    private IsolatedV2RuntimePreparer preparer;
 
     @BeforeEach
     void prepare() throws Exception {
         previousDir = System.getProperty("workingDir");
         System.setProperty("workingDir", temporary.toRealPath().toString());
+        preparer = V2RuntimeTestSupport.createPreparer();
         resources = new PluginResource(context);
         VaadinMock.mockSystem();
     }
 
     @AfterEach
-    void restore() {
+    void restore() throws Exception {
+        if (preparer != null) {
+            preparer.close();
+        }
         if (previousDir == null) {
             System.clearProperty("workingDir");
         } else {
@@ -116,7 +124,7 @@ class AutomationSpiArtifactIntegrationTest extends IntegrationTestContext {
         Files.createDirectories(jar.getLibPath().getParent());
         Files.copy(Path.of(System.getProperty("pacos.test.automationSpi.bundles")).resolve(name + ".jar"),
                 jar.getLibPath(), StandardCopyOption.REPLACE_EXISTING);
-        var runtime = factory.open(plugin, jar, new MockServletConfig(new MockServletContext(), name));
+        var runtime = factory.open(plugin, preparer.prepare(plugin, jar), new MockServletConfig(new MockServletContext(), name));
         try {
             runtime.initialize();
             var data = resources.add(plugin, new PluginDataLoader(runtime));
