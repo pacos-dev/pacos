@@ -77,7 +77,8 @@ public enum PacosSvgIcon {
     SETTINGS_EMPTY_STATE(Paths.ILLUSTRATIONS, "settings-empty-state.svg"),
     SEARCH_EMPTY_STATE(Paths.ILLUSTRATIONS, "search-empty-state.svg"),
     VARIABLE_EMPTY_STATE(Paths.ILLUSTRATIONS, "variable-empty-state.svg"),
-    PLUGIN_EMPTY_STATE(Paths.ILLUSTRATIONS, "plugin-empty-state.svg");
+    PLUGIN_EMPTY_STATE(Paths.ILLUSTRATIONS, "plugin-empty-state.svg"),
+    PLUGIN_LOADING_STATE(Paths.ILLUSTRATIONS, "plugin-loading-state.svg");
 
     private static final class Paths {
         private static final String ILLUSTRATIONS = "img/icon/";

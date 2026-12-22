@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.pacos.base.component.NoContent;
-import org.pacos.base.component.Spinner;
 import org.pacos.base.utils.component.TextFieldUtils;
 import org.pacos.base.utils.notification.NotificationUtils;
 import org.pacos.config.repository.data.AppRepository;
@@ -29,6 +28,7 @@ public class PluginListView extends Div implements PluginRefreshListener {
     private final transient AppRepository repository;
     private final UI ui;
     private final boolean installerContext;
+    private transient Runnable onLoaded = () -> {};
 
     public PluginListView(PluginProxy pluginProxy, boolean installerContext) {
         this(pluginProxy, AppRepository.pluginRepo(), installerContext);
@@ -43,9 +43,19 @@ public class PluginListView extends Div implements PluginRefreshListener {
         this.pluginProxy = pluginProxy;
         this.repository = repository;
         this.installerContext = installerContext;
-        add(new Spinner().center());
+        Image illustration = PacosSvgIcon.PLUGIN_LOADING_STATE.createImage("");
+        illustration.setWidth(160, Unit.PIXELS);
+        illustration.setHeight(110, Unit.PIXELS);
+        NoContent loading = new NoContent(illustration, "Loading plugins",
+                "Fetching available plugins from the repository…");
+        loading.getElement().setAttribute("role", "status");
+        add(loading);
         this.ui = UI.getCurrent();
         addClassName("app-center-catalog");
+    }
+
+    public void setOnLoaded(Runnable onLoaded) {
+        this.onLoaded = onLoaded;
     }
 
     @Override
@@ -59,7 +69,11 @@ public class PluginListView extends Div implements PluginRefreshListener {
         PluginHandler handler = new PluginHandler(installedPlugins, pluginsFromRepo, repository);
 
         ui.access(() -> {
-            reloadViewInBackground(pluginList, handler);
+            try {
+                reloadViewInBackground(pluginList, handler);
+            } finally {
+                onLoaded.run();
+            }
             ui.push();
         });
     }

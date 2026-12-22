@@ -124,6 +124,14 @@
     background: var(--pacos-launcher-hover);
 }
 
+.app-center .app-center-toolbar vaadin-button.app-center-refresh-repository:not([disabled]) {
+    color: var(--pacos-color-info);
+}
+
+.app-center .app-center-toolbar vaadin-button.app-center-remove-repository:not([disabled]) {
+    color: var(--pacos-color-error);
+}
+
 .app-center .app-center-toolbar vaadin-button vaadin-icon {
     color: inherit;
 }
@@ -239,4 +247,13 @@
 .app-center .app-center-row-status vaadin-icon {
     width: 12px;
     height: 12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .app-center .app-center-refresh-loading vaadin-icon {
+        animation: app-center-refresh-spin 2s linear infinite;
+    }
+}
+@keyframes app-center-refresh-spin {
+    to { transform: rotate(360deg); }
 }

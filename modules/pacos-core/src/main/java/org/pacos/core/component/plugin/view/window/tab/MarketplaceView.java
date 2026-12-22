@@ -31,10 +31,13 @@ public class MarketplaceView extends VerticalLayout {
     private static final String REMOVE_REPOSITORY = "Remove repository";
 
     private static final String ADD_REPOSITORY = "Add repository";
+    public static final String ARIA_LABEL = "aria-label";
+    public static final String REFRESH_PLUGINS = "Refresh plugins";
 
     private final transient PluginProxy pluginProxy;
     private final transient PluginRepositoryService repositoryService;
     private final ComboBox<PluginRepository> repositorySelector = new ComboBox<>();
+    private final Button refreshRepositoryButton = new Button();
     private final Button addRepositoryButton = new Button(ADD_REPOSITORY);
     private final Button removeRepositoryButton = new Button(REMOVE_REPOSITORY);
     private PluginListView pluginListView;
@@ -42,7 +45,9 @@ public class MarketplaceView extends VerticalLayout {
 
     public MarketplaceView(PluginProxy pluginProxy) {
         addRepositoryButton.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
-        removeRepositoryButton.addThemeName(PacosButtonVariant.NEUTRAL.getVariantName());
+        removeRepositoryButton.addThemeName(PacosButtonVariant.DANGER.getVariantName());
+        removeRepositoryButton.addClassName("app-center-remove-repository");
+        refreshRepositoryButton.addClassName("app-center-refresh-repository");
         this.pluginProxy = pluginProxy;
         this.repositoryService = pluginProxy.getPluginRepositoryService();
         addClassName("app-center");
@@ -52,14 +57,18 @@ public class MarketplaceView extends VerticalLayout {
 
         repositorySelector.setItemLabelGenerator(PluginRepository::getName);
         repositorySelector.setAriaLabel("Plugin repository");
+        refreshRepositoryButton.setIcon(PacosSvgIcon.REFRESH.create());
+        refreshRepositoryButton.setTooltipText(REFRESH_PLUGINS);
+        refreshRepositoryButton.getElement().setAttribute(ARIA_LABEL, REFRESH_PLUGINS);
+        refreshRepositoryButton.addClickListener(event -> showRepository(repositorySelector.getValue()));
         addRepositoryButton.setIcon(PacosSvgIcon.PLUS.create());
         addRepositoryButton.setText("");
         addRepositoryButton.setTooltipText(ADD_REPOSITORY);
-        addRepositoryButton.getElement().setAttribute("aria-label", ADD_REPOSITORY);
+        addRepositoryButton.getElement().setAttribute(ARIA_LABEL, ADD_REPOSITORY);
         removeRepositoryButton.setIcon(PacosSvgIcon.TRASH.create());
         removeRepositoryButton.setText("");
         removeRepositoryButton.setTooltipText(REMOVE_REPOSITORY);
-        removeRepositoryButton.getElement().setAttribute("aria-label", REMOVE_REPOSITORY);
+        removeRepositoryButton.getElement().setAttribute(ARIA_LABEL, REMOVE_REPOSITORY);
         repositorySelector.setWidthFull();
         addRepositoryButton.addClickListener(event -> openAddRepositoryDialog());
         removeRepositoryButton.addClickListener(event -> removeSelectedRepository());
@@ -68,7 +77,7 @@ public class MarketplaceView extends VerticalLayout {
         repositoryLabel.addClassName("app-center-repository-label");
         repositoryLabel.setAlignItems(Alignment.CENTER);
         repositoryLabel.setSpacing(false);
-        HorizontalLayout toolbar = new HorizontalLayout(repositoryLabel, repositorySelector, addRepositoryButton, removeRepositoryButton);
+        HorizontalLayout toolbar = new HorizontalLayout(repositoryLabel, repositorySelector, refreshRepositoryButton, addRepositoryButton, removeRepositoryButton);
         toolbar.setWidthFull();
         toolbar.setAlignItems(Alignment.CENTER);
         toolbar.setFlexGrow(1, repositorySelector);
@@ -119,6 +128,15 @@ public class MarketplaceView extends VerticalLayout {
             remove(pluginListView);
         }
         pluginListView = new PluginListView(pluginProxy, repository);
+        PluginListView loadingView = pluginListView;
+        refreshRepositoryButton.setEnabled(false);
+        refreshRepositoryButton.addClassName("app-center-refresh-loading");
+        loadingView.setOnLoaded(() -> {
+            if (pluginListView == loadingView) {
+                refreshRepositoryButton.setEnabled(true);
+                refreshRepositoryButton.removeClassName("app-center-refresh-loading");
+            }
+        });
         add(pluginListView);
         setFlexGrow(1, pluginListView);
         RefreshAvailablePluginEvent.fireEvent(repository, this, pluginListView);

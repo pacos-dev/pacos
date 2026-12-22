@@ -16,6 +16,7 @@ import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.component.workbench.WorkbenchKey;
 import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.credential.CredentialService;
+import org.pacos.base.diagnostics.ClassLoaderDiagnostics;
 import org.pacos.base.security.SecretEncryptionService;
 import org.pacos.base.variable.VariableProcessor;
 import org.pacos.core.component.credential.service.CredentialVaultService;
@@ -147,16 +148,21 @@ class IsolatedPluginRuntimeFactoryTest {
             var credentials = mock(CredentialVaultService.class);
             var variables = mock(VariableProcessor.class);
             var encryption = mock(SecretEncryptionService.class);
+            var diagnostics = mock(ClassLoaderDiagnostics.class);
+            host.getBeanFactory().registerSingleton("diagnostics", diagnostics);
             host.getBeanFactory().registerSingleton("credentials", credentials);
             host.getBeanFactory().registerSingleton("variables", variables);
             host.getBeanFactory().registerSingleton("encryption", encryption);
             host.refresh();
             var exports = new IsolatedPluginRuntimeFactory(host).exports("probe");
-            assertEquals(Set.of(CredentialService.class, VariableProcessor.class, SecretEncryptionService.class),
+            assertEquals(Set.of(CredentialService.class, VariableProcessor.class, SecretEncryptionService.class, ClassLoaderDiagnostics.class),
                     exports.keySet());
             assertNotSame(credentials, exports.get(CredentialService.class));
             assertNotSame(variables, exports.get(VariableProcessor.class));
             assertNotSame(encryption, exports.get(SecretEncryptionService.class));
+            assertNotSame(diagnostics, exports.get(ClassLoaderDiagnostics.class));
+            ((ClassLoaderDiagnostics) exports.get(ClassLoaderDiagnostics.class)).snapshot();
+            verify(diagnostics).snapshot();
         }
     }
 

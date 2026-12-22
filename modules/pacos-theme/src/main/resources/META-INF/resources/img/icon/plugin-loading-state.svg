@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 110">
+    <style>@media (prefers-reduced-motion: no-preference) { .refresh { transform-origin:107px 72px; animation: spin 2s linear infinite; } } @keyframes spin { to {
+        transform:rotate(360deg); } }
+    </style>
+    <g stroke="#8292a8" stroke-width="1.5" fill="#8292a8" fill-opacity=".08" stroke-linejoin="round">
+        <path d="M22 30 L57 12 L92 30 L57 49 Z M22 30 V68 L57 87 L57 49 M57 87 L92 68 V30"/>
+        <path d="M40 21 L75 40 V55"/>
+    </g>
+    <circle cx="107" cy="72" r="29" fill="#5288db" fill-opacity=".12"/>
+    <g class="refresh" fill="none" stroke="#5288db" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M91 68 A17 17 0 0 1 121 60 L124 66 M124 55 V66 H113"/>
+        <path d="M123 76 A17 17 0 0 1 93 84 L90 78 M90 89 V78 H101"/>
+    </g>
+</svg>

@@ -2,38 +2,42 @@ package org.pacos.core.component.plugin.view.window.tab;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
-import org.pacos.base.window.config.impl.ConfirmationWindowConfig;
-import org.pacos.base.event.UISystem;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import com.vaadin.flow.component.textfield.TextField;
-import org.pacos.core.component.repository.service.RepositoryFieldException;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.textfield.TextField;
+import java.util.List;
+
 import org.config.ProxyMock;
 import org.config.VaadinMock;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
-import org.pacos.core.component.plugin.event.RefreshAvailablePluginEvent;
+import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserDTO;
+import org.pacos.base.window.config.impl.ConfirmationWindowConfig;
 import org.pacos.config.repository.data.AppRepository;
+import org.pacos.config.repository.info.Plugin;
+import org.pacos.core.component.plugin.event.RefreshAvailablePluginEvent;
 import org.pacos.core.component.plugin.proxy.PluginProxy;
+import org.pacos.core.component.plugin.view.plugin.PluginListView;
 import org.pacos.core.component.repository.domain.PluginRepository;
 import org.pacos.core.component.repository.service.PluginRepositoryService;
-
-import java.util.List;
+import org.pacos.core.component.repository.service.RepositoryFieldException;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
-import static org.mockito.Mockito.mockStatic;
 
 class MarketplaceViewTest {
 
@@ -196,6 +200,78 @@ class MarketplaceViewTest {
 
         verify(uiSystem.getWindowManager()).showModalWindow(any(ConfirmationWindowConfig.class));
         verify(repositoryService, never()).deleteRepository(anyLong());
+    }
+
+    @Test
+    void whenCallRefreshThenReloadSelectedRepositoryWithoutChangingSelection() {
+        VaadinMock.mockSystem();
+        PluginProxy pluginProxy = ProxyMock.pluginProxyMock();
+        PluginRepositoryService repositoryService = pluginProxy.getPluginRepositoryService();
+        PluginRepository selected = repository(1L);
+        AppRepository repository = AppRepository.pluginRepo();
+        when(repositoryService.findAll()).thenReturn(List.of(selected));
+        when(repositoryService.getSelectedRepository()).thenReturn(selected);
+        when(repositoryService.toAppRepository(selected)).thenReturn(repository);
+        MarketplaceView view = new MarketplaceView(pluginProxy);
+
+        Button refresh = view.getChildren()
+                .filter(HorizontalLayout.class::isInstance)
+                .flatMap(Component::getChildren)
+                .filter(Button.class::isInstance)
+                .map(Button.class::cast)
+                .filter(button -> "Refresh plugins".equals(button.getElement().getAttribute("aria-label")))
+                .findFirst().orElseThrow();
+        assertFalse(refresh.isEnabled());
+        completeLoading(view, List.of());
+        assertTrue(refresh.isEnabled());
+        refresh.click();
+        assertFalse(refresh.isEnabled());
+        completeLoading(view, null);
+        assertTrue(refresh.isEnabled());
+
+        refreshEvent.verify(() -> RefreshAvailablePluginEvent.fireEvent(
+                eq(repository), same(view), any()), times(2));
+        verify(repositoryService, never()).selectRepository(anyLong());
+        assertEquals(selected, findSelector(view).getValue());
+    }
+
+    @Test
+    void whenCallRefreshWithoutManagementPermissionThenReloadCatalog() {
+        VaadinMock.mockSystem(new UserDTO(3, "user", 0));
+        PluginProxy pluginProxy = ProxyMock.pluginProxyMock();
+        PluginRepositoryService repositoryService = pluginProxy.getPluginRepositoryService();
+        PluginRepository selected = repository(1L);
+        AppRepository repository = AppRepository.pluginRepo();
+        when(repositoryService.findAll()).thenReturn(List.of(selected));
+        when(repositoryService.getSelectedRepository()).thenReturn(selected);
+        when(repositoryService.toAppRepository(selected)).thenReturn(repository);
+        MarketplaceView view = new MarketplaceView(pluginProxy);
+
+        List<Button> buttons = view.getChildren()
+                .filter(HorizontalLayout.class::isInstance)
+                .flatMap(Component::getChildren)
+                .filter(Button.class::isInstance)
+                .map(Button.class::cast)
+                .toList();
+
+        assertEquals(List.of("Refresh plugins", "Add repository", "Remove repository"),
+                buttons.stream().map(button -> button.getElement().getAttribute("aria-label")).toList());
+        assertFalse(buttons.get(0).isEnabled());
+        completeLoading(view, List.of());
+        assertTrue(buttons.get(0).isEnabled());
+        assertFalse(buttons.get(1).isEnabled());
+        assertFalse(buttons.get(2).isEnabled());
+        buttons.get(0).click();
+
+        refreshEvent.verify(() -> RefreshAvailablePluginEvent.fireEvent(
+                eq(repository), same(view), any()), times(2));
+        verify(repositoryService, never()).selectRepository(anyLong());
+    }
+
+    private static void completeLoading(MarketplaceView view, List<Plugin> plugins) {
+        view.getChildren().filter(PluginListView.class::isInstance)
+                .map(PluginListView.class::cast).findFirst().orElseThrow().listLoaded(plugins);
+        VaadinMock.executeAllUiCommands();
     }
 
     private static PluginRepository repository(Long id) {

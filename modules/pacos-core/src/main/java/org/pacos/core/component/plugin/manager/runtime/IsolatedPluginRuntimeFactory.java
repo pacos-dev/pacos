@@ -1,5 +1,7 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
+import jakarta.servlet.ServletConfig;
+import jakarta.servlet.ServletContext;
 import java.net.URL;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -7,12 +9,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
-import jakarta.servlet.ServletConfig;
-import jakarta.servlet.ServletContext;
-
 import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.credential.CredentialService;
+import org.pacos.base.diagnostics.ClassLoaderDiagnostics;
 import org.pacos.base.security.SecretEncryptionService;
 import org.pacos.base.variable.VariableProcessor;
 import org.pacos.core.component.credential.service.CredentialVaultService;
@@ -106,6 +106,7 @@ public final class IsolatedPluginRuntimeFactory {
                     new PluginTabSheetStateStore(coreContext.getBean(TabSheetStateStore.class), pluginName));
         }
         export(services, VariableProcessor.class);
+        export(services, ClassLoaderDiagnostics.class);
         export(services, SecretEncryptionService.class);
         services.replaceAll((contract, service) ->
                 HostServiceExport.expose(contract, service, coreContext.getClassLoader()));
