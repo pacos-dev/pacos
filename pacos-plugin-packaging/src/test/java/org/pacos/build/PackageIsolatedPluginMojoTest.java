@@ -144,6 +144,30 @@ class PackageIsolatedPluginMojoTest {
     }
 
     @Test
+    void whenCallExecuteWithMismatchedPlatformVersionThenRejectPackaging() throws Exception {
+        MavenProject project = new MavenProject();
+        project.setArtifacts(Set.of(artifact("org.springframework", "spring-core", Artifact.SCOPE_COMPILE, "jar", null)));
+        var failure = assertThrows(MojoExecutionException.class, configuredMojo(project)::execute);
+        assertTrue(failure.getMessage().contains("Platform isolated dependency version mismatch"));
+    }
+
+    @Test
+    void whenCallExecuteWithMatchingPlatformVersionThenExcludePlatformArtifact() throws Exception {
+        MavenProject project = new MavenProject();
+        String version;
+        try (var input = org.pacos.config.packaging.PlatformIsolatedCatalog.class.getResourceAsStream("/META-INF/pacos/platform-isolated-versions-v1.txt")) {
+            version = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).lines()
+                    .filter(line -> line.startsWith("org.springframework:spring-core:"))
+                    .findFirst().orElseThrow().split(":")[2];
+        }
+        Artifact spring = new DefaultArtifact("org.springframework", "spring-core", version, Artifact.SCOPE_COMPILE,
+                "jar", null, new DefaultArtifactHandler("jar"));
+        project.setArtifacts(Set.of(spring));
+        configuredMojo(project).execute();
+        assertTrue(Files.readString(temp.resolve("staging/META-INF/pacos/plugin-classpath.json")).contains("\"libraries\":[]"));
+    }
+
+    @Test
     void wrapsStagingIoFailure() throws Exception {
         Path blocked = Files.writeString(temp.resolve("blocked"), "file");
         PackageIsolatedPluginMojo mojo = configuredMojo(new MavenProject());

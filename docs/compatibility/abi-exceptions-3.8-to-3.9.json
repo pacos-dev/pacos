@@ -1,0 +1,10 @@
+{
+  "baseline": "3.8.0",
+  "candidate": "3.9.0",
+  "accepted": {
+    "org.pacos.base.window.WindowState.height:FIELD_TYPE_CHANGED": "Internal and private plugin usage; coordinated recompilation required.",
+    "org.pacos.core.component.plugin.service.data.PluginsToUpdate.repository():METHOD_REMOVED": "Internal and private plugin usage; coordinated recompilation required.",
+    "org.pacos.core.component.plugin.service.data.PluginsToUpdate.PluginsToUpdate(java.util.List,org.pacos.config.repository.data.AppRepository):CONSTRUCTOR_REMOVED": "Internal and private plugin usage; coordinated recompilation required.",
+    "org.pacos.core.system.service.AutoUpdateService.AutoUpdateService(org.pacos.core.system.service.SystemUpdateService,org.pacos.core.component.plugin.service.PluginVersionChecker,org.pacos.core.component.registry.proxy.RegistryProxy,org.pacos.core.component.plugin.service.PluginUpdateService):CONSTRUCTOR_REMOVED": "Explicitly accepted for the 3.9.0 migration; no restoration of the previous constructor."
+  }
+}

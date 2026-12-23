@@ -107,7 +107,121 @@
         </dependency>
     </dependencies>
     <build>
+        <resources>
+            <resource><directory>src/main/resources</directory></resource>
+            <resource>
+                <directory>${project.build.directory}/generated-resources</directory>
+            </resource>
+        </resources>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-help-plugin</artifactId>
+                <version>3.5.2</version>
+                <executions>
+                    <execution><id>nested-user-settings-path</id><phase>generate-sources</phase>
+                        <goals><goal>evaluate</goal></goals>
+                        <configuration><expression>session.request.userSettingsFile</expression>
+                            <output>${project.build.directory}/nested-user-settings-path.txt</output></configuration>
+                    </execution>
+                    <execution><id>nested-global-settings-path</id><phase>generate-sources</phase>
+                        <goals><goal>evaluate</goal></goals>
+                        <configuration><expression>session.request.globalSettingsFile</expression>
+                            <output>${project.build.directory}/nested-global-settings-path.txt</output></configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <version>3.6.1</version>
+                <executions><execution><id>compile-build-tools</id><phase>generate-sources</phase>
+                    <goals><goal>add-source</goal></goals>
+                    <configuration><sources><source>${project.basedir}/build</source></sources></configuration>
+                </execution></executions>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.1.0</version>
+                <executions>
+                    <execution>
+                        <id>generate-private-runtime-catalog</id>
+                        <phase>generate-resources</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration>
+                            <target>
+                                <condition property="nested.maven.executable"
+                                           value="${maven.home}/bin/mvn.cmd"
+                                           else="${maven.home}/bin/mvn">
+                                    <os family="windows"/>
+                                </condition>
+                                <condition property="nested.maven.offline" value="-o" else="">
+                                    <istrue value="${settings.offline}"/>
+                                </condition>
+                                <loadfile property="nested.maven.user.settings.path"
+                                          srcFile="${project.build.directory}/nested-user-settings-path.txt">
+                                    <filterchain><striplinebreaks/></filterchain>
+                                </loadfile>
+                                <loadfile property="nested.maven.global.settings.path"
+                                          srcFile="${project.build.directory}/nested-global-settings-path.txt">
+                                    <filterchain><striplinebreaks/></filterchain>
+                                </loadfile>
+                                <condition property="nested.maven.user.settings"
+                                           value="${nested.maven.user.settings.path}"
+                                           else="${maven.home}/conf/settings.xml">
+                                    <available file="${nested.maven.user.settings.path}"/>
+                                </condition>
+                                <condition property="nested.maven.global.settings"
+                                           value="${nested.maven.global.settings.path}"
+                                           else="${maven.home}/conf/settings.xml">
+                                    <available file="${nested.maven.global.settings.path}"/>
+                                </condition>
+                                <mkdir dir="${project.build.directory}"/>
+                                <delete file="${project.build.directory}/generated-resources/META-INF/pacos/platform-isolated-artifacts-v1.txt"/>
+                                <delete file="${project.build.directory}/generated-resources/META-INF/pacos/platform-isolated-versions-v1.txt"/>
+                                <delete file="${project.build.outputDirectory}/META-INF/pacos/platform-isolated-artifacts-v1.txt"/>
+                                <delete file="${project.build.outputDirectory}/META-INF/pacos/platform-isolated-versions-v1.txt"/>
+                                <copy file="${project.basedir}/build/private-runtime-pom.xml.template"
+                                      tofile="${project.build.directory}/private-runtime-pom.xml" overwrite="true">
+                                    <filterset>
+                                        <filter token="platform.version" value="${project.version}"/>
+                                        <filter token="bom.path" value="${project.basedir}/../pacos-bom/pom.xml"/>
+                                    </filterset>
+                                </copy>
+                                <exec executable="${nested.maven.executable}" failonerror="false"
+                                      resultproperty="nested.maven.exit">
+                                    <arg value="-B"/>
+                                    <arg line="${nested.maven.offline}"/>
+                                    <arg value="-s"/>
+                                    <arg value="${nested.maven.user.settings}"/>
+                                    <arg value="-gs"/>
+                                    <arg value="${nested.maven.global.settings}"/>
+                                    <arg value="-Dmaven.repo.local=${settings.localRepository}"/>
+                                    <arg value="-Dstyle.color=never"/>
+                                    <arg value="-f"/>
+                                    <arg value="${project.build.directory}/private-runtime-pom.xml"/>
+                                    <arg value="org.apache.maven.plugins:maven-dependency-plugin:3.8.1:list"/>
+                                    <arg value="-DincludeScope=runtime"/>
+                                    <arg value="-DoutputFile=${project.build.directory}/private-runtime-dependencies.txt"/>
+                                </exec>
+                                <delete file="${project.build.directory}/nested-user-settings-path.txt"/>
+                                <delete file="${project.build.directory}/nested-global-settings-path.txt"/>
+                                <fail message="Nested Maven dependency resolution failed (exit ${nested.maven.exit})">
+                                    <condition><not><equals arg1="${nested.maven.exit}" arg2="0"/></not></condition>
+                                </fail>
+                                <exec executable="${java.home}/bin/java" failonerror="true">
+                                    <arg value="${project.basedir}/build/GenerateCatalog.java"/>
+                                    <arg value="${project.build.directory}/private-runtime-dependencies.txt"/>
+                                    <arg value="${project.basedir}/src/main/resources/META-INF/pacos/shared-contracts-v1.txt"/>
+                                    <arg value="${project.build.directory}/generated-resources/META-INF/pacos"/>
+                                </exec>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>

@@ -5,11 +5,11 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.HashSet;
-import java.util.stream.Collectors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -20,20 +20,20 @@ import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.PluginResource;
 import org.pacos.core.component.plugin.manager.UnloadProgressProbe;
+import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.runtime.PermissionDefinition;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivation;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivationListener;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivationShutdownPreparation;
-import org.pacos.core.component.plugin.manager.runtime.PluginPermissionDiscovery;
-import org.springframework.context.support.GenericApplicationContext;
-import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
-import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
 import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
+import org.pacos.core.component.plugin.manager.runtime.PluginPermissionDiscovery;
+import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
+import org.springframework.context.support.GenericApplicationContext;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -241,7 +241,8 @@ class PluginUnloadIsolationExperimentTest {
             assertEquals(4, initialized.size());
             assertEquals(initialized, removed);
             assertEquals(4, initialized.stream().map(PluginActivation::id).distinct().count());
-            assertEquals(Set.of("proxy.view", "proxy.configuration", "proxy.runtime"),
+            assertEquals(Set.of("proxy.view", "proxy.configuration", "proxy.runtime",
+                            "proxy.api.server.read", "proxy.api.server.control", "proxy.api.server.destination.update"),
                     permissions.stream().map(PermissionDefinition::getKey).filter(key -> key.startsWith("proxy."))
                             .collect(Collectors.toSet()));
             assertTrue(permissions.stream().allMatch(permission -> permission.getClass() == PermissionDefinition.class));
