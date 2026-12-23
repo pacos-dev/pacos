@@ -297,3 +297,43 @@ Aktualna decyzja zastępuje wcześniejszy zakaz classifierów: współrzędne pr
 ApiNity: 1458 testów bez błędów w końcowym przebiegu, 72 prywatne JAR-y, w tym warianty natywne Netty. Właściciel potwierdził instalację i działanie. Dedykowany test importu OpenAPI oraz retencji po użyciu Netty pozostaje bramką regresji. `spring-boot-loader` przeniesiono z głównego POM do scope test w pacos-core; 13 testów indeksów przeszło, biblioteka nie występuje w końcowym JAR ApiNity. Start przebudowanego engine pozostaje do sprawdzenia.
 
 MockServer: pierwszy clean verify V2 — 768 testów bez błędów, 6 prywatnych JAR-ów, w tym oryginalny WireMock Standalone. Aktywacja i uruchomienie serwera pozostają do sprawdzenia.
+
+### Generowanie katalogu prywatnego runtime platformy
+
+Katalog GA i odpowiadający mu katalog GAV są generowane w fazie generate-resources modułu pacos-config z rozwiązanego grafu Maven opisanego w
+build/private-runtime-pom.xml.template. Graf dziedziczy źródłowy pacos-bom; kontrakty współdzielone są odejmowane od zbioru prywatnego. Katalogi są sortowane i publikowane jako
+zasoby pacos-config, bez dodatkowego artefaktu Maven.
+
+Spring Boot pozostaje częścią runtime engine. Agregator spring-boot-starter nie jest wymagany przez zainstalowane pluginy; uruchomienie standalone pozostaje niezależne. Jakarta
+Annotation API jest jawnym wymaganiem lifecycle.
+
+Packaging odrzuca konflikt wersji prywatnej biblioteki platformowej. Runtime sprawdza nazwę archiwum i dostępne metadane Maven. Faza verify engine sprawdza obecność wymaganych
+archiwów w BOOT-INF/lib. Brak pom.properties oznacza walidację na podstawie nazwy, nie kryptograficzne potwierdzenie tożsamości.
+
+### Dependency version authority
+
+Spring Boot BOM manages its supported dependencies. PacOS BOM supplements it; overrides require a documented compatibility or security justification. Flyway and HSQLDB use the
+Spring Boot managed versions in both the platform and plugin parent. Exact GAV validation remains mandatory. Existing database migration compatibility must be verified before
+release.
+
+### Regression of generated runtime catalog
+
+Standard reactor: 3677 tests, 0 failures/errors, 27 skipped. Packaging fixtures passed; engine verification confirmed 47 private runtime artifacts. Opt-in diagnostic GC
+(`-XX:SoftRefLRUPolicyMSPerMB=0`): six-plugin coexistence reclaimed 12/12 retired loaders, including 6/6 while other plugins remained active; Proxy restart, unload retry, Vaadin
+metadata and window isolation passed. HTTP isolation 5/5 and Automation SPI 1/1 passed. Two historical partial-private JPA experiments still fail on CrudMethodMetadata visibility;
+this is not acceptance of that partial boundary.
+
+Default GC: five of six focused experiments retained only the final loader within the 30-second deadline. A separate Proxy run reproduced 1/4 retained. Heap graph analysis
+identified
+`ObjectMethods.OBJECTS_EQUALS -> DirectMethodHandle.asTypeSoftCache -> SoftReference -> DirectMethodHandle.type -> MethodType.ptypes -> ParameterBinding$BindingIdentifier -> PluginClassLoader`.
+Reverse traversal excluding Reference.referent found no strong root for that loader (70302 visited nodes). This is evidence for the sampled Proxy run, not a proof for every plugin
+or JVM. No production GC tuning or global cache eviction was introduced. Test-only host contract indexing and Proxy permission expectations were updated to match V2 and the current
+plugin API.
+
+Effective BOM comparison also identified Mockito core and JUnit Jupiter as the only remaining version overrides shared with Spring Boot. Removed both overrides (5.21.0 -> 5.24.0);
+reactor regression passed. Local database compatibility experiment created a temporary file database using HSQLDB 2.7.4 and Flyway 13.8.1, applied all 18 current core migrations,
+inserted a sentinel row, then reopened with HSQLDB 2.7.3 and Flyway 12.11.0. Validation, repair and migrate succeeded, no migrations were repeated, all 18 history entries and
+sentinel data were preserved. This covers the generated fixture, not every existing production database or plugin schema.
+
+Dependency upgrades are governed by [the mandatory dependency upgrade procedure](dependency-upgrade.md). Generated catalog differences, effective BOM alignment, historical plugin
+compatibility, persistence and isolation evidence are release gates.

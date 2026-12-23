@@ -15,7 +15,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.jar.JarFile;
-import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 
 import org.pacos.core.component.plugin.manager.runtime.artifact.PluginArtifactIndex;
@@ -37,26 +36,29 @@ public final class PlatformIsolatedArtifactSources implements AutoCloseable {
     public static List<String> catalog() throws IOException {
         try (InputStream input = PlatformIsolatedArtifactSources.class.getResourceAsStream(CATALOG)) {
             if (input == null) throw new IOException("Missing platform isolated artifact catalog");
-            List<String> lines = new String(input.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
-            if (lines.isEmpty() || !"version=1".equals(lines.getFirst()))
-                throw new IOException("Unsupported platform isolated artifact catalog");
-            List<String> ids = lines.subList(1, lines.size());
-            if (ids.isEmpty() || ids.stream().anyMatch(id -> !id.matches("[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+"))
-                    || new HashSet<>(ids).size() != ids.size())
-                throw new IOException("Invalid platform isolated artifact catalog");
-            return List.copyOf(ids);
+            return List.copyOf(org.pacos.config.packaging.PlatformIsolatedCatalog.parseIds(
+                    new String(input.readAllBytes(), StandardCharsets.UTF_8).lines().toList()));
         }
+    }
+
+    /** Exact versions of the host-provided private runtime archives. */
+    static Map<String, String> versions() throws IOException {
+        return org.pacos.config.packaging.PlatformIsolatedCatalog.versions(new HashSet<>(catalog()));
     }
 
     /** IDE/classpath mode. The supplied paths are the actual resolved runtime classpath. */
     public static PlatformIsolatedArtifactSources fromClasspath(List<Path> classpath) throws IOException {
         Map<String, Path> found = new LinkedHashMap<>();
+        Map<String, String> versions = versions();
         List<Path> paths = classpath.stream().map(path -> path.toAbsolutePath().normalize()).toList();
         for (String id : catalog()) {
             String artifact = id.substring(id.indexOf(':') + 1);
             List<Path> matches = paths.stream().filter(path -> matches(artifact, path.getFileName().toString())).toList();
             Path source = requireSingleMatch(id, matches, "on classpath");
-            validate(id, source);
+            if (found.containsValue(source)) {
+                throw new IOException("Ambiguous platform isolated archive ownership: " + source);
+            }
+            validate(id, versions.get(id), source);
             found.put(id, source);
         }
         return new PlatformIsolatedArtifactSources(found, null);
@@ -148,11 +150,16 @@ public final class PlatformIsolatedArtifactSources implements AutoCloseable {
 
     private static Map<String, Path> extractEngineArchives(Path engine, Path directory) throws IOException {
         Map<String, Path> found = new LinkedHashMap<>();
+        Map<String, String> versions = versions();
         try (JarFile jar = new JarFile(engine.toFile(), true)) {
             List<String> entries = jar.stream().filter(entry -> !entry.isDirectory()
                     && entry.getName().startsWith(BOOT_LIB)).map(ZipEntry::getName).toList();
             for (String id : catalog()) {
                 String entry = resolveEngineEntry(id, entries);
+                if (found.values().stream().anyMatch(path -> path.getFileName().toString()
+                        .equals(entry.substring(BOOT_LIB.length())))) {
+                    throw new IOException("Ambiguous platform isolated archive ownership: " + entry);
+                }
                 Path root = directory.toAbsolutePath().normalize();
                 Path target = root.resolve(entry.substring(BOOT_LIB.length())).normalize();
                 if (!target.startsWith(root) || !root.equals(target.getParent())) {
@@ -161,7 +168,7 @@ public final class PlatformIsolatedArtifactSources implements AutoCloseable {
                 try (InputStream input = jar.getInputStream(jar.getJarEntry(entry))) {
                     Files.copy(input, target);
                 }
-                validate(id, target);
+                validate(id, versions.get(id), target);
                 found.put(id, target);
             }
         }
@@ -183,15 +190,23 @@ public final class PlatformIsolatedArtifactSources implements AutoCloseable {
     }
 
     private static boolean matches(String artifact, String filename) {
-        return Pattern.matches(Pattern.quote(artifact) + "-[0-9][A-Za-z0-9._+-]*\\.jar", filename);
+        return org.pacos.config.packaging.PlatformIsolatedCatalog.matchesArchiveName("unused:" + artifact, filename);
     }
 
-    private static void validate(String id, Path source) throws IOException {
+    private static void validate(String id, String version, Path source) throws IOException {
         if (!Files.isRegularFile(source)) throw new IOException("Missing platform isolated archive " + id + " at " + source);
-        try (JarFile ignored = new JarFile(source.toFile(), true)) {
+        String expected = org.pacos.config.packaging.PlatformIsolatedCatalog.archiveName(id, version);
+        if (!expected.equals(source.getFileName().toString())) {
+            throw new IOException("Platform isolated version mismatch for " + id + ": expected "
+                    + expected + ", found " + source.getFileName());
+        }
+        try (JarFile jar = new JarFile(source.toFile(), true)) {
+            try (InputStream input = Files.newInputStream(source)) {
+                org.pacos.config.packaging.PlatformIsolatedCatalog.validateArchiveMetadata(id, version, input);
+            }
             PluginArtifactIndex.create(List.of(source));
         } catch (IOException | RuntimeException failure) {
-            throw new IOException("Invalid platform isolated archive " + id + " at " + source, failure);
+            throw new IOException("Invalid platform isolated archive " + id + " at " + source + ": " + failure.getMessage(), failure);
         }
     }
 

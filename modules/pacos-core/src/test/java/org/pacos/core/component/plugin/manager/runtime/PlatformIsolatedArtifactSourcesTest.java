@@ -53,7 +53,7 @@ class PlatformIsolatedArtifactSourcesTest {
         try (var jar = new JarOutputStream(Files.newOutputStream(engine))) {
             for (String id : catalog) {
                 String artifact = id.substring(id.indexOf(':') + 1);
-                jar.putNextEntry(new ZipEntry("BOOT-INF/lib/" + artifact + "-1.0.jar"));
+                jar.putNextEntry(new ZipEntry("BOOT-INF/lib/" + artifact + "-" + PlatformIsolatedArtifactSources.versions().get(id) + ".jar"));
                 archive.writeTo(jar);
             }
         }
@@ -211,6 +211,37 @@ class PlatformIsolatedArtifactSourcesTest {
     }
 
     @Test
+    void whenResolveClasspathWithWrongVersionThenRejectArchive() throws Exception {
+        List<Path> classpath = new ArrayList<>();
+        try (var valid = PlatformIsolatedArtifactSources.fromClassLoader(getClass().getClassLoader())) {
+            classpath.addAll(valid.orderedArchives());
+        }
+        Path original = classpath.stream().filter(path -> path.getFileName().toString().startsWith("HikariCP-"))
+                .findFirst().orElseThrow();
+        Path wrong = Files.copy(original, temp.resolve("HikariCP-0.0.jar"));
+        classpath.remove(original);
+        classpath.add(wrong);
+        IOException failure = assertThrows(IOException.class,
+                () -> PlatformIsolatedArtifactSources.fromClasspath(classpath));
+        assertTrue(failure.getMessage().contains("Platform isolated version mismatch"));
+    }
+
+    @Test
+    void whenResolveArchiveWithWrongMavenMetadataThenRejectArchive() throws Exception {
+        String id = "com.zaxxer:HikariCP";
+        String version = PlatformIsolatedArtifactSources.versions().get(id);
+        Path wrong = temp.resolve("HikariCP-" + version + ".jar");
+        try (var jar = new JarOutputStream(Files.newOutputStream(wrong))) {
+            jar.putNextEntry(new ZipEntry("META-INF/maven/com.zaxxer/HikariCP/pom.properties"));
+            jar.write("groupId=com.zaxxer\nartifactId=HikariCP\nversion=0.0\n"
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        IOException failure = assertThrows(IOException.class,
+                () -> PlatformIsolatedArtifactSources.fromClasspath(List.of(wrong)));
+        assertTrue(failure.getMessage().contains("Maven metadata mismatch"));
+    }
+
+    @Test
     void rejectsIncompleteEngineAndRemovesPartialExtraction() throws Exception {
         Path engine = temp.resolve("incomplete-engine.jar");
         try (JarOutputStream ignored = new JarOutputStream(Files.newOutputStream(engine))) {
@@ -230,7 +261,7 @@ class PlatformIsolatedArtifactSourcesTest {
         String id = PlatformIsolatedArtifactSources.catalog().getFirst();
         String artifact = id.substring(id.indexOf(':') + 1);
         try (var jar = new JarOutputStream(Files.newOutputStream(engine))) {
-            jar.putNextEntry(new ZipEntry("BOOT-INF/lib/../" + artifact + "-1.0.jar"));
+            jar.putNextEntry(new ZipEntry("BOOT-INF/lib/../" + artifact + "-" + PlatformIsolatedArtifactSources.versions().get(id) + ".jar"));
             jar.write(42);
         }
         assertThrows(IOException.class, () -> PlatformIsolatedArtifactSources.fromEngine(engine, temp));

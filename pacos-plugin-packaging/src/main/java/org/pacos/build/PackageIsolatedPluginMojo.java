@@ -46,7 +46,9 @@ public final class PackageIsolatedPluginMojo extends AbstractMojo {
             prepareStagingDirectory();
             List<Artifact> artifacts = resolvedArtifacts();
             Set<String> platformIds = loadCatalog("shared-contracts-v1.txt");
-            platformIds.addAll(loadCatalog("platform-isolated-artifacts-v1.txt"));
+            Set<String> isolatedIds = loadCatalog("platform-isolated-artifacts-v1.txt");
+            validatePlatformVersions(artifacts, isolatedIds);
+            platformIds.addAll(isolatedIds);
             Set<String> developmentIds = loadCatalog("development-only-artifacts-v1.txt");
             validateDevelopmentScopes(artifacts, developmentIds);
             List<String> libraries = preparePrivateLibraries(artifacts, platformIds, developmentIds);
@@ -96,6 +98,23 @@ public final class PackageIsolatedPluginMojo extends AbstractMojo {
                         && !Artifact.SCOPE_SYSTEM.equals(artifact.getScope()))
                 .sorted(Comparator.comparing(PackageIsolatedPluginMojo::gav))
                 .toList();
+    }
+
+    private void validatePlatformVersions(List<Artifact> artifacts, Set<String> isolatedIds)
+            throws MojoExecutionException {
+        java.util.Map<String, String> versions;
+        try {
+            versions = org.pacos.config.packaging.PlatformIsolatedCatalog.versions(isolatedIds);
+        } catch (IOException e) {
+            throw new MojoExecutionException(e.getMessage(), e);
+        }
+        for (Artifact artifact : artifacts) {
+            String expected = versions.get(id(artifact));
+            if (expected != null && (!expected.equals(artifact.getVersion()) || artifact.hasClassifier())) {
+                throw new MojoExecutionException("Platform isolated dependency version mismatch: "
+                        + gav(artifact) + "; expected " + id(artifact) + ":" + expected);
+            }
+        }
     }
 
     private static void validateDevelopmentScopes(List<Artifact> artifacts, Set<String> developmentIds)
@@ -190,12 +209,7 @@ public final class PackageIsolatedPluginMojo extends AbstractMojo {
         try (InputStream input = PackageIsolatedPluginMojo.class.getResourceAsStream("/META-INF/pacos/" + name)) {
             if (input == null) throw new MojoExecutionException("Missing platform artifact catalog " + name);
             List<String> lines = new String(input.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
-            if (lines.isEmpty() || !"version=1".equals(lines.getFirst())) throw new MojoExecutionException("Unsupported platform artifact catalog " + name);
-            List<String> ids = lines.subList(1, lines.size());
-            Set<String> result = new HashSet<>(ids);
-            if (ids.isEmpty() || ids.stream().anyMatch(id -> !id.matches("[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+")) || result.size() != ids.size())
-                throw new MojoExecutionException("Invalid platform artifact catalog " + name);
-            return result;
+            return new HashSet<>(org.pacos.config.packaging.PlatformIsolatedCatalog.parseIds(lines));
         }
     }
 

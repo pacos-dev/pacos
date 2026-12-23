@@ -1,6 +1,8 @@
 package org.pacos.core.component.settings.view.tab;
 
 import org.config.ProxyMock;
+import org.config.VaadinMock;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
@@ -11,6 +13,11 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 
 class SystemAccessTabLayoutTest {
+
+    @BeforeEach
+    void setUp() {
+        VaadinMock.mockSystem();
+    }
 
     @Test
     void whenInitializeViewThenNoException() {

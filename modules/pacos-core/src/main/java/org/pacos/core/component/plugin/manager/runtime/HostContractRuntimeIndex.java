@@ -28,13 +28,27 @@ final class HostContractRuntimeIndex {
         this.copies = List.copyOf(copies);
     }
 
-    // Class loading and initialization may fail with LinkageError.
-    // Cleanup must also run for these failures before the original error is propagated.
-    @SuppressWarnings("java:S1181")
     static HostContractRuntimeIndex create(ClassLoader loader) throws IOException {
+        return create(loader, null);
+    }
+
+    /** Adds a test contract archive to the same owned index and cleanup lifecycle. */
+    // Class loading can raise LinkageError; cleanup must precede propagation of any Error.
+    @SuppressWarnings("java:S1181")
+    static HostContractRuntimeIndex create(ClassLoader loader, SharedHostContractIndex.Artifact additional)
+            throws IOException {
         List<Path> copies = new ArrayList<>();
+        if (additional != null) {
+            copies.add(additional.path());
+        }
         try {
-            return new HostContractRuntimeIndex(buildIndex(loader, copies), copies);
+            SharedHostContractIndex index = buildIndex(loader, copies);
+            if (additional != null) {
+                List<SharedHostContractIndex.Artifact> artifacts = new ArrayList<>(index.artifacts());
+                artifacts.add(additional);
+                index = SharedHostContractIndex.create(artifacts);
+            }
+            return new HostContractRuntimeIndex(index, copies);
         } catch (IOException | RuntimeException | Error failure) {
             for (Path copy : copies) {
                 try {

@@ -28,6 +28,11 @@ public final class IsolatedV2RuntimePreparer implements AutoCloseable {
         this.parent = parent;
     }
 
+    IsolatedV2RuntimePreparer(ClassLoader parent, HostContractRuntimeIndex host) {
+        this.parent = parent;
+        this.host = host;
+    }
+
     // Class loading and initialization may fail with LinkageError.
     // Cleanup must also run for these failures before the original error is propagated.
     @SuppressWarnings("java:S1181")

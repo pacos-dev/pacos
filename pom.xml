@@ -34,7 +34,7 @@
         <jacoco.plugin.version>0.8.10</jacoco.plugin.version>
         <maven-surefire-plugin.version>3.5.3</maven-surefire-plugin.version>
         <argLine/>
-        <lombok.version>1.18.46</lombok.version>
+        <lombok.version>1.18.48</lombok.version>
     </properties>
 
     <distributionManagement>

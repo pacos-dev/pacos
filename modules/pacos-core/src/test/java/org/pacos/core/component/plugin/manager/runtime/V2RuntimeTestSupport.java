@@ -10,21 +10,50 @@ import java.util.jar.JarOutputStream;
 
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.pacos.core.component.plugin.manager.isolation.ArtifactLifecycleProbe;
+import org.pacos.core.component.plugin.manager.runtime.artifact.SharedHostContractIndex;
 
+/** Creates V2 fixtures whose contract archives share the preparer's cleanup lifecycle. */
 public final class V2RuntimeTestSupport {
 
     private V2RuntimeTestSupport() {
     }
 
     public static IsolatedV2RuntimePreparer createPreparer() throws Exception {
-        var preparer = new IsolatedV2RuntimePreparer();
         Path servlet = Path.of(System.getProperty("pacos.test.ideServletJar"));
-        try (var loader = new URLClassLoader(new URL[] { servlet.toUri().toURL() },
-                V2RuntimeTestSupport.class.getClassLoader())) {
-            ReflectionTestUtils.setField(preparer, "host", HostContractRuntimeIndex.create(loader));
+        Path directory = Files.createTempDirectory("pacos-test-contract-");
+        Path fixture = directory.resolve("artifact-lifecycle-probe.jar");
+        HostContractRuntimeIndex host = null;
+        try {
+            String entry = ArtifactLifecycleProbe.class.getName().replace('.', '/') + ".class";
+            try (var output = new JarOutputStream(Files.newOutputStream(fixture));
+                 var input = ArtifactLifecycleProbe.class.getClassLoader().getResourceAsStream(entry)) {
+                output.putNextEntry(new JarEntry(entry));
+                input.transferTo(output);
+                output.closeEntry();
+            }
+            try (var loader = new URLClassLoader(new URL[] { servlet.toUri().toURL() },
+                    V2RuntimeTestSupport.class.getClassLoader())) {
+                var artifact = new SharedHostContractIndex.Artifact("test:artifact-lifecycle-probe", fixture);
+                host = HostContractRuntimeIndex.create(loader, artifact);
+                return new IsolatedV2RuntimePreparer(V2RuntimeTestSupport.class.getClassLoader(), host);
+            }
+        } catch (Exception | Error failure) {
+            if (host != null) {
+                try {
+                    host.close();
+                } catch (Exception cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
+            }
+            try {
+                Files.deleteIfExists(fixture);
+                Files.deleteIfExists(directory);
+            } catch (Exception cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
         }
-        return preparer;
     }
 
     public static URLClassLoader prepareFixture(IsolatedV2RuntimePreparer preparer, String plugin, URL[] urls)
