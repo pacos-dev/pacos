@@ -187,7 +187,6 @@
                                       tofile="${project.build.directory}/private-runtime-pom.xml" overwrite="true">
                                     <filterset>
                                         <filter token="platform.version" value="${project.version}"/>
-                                        <filter token="bom.path" value="${project.basedir}/../pacos-bom/pom.xml"/>
                                     </filterset>
                                 </copy>
                                 <exec executable="${nested.maven.executable}" failonerror="false"

@@ -5,7 +5,7 @@
         <groupId>org.pacos</groupId>
         <artifactId>pacos-bom</artifactId>
         <version>@platform.version@</version>
-        <relativePath>@bom.path@</relativePath>
+        <relativePath>../../pacos-bom/pom.xml</relativePath>
     </parent>
     <groupId>org.pacos</groupId>
     <artifactId>private-runtime-build</artifactId>
