@@ -27,3 +27,9 @@ The engine module is optimized for production environments, with all libraries a
 
 The engine maintains targeted Flow class overrides to prevent retired plugin classloaders from being retained by the shared runtime.
 See [Vaadin Flow classloader-retention patches](VAADIN-PATCHES.md) for the inventory, upstream differences and upgrade procedure.
+
+### Shared JVM scheduler initialization
+
+Before starting Spring, the engine initializes the Java 21 CompletableFuture delay scheduler in the host context. Its lazily created daemon thread can otherwise inherit an isolated
+plugin's access control context and retain its classloader after uninstall. This initialization does not replace plugin-owned executor shutdown or cancellation of pending plugin
+tasks. The regression test uses separate JVM processes to avoid interference from previously initialized schedulers.

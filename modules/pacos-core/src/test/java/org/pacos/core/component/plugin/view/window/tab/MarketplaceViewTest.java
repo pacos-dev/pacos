@@ -1,6 +1,7 @@
 package org.pacos.core.component.plugin.view.window.tab;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
@@ -33,6 +34,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -226,6 +228,7 @@ class MarketplaceViewTest {
         assertTrue(refresh.isEnabled());
         refresh.click();
         assertFalse(refresh.isEnabled());
+        clearInvocations(UI.getCurrent());
         completeLoading(view, null);
         assertTrue(refresh.isEnabled());
 

@@ -1,4 +1,5 @@
 version=1
+jakarta.annotation:jakarta.annotation-api
 commons-logging:commons-logging
 io.micrometer:micrometer-commons
 io.micrometer:micrometer-observation

@@ -1,13 +1,5 @@
 package org.pacos.base.window;
 
-import java.io.Serial;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
-
 import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Key;
@@ -23,8 +15,13 @@ import com.vaadin.flow.component.dialog.DialogVariant;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.shared.Registration;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import java.io.Serial;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.pacos.base.event.ModuleEvent;
 import org.pacos.base.event.UISystem;
@@ -39,7 +36,14 @@ import org.pacos.base.window.shortcut.Shortcut;
 import org.pacos.base.window.shortcut.ShortcutSequence;
 import org.pacos.base.window.shortcut.ShortcutType;
 import org.pacos.theme.PacosButtonVariant;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+/**
+ * Base managed desktop window with explicit ownership of child windows,
+ * close actions and shortcut registrations. Temporary UI detachment does not
+ * end the logical window lifetime.
+ */
 @Route(registerAtStartup = false)
 public abstract class DesktopWindow extends Dialog {
 
@@ -199,23 +203,29 @@ public abstract class DesktopWindow extends Dialog {
     }
 
     /**
-     * - Close window and remove from parent element on UI
-     * - Close all child windows
-     * - Unregister all shortcuts listeners
-     * - Send notify ModuleEvent.MODULE_SHUTDOWN for all child window
+     * Ends the logical window lifetime and releases owned resources.
+     * During session destruction the attached UI may no longer have a session;
+     * in that case Vaadin dialog operations are skipped, but child shutdown
+     * notifications and shortcut cleanup still run.
      */
     @Override
     public void close() {
         disposeWindowResources();
         detachFromParentWindow();
-        super.close();
-        getElement().removeFromTree();
-
-        List<DesktopWindow> clonedChildList = new ArrayList<>(childWindow);
-        clonedChildList.forEach(ch -> uiSystem.notify(ModuleEvent.MODULE_SHUTDOWN, ch));
-
-        childWindow.clear();
-        uiSystem.getShortcutManager().unregisterAll(this);
+        try {
+            if (getUI().map(attachedUi -> attachedUi.getSession() != null).orElse(true)) {
+                super.close();
+                getElement().removeFromTree();
+            }
+        } finally {
+            List<DesktopWindow> clonedChildList = new ArrayList<>(childWindow);
+            childWindow.clear();
+            try {
+                clonedChildList.forEach(ch -> uiSystem.notify(ModuleEvent.MODULE_SHUTDOWN, ch));
+            } finally {
+                uiSystem.getShortcutManager().unregisterAll(this);
+            }
+        }
     }
 
     /**

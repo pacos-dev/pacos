@@ -29,7 +29,7 @@ import org.springframework.scheduling.annotation.EnableAsync;
 public class Application implements AppShellConfigurator {
 
     public static void main(String[] args) {
-
+        JvmInfrastructureInitializer.initialize();
         getSpringApplication().run(args);
     }
 

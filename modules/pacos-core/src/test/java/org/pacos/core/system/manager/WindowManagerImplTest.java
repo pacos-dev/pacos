@@ -1,18 +1,7 @@
 package org.pacos.core.system.manager;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,7 +21,18 @@ import org.springframework.beans.factory.BeanInitializationException;
 import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
 import org.springframework.context.ApplicationContext;
 
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class WindowManagerImplTest {
 
@@ -180,6 +180,21 @@ class WindowManagerImplTest {
         windowManager.detachAll();
 
         assertTrue(((TestWindow) tw).isWasClosed());
+    }
+
+    @Test
+    void whenDetachAllWithExpiredSessionThenReleaseWindowResources() {
+        DesktopWindow window = windowManager.showWindow(TestWindowConfig.class);
+        AtomicInteger closed = new AtomicInteger();
+        window.addCloseAction(closed::incrementAndGet);
+        var detachedUi = mock(UI.class);
+        doReturn(Optional.of(detachedUi)).when(testWindow).getUI();
+
+        windowManager.detachAll();
+
+        assertEquals(1, closed.get());
+        assertTrue(windowManager.getAllInitializedWindows().isEmpty());
+        assertTrue(windowManager.getWindowDisplayedOnFront().isEmpty());
     }
 
     @Test

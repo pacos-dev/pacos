@@ -2,6 +2,8 @@ package org.pacos.core.component.plugin.view.tab;
 
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.menubar.MenuBar;
 import com.vaadin.flow.component.popover.Popover;
 import org.config.VaadinMock;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +19,7 @@ import org.pacos.core.component.plugin.proxy.PluginProxy;
 import org.pacos.core.component.plugin.service.PluginService;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -39,7 +42,7 @@ class PluginManagementGridTest {
         pluginState = new PluginState();
         when(pluginProxy.getPluginState()).thenReturn(pluginState);
         VaadinMock.mockSystem();
-        this.pluginGrid = new PluginManagementGrid(pluginProxy, pluginManager);
+        this.pluginGrid = Mockito.spy(new PluginManagementGrid(pluginProxy, pluginManager));
     }
 
     @Test
@@ -96,6 +99,10 @@ class PluginManagementGridTest {
     void whenSetAutoStartToFalseThenDisablePluginAutoStart() {
         PluginDTO pluginDTO = new PluginDTO();
         pluginDTO.setDisabled(false);
+        pluginDTO.setGroupId("org.pacos");
+        pluginDTO.setArtifactName("monitor");
+        pluginDTO.setVersion("1.0");
+        pluginState.addPlugin(pluginDTO);
         Checkbox checkbox = PluginManagementGrid.createCheckboxForAutoStartConfig(pluginProxy,pluginDTO);
         assertEquals(true, checkbox.getValue());
         checkbox.setValue(false);
@@ -106,6 +113,10 @@ class PluginManagementGridTest {
     void whenSetAutoStartToTrueThenEnablePluginAutoStart() {
         PluginDTO pluginDTO = new PluginDTO();
         pluginDTO.setDisabled(true);
+        pluginDTO.setGroupId("org.pacos");
+        pluginDTO.setArtifactName("monitor");
+        pluginDTO.setVersion("1.0");
+        pluginState.addPlugin(pluginDTO);
         Checkbox checkbox = PluginManagementGrid.createCheckboxForAutoStartConfig(pluginProxy,pluginDTO);
         assertEquals(false, checkbox.getValue());
         checkbox.setValue(true);
@@ -122,7 +133,9 @@ class PluginManagementGridTest {
         pluginState.setState(pluginDTO,statusEnum);
         Button btn = pluginGrid.createStartStopButtonForPlugin(pluginDTO,statusEnum);
         btn.click();
-        if(pluginState.getState(pluginDTO).canRun()){
+        if (!statusEnum.canProcess()) {
+            Mockito.verifyNoInteractions(pluginProxy.getPluginManager());
+        } else if (pluginState.getState(pluginDTO).canRun()) {
             verify(pluginProxy.getPluginManager()).startPlugin(pluginDTO);
         }else{
             verify(pluginProxy.getPluginManager()).stopPlugin(pluginDTO);
@@ -165,6 +178,7 @@ class PluginManagementGridTest {
     void whenRenderOfficialPluginThenShowPacosSource() {
         var plugin = createPlugin();
         plugin.setRepoUrl(org.pacos.config.repository.data.AppRepository.DEFAULT_PLUGIN_REPOSITORY_URL);
+        Mockito.doReturn(new Image()).when(pluginGrid).getImage(plugin);
         var cell = pluginGrid.createPluginCell(plugin);
         assertTrue(cell.getElement().getTextRecursively().contains("PacOS"));
         assertTrue(cell.getElement().getTextRecursively().contains("1.0"));
@@ -174,6 +188,7 @@ class PluginManagementGridTest {
     void whenRenderManualPluginThenShowManualSource() {
         var plugin = createPlugin();
         plugin.setName(" ");
+        Mockito.doReturn(new Image()).when(pluginGrid).getImage(plugin);
         var cell = pluginGrid.createPluginCell(plugin);
         assertTrue(cell.getElement().getTextRecursively().contains("Manual"));
         assertTrue(cell.getElement().getTextRecursively().contains("monitor"));
@@ -183,6 +198,7 @@ class PluginManagementGridTest {
     void whenRenderPluginWithRemovedRepositoryThenShowExternalSource() {
         var plugin = createPlugin();
         plugin.setRepoUrl("https://external.example/repo");
+        Mockito.doReturn(new Image()).when(pluginGrid).getImage(plugin);
         assertTrue(pluginGrid.createPluginCell(plugin).getElement().getTextRecursively().contains("External"));
     }
 
@@ -192,9 +208,10 @@ class PluginManagementGridTest {
         var repository = new org.pacos.core.component.repository.domain.PluginRepository("Custom", "https://external.example/repo");
         when(repositoryService.findAll()).thenReturn(java.util.List.of(repository));
         when(pluginProxy.getPluginRepositoryService()).thenReturn(repositoryService);
-        var grid = new PluginManagementGrid(pluginProxy, pluginProxy.getPluginManager());
+        var grid = Mockito.spy(new PluginManagementGrid(pluginProxy, pluginProxy.getPluginManager()));
         var plugin = createPlugin();
         plugin.setRepoUrl(repository.getUrl());
+        Mockito.doReturn(new Image()).when(grid).getImage(plugin);
         assertTrue(grid.createPluginCell(plugin).getElement().getTextRecursively().contains("Custom"));
     }
 
@@ -207,12 +224,34 @@ class PluginManagementGridTest {
     void whenRenderActionsThenShowLifecycleLogsAndUninstall() {
         var plugin = createPlugin();
         pluginState.setState(plugin, PluginStatusEnum.ON);
-        var menu = (com.vaadin.flow.component.menubar.MenuBar) pluginGrid.createActionsCell(plugin);
+        var menu = (MenuBar) pluginGrid.createActionsCell(plugin);
         var items = menu.getItems().getFirst().getSubMenu().getItems();
         assertEquals(3, items.size());
         assertTrue(items.get(0).getElement().getTextRecursively().contains("Turn off"));
         assertTrue(items.get(1).getElement().getTextRecursively().contains("View logs"));
         assertTrue(items.get(2).getElement().getTextRecursively().contains("Uninstall plugin"));
+    }
+
+    @Test
+    void whenRenderRemovedPluginThenDisableActions() {
+        var plugin = createPlugin();
+        pluginState.addPlugin(plugin);
+        pluginState.removePlugin(plugin);
+        assertNotNull(PluginManagementGrid.createStatusCell(plugin, null));
+        var menu = (MenuBar) pluginGrid.createActionsCell(plugin);
+        assertFalse(menu.getItems().getFirst().isEnabled());
+        assertFalse(pluginGrid.createStartStopButtonForPlugin(plugin, null).isEnabled());
+        assertFalse(PluginManagementGrid.createCheckboxForAutoStartConfig(pluginProxy, plugin).isEnabled());
+    }
+
+    @Test
+    void whenClickStaleAutoStartThenDoNotUpdatePlugin() {
+        var plugin = createPlugin();
+        pluginState.addPlugin(plugin);
+        var checkbox = PluginManagementGrid.createCheckboxForAutoStartConfig(pluginProxy, plugin);
+        pluginState.removePlugin(plugin);
+        checkbox.setValue(false);
+        Mockito.verifyNoInteractions(pluginProxy.getPluginService());
     }
 
     private PluginDTO createPlugin() {

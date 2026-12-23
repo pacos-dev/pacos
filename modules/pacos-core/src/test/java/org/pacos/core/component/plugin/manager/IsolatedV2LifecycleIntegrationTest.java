@@ -146,6 +146,51 @@ class IsolatedV2LifecycleIntegrationTest {
         }
     }
 
+    @SuppressWarnings("java:S2925")
+    @Test
+    void whenCallStopV2PluginThenInvokeAnnotatedLifecycleCallbacks() throws Exception {
+        previousDir = System.getProperty("workingDir");
+        System.setProperty("workingDir", temp.toString());
+        WeakReference<ClassLoader> retired = runAnnotatedLifecycle();
+        for (int attempt = 0; attempt < 30 && retired.get() != null; attempt++) {
+            System.gc();
+            Thread.sleep(100);
+        }
+        assertNull(retired.get());
+    }
+
+    private WeakReference<ClassLoader> runAnnotatedLifecycle() throws Exception {
+        PluginDTO plugin = plugin("charlie");
+        writeMinimal(new PluginJar(plugin).getLibPath(), CharlieProbe.class, true, true);
+        try (GenericWebApplicationContext host = host()) {
+            PluginState state = new PluginState();
+            PluginLifecycle lifecycle = new PluginLifecycle(
+                    new SwaggerUIConfigReload(new SwaggerUiConfigProperties(), state), host, state);
+            PluginManager manager = new PluginManager(new PluginService(mock(PacosPluginRepository.class), state),
+                    state, lifecycle);
+            manager.initializePluginsOnApplicationReadyEvent();
+            installHostIndex(lifecycle);
+            manager.addPlugin(plugin);
+            WeakReference<ClassLoader> retired;
+            try {
+                assertTrue(manager.startPlugin(plugin).join());
+                retired = new WeakReference<>(runtimeLoader(plugin));
+                assertTrue(Thread.getAllStackTraces().keySet().stream()
+                        .anyMatch(thread -> thread.getName().equals("v2-destroy-probe")));
+            } finally {
+                assertTrue(manager.stopPlugin(plugin).join());
+            }
+            for (Thread thread : Thread.getAllStackTraces().keySet()) {
+                if (thread.getName().equals("v2-destroy-probe")) {
+                    thread.join(2000);
+                    assertFalse(thread.isAlive());
+                }
+            }
+            lifecycle.onPlatformClosing(new org.springframework.context.event.ContextClosedEvent(host));
+            return retired;
+        }
+    }
+
     @Test void whenCallStartThreeFormatsThenRunAndStopEachIndependently() throws Exception {
         previousDir = System.getProperty("workingDir");
         System.setProperty("workingDir", temp.toString());

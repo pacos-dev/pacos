@@ -46,7 +46,11 @@ import org.pacos.theme.PacosMenuBarVariant;
 import org.pacos.theme.PacosMenuItemVariant;
 import org.pacos.theme.PacosSvgIcon;
 
-/** Lists installed plugins and offers their lifecycle and recovery actions. */
+/**
+ * Lists installed plugins and offers their lifecycle and recovery actions.
+ * Rendering tolerates plugins removed concurrently with a grid refresh.
+ * Mutating callbacks recheck current plugin state and permissions before execution.
+ */
 public class PluginManagementGrid extends Grid<PluginDTO> {
 
     private static final String DISPLAY = "display";
@@ -126,41 +130,52 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         menu.setWidthFull();
         menu.getStyle().set(MIN_WIDTH, "max-content");
         MenuItem root = menu.addItem("Actions");
+        if (status == null) {
+            root.setEnabled(false);
+            return menu;
+        }
         var submenu = root.getSubMenu();
         MenuItem lifecycle = submenu.addItem(
-                actionLabel(status.canStop() ? PacosSvgIcon.POWER_OFF.create() : PacosSvgIcon.PLAY_CIRCLE.create(), getButtonText(status)), event -> {
-                    PluginStatusEnum current = pluginProxy.getPluginState().getState(plugin);
-                    if (current == null || !current.canProcess()
-                            || !UserSession.getCurrent().hasPermission(PluginPermissions.LIFECYCLE_PLUGIN)) {
-                        return;
-                    }
-                    var action = event.getSource();
-                    action.setEnabled(false);
-                    try {
-                        if (current.canRun()) {
-                            pluginManager.startPlugin(plugin);
-                        } else {
-                            pluginManager.stopPlugin(plugin);
-                        }
-                    } catch (RejectedExecutionException rejected) {
-                        action.setEnabled(true);
-                        NotificationUtils.error("Plugin lifecycle queue is busy. Try again.");
-                    }
-                });
+                actionLabel(status.canStop() ? PacosSvgIcon.POWER_OFF.create() : PacosSvgIcon.PLAY_CIRCLE.create(), getButtonText(status)),
+                event -> executeLifecycleAction(plugin, event.getSource()));
         lifecycle.setEnabled(status.canProcess()
                 && UserSession.getCurrent().hasPermission(PluginPermissions.LIFECYCLE_PLUGIN));
         submenu.addItem(actionLabel(PacosSvgIcon.FILE_TEXT.create(PacosColor.INFO), "View logs"),
-                event -> openLogs(plugin));
+                event -> {
+                    if (pluginProxy.getPluginState().getState(plugin) != null) {
+                        openLogs(plugin);
+                    }
+                });
         MenuItem uninstall = submenu.addItem(
                 actionLabel(PacosSvgIcon.TRASH.create(PacosColor.ERROR), "Uninstall plugin"),
                 event -> {
-                    if (UserSession.getCurrent().hasPermission(PluginPermissions.REMOVE_PLUGIN)) {
+                    if (pluginProxy.getPluginState().getState(plugin) != null
+                            && UserSession.getCurrent().hasPermission(PluginPermissions.REMOVE_PLUGIN)) {
                         uninstallPlugin(plugin);
                     }
                 });
         uninstall.getElement().getThemeList().add(PacosMenuItemVariant.DESTRUCTIVE.getVariantName());
         uninstall.setEnabled(UserSession.getCurrent().hasPermission(PluginPermissions.REMOVE_PLUGIN));
         return menu;
+    }
+
+    private void executeLifecycleAction(PluginDTO plugin, MenuItem action) {
+        PluginStatusEnum current = pluginProxy.getPluginState().getState(plugin);
+        if (current == null || !current.canProcess()
+                || !UserSession.getCurrent().hasPermission(PluginPermissions.LIFECYCLE_PLUGIN)) {
+            return;
+        }
+        action.setEnabled(false);
+        try {
+            if (current.canRun()) {
+                pluginManager.startPlugin(plugin);
+            } else {
+                pluginManager.stopPlugin(plugin);
+            }
+        } catch (RejectedExecutionException rejected) {
+            action.setEnabled(true);
+            NotificationUtils.error("Plugin lifecycle queue is busy. Try again.");
+        }
     }
 
     private static Span actionLabel(Component icon, String text) {
@@ -172,11 +187,16 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
     static Checkbox createCheckboxForAutoStartConfig(PluginProxy pluginProxy, PluginDTO plugin) {
         Checkbox cb = new CheckboxUtils().withEnabledForPermission(PluginPermissions.CONFIGURE_AUTORUN);
         cb.setValue(!plugin.isDisabled());
+        cb.setEnabled(cb.isEnabled() && pluginProxy.getPluginState().getState(plugin) != null);
         cb.addValueChangeListener(e -> updatePluginAutoStart(pluginProxy, plugin, e.getValue()));
         return cb;
     }
 
     private static void updatePluginAutoStart(PluginProxy pluginProxy, PluginDTO plugin, boolean value) {
+        if (pluginProxy.getPluginState().getState(plugin) == null
+                || !UserSession.getCurrent().hasPermission(PluginPermissions.CONFIGURE_AUTORUN)) {
+            return;
+        }
         if (value) {
             pluginProxy.getPluginService().enablePlugin(plugin);
         } else {
@@ -199,6 +219,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
 
     protected static Component getStatusIcon(PluginStatusEnum state) {
         return switch (state) {
+            case null -> new Span();
             case ON -> PacosSvgIcon.PLAY_CIRCLE.create(PacosColor.SUCCESS, "Plugin is running");
             case OFF -> PacosSvgIcon.STOP.create(PacosColor.ERROR, "Plugin is disabled");
             case ERROR -> PacosSvgIcon.ERROR.create(PacosColor.ERROR, "An error occurred while starting the plugin");
@@ -243,15 +264,20 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
         button.setTooltipText(getButtonText(status));
         button.setAriaLabel(getButtonText(status));
         button.addClickListener(e -> startOrStopBtnEvent(plugin, button));
-        button.setEnabled(
-                status.canProcess() && UserSession.getCurrent().hasPermission(PluginPermissions.LIFECYCLE_PLUGIN));
         button.withEnabledForPermission(PluginPermissions.LIFECYCLE_PLUGIN);
+        button.setEnabled(status != null && status.canProcess() && button.isEnabled());
         button.withThemes(PacosButtonVariant.GRID_BUTTON.getVariantName());
         return button;
     }
 
     void startOrStopBtnEvent(PluginDTO plugin, ButtonUtils button) {
-        if (pluginProxy.getPluginState().getState(plugin).canRun()) {
+        PluginStatusEnum current = pluginProxy.getPluginState().getState(plugin);
+        if (current == null || !current.canProcess()
+                || !UserSession.getCurrent().hasPermission(PluginPermissions.LIFECYCLE_PLUGIN)) {
+            button.setEnabled(false);
+            return;
+        }
+        if (current.canRun()) {
             button.setEnabled(false);
             button.setText(WAITING);
             button.setTooltipText(WAITING);
@@ -287,6 +313,7 @@ public class PluginManagementGrid extends Grid<PluginDTO> {
 
     protected static String getButtonText(PluginStatusEnum state) {
         return switch (state) {
+            case null -> "Unavailable";
             case ON -> "Turn off";
             case OFF -> "Turn on";
             case ERROR -> "Error. Try again";
