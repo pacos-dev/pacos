@@ -75,7 +75,9 @@ are logged; snapshots are not recommended for production.
   `colima start --arch aarch64`
 - Pull image
 - `docker pull mcr.microsoft.com/openjdk/jdk:21-ubuntu`
-- 
+- Login to docker
+- `docker login`
+- `docker context use colima`
 - Build image for amd64
   `docker buildx build \
   --platform linux/amd64,linux/arm64 \
