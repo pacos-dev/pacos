@@ -18,7 +18,7 @@ pipeline {
                         -Pproduction \
                         -s settings.xml
                     """
-                    sh 'mvn -s settings.xml -pl pacos-config org.apache.maven.plugins:maven-deploy-plugin:3.1.1:deploy-file@deploy-json'
+                    sh 'sh scripts/deploy-manifest.sh -s settings.xml'
                 }
             }
         }

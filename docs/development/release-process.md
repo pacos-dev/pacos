@@ -23,7 +23,8 @@ Create a GitHub issue using the Release template. Record evidence in the issue. 
 
 ## 3. Release build
 
-- [ ] Set final platform, engine and dependency versions in POMs and modules.json.
+- [ ] Set final platform, engine and dependency versions in POMs and modules.json and Dockerfile.
+- [ ] Set final engine verision in [pom.xml](../../engine/pom.xml) and e2e-test [pom.xml](../../e2e-tests/pom.xml)
 - [ ] Verify release coordinates and absence of unintended SNAPSHOT dependencies.
 - [ ] Verify final main build, E2E and SonarQube Quality Gate.
 - [ ] Record validated commit SHA and create release tag.

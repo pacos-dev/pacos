@@ -10,17 +10,12 @@ mvn clean deploy -Pproduction -DskipTests
 Publish the module manifest only after the artifacts have been deployed:
 
 ```bash
-mvn -pl pacos-config \
-  org.apache.maven.plugins:maven-deploy-plugin:3.1.1:deploy-file@deploy-json
-  
-mvn -s ~/.m2/settings.xml deploy:deploy-file -DgroupId=org.pacos.info -DartifactId=module \
-    -Dversion=3.9.0-SNAPSHOT -Dpackaging=json -Dfile=modules.json \
-    -DrepositoryId=pacos-snapshots-repo -Durl=https://repo.pacos.dev/repository/pacos-maven-repo-snapshot
+sh scripts/deploy-manifest.sh
 ```
-The manifest execution uses the Maven server ID `pacos-nexus`. The reactor
-snapshot deployments use `pacos-snapshots-repo`. Jenkins supplies its
-managed settings file; a local Maven invocation normally uses
-`~/.m2/settings.xml`.
+
+The script selects the repository and server ID from the module's
+distribution management based on its version. Jenkins supplies its managed
+settings file; local Maven uses `~/.m2/settings.xml`.
 
 Install the published build with a separate working directory:
 
