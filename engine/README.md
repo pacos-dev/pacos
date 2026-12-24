@@ -33,3 +33,10 @@ See [Vaadin Flow classloader-retention patches](VAADIN-PATCHES.md) for the inven
 Before starting Spring, the engine initializes the Java 21 CompletableFuture delay scheduler in the host context. Its lazily created daemon thread can otherwise inherit an isolated
 plugin's access control context and retain its classloader after uninstall. This initialization does not replace plugin-owned executor shutdown or cancellation of pending plugin
 tasks. The regression test uses separate JVM processes to avoid interference from previously initialized schedulers.
+
+### Netty JFR classloader retention
+
+Before starting Spring, the engine sets `io.netty.jfr.enabled=false` unconditionally. Netty 4.2 allocator JFR listeners can remain registered in the JVM-wide recorder before JFR
+initialization, retaining both the private Netty classloader and the calling plugin access control context after uninstall. This disables Netty JFR integration, not JVM-wide Flight
+Recorder. The property must be set before Netty initializes; changing it later does not remove existing listeners. A JVM restart is required when upgrading an already affected
+process.

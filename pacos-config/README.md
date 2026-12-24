@@ -29,15 +29,3 @@ For all following launches, pacos-config performs the following:
 - Enables access to the remote repository client API, facilitating system and plugin updates.
 ## Usage
 Integrate pacos-config by setting up its configuration files and ensuring access to the API client and database components. This module streamlines system startup, initialization, and configuration handling, making it easier to manage dependencies, updates, and module interactions across applications.
-
-## Manifest deploy
-
-```bash
-mvn -pl pacos-config org.apache.maven.plugins:maven-deploy-plugin:3.1.1:deploy-file@deploy-json
-
-or
-
-mvn -s ~/.m2/settings.xml deploy:deploy-file -DgroupId=org.pacos.info -DartifactId=module \
-  -Dversion=3.9.0-SNAPSHOT -Dpackaging=json -Dfile=modules.json \
-  -DrepositoryId=pacos-snapshots-repo -Durl=https://repo.pacos.dev/repository/pacos-maven-repo-snapshot
-```

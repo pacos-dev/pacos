@@ -70,7 +70,6 @@ import org.vaadin.addons.variablefield.modal.VariableModal;
 
 @JsModule("./icons/my-icons-svg.js")
 @JsModule("./icons/my-icons-mime.js")
-//@JsModule("Frontend/generated/jar-resources/js/codemirror/editor.js")
 public class ConfigView extends Span {
 
     public ConfigView() {

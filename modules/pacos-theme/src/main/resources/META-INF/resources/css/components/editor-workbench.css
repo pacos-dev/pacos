@@ -20,6 +20,7 @@
     align-items: center;
     gap: var(--vaadin-gap-xs, 4px);
     min-width: 0;
+    margin-bottom: 4px;
 }
 
 .pacos-editor-tabsheet vaadin-tabs > vaadin-tab.pacos-editor-tab {

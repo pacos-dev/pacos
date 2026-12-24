@@ -17,7 +17,7 @@ DEPENDENCIES_CLOSE = '</dependencies>'
 
 LIBRARIES_KEY = 'libraries'
 
-root = Path(__file__).parent
+root = Path(__file__).resolve().parent
 project = root / 'basic'
 pom = project / 'pom.xml'
 original = pom.read_text()
@@ -28,7 +28,7 @@ def build(phase='package'):
     with zipfile.ZipFile(jar) as archive:
         names = archive.namelist()
         descriptor = json.loads(archive.read('META-INF/pacos/plugin-classpath.json'))
-        catalogs = [root.parent / 'pacos-config/target/classes/META-INF/pacos' / name
+        catalogs = [root.parent.parent / 'pacos-config/target/classes/META-INF/pacos' / name
                     for name in ('shared-contracts-v1.txt', 'platform-isolated-artifacts-v1.txt')]
         platform_ids = {line for catalog in catalogs for line in catalog.read_text().splitlines()[1:]}
         assert not platform_ids.intersection(':'.join(library['gav'].split(':')[:2])

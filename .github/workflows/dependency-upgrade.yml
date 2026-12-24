@@ -8,7 +8,6 @@ on:
       - 'pacos-config/src/main/resources/META-INF/pacos/**'
       - 'engine/build/**'
       - 'pacos-plugin-packaging/**'
-      - 'packaging-fixtures/**'
       - 'scripts/dependency-upgrade-check.py'
       - 'scripts/test_dependency_upgrade_check.py'
       - 'scripts/abi-check.py'
@@ -61,7 +60,7 @@ jobs:
           mvn -B -f "$HOME/.m2/repository/org/pacos/pacos-bom/$baseline/pacos-bom-$baseline.pom" help:effective-pom -Doutput="$RUNNER_TEMP/historical-platform-effective.xml"
           python3 scripts/dependency-upgrade-check.py pacos-config/target/classes/META-INF/pacos --release --historical-engine "$HOME/.m2/repository/org/pacos/engine/25.4.0/engine-25.4.0.jar" --historical-platform-bom "$RUNNER_TEMP/historical-platform-effective.xml" --boot-bom "$RUNNER_TEMP/boot-effective.xml" --platform-bom "$RUNNER_TEMP/platform-effective.xml" | tee "$RUNNER_TEMP/dependency-upgrade-release-report.md"
       - name: Packaging fixtures
-        run: python3 packaging-fixtures/verify.py
+        run: python3 pacos-plugin-packaging/packaging-fixtures/verify.py
       - name: Standalone engine
         run: mvn -B -f engine/pom.xml clean verify -DskipTests
       - uses: actions/upload-artifact@v4

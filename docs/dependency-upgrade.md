@@ -10,7 +10,8 @@ Mandatory release gate for ADR-180. Spring Boot BOM owns managed versions; PacOS
    `python3 scripts/dependency-upgrade-check.py pacos-config/target/classes/META-INF/pacos --baseline /path/to/released/catalogs --boot-bom /tmp/boot-effective.xml --platform-bom /tmp/platform-effective.xml`.
    Review all additions, removals and version changes. Any BOM override fails the check; an intentional override requires documented policy and explicit review before changing the
    gate. Baseline-free execution is only structural validation.
-4. Run `python3 packaging-fixtures/verify.py`; rebuild representative V2 plugins and verify descriptors, ownership, exact GAV and archive integrity. Test previously released plugin
+4. Run `python3 pacos-plugin-packaging/packaging-fixtures/verify.py`; rebuild representative V2 plugins and verify descriptors, ownership, exact GAV and archive integrity. Test
+   previously released plugin
    binaries without rebuilding, including Legacy/V1 while supported. An exact-GAV incompatibility blocks release until a compatibility or coordinated upgrade policy is approved.
 5. On disposable copies of existing platform and plugin databases, validate migration history, run repair/migrate as production does, verify data and new migrations. Never use live
    user databases for this gate.

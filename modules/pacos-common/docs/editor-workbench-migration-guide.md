@@ -1,6 +1,7 @@
 # Migrating to the PacOS editor workbench
 
-Issue [#114](https://github.com/pacos-dev/pacos/issues/114). Baseline: [1aee2ad](https://github.com/pacos-dev/pacos/commit/1aee2ad411d1ec7b1f9c72a4b467a0e62c56db87). This API is unreleased on the workbench integration branch. Use the [integration guide](../../../docs/editor-workbench.md) for architecture and the [grid technical guide](pacos-editable-grid.md) for detailed examples. Code fragments use consumer-owned types and methods; they are not standalone compilable classes.
+Issue [#114](https://github.com/pacos-dev/pacos/issues/114). Use the [integration guide](../../../docs/editor-workbench.md) for architecture and
+the [grid technical guide](pacos-editable-grid.md) for detailed examples. Code fragments use consumer-owned types and methods; they are not standalone compilable classes.
 
 ## 1. Audit and migration scope
 
@@ -17,7 +18,9 @@ Read AGENTS.md and applicable repository skills. Inventory source files, tests, 
 | GridParam, VariableGrid or custom editable table | PacosEditableGrid<T,K> when row editing is required |
 | Persistence, validation, permissions, recovery, preferences | Consumer-owned services and adapters |
 
-The sheet and grid are independent; navigation grids need not migrate. Keep ordinary Vaadin tabs unaffected. Use the existing plugin parent/BOM; align minimum platform version with the new API and do not bundle duplicate shared classes. For the relocated unreleased Search and EditorTabSheet SNAPSHOT contracts, update consumer imports directly; no compatibility adapters are required. Preserve unrelated published legacy APIs. See the [dock workbench migration guide](workbench-migration-guide.md). VariableGrid is deprecated, not removed.
+The sheet and grid are independent; navigation grids need not migrate. Keep ordinary Vaadin tabs unaffected. Use the existing plugin parent/BOM; align minimum platform version with
+the new API and do not bundle duplicate shared classes. Preserve unrelated published legacy APIs. See the [dock workbench migration guide](workbench-migration-guide.md).
+VariableGrid is deprecated, not removed.
 
 ## 2. Establish identity and authoritative state
 
@@ -268,8 +271,6 @@ Use focused JUnit tests with when...Then... method names and no explanatory comm
 Current reference: [PanelVariable](../../pacos-core/src/main/java/org/pacos/core/component/variable/view/PanelVariable.java), [UserVariableTabSheet](../../pacos-core/src/main/java/org/pacos/core/component/variable/view/user/UserVariableTabSheet.java), [UserVariableDocument](../../pacos-core/src/main/java/org/pacos/core/component/variable/view/user/UserVariableDocument.java), [UserVariableForm](../../pacos-core/src/main/java/org/pacos/core/component/variable/view/user/UserVariableForm.java).
 
 Shared sources: [PacosEditorTabSheet](../src/main/java/org/pacos/common/view/tab/PacosEditorTabSheet.java), [EditorDocument](../src/main/java/org/pacos/base/component/tab/document/EditorDocument.java), [PacosEditableGrid](../src/main/java/org/pacos/common/view/grid/PacosEditableGrid.java). Tests: [PacosEditorTabSheetTest](../src/test/java/org/pacos/common/view/tab/PacosEditorTabSheetTest.java), [PacosEditableGridTest](../src/test/java/org/pacos/common/view/grid/PacosEditableGridTest.java).
-
-Delivery sequence: validate the platform workbench and its internal reference consumers, integrate the platform after Aura, implement the independent search component (#115), then migrate Explorer → ApiNity → Database. Keep #114 open through the external consumer migrations and final regression. Keep changes reviewable and update the consumer issue and documentation after each migration. Workbench PR #117 must not merge into Aura; merge Aura into dev first, synchronize and retarget the workbench branch, then verify the release gates. See the [implementation plan](../../../docs/issue-114-implementation-plan.md).
 
 ### Settings without an editor workbench
 

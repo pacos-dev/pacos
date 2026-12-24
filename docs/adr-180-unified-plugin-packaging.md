@@ -1,339 +1,65 @@
-# ADR 180: jednolite pakowanie i własność klas pluginów
+# ADR-180: Unified plugin packaging and class ownership
 
-Status: **etap 7B zweryfikowany; migracja Skeletona pozostaje do wykonania** (2026-12-20). Zakres: projekt dla 3.9; bez zmiany wydania 3.8. Podstawa: [#180](https://github.com/pacos-dev/pacos/issues/180), `plugin-runtime-isolation-audit.md`, kod bieżącej gałęzi oraz lokalna dystrybucja `engine-25.4.0.jar`. Poniższa decyzja zastępuje wcześniejsze postulaty dokładnego GAV i odkrywania współdzielonych bibliotek przez `pom.properties`. Dalsze sekcje opisują stan i wyniki wcześniejszych etapów, a nie obowiązujący projekt tam, gdzie są sprzeczne z nową decyzją.
+**Status:** Implemented for PacOS 3.9; release validation required.
 
-**Korekta decyzji:** własność artefaktu i własność definicji klasy są odrębne. Dotychczasowa, przetestowana granica prywatnego Springa pozostaje. Platforma ma dostarczać i wersjonować jego JAR-y, ale klasy Spring w runtime pluginu nadal definiuje loader pluginu. Poprzednie zdania o współdzieleniu definicji wszystkich klas Spring i uruchomieniu mostu jako klasy platformowej są zastąpione tą korektą; historia niżej dokumentuje poprzednie ustalenia, nie stanowi instrukcji implementacji.
+**Issue:** [#180](https://github.com/pacos-dev/pacos/issues/180)
 
-| Kategoria logiczna | Dostawca i wersjonowanie JAR-a | Loader definiujący klasy | Przykłady |
-| --- | --- | --- | --- |
-| `PLATFORM_SHARED` | Platforma | Platforma | PacOS SPI, Vaadin, Jakarta API, Hibernate, SLF4J oraz konkretne biblioteki wymagające wspólnej tożsamości typów. |
-| `PLATFORM_ISOLATED` | Platforma | Plugin | Spring Framework/Boot/Data/MVC/JDBC/ORM i ich potrzebne domknięcie, Flyway oraz inne biblioteki, których izolacja została uzasadniona testami. Most `IsolatedSpringRuntime` zachowuje prywatną definicję z platformowego code source. |
-| `PLUGIN_PRIVATE` | Plugin | Plugin | Kod pluginu i dodatkowe zależności nieobecne w platformie. |
+## Context
 
-To są role artefaktów w katalogu, nie nowe moduły Maven ani wymóg tworzenia trzech hierarchii runtime. Istniejące `SharedHostContractIndex`, `PluginArtifactIndex`, `PluginArtifactOwnershipValidator`, `PluginClassLoader`, `IsolatedV2RuntimePreparer` i Mojo mogą wyrazić podział po dostosowaniu źródeł URL i walidacji. Artefakt `PLATFORM_ISOLATED` nie jest kopiowany do pluginu; loader pluginu otrzymuje jego URL z dystrybucji hosta. Indeks kolizji musi obejmować klasy hosta shared oraz wszystkie prywatnie definiowane źródła, ale źródła platformowe nie mogą być walidowane jak zawartość bundle pluginu.
+Plugins must support independent dependency versions and lifecycle management without duplicating platform libraries or breaking shared API type identity. Shaded archives and
+plugin-specific classloading exceptions make dependency ownership and resource cleanup difficult to verify.
 
-**Dostęp do JAR-ów:** w rzeczywistym engine zależności leżą w `BOOT-INF/lib`, a moduły PacOS są osobnymi archiwami dołączanymi przez starter. W IDE zależności są zwykłymi JAR-ami classpath, zaś moduły własne mogą być katalogami `target/classes`. Obecny `HostContractRuntimeIndex` umie odczytywać zwykły JAR, katalog klas i zagnieżdżony JAR Boot przez tymczasową kopię, lecz wybór źródła opiera na `pom.properties` oraz świadkach dla kilku modułów. `PluginArtifactIndex` umie indeksować zwykły JAR i katalog; `PluginClassLoader` przyjmuje uporządkowane URL-e. Przed zmianą aktywacji należy wykorzystać te mechanizmy, identyfikując artefakty dystrybucji przez potwierdzony manifest/classpath hosta i katalog G:A, bez wymagania metadanych Maven w JAR-ze. Kopie zagnieżdżonych JAR-ów platformy mają właściciela po stronie hosta i cykl życia co najmniej tak długi jak aktywne pluginy. W IDE nie wolno wyprowadzać identyfikacji z przypadkowego pierwszego zasobu o tej samej nazwie.
+## Decision
 
-Test `HostContractRuntimeIndexTest` uruchomiony z dostępnym JAR-em Servlet API przeszedł 6/6 przypadków, w tym katalogi `target/classes`; potwierdza obecną ścieżkę IDE dla 21 kontraktów. Wcześniejszy test z `LaunchedClassLoader` zbudowanego engine potwierdza odczyt tych kontraktów z `BOOT-INF/lib`. Żaden z tych testów nie potwierdza jeszcze rozwiązania **całego** zestawu `PLATFORM_ISOLATED`; to obowiązkowa bramka przed zmianą aktywacji. Lokalny `engine-25.4.0.jar` zawiera Spring/Boot/Data, Flyway, Hikari i HSQLDB pod `BOOT-INF/lib`, więc bajty dla badanej dystrybucji są dostępne bez kopii w pluginie.
+Isolated V2 is the default packaging format from PacOS 3.9. Artifact ownership and class definition ownership are separate concerns.
 
-**Sprostowanie podziału bibliotek:** Spring Framework/Boot/Data oraz zależności konieczne do prywatnego Springa są `PLATFORM_ISOLATED`, nie `PLATFORM_SHARED`. Flyway był prywatny w V1 i testach V2; hostowy cache Flyway w eksperymencie shared zatrzymywał loader, więc pozostaje isolated do czasu osobnego dowodu. Hikari i HSQLDB są dostarczane przez platformę i obecnie prywatne w izolowanej ścieżce; zachować ich izolację. Jackson 2 wymaga podziału po konkretnych G:A i użyciach: jego część wspólna dla Springdoc/hosta nie może bez sprawdzenia zostać jednocześnie prywatnym JAR-em tej samej klasy; brak spójnego podziału blokuje migrację danego scenariusza. Jackson 3, Vaadin, Hibernate, Jakarta i PacOS SPI pozostają shared ze względu na tożsamość typów. Springdoc/Swagger i GraalJS wymagają osobnego sprawdzenia zasobów i cache; brak wyjątków według nazwy pluginu. Samo występowanie JAR-a w engine określa dostawcę, ale nie rozstrzyga loadera.
+| Category            | Artifact supplied by | Classes defined by | Examples                                                                                            |
+|---------------------|----------------------|--------------------|-----------------------------------------------------------------------------------------------------|
+| `PLATFORM_SHARED`   | Platform             | Platform           | PacOS contracts, Vaadin runtime, VariableField, Jakarta APIs, Hibernate, SLF4J, Jackson 3 contracts |
+| `PLATFORM_ISOLATED` | Platform             | Plugin             | Spring Framework, Boot and Data, Flyway, HikariCP, HSQLDB and their catalogued dependencies         |
+| `PLUGIN_PRIVATE`    | Plugin               | Plugin             | Plugin code and additional runtime libraries                                                        |
 
-**Deskryptor i zgodność:** docelowy deskryptor V2 opisuje tylko prywatne JAR-y dostarczone przez plugin (`gav`, ścieżka, hash) oraz wersję formatu; nie powiela listy zależności platformowych ani ich dokładnych GAV. Wymagania platformowe wynikają z katalogu i poprawnego rozwiązania klas podczas aktywacji. Brak `pom.properties` w JAR-ze hosta nie może blokować aktywacji. Zachować brak fallbacku dla błędnego deskryptora i nie zmieniać wykrywania Legacy/V1. Obecny eksperymentalny V2 nie ma potwierdzonego wydania produkcyjnego; przed zastąpieniem formatu sprawdzić repozytorium wydań, zgodnie z poniższym planem.
+Each plugin has its own Spring context, private class definitions, resources and lifecycle. Platform-provided isolated JARs are reused as byte sources, not as shared class
+definitions. `IsolatedSpringRuntime` remains privately defined from the platform code source.
 
-**Plan implementacji po audycie dostępu:** (1) potwierdzić manifest dystrybucji i classpath IDE, w tym źródła `PLATFORM_ISOLATED`; (2) podzielić istniejący katalog G:A na shared/isolated i uzgodnić niejednoznaczne artefakty; (3) zmienić Mojo, by nie pakował żadnej kategorii platformowej, oraz uprościć deskryptor; (4) zmienić preparer i indeks źródeł hosta, usunąć dokładne GAV i `pom.properties`, podać JAR-y isolated istniejącemu loaderowi pluginu; (5) zachować fabrykę prywatnego Springa, lifecycle, rollback, scoped TCCL i teardown; (6) uruchomić jednostkowe, integracyjne i testy rzeczywistego engine, w tym IDE i powtarzany unload z analizą cache; (7) po pozytywnych wynikach wznowić migrację Skeletona. Legacy/V1 pozostają bez zmian, nie dodaje się modułów Maven.
+## Packaging and dependency ownership
 
-### Etap 7A: źródła artefaktów izolowanych
+- `pacos-plugin-parent` invokes `pacos-plugin-packaging` against the resolved Maven dependency graph. Both platform categories are excluded from the plugin bundle, including
+  transitive dependencies.
+- A plugin is distributed as a single JAR containing its code, resources and original private dependency JARs under `META-INF/pacos/lib/`. Shading is not required.
+- `META-INF/pacos/plugin-classpath.json` contains the format version and private library coordinates, paths and SHA-256 hashes. Runtime classifiers are supported; original JAR
+  bytes, signatures, service descriptors and multi-release entries are preserved.
+- Private dependencies use `compile` or `runtime` scope. Unknown explicit `provided` dependencies are rejected; catalogued development-only dependencies are excluded from
+  packaging.
+- The shared catalog and generated isolated GA/GAV catalogs reside in `pacos-config`. No additional runtime Maven module is introduced.
+- The isolated catalog is generated from the resolved Maven graph using the source PacOS BOM. Spring Boot BOM owns managed versions; PacOS BOM supplements it. Exact version
+  validation applies to platform-isolated artifacts; incompatible versions must not silently pass.
+- Engine verification checks the generated catalog against `BOOT-INF/lib`. Runtime source resolution uses the trusted host distribution or IDE classpath; missing `pom.properties`
+  alone is not an error.
 
-W istniejącym `pacos-core` dodano katalog 41 konkretnych G:A obecnych zarówno w efektywnym grafie, jak i lokalnym `engine-25.4.0.jar`: Spring Framework/Boot/Data oraz Flyway, HikariCP, HSQLDB i AspectJ. Katalog dotyczy źródeł `PLATFORM_ISOLATED`; nie zmienia jeszcze katalogu `PLATFORM_SHARED`, Mojo, deskryptora ani aktywacji. Niejednoznaczne Jackson 2, Springdoc/Swagger i GraalJS pozostają do osobnej decyzji po sprawdzeniu granicy klas. Wybór 41 pozycji nie oznacza przeniesienia całego runtime engine do prywatnego loadera.
+## Classloading and lifecycle
 
-`PlatformIsolatedArtifactSources` rozwiązuje źródła deterministycznie po identyfikatorze artefaktu i nazwie JAR-a. W trybie IDE bierze rzeczywiste URL-e loadera i archiwa odkryte przez manifesty na classpath; w trybie dystrybucji czyta `BOOT-INF/lib` wskazanego engine. Dokładnie jedna pasująca ścieżka dla każdej pozycji jest wymagana. Otwiera JAR i indeksuje go istniejącym `PluginArtifactIndex`, bez `pom.properties` oraz bez odwołań do loaderów pluginów. Nazwa pliku jest identyfikatorem w zaufanej dystrybucji/classpath hosta, nie dowodem pochodzenia dowolnego zewnętrznego pliku; integralność dystrybucji pozostaje odpowiedzialnością instalacji platformy.
+- Class ownership is determined from artifact indexes, not plugin names or package-prefix exceptions. Shared contracts retain parent identity; isolated and private classes are
+  defined by the plugin loader.
+- Structural and ownership validation precede activation. Invalid descriptors, hashes, unsafe paths, duplicate effective classes and bundled shared classes are rejected.
+  Multi-release archives are evaluated for Java 21.
+- Resource lookup and service discovery respect ownership. TCCL is scoped to plugin execution and restored after use.
+- Host-owned isolated JARs are extracted once when necessary and retained until all dependent plugin loaders are closed. Plugin-owned files and indexes belong to individual
+  activations.
+- Shutdown and failed activation must release contexts, registrations, JDBC drivers, streams, executors, temporary files and plugin references. Host caches must not retain retired
+  plugin loaders through strong references.
 
-Zwykłe JAR-y IDE pozostają na swoich ścieżkach i nie są kopiowane. Zagnieżdżone JAR-y Boot trzeba materializować, by istniejący `PluginClassLoader` mógł użyć zwykłych URL-i. Są ekstrahowane **raz na instancję źródeł hosta**, nie raz na plugin. Instancja przechowuje wyłącznie niezmienną mapę G:A → Path i katalog ekstrakcji; właścicielem jest host. Należy ją utrzymywać przez cały czas działania korzystających pluginów i zamknąć dopiero po zamknięciu ich loaderów. Zamknięcie pojedynczego loadera nie usuwa wspólnych plików. Błąd przygotowania usuwa częściowy katalog, a `close` zwalnia wszystkie kopie; usunięcie może być ponowione po błędzie. Nie ma globalnej referencji do ClassLoadera pluginu.
+## Compatibility and release gates
 
-Testy `PlatformIsolatedArtifactSourcesTest` potwierdziły: komplet 41 źródeł z classpath IDE i z rzeczywistego `engine/target/engine-25.4.0.jar`, lokalne definicje Spring w dwóch loaderach, wspólną tożsamość typu PacOS/Vaadin, odrębne statyczne cache Spring, działanie drugiego loadera po zamknięciu pierwszego, powtarzane cykle, wyzerowanie słabych referencji do zamkniętych loaderów w tym przebiegu, brakujący/nieprawidłowy JAR i cleanup niepełnej dystrybucji. Obserwacja GC nie daje gwarancji czasu zbierania w każdym JVM. Pełna regresja `pacos-core` po zmianie: **2119 testów, 0 porażek, 0 błędów, 35 pominiętych**; wymagała dostępu do lokalnych gniazd testowych. Pierwszy przebieg w sandboxie miał pięć błędów `Operation not permitted` przy otwieraniu gniazd; ponowiony przebieg poza sandboxem przeszedł. Legacy i V1 nie zostały zmienione i są objęte regresją. Etap 7A dostarcza źródła, ale celowo nie podłącza ich jeszcze do produkcyjnej ścieżki aktywacji.
+Legacy and Isolated V1 remain supported in 3.9, with removal planned for 4.0. An invalid or unsupported V2 descriptor must never fall back to an older format. Published 3.8
+artifacts are not repackaged.
 
-### Etap 7B: integracja pakowania i aktywacji
+Release validation requires packaging fixtures, engine distribution checks, binary compatibility checks, database migration tests and real-plugin lifecycle regression, including
+concurrent activation, reinstall and session expiry. GC analysis must distinguish strong retention from soft caches; diagnostic GC settings are not production defaults.
 
-Oba katalogi G:A znajdują się w pacos-config. Mojo pomija PLATFORM_SHARED i PLATFORM_ISOLATED także w rozwiązanym grafie tranzytywnym. Deskryptor eksperymentalnego V2 zawiera wyłącznie formatVersion i libraries; prywatne JAR-y zachowują oryginalne bajty, GAV i SHA-256. Usunięto HostContractVersionPolicy, dokładne porównanie GAV oraz wymaganie pom.properties hosta. Preparer przekazuje źródła platformowe isolated i prywatne biblioteki do istniejącego loadera; prywatna definicja Spring, osobny kontekst i neutralne kontrakty pozostają. Źródła hosta są zamykane po zatrzymaniu wszystkich pluginów, nie przy pojedynczym stopie. Legacy/V1 zachowują format i politykę ładowania.
+Dependency upgrades and ABI exceptions are governed by the [mandatory dependency upgrade procedure](dependency-upgrade.md).
 
-Regresja GC: heap dump wykazał dwa zatrzymane PluginClassLoadery, oba silnie osiągalne przez java.sql.DriverManager.registeredDrivers -> DriverInfo.da -> HSQLDB JDBCDriver$EmptyDiverAction -> definiujący loader. Sprawdzanie widoczności sterowników może zainicjalizować lokalny sterownik po pobraniu snapshotu rejestru. Cleanup wykonuje pierwsze przejście przed pobraniem listy sterowników należących do zamykanego loadera. Dodano test regresyjny. Nie zmieniono polityki GC ani asercji. Scenariusz reprodukcyjny 2/2 i testy runtime 7/7 przeszły.
+## Consequences
 
-Walidacja lokalna 2026-12-20: instalacja Mojo i parenta, packaging-fixtures/verify.py oraz pełna regresja pacos-core z engine-25.4.0.jar, Servlet API i wygenerowanym artefaktem Maven: 2121 testów, 0 porażek, 0 błędów, 30 pominiętych. PlatformIsolatedArtifactSourcesTest 6/6, HostContractRuntimeIndexTest 6/6, IsolatedV2LifecycleIntegrationTest 4/4. Pozostałe pominięcia wymagają artefaktów rzeczywistych pluginów. Testy używają rzeczywistego archiwum engine, nie stanowią jeszcze pełnego testu uruchomionej dystrybucji z UI Skeletona. Publiczne endpointy metadanych Maven pacos-plugin-packaging w Nexus release i snapshot zwróciły HTTP 404; brak dowodu publikacji Mojo, nie jest to kompletny audyt wszystkich ręcznie publikowanych pluginów. Migracja Skeletona i rzeczywistych pluginów oraz pełne ABI i długotrwała retencja pozostają bramkami wydania 3.9.
-
-### Etap 7C: pełny runtime Vaadin
-
-Platforma udostępnia cały stos runtime Vaadin ze wspólną tożsamością klas, nie tylko komponenty aktualnie używane przez platformę. Pierwsza aktywacja Skeletona ujawniła brak Icon w katalogu shared mimo obecności vaadin-icons-flow w engine. Katalog rozszerzono z 9 do 58 artefaktów Vaadin obecnych w dystrybucji; narzędzia vaadin-dev-server, flow-build-tools i flow-devloop-daemon pozostają poza kontraktem. Test dystrybucji sprawdza kompletność katalogu przy zmianie wersji Vaadin. Użytkownik potwierdził poprawne otwarcie okna Skeletona po zmianie. Packaging fixture i pełna regresja core: 2121 testów, 0 porażek/błędów, 30 pominiętych. Dalsze testy funkcjonalne i retencja rzeczywistego pluginu pozostają otwarte.
-
-## Obowiązująca zasada architektury
-
-Plugin PacOS jest rozszerzeniem platformy. Platforma dostarcza i aktualizuje stos technologiczny obecny w swojej dystrybucji: Spring Framework, Spring Boot, Spring Data, Vaadin, Hibernate, Jakarta API, logowanie i publiczne kontrakty PacOS. Plugin dostarcza własny kod oraz dodatkowe biblioteki, których platforma nie dostarcza. Sposób definiowania klas zależy od kategorii w tabeli powyżej: Spring pozostaje izolowany mimo platformowego źródła JAR-ów. Każdy plugin ma osobny kontekst Spring, rejestracje, zasoby i cykl życia. Jest to trwała zasada PacOS, niezależna od formatu archiwum; zapisano ją również w głównym `README.md`.
-
-Katalog własności jest prostą, wersjonowaną listą artefaktów G:A platformy z oznaczeniem shared lub isolated, wynikającą z **rzeczywiście budowanej dystrybucji**. Nie wprowadzamy systemu capabilities ani nowej wersji API PacOS w ramach #180. BOM wyrównuje wersje kompilacji, lecz nie gwarantuje obecności artefaktu w runtime. Parent udostępnia zależności do kompilacji, lecz sam scope `provided` również nie dowodzi obecności. Build pluginu usuwa z pakowania obie kategorie platformowe, także tranzytywne; pozostałe wymagane biblioteki `compile`/`runtime` pakuje jako niezmienione JAR-y. Katalog i wynik pakowania muszą być sprawdzane z dystrybucją, nie tylko z efektywnym POM-em.
-
-## Wynik audytu dystrybucji i kontraktów
-
-Poniższa tabela zachowuje wynik poprzedniego audytu dostępności i publicznych sygnatur. Kolumna „Docelowa własność” odzwierciedla wcześniejsze utożsamienie dostawcy z loaderem; w razie sprzeczności obowiązuje tabela trzech kategorii i sprostowanie podziału powyżej. Tabela zostanie przepisana podczas implementacji katalogu.
-
-Porównano importy `pacos-bom`, zależności `pacos-plugin-parent`, `mvn -pl engine dependency:tree`, wpisy `BOOT-INF/lib` lokalnego `engine/target/engine-25.4.0.jar`, katalog `shared-contracts-v1.txt` i publiczne sygnatury opisane poniżej. Engine zawiera m.in. Spring Framework 7.1.0, Boot 4.2.0, Spring Data 4.2.0, Vaadin 25.4.0, Hibernate 7.4.15.Final, SLF4J 2.0.17, Logback 1.6.6, Jakarta Servlet 6.0.0 i Persistence 3.2.0. PacOS base/core/common/config/theme są zewnętrznymi modułami instalowanymi przez starter, a nie wpisami `BOOT-INF/lib`; należy weryfikować pełną dystrybucję razem z nimi. Lokalne artefakty i graf są dowodem dla tego buildu, nie dla każdego wcześniejszego wydania ani konfiguracji IDE. Zwłaszcza `provided` Servlet API jest tu faktycznie w JAR-ze engine, co pokazuje, dlaczego scope nie może być regułą własności.
-
-| Docelowa własność | Artefakty / granica | Uzasadnienie i warunek |
-| --- | --- | --- |
-| Platforma | PacOS base, common, core, config, theme; VariableField; Vaadin Flow i komponenty runtime; Jakarta API; Hibernate; SLF4J i implementacja logowania | Typy PacOS, Vaadin, VariableField, servlet/JPA i część Hibernate występują w publicznych sygnaturach lub są używane przez host. Logowanie ma jeden stos platformowy. Zakres G:A musi odpowiadać modułom instalacji i rzeczywistym JAR-om. |
-| Platforma | Spring Framework, Boot, Data, MVC/JDBC/ORM i ich obecne w dystrybucji zależności runtime | Jeden zestaw definicji usuwa duplikację i konflikt tożsamości typów; osobne konteksty zachowują lifecycle. Nie oznacza to automatycznego dostępu pluginu do beanów hosta. |
-| Platforma, po sprawdzeniu kompletności grafu | Flyway, HikariCP, HSQLDB, Springdoc/Swagger, Jackson 2 i 3, GraalJS | Są w badanym grafie/JAR-ze engine, choć wcześniejsza polityka izolowała część z nich. Dla każdej pozycji trzeba sprawdzić pełny artefakt runtime, usługi i cache przed wpisaniem do katalogu. Flyway ma potwierdzoną historyczną retencję przez hostowy `LogFactory`; wspólna własność wymaga rozwiązania teardown/rejestracji, a nie jej przemilczenia. Jackson 2 i 3 są różnymi przestrzeniami nazw; obecność obu nie uzasadnia duplikowania ich w pluginie. Swagger nie może mieć wyjątku dla ApiNity w V2. |
-| Plugin | Własny JAR oraz biblioteki nieobecne w katalogu platformy, np. prywatne sterowniki, klienty i narzędzia domenowe | Izolacja wersji i stanów statycznych jest zachowana. Biblioteka prywatna nie może wprowadzić kopii klas platformowych ani niezgodnego API na granicy. |
-| Poza runtime | Lombok, test starters, Vaadin build/dev tools, Maven plugins | Zależności kompilacji/testu/buildu nie stają się automatycznie kontraktem runtime, nawet gdy część dev JAR-ów znalazła się w lokalnym engine. `vaadin-dev-server` wymaga osobnego sprawdzenia profilu produkcyjnego przed katalogowaniem. |
-
-Nie należy utożsamiać całych rodzin G:A z kontraktem bez sprawdzenia zawartości: katalog jest listą konkretnych artefaktów z domknięcia dystrybucji. Obecny katalog obejmuje 21 pozycji i pomija Spring, Boot, Data, Flyway, Hikari oraz wiele artefaktów Vaadin. Obecny Mojo pakuje więc część bibliotek platformowych jako prywatne. Pomiar rozmiarów JAR-ów V1/obecnego V2/docelowego V2 należy wykonać na tych samych pluginach po zmianie pakowania; na tym etapie nie przypisujemy oszczędności procentowej.
-
-## Powód historycznego prywatnego Springa i ryzyko zmiany
-
-`plugin-runtime-isolation-audit.md` dokumentuje, że test selektywnego Spring Data JPA przy współdzielonym Spring AOP kończył się błędem widoczności `CrudMethodMetadata` przy tworzeniu proxy. Szerszy prywatny stos Spring/JPA przeszedł funkcjonalne operacje repozytorium i optimistic locking. W cyklu GC jeden z czterech prywatnych loaderów pozostał podczas ograniczonej obserwacji; analiza wskazała ścieżkę przez miękki cache `java.lang.invoke` JVM, bez znalezionej silnej ścieżki w tym zrzucie. Osobno hostowe cache `ClassTypeInformation`/`TypeDiscoverer` Spring Data i `Flyway LogFactory` zatrzymywały klasy/loader ze scenariusza współdzielonego. To uzasadnia historyczny wybór prywatnego stosu jako działający eksperyment, lecz nie dowodzi, że współdzielone definicje Springa z niezależnymi kontekstami są niemożliwe. Nowy model wymaga rzeczywistego testu dwóch pluginów JPA, równoległych aktywacji i powtarzanego unload z analizą silnych oraz miękkich ścieżek GC.
-
-Obecne zwalnianie obejmuje `prepareForShutdown`, zamknięcie application scope, `DispatcherServlet` i kontekstu, wyrejestrowanie sterowników JDBC należących do loadera, zamknięcie strumieni/JAR-ów, usunięcie prywatnych bibliotek, czyszczenie `ReflectionCache` Vaadin dla klas pluginu, wyrejestrowanie rozszerzeń oraz scoped TCCL z przywróceniem w `finally`. Mechanizmy te zachować i przetestować także dla callbacków, wątków oraz cache wspólnych frameworków; nie czyścić globalnie cache hosta bez analizy właściciela wpisu. `SoftRefLRUPolicyMSPerMB=0` pozostaje wyłącznie diagnostyką.
-
-## Format, kompatybilność i plan #180
-
-Audyt obecnego mechanizmu: `PluginDTO` przechowuje wersję **pluginu**; `PluginVersionChecker` i widok porównują wersje pluginów do aktualizacji. `PluginRuntimeFormat` rozróżnia Legacy, V1 i V2 po deskryptorze/bibliotekach. Nie znaleziono deklaracji minimalnej wersji PacOS ani reguły kompatybilności plugin–platforma w tych ścieżkach. `ExactGavHostContractVersionPolicy` jest tymczasowym warunkiem aktywacji V2, nie istniejącą polityką wydawniczą. Nie dodajemy nowego numeru API bez dalszego audytu repozytorium/metadanych dystrybucji i ustalenia istniejącej praktyki wersjonowania.
-
-Kod i profil pakowania V2 znajdują się na gałęzi `feature/180-unified-plugin-packaging`; commit etapu 5 `a958ca0a` nie należy do żadnego lokalnego taga ani zdalnej gałęzi wydaniowej. Lokalny przegląd nie może potwierdzić stanu zewnętrznego Nexus, lecz nie wykazał produkcyjnego wydania tego formatu. W #180 zastąpić obecny eksperymentalny `formatVersion=2` jednym docelowym formatem V2, zamiast utrzymywać równolegle dwa warianty. Przed zmianą implementacji potwierdzić brak opublikowanego artefaktu V2 w repozytorium wydań. Legacy i V1 zachowują dotychczasowe rozpoznanie oraz zachowanie; wadliwy deskryptor V2 nie powoduje fallbacku.
-
-1. **Audyt i decyzja (ten etap):** utrwalić graf, zawartość engine i modułów instalacji, publiczne sygnatury, historię GC oraz istniejące zasady zgodności; zatwierdzić katalog G:A i przypadki niejednoznaczne. Etap 6 pozostaje wstrzymany.
-2. **Kontrakt formatu:** zastąpić eksperymentalny deskryptor V2 jednym docelowym schematem z listą prywatnych JAR-ów i odniesieniem do prostego katalogu współdzielonych artefaktów. Zachować integralność, limity, indeksy i fail-closed. Nie opierać aktywacji na dokładnym GAV ani na `pom.properties`; politykę zgodności ustalić po audycie istniejącego mechanizmu, bez wprowadzania osobnego API version na wyrost.
-3. **Build w istniejących modułach:** zmienić katalog w `pacos-config`, Mojo i parent tak, by wykluczać artefakty platformy z efektywnego grafu i pakować tylko pozostałe JAR-y. Sprawdzić katalog z dystrybucją, kolizje i deterministyczność. Nie dodawać modułów Maven.
-4. **Runtime w istniejących komponentach:** zmienić preparer, indeks i delegację na platformową własność Spring/Boot/Data; uruchamiać most jako kod platformy, zachowując oddzielny kontekst pluginu, jawne eksporty i obecny lifecycle. Usunąć rozpoznawanie hostowych JAR-ów przez `pom.properties` oraz dokładne GAV po ustaleniu polityki zgodności.
-5. **Bramki migracji:** testy rzeczywistych pluginów dla Spring Data/JPA, Flyway, Vaadin/UI, REST, ServiceLoader, TCCL, równoległych bibliotek prywatnych, rollback i unload; analiza silnych i miękkich ścieżek retencji przy domyślnej polityce JVM. Zmierzyć rozmiary artefaktów. Po migracji usunąć historyczne reguły kopiowania i Shade osobną zmianą. Zachować Legacy/V1 oraz niezwiązane zmiany.
-
-## Historia wcześniejszego projektu i wykonanych etapów (materiał audytowy)
-
-## Kontekst potwierdzony w kodzie
-
-`PluginLifecycle` wybiera izolację, jeśli archiwum zawiera wpis pod `META-INF/pacos/lib/`, albo wymusza ją właściwość `pacos.plugin.isolated-runtimes`. `PluginJar` otwiera wtedy `PluginClassLoader` z głównym JAR-em, adresem mostu z platformy i rozpakowanymi bibliotekami. `PluginPrivateLibraries` dopuszcza 1–256 zagnieżdżonych JAR-ów i łącznie 256 MiB po ekstrakcji; sprawdza nazwę i otwieralność JAR-a, lecz nie buduje indeksu klas ani nie sprawdza kolizji. Katalog tymczasowy należy do aktywacji.
-
-`PluginClassLoadingPolicy` daje pierwszeństwo rodzicowi dla stałych pakietów współdzielonych, lokalnie ładuje plugin, Spring, Flyway, Hikari, HSQLDB i wybrane Jackson 2; `io.swagger` jest wyjątkiem ApiNity. Pozostałe klasy są ładowane parent-first. Zasoby lokalne są wybierane po prefiksie; dla `META-INF/services` według nazwy interfejsu usługi. Zasoby nieobjęte regułą mogą zwrócić źródła z obu loaderów. Te reguły nie wynikają z zawartości artefaktu.
-
-`IsolatedPluginRuntimeFactory` ładuje most `IsolatedSpringRuntime` z platformowego code source, ale definiuje go loader pluginu; weryfikuje tożsamość loadera i źródła. Most implementuje wspólny `InitializablePluginRuntime` i używa prywatnego Spring MVC, bez hostowego kontekstu nadrzędnego. Eksportowane są jawne usługi przez współdzielone interfejsy. `IsolatedPluginRuntime.scoped` przywraca TCCL po wywołaniu, również przy błędzie. `close` zamyka kontekst, dispatcher i sterowniki JDBC należące do loadera; loader zamyka strumienie i archiwa oraz usuwa metadane Vaadin tylko swoich klas. Zamknięcie nie gwarantuje zebrania przez GC, jeśli pozostały zewnętrzne referencje lub miękkie cache JVM.
-
-`pacos-plugin-parent` 3.8 dziedziczy wiele zależności `provided`, w tym Spring, Flyway i HSQLDB, a osobne wykonanie `copy-dependencies` kopiuje wybrane grupy z `provided` do `META-INF/pacos/lib`. Dobór grup i wyłączeń nie jest pełną analizą domknięcia zależności. Parent zarządza wersją Shade, a POM-y pluginów nadal mają własne wykonania Shade. `pacos-bom` ustala wersje, nie określa własności klas. README parenta opisuje wciąż shaded JAR i starszy przykład wersji.
-
-Audyt 3.8 podaje dla sześciu zbudowanych pluginów 49–53 zagnieżdżone JAR-y i wskazuje duplikaty klas współdzielonych w ApiNity, Explorer, Glogg i MockServer. Explorer pakuje również klasy narzędzi Vaadin nieobecne w hoście. Liczby są przecięciami nazw, a nie dowodem zgodności binarnej. Testy obejmują podstawowy rozdział klas i zasobów, lokalny descriptor Flyway, współdzielony descriptor JDBC, czyszczenie plików, TCCL, prywatny kontekst i wybrane cykle GC. Nie pokrywają pełnej macierzy ServiceLoader, multi-release JAR, sealing ani wszystkich kolizji.
-
-## Decyzja projektowa
-
-1. Dystrybucja pozostaje **jednym zwykłym JAR-em pluginu** instalowanym przez obecny Nexus/installer. Zawiera klasy i zasoby pluginu oraz niezmienione JAR-y zależności runtime pod `META-INF/pacos/lib/`. Nie spłaszcza bibliotek, manifestów, podpisów ani descriptorów usług. Wymagany, wersjonowany `META-INF/pacos/plugin-classpath.json` określa wersję formatu, uporządkowaną listę zagnieżdżonych bibliotek prywatnych z GAV, ścieżką i SHA-256 oraz referencje do wymaganych kontraktów współdzielonych bez ich kopii w bundle; nie jest źródłem prawdy o faktycznych klasach. Wersja schematu jednoznacznie oznacza Isolated V2; ścieżka i nazwa pliku są ustalone. Kanoniczną strukturę pól, zasady kodowania i walidacji doprecyzuje etap implementacji bez zmiany tej decyzji.
-2. `pacos-plugin-parent` ma zbudować ten artefakt z efektywnego grafu Maven runtime, uwzględniając tranzytywne zależności i wykluczając `test`, tranzytywne zależności oznaczone przez dostawcę jako `optional`, jeśli nie zostały jawnie zadeklarowane przez plugin, duplikaty GAV/klas oraz zależności hostowych kontraktów. Oddzielne, nazwane role zależności zastąpią grupowe whitelisty. `pacos-bom` pozostaje katalogiem wersji i wyrównania ABI; nie powinien sam rozstrzygać własności. Build ma failować przy brakującym domknięciu, konflikcie wersji, dublowaniu klas lub niejednoznacznej roli; wynik ma być deterministyczny. Dobór pluginów i ich zależności wymaga inspekcji efektywnego POM/dependency tree, a nie tylko deklaracji bezpośrednich.
-3. Platforma tworzy **raz na runtime** niezmienny indeks wspólnych kontraktów ze swojego classpath. Nie przechowuje on żadnych klas ani loaderów pluginu. Dla każdej aktywacji powstaje odrębny indeks efektywnych nazw klas i zasobów z głównego JAR-a oraz zagnieżdżonych JAR-ów. Własność jest rozstrzygana per klasa: kontrakt współdzielony zawsze przez rodzica; pozostała klasa obecna w artefakcie przez loader pluginu; brakująca klasa nie może po cichu spaść do hosta, jeśli należy do zadeklarowanego prywatnego domknięcia. Klasy platformowe i bootstrap są nadrzędne. Indeks jest tworzony przed inicjalizacją i nie opiera się na prefiksach nazw pluginów. Współdzielony kontrakt jest **jawnym, wersjonowanym zbiorem modułów/artefaktów i jego przeanalizowanym domknięciem ABI**, a nie listą pakietów lub wszystkimi transitives. Host odrzuca zagnieżdżoną kopię wspólnej klasy. Most runtime to jawnie wskazany składnik platformy definiowany prywatnie, z utrzymaniem obecnego sprawdzenia code source.
-4. Zasoby są rozstrzygane według właściciela i celu, nie ogólną regułą dla ścieżki pakietu. Zasób towarzyszący klasie podąża za jej właścicielem. Konfiguracje Spring, migracje i zasoby pluginu są lokalne. Dla `META-INF/services/S` trzeba ustalić własność **S i każdej implementacji**: prywatny interfejs widzi wyłącznie lokalne descriptory/implementacje; wspólny interfejs może agregować host i plugin, ale provider musi mieć zgodną tożsamość S, deterministyczny porządek i deduplikację. Provider z niewłaściwego loadera lub nieistniejący ma powodować błąd walidacji. `getResource`, `getResources` i `ServiceLoader.load(S, TCCL)` muszą dawać spójny wynik. TCCL jest ustawiany na czas inicjalizacji, wywołań, callbacków, żądań i teardown, przywracany w `finally`; prace asynchroniczne muszą mieć własny zasięg i ścieżkę anulowania.
-5. Walidator przed aktywacją odrzuca: powtórzone efektywne nazwy klas (między głównym JAR-em i bibliotekami oraz między bibliotekami), klasy wspólne w bundle, konflikt sealing w jednym pakiecie pomiędzy code source, nieprawidłowe manifesty/podpisy, niespójne service descriptory, przekroczone limity i niebezpieczne ścieżki. JAR-y multi-release należy indeksować z uwzględnieniem `Multi-Release: true` i wersji JVM; kolizje oceniać dla efektywnego widoku Java 21; innych JVM nie dodajemy do macierzy bez osobnej decyzji, a nie surowych wpisów `META-INF/versions`. Nie usuwać ani nie przepisywać podpisów bibliotek. Sprawdzić również powtórzenia zasobów wymagających pojedynczej wartości i świadomie dopuścić agregowane zasoby.
-
-## Granica wspólnej tożsamości i zależności tranzytywne
-
-Potwierdzone przez sygnatury i testy: JDK (`Class`, `DataSource`, servletowe kontrakty), Jakarta, PacOS `base` SPI (WindowConfig, SettingTab, automation, bezpieczeństwo), neutralne kontrakty `core` runtime, Vaadin `Component`/`RequestHandler`, VariableField, SLF4J oraz używane na granicy Hibernate/JPA. Jackson 3 jest używany przez platformowe Vaadin i mapery hosta; może być współdzielony tylko tam, gdzie jego typy faktycznie przekraczają granicę. Jackson 2 pozostaje kandydatem prywatnym. Spring Framework/Data/MVC, Flyway, Hikari i HSQLDB są kandydatami prywatnymi potwierdzonymi przez obecną izolowaną ścieżkę, lecz ich zależności, usługi i publiczne sygnatury trzeba zweryfikować dla każdego pluginu. `pacos-theme` jest dziś ładowany parent-first bez jawnej reguły shared; wymaga audytu. Nie należy traktować całego `provided` ani całego grafu tranzytywnego PacOS jako wspólnego. Analiza ABI obejmuje nadklasy, interfejsy, pola/metody publiczne, adnotacje odczytywane przez host, generics/refleksję, service interfaces, serializowane DTO i dynamiczne lookupy; odwołania do Spring `ApplicationContext` w dawnych listenerach nie mogą przejść przez prywatny kontekst.
-
-## Podział odpowiedzialności
-
-| Część | Odpowiedzialność |
-| --- | --- |
-| BOM | Wersje i zgodność wydania host/plugin, bez reguł pakowania. |
-| Plugin parent/build | Efektywny graf, role, oryginalne JAR-y, deterministyczny manifest i kontrola duplikatów. |
-| Installer/walidator hosta | Weryfikacja formatu, hashy, limitów, efektywnych klas, sealing, usług i zgodności ABI przed aktywacją. |
-| Runtime hosta | Wybór legacy/isolated, indeks własności, ładowanie klas/zasobów, TCCL, cykl życia i usuwanie plików/metadanych. |
-| Autor pluginu | Deklaracja zależności i użytych kontraktów; zamykanie własnych wątków, rejestracji, połączeń i cache. |
-
-## Kompatybilność i migracja
-
-W 3.9 utrzymać **Legacy** (thin JAR) i **Isolated V1** (bundle 3.8 bez manifestu) do planowanego 4.0. **Isolated V2** wymaga poprawnego manifestu; jego obecność, także gdy jest uszkodzony lub ma nieobsługiwaną wersję, wyklucza fallback do V1/Legacy. V1 zachowuje dotychczasowe zachowanie, w tym wyjątek ApiNity wyłącznie w ścieżce zgodności; V2 nie zawiera nazw ani wyjątków konkretnych pluginów. Nie przepakowywać ani nie zmieniać opublikowanych artefaktów 3.8.
-
-Kolejność migracji: Skeleton, Database, Proxy, ApiNity, MockServer, Glogg, Explorer, Automata po ustabilizowaniu jej implementacji. Kafka pozostaje poza bieżącym zakresem. Etapy techniczne: (1) utrwalić aktualne artefakty i efektywne dependency tree, klasy, zasoby, descriptory, sygnatury i SHA-256; (2) zbudować walidator i testy zgodności formatu bez zmiany wyboru runtime; (3) wprowadzić wersjonowany parent i dokumentację autora; (4) migrować według wskazanej kolejności, z osobnym audytem Swagger/Reactor/Netty/Jackson w ApiNity i Vaadin dev w Explorer; (5) usunąć wykonania i zarządzanie Shade po migracji wszystkich wspieranych pluginów, w osobnej bramce obejmującej też pluginy poza bieżącym zakresem. Wymaga to zmian w repozytoriach pluginów dopiero w fazie implementacji.
-
-Brama akceptacji: czyste buildy, inspekcja zawartości i podpisów, instalacja/Nexus, aktywacja, dwa konflikujące prywatne warianty biblioteki obok hosta, API shared identity, ServiceLoader/TCCL/zasoby, SQL i Java migrations, REST/UI/automatyzacja, deaktywacja oraz odinstalowanie i ponowna instalacja na wspieranych OS. Testy `pacos-test` mają objąć pluginy razem, retry nieudanego teardown, otwarte widoki, usuwanie katalogów i powtarzane cykle obserwacji GC przy domyślnej polityce JVM z analizą silnych ścieżek do GC roots, miękkich referencji i opóźnionego odzyskania; diagnostyczny `SoftRefLRUPolicyMSPerMB=0` raportować osobno. Obecny audyt opisuje zatrzymanie niektórych loaderów przez miękkie cache przy domyślnej polityce, więc sama obserwacja przez 30 s nie dowodzi trwałego wycieku ani nie może być przemilczana.
-
-## Kwestie do decyzji właściciela
-
-1. Które moduły i typy są oficjalnym wspólnym ABI (szczególnie `pacos-core`/`config`/`theme`, Jackson 3, Hibernate, Vaadin i biblioteki pojawiające się w publicznych sygnaturach)? Potrzebny jest zatwierdzony wynik audytu sygnatur, nie sama lista prefiksów.
-2. Czy istnieje konkretny, osobno uzasadniony wyjątek od domyślnego blokowania duplikatów, kopii wspólnego ABI, błędnych podpisów i metadanych? Bez akceptacji wyjątku aktywacja jest blokowana.
-3. Gdzie jest formalna macierz wspieranych OS i JVM? W repozytorium potwierdzono Java 21 i CI Ubuntu, a w audycie przebiegi macOS; nie znaleziono formalnej deklaracji wsparcia Windows ani innych JVM.
-4. Jaki protokół diagnostyczny GC i próg akceptacji po analizie ścieżek silnych/miękkich będzie bramką wydania? Sam limit 30 sekund nie wystarcza; produkcyjna polityka GC pozostaje bez zmian.
-
-## Odrzucone skróty
-
-Globalne child-first łamie tożsamość API. Wyznaczanie własności wyłącznie z `provided`/BOM nie odzwierciedla prywatnego Springa. Samo skanowanie nazw klas nie określa ABI ani ServiceLoader. Spłaszczanie bibliotek przez Shade usuwa granice oryginalnych JAR-ów i może zmieniać manifesty oraz usługi. Specjalne reguły dla ApiNity nie skalują się na inne pluginy.
-
-## Audyt współdzielonego ABI na aktualnym `main`
-
-Poniższa tabela rozdziela zależność **potwierdzoną** przez sygnaturę kodu od **hipotezy** wynikającej z importu, konfiguracji lub audytu artefaktów. „Wspólny artefakt” oznacza potrzebę jednej tożsamości typów używanych po obu stronach granicy, a nie automatyczne współdzielenie wszystkich jego tranzytywnych zależności. Istniejące publiczne kontrakty pozostają bez zmian. PacOS `core`, `config` i `theme` pozostają dostępne według istniejących zasad; ograniczenie ich dostępności wymaga osobnego zadania.
-
-| Artefakt / grupa | Powód i przykładowy typ na granicy | Wymagane zależności ABI: potwierdzone | Hipotezy / do sprawdzenia |
-| --- | --- | --- | --- |
-| JDK / Java SE | `Class<T>`, `UUID`, `List`, `Map`, `Set`, `javax.sql.DataSource`; parametry runtime i JDBC. | Java 21 API, widoczne w `PluginRuntime`, `PluginActivation`, `PluginExtensions`; `DataSource` w testach granicy. | Zachowanie providerów `java.sql.Driver` w ServiceLoader. |
-| `org.pacos:pacos-base` | `WindowConfig`, `DesktopWindow`, `SettingTab`, `ExecutableBlock`, `AutomationExtensions`, `Permission`, `CredentialService`, `VariableProcessor`; host odkrywa i wywołuje implementacje. | PacOS `base`; Vaadin Flow (`DesktopWindow` i formularze), VariableField (`Scope` w `ExecutableBlock`/`VariableProcessor`), JDK. `PermissionDefinition` implementuje `Permission`. | Pełne domknięcie publicznych/chronionych sygnatur i adnotacji wszystkich pakietów base; refleksyjne użycia DTO. |
-| `org.pacos:pacos-core` | `PluginRuntime`, `InitializablePluginRuntime`, `PluginHttpEndpoint`, `PluginExtensions`, `PluginActivationListener`; prywatny most implementuje interfejsy hosta. | `pacos-base`, Vaadin `RequestHandler`, VariableField `VariableProvider`, Jakarta Servlet `HttpServletRequest/Response`, JDK; widoczne bezpośrednio w sygnaturach. | Pozostałe klasy core używane przez pluginy pośrednio; nie rozszerzać zestawu przez skan całego core bez audytu. |
-| `org.pacos:pacos-common` | Obecnie jawnie parent-shared; audyt 3.8 znalazł duplikaty w ApiNity/Glogg. | Zgodność obecnego ładowania i zależności `provided` w parent POM. | Konkretne typy przekraczające granicę nie zostały potwierdzone w przejrzanych sygnaturach runtime; zinwentaryzować użycia i publiczne API przed zamrożeniem indeksu. |
-| `org.pacos:pacos-config` | `WorkingDir` jest importowany przez sześć drzew pluginów według audytu 3.8; obecnie współdzielony. | `WorkingDir` jako istniejące powiązanie plugin–host. | Pozostałe konfiguracje/typy oraz ich zależności ABI; ewentualne ograniczenie dostępu osobno. |
-| `org.pacos:pacos-theme` | Klasy theme są używane w `pacos-base`; dziś parent-first, choć brak jawnego prefiksu w policy. | Importy `org.pacos.theme` w źródłach base; zależność parenta `provided`. | Które typy są częścią rzeczywistej granicy i jaki jest ich ABI closure; osobny temat ograniczania dostępu. |
-| `com.vaadin:vaadin-core` / Flow | `Component`, `RequestHandler`, `Binder`, `VerticalLayout`; UI pluginu jest konsumowane przez host Vaadin. | `RequestHandler` w `PluginExtensions`; Vaadin UI/form types w base; Jakarta/Java SE typy z ich publicznych sygnatur. | Szczegółowe artefakty Flow z BOM; Vaadin dev/Copilot z Explorer nie powinny być uznane za kontrakt runtime. |
-| `org.vaadin.addons.variable:variable-field` | `VariableProvider` i `Scope` w discovery, automatyzacji i zmiennych. | `VariableProvider` w `PluginExtensions`; `Scope` w `ExecutableBlock` i `VariableProcessor`. | Tranzytywne zależności VariableField obecne w publicznych sygnaturach. |
-| Jakarta Servlet / inne Jakarta API | `HttpServletRequest/Response`, `ServletConfig/Context`, `jakarta.persistence.Entity` na granicy HTTP/persistencji. | Servlet API w `PluginHttpEndpoint` i konstruktorze `IsolatedSpringRuntime`; Persistence API w testach identity. | Pozostałe Jakarta API wymagane przez konkretne Vaadin/JPA kontrakty; zbadać po efektywnym grafie. |
-| `org.hibernate.orm:*` | Hibernate `Session` jest obecnie jawnie shared; prywatny Spring Data JPA używa wspólnego ORM. | Test `PluginClassLoadingPolicyTest` potwierdza jedną tożsamość `Session`; doświadczenia z audytu używają shared Hibernate/Jakarta. | Czy wszystkie moduły Hibernate muszą być shared i które typy rzeczywiście przekraczają granicę plugin–host. |
-| `org.slf4j:slf4j-api` | `Logger` w interfejsie `BlockFormHandler` oraz logowanie pluginów. | `Logger` jest polem interfejsu w `pacos-base`; obecna policy i parent wskazują shared. | Implementacje/bindingi nie są automatycznie częścią wspólnego ABI. |
-| `tools.jackson:*` (Jackson 3) | `ObjectMapperUtils.getMapper()` zwraca `tools.jackson.databind.ObjectMapper`; platforma/Vaadin używają Jackson 3. | Publiczna sygnatura `ObjectMapperUtils` oraz test identity `JsonMapper`; Jackson 3 databind/core wymagane do linkowania tej sygnatury. | Pełny zakres Jackson 3/XML/YAML na granicy; nie włączać automatycznie całej rodziny. |
-| `org.springframework:*` | Dawne `PluginListener` i `WindowManager.showWindow(..., ApplicationContext)` mają publiczne sygnatury Spring; izolowany runtime nie przekazuje hostowego kontekstu. | `spring-context` dla zachowania tych istniejących kontraktów **w ścieżce legacy**; `spring-core` `StringUtils` użyty w default method `BlockFormHandler` jest zależnością wykonania base. | Czy i które typy Spring wymagają jednej tożsamości w Isolated V2; obecne prywatne Spring MVC/Data dowodzi, że nie wolno oznaczyć całej rodziny shared. |
-| `com.fasterxml.jackson:*` (Jackson 2), Flyway, Hikari, HSQLDB | Obecna ścieżka isolated definiuje je prywatnie; testy sprawdzają rozdzielną tożsamość. | Brak potwierdzonego wspólnego ABI w przejrzanych kontraktach runtime. | Weryfikacja pluginowych providerów, adnotacji i publicznych sygnatur przed zaliczeniem całego domknięcia do private. |
-
-Metoda uzupełnienia tabeli podczas implementacji: przejrzeć publiczne i chronione sygnatury oraz adnotacje każdego eksportowanego typu (w tym nadklasy, generics, callbacki, wyjątki i metody domyślne), efektywny graf Maven i rzeczywiste archiwa. Test kontraktowy ma ładować te typy z hosta i pluginu, porównywać tożsamość oraz uruchamiać ich minimalne wywołania. To celowy, ograniczony audyt kontraktów; nie projektujemy uniwersalnego analizatora zgodności binarnej Javy.
-
-## Walidacja V2: trzy niezależne warstwy
-
-1. **Strukturalna, przed utworzeniem loadera:** odczyt wersji i schematu manifestu, ścieżek, hashy, liczby i rozmiaru bibliotek, integralności ZIP/JAR, manifestów, podpisów przy pełnym odczycie podpisanych wpisów, multi-release i sealing. Duplikaty metadanych i błędne podpisy blokują aktywację. Samo `JarFile` otwarte bez weryfikacji wpisów nie wystarcza do potwierdzenia podpisu.
-2. **Własność klas i zasobów, przed inicjalizacją:** porównanie indeksu artefaktu ze stałym indeksem shared, blokada kopii wspólnego kontraktu oraz duplikatów efektywnych klas między źródłami, ustalenie lokalnych zasobów i descriptorów usług; wynik to plan rozstrzygania właściciela, nie definicje `Class<?>`. Niejednoznaczność domyślnie blokuje aktywację.
-3. **Kontrakty runtime, w testach:** tożsamość typów, wywołania usług i rozszerzeń, `ServiceLoader` z TCCL, `getResource(s)`, UI/REST/JPA, współistnienie konfliktujących prywatnych wersji, lifecycle, pliki tymczasowe i GC. Testy runtime nie zastępują wcześniejszej walidacji artefaktu.
-
-## Specyfikacja etapu 1: indeks klas i zasobów artefaktu
-
-**Odpowiedzialność.** Zbudować niezmienny opis *jednej aktywacji* V2: uporządkowane źródła (outer JAR, biblioteki z manifestu), efektywne nazwy klas dla Java 21, zasoby i wszystkie ich wystąpienia, manifesty pakietów, sealing, `META-INF/services` wraz z wpisami providerów, hash i code source. Indeks zgłasza kolizje; nie tworzy klas, nie wyznacza shared ABI i nie ładuje pluginu. Walidator strukturalny sprawdza poprawność wejścia przed indeksowaniem; walidator własności porównuje gotowy indeks z platformowym indeksem shared.
-
-**Wejścia.** Kanoniczna ścieżka outer JAR, zweryfikowany `plugin-classpath.json` V2, stabilna lista zweryfikowanych oryginalnych JAR-ów po ekstrakcji, wersja środowiska Java 21 oraz limity archiwum. Nazwy i hash muszą zgadzać się z manifestem; dodatkowy/niezadeklarowany JAR pod `META-INF/pacos/lib` jest błędem. Manifest podaje jednoznaczny porządek URL-i, bez polegania na sortowaniu katalogu. Ścieżki są normalizowane, bez traversal i aliasów.
-
-**Wyjścia.** Niezmienna mapa `nazwa binarna -> źródło + efektywny wpis`, mapa `ścieżka zasobu -> uporządkowane wystąpienia`, lista descriptorów `service -> providers + źródło`, metadane pakietów i raport diagnostyczny z konkretnymi źródłami konfliktu. API indeksu zwraca identyfikatory/ścieżki i wartości, nigdy `Class<?>`, instancje providerów ani loader. Po walidacji własności osobny obiekt aktywacji może użyć tych danych do rozstrzygania żądań loadera.
-
-**Cykl życia.** Budowa po ekstrakcji i walidacji strukturalnej, przed utworzeniem/uruchomieniem izolowanego Springa. Indeks należy do aktywacji i jest zwalniany wraz z loaderem oraz katalogiem tymczasowym, także przy błędzie startu lub ponowionej próbie cleanup. Żaden globalny cache nie przechowuje ścieżek, indeksu ani klas pluginu. Osobny niezmienny indeks wspólnych kontraktów powstaje raz dla runtime platformy, zawiera tylko hostowe identyfikatory i nazwy, i jest współdzielony przez aktywacje.
-
-**Zależności.** Kod archiwów JDK (`JarFile`/ZIP, manifest), walidator strukturalny i katalog ekstrakcji V2; odczyt shared index tylko w następnej warstwie. Indeks nie zależy od Spring, Maven Resolver ani klas pluginu. Maven parent w przyszłości generuje manifest; etap 1 konsumuje jego zweryfikowaną postać.
-
-**Testy etapu 1.** Jedno i wiele oryginalnych JAR-ów z ustalonym porządkiem; zasób o tej samej nazwie w dwóch źródłach; duplikat klasy outer/nested i nested/nested; nazwy z `META-INF/versions` z/bez `Multi-Release: true`, wybór najwyższej wersji <= 21 i kolizja efektywna; `module-info.class` i wpisy niebędące klasą; manifest sealing w jednym i dwóch code source; service descriptor z komentarzami, duplikatami i providerem z innego źródła (indeks raportuje źródło; walidator własności ocenia poprawność); odrzucenie niezgodnego SHA, dodatkowej biblioteki, uszkodzonego JAR-a i ścieżki traversal przez warstwę strukturalną; brak żywych uchwytów plików po zamknięciu; brak referencji do loadera w wyniku. Osobne testy warstwy własności sprawdzą kopie shared i lokalność, a runtime sprawdzi rzeczywisty `ServiceLoader`/TCCL i unload. Testy fixture mają używać niewielkich generowanych JAR-ów; rzeczywiste pluginy posłużą późniejszym testom kontraktowym.
-
-**Granice i ryzyka.** Indeks mówi, co jest w archiwum, nie czy każda metoda połączy się binarnie. Wpisy multi-release ocenia według faktycznie wspieranego Java 21. Sygnatury JAR-ów sprawdza osobna walidacja strukturalna bez modyfikacji oryginalnych bajtów. `JarFile` i URL-e zasobów mogą trzymać deskryptory plików; indeksowanie musi zamykać uchwyty przed przekazaniem indeksu dalej. Zewnętrzny URL zasobu może utrzymać archive handle po zamknięciu loadera, dlatego testy runtime obejmą czyszczenie zasobów i GC.
-
-## Implementacja etapu 3A: indeks kontraktów hosta
-
-Indeks hosta powstaje z jawnej listy identyfikatorów artefaktów i ścieżek do ich archiwów. Odczytuje efektywne klasy przez indeks archiwum z etapu 1, zapisuje identyfikator, ścieżkę źródła i efektywny wpis. Brak wymaganego archiwum lub ta sama klasa w dwóch wskazanych źródłach jest błędem z diagnostyką. Pozostałe archiwa hosta nie są dodawane. Instancja może być utworzona raz na runtime, ale nie jest jeszcze podłączona do aktywacji ani globalnego cache.
-
-Jawny zestaw obejmuje moduły PacOS: base, common, core, config i theme; VariableField; Vaadin Flow server, data, HTML, bazę komponentów oraz button, dialog, grid, ordered layout i text field; Jakarta Servlet i Persistence API; Hibernate core; SLF4J API; Jackson 3 core i databind. To konkretne JAR-y zawierające typy użyte w przejrzanych sygnaturach i testach identity, a nie agregatory `vaadin-core`, całe grupy Maven ani ich tranzytywne zależności. `IsolatedSpringRuntime` wraz z klasami zagnieżdżonymi jest wyłączony z indeksu mimo położenia w `pacos-core`, ponieważ obecny most jest definiowany prywatnie przez loader pluginu.
-
-Granice wymagające dalszego audytu ABI przed użyciem indeksu do polityki własności:
-
-- Pełny zbiór komponentów Vaadin użytych przez eksportowane typy base oraz ich dalsze typy w publicznych sygnaturach; samo wskazanie `vaadin-core` nie identyfikuje archiwum klas.
-- Pozostałe Jakarta API i moduły Hibernate obecne w sygnaturach Vaadin/JPA; nie rozszerzono automatycznie zestawu na ich zależności tranzytywne. `jakarta.servlet-api` jest w BOM i publicznych sygnaturach core, lecz nie występuje w grafie `pacos-core`; jego rzeczywiste źródło musi dostarczyć składany runtime hosta.
-- Typy Jackson 3 w `ObjectMapperUtils` potwierdzają databind i core; zakres XML/YAML oraz innych modułów pozostaje do sprawdzenia na rzeczywistych punktach granicznych.
-- `ApplicationContext` występuje w publicznych `PluginListener`, `PluginDependencyShutdownPreparation` i `WindowManager`, a `StringUtils` w metodach domyślnych base. Legacy wymaga tych typów, podczas gdy isolated używa prywatnego Springa. Bez audytu wywołań V2 nie przypisano całego `spring-context` ani `spring-core` do shared i nie zmieniono istniejących kontraktów.
-
-## Implementacja etapu 3C: polityka ładowania Isolated V2
-
-V2 używa zweryfikowanego planu własności i odrębnej polityki delegowania w istniejącym `PluginClassLoader`; ścieżki Legacy i V1 pozostają bez zmian. Platformowy loader JDK jest sprawdzany przed planem własności, a `SHARED`, `PRIVATE` i `UNKNOWN` mają rozłączne ścieżki bez fallbacku. Most `IsolatedSpringRuntime` jest definiowany prywatnie z code source modułu core; kopia mostu w JAR-ze pluginu jest odrzucana.
-
-Indeks hosta przechowuje teraz także zasoby jawnie wskazanych archiwów kontraktowych. Jest to konieczne, aby `getResource(s)` mogło zwrócić ich dokładne wystąpienia bez przeszukiwania całego classpath rodzica. Deskryptory wspólnego interfejsu usług agregują wystąpienia hosta i pluginu; prywatny interfejs widzi tylko plugin. Oryginalne JAR-y i descriptory nie są przepisywane. Zgodność typu providera pozostaje zadaniem rzeczywistego `ServiceLoader`, sprawdzonym w testach kontraktowych. Wariant V2 nie jest jeszcze wybierany podczas aktywacji.
-
-## Implementacja etapu 4A: deskryptor i walidacja strukturalna V2
-
-Deskryptor ma stałą ścieżkę `META-INF/pacos/plugin-classpath.json`, ścisłe kodowanie UTF-8 bez BOM i maksymalnie 64 KiB rzeczywiście odczytanych bajtów. Wersja schematu jest liczbą całkowitą `formatVersion: 2`; każda inna wersja jest odrzucana bez fallbacku. Obiekt główny wymaga dokładnie trzech pól: `formatVersion`, `libraries` i `sharedContracts`. Nieznane, brakujące i powtórzone klucze są błędem. Dodatkowe pola wymagają nowej wersji schematu.
-
-```json
-{
-  "formatVersion": 2,
-  "libraries": [
-    {
-      "gav": "org.example:private-library:1.2.3",
-      "path": "META-INF/pacos/lib/private-library-1.2.3.jar",
-      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-    }
-  ],
-  "sharedContracts": ["org.pacos:pacos-base:3.8.0"]
-}
-```
-
-`libraries` i `sharedContracts` są wymaganymi tablicami, mogą być puste. Kolejność `libraries` jest kolejnością classpath; kolejność `sharedContracts` jest zachowana. Każda biblioteka wymaga dokładnie `gav`, `path`, `sha256`. GAV ma postać `groupId:artifactId:version`, bez classifiera; wszystkie trzy części są niepuste i ograniczone do liter ASCII, cyfr oraz znaków `._-`, a wersja dopuszcza dodatkowo `+`. Ścieżka biblioteki ma postać `META-INF/pacos/lib/<nazwa>.jar`, bez podkatalogów, separatorów alternatywnych, aliasów i traversal. Nazwa zaczyna się literą lub cyfrą ASCII i może zawierać litery, cyfry, `_ . + -`. SHA-256 to dokładnie 64 małe cyfry szesnastkowe, liczone z oryginalnych bajtów zagnieżdżonego JAR-a. Powtórzone ścieżki, GAV i referencje do kontraktów są błędem. Deskryptor nie zawiera nazw klas ani reguł pakietowych.
-
-Walidacja strukturalna porównuje zadeklarowane ścieżki z rzeczywistymi wpisami pod `META-INF/pacos/lib/`, bez dodatkowych lub brakujących JAR-ów. Obowiązuje limit 256 bibliotek i 256 MiB sumy bajtów faktycznie zapisanych przy ekstrakcji. Wszystkie wpisy outer i prywatnych JAR-ów są czytane w całości z kontrolą CRC i weryfikacją podpisanych wpisów przez `JarFile` otwarty z weryfikacją; obowiązuje limit 100 000 wpisów na archiwum oraz 512 MiB faktycznie odczytanych bajtów osobno dla outer i łącznie dla zawartości prywatnych JAR-ów. Niedozwolone są ścieżki absolutne, `.` lub `..` jako segmenty, podwójne i alternatywne separatory oraz powtórzone nazwy wpisów. Nie wymaga się podpisu od niepodpisanych bibliotek; poprawność podpisu nie oznacza zaufania do wystawcy. Walidator zwraca niezmienny deskryptor i uporządkowane ścieżki do wyekstrahowanych oryginalnych JAR-ów. Wynik należy zamknąć po użyciu; częściowy katalog jest usuwany po błędzie. Ten etap nie indeksuje klas, nie ocenia własności i nie jest podłączony do aktywacji.
-
-## Integracja etapu 4B: wybór i przygotowanie V2
-
-Przy aktywacji obecność wpisu `META-INF/pacos/plugin-classpath.json` ma pierwszeństwo przed właściwością `pacos.plugin.isolated-runtimes` i przed rozpoznaniem bibliotek V1. Deskryptor jest następnie walidowany strukturalnie; błąd lub inna wersja formatu kończy aktywację bez fallbacku. Bez deskryptora obowiązuje dotychczasowy wybór: biblioteki pod `META-INF/pacos/lib/` albo wymuszenie właściwością oznaczają V1, w pozostałym przypadku Legacy. Pusta lista bibliotek V2 jest dozwolona.
-
-Przygotowanie V2 odbywa się w `IsolatedV2RuntimePreparer`. Obejmuje walidację strukturalną i ekstrakcję, sprawdzenie zadeklarowanych kontraktów hosta, indeks artefaktu, walidację własności i utworzenie loadera z polityką V2. Loader przejmuje katalog prywatnych bibliotek; istniejący adapter isolated runtime przejmuje loader i zamyka go przed usunięciem bibliotek. Błąd przygotowania zwalnia częściowo utworzony katalog. Lifecycle zachowuje dotychczasową blokadę, rejestrację, inicjalizację z TCCL i ścieżkę wycofania.
-
-Indeks hosta jest inicjalizowany leniwie przy pierwszej aktywacji V2 i zachowywany raz dla instancji preparera. Źródłem jest classloader działającej platformy. Większość wskazanych archiwów ma `META-INF/maven/.../pom.properties`; koordynaty w pliku są sprawdzane. `hibernate-core` nie ma tych metadanych w rzeczywistym JAR-ze 7.4.15.Final, więc źródło jest ustalane przez zasób `org/hibernate/Session.class` i potwierdzane przez `Bundle-SymbolicName: org.hibernate.orm.core` oraz `Bundle-Version` w manifeście. Zwykłe archiwa są indeksowane bezpośrednio; archiwa zagnieżdżone Spring Boot są kopiowane z `BOOT-INF/lib` do tymczasowych plików hosta przed indeksowaniem. Moduły PacOS wyłączone z przepakowanego engine pozostają zewnętrznymi archiwami. Dla źródła `target/classes` identyfikacja opiera się na klasie świadku danego modułu oraz `target/maven-archiver/pom.properties`; brak wiarygodnych metadanych blokuje V2. Nieudane przygotowanie indeksu blokuje V2, ale nie blokuje startu platformy ani aktywacji V1 i Legacy. Indeks nie zawiera loaderów ani klas pluginów.
-
-Decyzja dla etapu 4B: kontrakt V2 jest akceptowany tylko przy dokładnie takim samym GAV po stronie pluginu i hosta. Porównanie należy do `HostContractVersionPolicy`, oddzielonej od rozwiązywania archiwów, ładowania klas i lifecycle. Brak lub niezgodność kontraktu kończy aktywację V2 z diagnostyką wskazującą GAV. Dokładne dopasowanie jest tymczasową polityką zgodności, a nie twierdzeniem o niezgodności innych wersji. Docelowa polityka kompatybilności i jej testy ABI będą osobnym etapem przed wydaniem 3.9; etap 4B jej nie implementuje.
-
-Potwierdzenie układu uruchomieniowego: `starter` zapisuje moduły instalacji w bazie, pobiera je do `WorkingDir.getLibPath()`, a `ProcessCreator` przekazuje ich ścieżki przez `-Dloader.path` do `PropertiesLauncher` przepakowanego `engine`. W zbudowanym `engine-25.4.0-SNAPSHOT.jar` potwierdzono m.in. `jakarta.servlet-api`, `hibernate-core`, `variable-field` i Vaadin pod `BOOT-INF/lib`. Ręczny test z `LaunchedClassLoader` tego JAR-a i zewnętrznymi JAR-ami modułów PacOS zbudował pełny `SharedHostContractIndex`. Sam classpath testów `pacos-core` nie zawiera `jakarta.servlet-api`, więc nie reprezentuje pełnego runtime platformy. Test procesu JVM z katalogami `target/classes`, metadanymi `target/maven-archiver` i dołączonym JAR-em `jakarta.servlet-api` potwierdza rozwiązywanie pełnego indeksu hosta. Nie uruchomiono samej konfiguracji IntelliJ.
-
-## Etap 4C: wykonana weryfikacja kontraktowa
-
-Syntetyczny test `IsolatedV2RuntimePreparerTest.whenCallPrepareAndCloseFourTimesThenReleasePrivateLibrariesAndClassLoaders` przygotował równocześnie dwa artefakty V2 z tą samą prywatną klasą i zasobem w osobnych zagnieżdżonych JAR-ach oznaczonych wersjami 1.0 i 2.0. Przez cztery cykle potwierdził odrębne definicje klasy, odczyt właściwej wersji zasobu, niezależne zamknięcie loaderów, zamknięcie otwartego strumienia oraz usunięcie katalogów prywatnych bibliotek po każdym zamknięciu. Osiem `WeakReference<ClassLoader>` zostało wyzerowanych po żądaniu GC w tym wykonaniu. Test nie utrzymuje `SoftReference`; wynik nie dowodzi braku miękkich referencji w rzeczywistym runtime ani nie ustanawia gwarantowanego czasu zebrania przez GC. Nie zmieniano polityki GC JVM.
-
-Test lifecycle V2 uruchomiono z bibliotekami Spring z lokalnego artefaktu engine oraz z `jakarta.servlet-api` dostępnym dla indeksu hosta. Potwierdził wycofanie błędu inicjalizacji oraz cztery kolejne udane starty i zatrzymania przez `PluginManager`, wraz z wyrejestrowaniem endpointu i usunięciem katalogów prywatnych bibliotek po każdym stopie. Nowe testy aktywują jednocześnie Legacy, V1 i V2, sprawdzają ich format, status, rozszerzenia i niezależny stop. Dwa równoczesne V2 inicjalizują prawdziwe prywatne konteksty Spring z różnymi wersjami tej samej biblioteki, odrębnymi klasami i stanami statycznymi oraz sprawdzają TCCL, kontrakt hosta, cleanup rejestracji, bibliotek i referencji do loaderów. Testy wcześniejszych etapów sprawdzają ponadto podstawową tożsamość shared/private, `ServiceLoader`, TCCL adaptera oraz cleanup V1. Współdziałanie rzeczywistych pluginów i pełne wywołania usług platformy pozostają kryteriami migracji.
-
-ABI: jawny katalog shared obejmuje PacOS SPI, wybrane moduły Vaadin/VariableField, Jakarta servlet i persistence, Hibernate, SLF4J oraz Jackson 3. Test syntetyczny potwierdza mechanikę tożsamości typów z indeksu shared, lecz nie pełne binarne domknięcie sygnatur tych bibliotek. Publiczne sygnatury `PluginListener`, `PluginDependencyShutdownPreparation` i `WindowManager.showWindow` w `pacos-base` zawierają Spring `ApplicationContext`; izolowany runtime odrzuca dawne listenery wymagające przekazania kontekstu. Pozostaje audyt rzeczywistych implementacji i decyzja o granicy tego API przed migracją pluginów. Nie dodano bibliotek do shared ani nie zmieniono tymczasowej dokładnej polityki GAV.
-
-### Granica ABI i kryteria migracji pluginów
-
-Pełne potwierdzenie ABI wszystkich bibliotek syntetycznymi pluginami nie jest warunkiem zakończenia 4C. Każdy brakujący przypadek z poniższej tabeli jest obowiązkowym kryterium migracji wskazanego rzeczywistego pluginu oraz wydania 3.9. Prace nad pakowaniem Maven mogą rozpocząć się przed ich zamknięciem. Nie rozszerza to współdzielenia na cały Spring Framework i nie zmienia publicznych kontraktów.
-
-| Kontrakt lub biblioteka | Aktualnie potwierdzony zakres | Brakujący scenariusz | Plugin do weryfikacji | Kryterium akceptacji |
-| --- | --- | --- | --- | --- |
-| PacOS SPI | Tożsamość klas shared i podstawowe rozszerzenia w testach syntetycznych | Rzeczywiste wywołania usług i rozszerzeń przez granicę loaderów | pierwszy migrowany plugin używający usług hosta | Aktywacja, wywołanie i zatrzymanie bez `ClassCastException`, `LinkageError` i utrzymanych rejestracji |
-| Vaadin | Klasy z wybranych modułów są indeksowane jako shared | UI, routing i komponenty z rzeczywistego pluginu | pierwszy migrowany plugin z widokiem Vaadin | Widok otwiera się, obsługuje zdarzenie i znika po zatrzymaniu pluginu |
-| VariableField | Moduł jest indeksowany jako shared | Dostawca pól i jego publiczne sygnatury w UI | pierwszy migrowany plugin z `VariableProvider` | Host odkrywa i wywołuje dostawcę, a po zatrzymaniu go usuwa |
-| Jakarta servlet i persistence | Źródła hosta są obecne w pełnym indeksie runtime | Servlet request/response oraz typy JPA przekraczające granicę | pierwszy migrowany plugin z endpointem i persystencją | Wywołania działają bez konfliktu klas oraz po zatrzymaniu nie zostają endpointy ani zasoby JPA |
-| Hibernate | `hibernate-core` jest identyfikowany przez manifest i indeksowany | Rzeczywiste mapowanie encji i sygnatury ORM | pierwszy migrowany plugin z encjami Hibernate | Operacje odczytu i zapisu działają z hostowym ORM bez błędu ABI |
-| Jackson 3 | Właściwe pakiety są wskazane jako shared | Serializacja DTO i moduły Jackson na granicy REST | pierwszy migrowany plugin z endpointem JSON | Żądanie i odpowiedź JSON są poprawne bez duplikacji typów w loaderach |
-| Publiczne sygnatury Spring `ApplicationContext` | Zidentyfikowano `PluginListener`, `PluginDependencyShutdownPreparation` i `WindowManager.showWindow`; izolowany runtime odrzuca dawne listenery | Audyt rzeczywistych implementacji i użycia `showWindow` | każdy migrowany plugin korzystający z tych API | Migracja nie przekazuje prywatnego kontekstu do hosta; użycie API jest usunięte lub obsłużone bez zmiany publicznego kontraktu |
-
-## Etap 5: pakowanie Maven Isolated V2
-
-Od parenta 3.9 pakowanie V2 jest domyślne. Mojo działa w prepare-package, a standardowy JAR korzysta z target/isolated-v2-staging. Historyczne copy-dependencies i zarządzanie Shade
-usunięto. Runtime nadal obsługuje Legacy/V1. AI korzysta z V2, Kafka pozostaje wyłączona.
-
-Dedykowany Mojo jest potrzebny, ponieważ standardowe `copy-dependencies` nie klasyfikuje pełnego rozwiązanego grafu według katalogu kontraktów i nie tworzy atomowo deskryptora z hashami rzeczywistych bajtów. Wersjonowany katalog G:A jest jednym zasobem `META-INF/pacos/shared-contracts-v1.txt` w `pacos-config`. Mojo i host odczytują jego bajty; interpretacja dla pakowania pozostaje w `pacos-plugin-packaging`, a walidacja i ładowanie w `pacos-core`. Pierwszy wiersz `version=1` identyfikuje format. BOM dostarcza wersje, nie własność. Z rozwiązanych artefaktów Maven `test` i `system` są pomijane. G:A z katalogu hosta trafiają do `sharedContracts` jako GAV i nie są kopiowane. Pozostałe `compile` i `runtime` JAR-y stają się prywatne. Jawne `provided` spoza katalogu hosta jest błędem; tranzytywne/odziedziczone `provided` parenta jest pomijane. Maven rozstrzyga dependencyManagement, exclusions, optional i mediację wersji przed uruchomieniem Mojo. Niejednoznaczne prywatne classifier/type oraz kolizja ścieżek zatrzymują build. Kolejność GAV jest stabilna. Każdy prywatny JAR jest kopiowany bez modyfikacji i hashowany po kopii; jego manifest, podpisy, ServiceLoader i Multi-Release pozostają wewnątrz oryginalnego archiwum.
-
-Autor pluginu deklaruje prywatną bibliotekę standardową zależnością `compile` lub `runtime`, a kontrakt hosta jako `provided`. Ponieważ stary parent dziedziczy zależności `provided` dla starszych pluginów, autor migrujący bibliotekę prywatną z tej listy musi jawnie nadać jej scope `compile` lub `runtime` w POM pluginu. Nie są potrzebne listy pakietów, ręczne kopie, hashe ani wyjątki według nazwy pluginu. Należy użyć `clean package` przy pierwszym przejściu z V1/legacy na V2, aby usunąć stare pliki z `target/classes`.
-
-Lokalna walidacja: `mvn -pl pacos-plugin-packaging,pacos-plugin-parent -am install -DskipTests`, `python3 packaging-fixtures/verify.py` oraz `mvn -pl modules/pacos-core test` — zakończone poprawnie. Pełne `-am test` wymaga dostępu do lokalnych gniazd testowych; sam `pacos-core` wykonano poza sandboxem. Fixture sprawdza realny JAR z biblioteką, bez biblioteki, oryginalne bajty, SHA-256, deterministyczny deskryptor, brak starej biblioteki po buildzie bez `clean` i lokalny `install`. Kolejne przebiegi uzupełniają tę walidację, jak opisano poniżej.
-
-### Przegląd uzupełniający etapu 5
-
-Po usunięciu osobnego JAR-a katalogu graf reactorowy pozostaje acykliczny: `pacos-plugin-packaging` zależy od `pacos-config` z wyłączeniem zależności tranzytywnych; `pacos-core` korzysta ze swojej istniejącej zależności od `pacos-config`. `pacos-plugin-parent` uruchamia Mojo tylko w profilu V2. Bootstrap `mvn -pl pacos-plugin-packaging,pacos-plugin-parent -am package -DskipTests` przeszedł z pustym repozytorium `/private/tmp/pacos-stage5-empty-bootstrap`; kolejność reactora jest acykliczna. `mvn install` w odrębnym lokalnym repozytorium również przeszedł. Debug class realm Mojo pokazuje `pacos-config` bez jego zależności tranzytywnych.
-
-Fixture Maven potwierdził na wynikowym JAR-ze: bezpośrednią i tranzytywną bibliotekę prywatną, mediację wersji przez deklarację bezpośrednią, nadpisanie wersji przez `dependencyManagement`, `exclusions`, bezpośrednie `optional`, scope `runtime` i `test`, odrzucenie jawnego nieznanego `provided`, identyczne bajty oryginalnego JAR-a, SHA-256, deterministyczny deskryptor, przebudowę bez `clean` po usunięciu zależności oraz lokalny `install`. Standardowy przebieg core: 2112 testów, 0 porażek, 0 błędów, 34 pominięte. Cztery dodatkowe pominięcia względem wcześniejszych 30 wynikają z warunków `pacos.test.v2.bundle.jar` i `pacos.test.ideServletJar` w trzech metodach `IsolatedV2LifecycleIntegrationTest` i jednej `HostContractRuntimeIndexTest`. Jawny przebieg z lokalnym `engine-25.4.0.jar` i `jakarta.servlet-api-6.1.0.jar`: 3/3 oraz 5/5 metod bez błędów i pominięć.
-
-**Korekta decyzji dystrybucyjnej.** Osobny `pacos-plugin-contracts` został odrzucony: zawierał wyłącznie katalog, a dodawał obowiązkowy artefakt do instalacji i aktualizacji. Katalog znajduje się w już dostarczanym `pacos-config`. Wpis usunięto z manifestu instalacji i, za zgodą właściciela, z metadanych celu aktualizacji w `pacos-upgrade-bridge`. Nie zmieniono logiki bridge ani pozostałych wpisów. Manifest bootstrapu 3.7.0 zachowuje swoją rolę i zawiera dodatkowo bridge.
-
-Wcześniejszy test runtime fixture zbudowanego przez profil V2 przeszedł bez przeróbek artefaktu: walidacja strukturalna, kontrola kontraktów i własności przy `PluginLifecycle`, prywatny Spring, handler używający `commons-lang3`, prywatny ServiceLoader, widok klasy Multi-Release dla Java 21, stop i usunięcie zasobów. Po przeniesieniu katalogu ponowiono skrypt fixture oraz pełny przebieg `pacos-core` z rzeczywistym produktem Maven V2; 4/4 testy `IsolatedV2LifecycleIntegrationTest` przeszły.
-
-Wcześniejsza regresja przed przeniesieniem katalogu: 2113 testów `pacos-core`, 0 porażek, 0 błędów, 30 pominiętych. Warunkowe testy 4B, 4C i aktywacja produktu etapu 5 były wykonane. Po zmianie katalogu pełny przebieg `pacos-core` przeszedł: 2113 testów, 0 porażek, 0 błędów, 30 pominiętych. Testy z lokalnym serwerem wymagały uruchomienia poza sandboxem. Skrypt fixture potwierdził graf zależności, ServiceLoader i Multi-Release JAR. Domyślny profil Legacy/V1 pakował się poprawnie.
-
-`pacos-plugin-packaging` zachowuje własne `distributionManagement` i pozostaje wyłącznie narzędziem build-time. Osobny artefakt katalogu nie jest publikowany. Przy wydaniu `pacos-config` i pozostałe moduły platformowe muszą być dostępne przed pluginem Maven i parentem pluginów; nie wykonano zdalnej publikacji.
-
-### Zależności deweloperskie
-
-Katalog build-time `development-only-artifacts-v1.txt` w `pacos-config` dopuszcza `com.vaadin:vaadin-dev` w zakresie `provided`. Nie jest to kategoria classloadera. Maven pozostawia bibliotekę dostępną dla lokalnego launchera i testów; Mojo pomija ją i tranzytywne zależności o zakresie provided. Biblioteki wymagane niezależnie w compile/runtime nadal podlegają zwykłym regułom pakowania. Nieznane jawne provided nadal jest odrzucane. Walidacja klasyfikatorów dotyczy bibliotek faktycznie pakowanych. Nie potrzeba profilu local-development ani zmian klas startowych.
-
-Fixture grafu Maven oraz clean verify Skeleton (63), Database (1277) i Proxy (481) przeszły. W wynikowych JAR-ach brak vaadin-dev, flow-build-tools i flow-devloop. Właściciel potwierdził lokalny start Skeleton z AppShell. ApiNity: 1458 testów zaliczonych, pakowanie zatrzymane przez natywny klasyfikator Netty QUIC; wymaga osobnej decyzji dotyczącej przenośności bibliotek prywatnych.
-
-### Klasyfikatory bibliotek prywatnych i migracja ApiNity
-
-Aktualna decyzja zastępuje wcześniejszy zakaz classifierów: współrzędne prywatnego JAR-a mogą mieć format `groupId:artifactId:version:classifier`. Nazwa archiwum zawiera classifier. Mojo zachowuje wszystkie rozwiązane warianty runtime, bez selekcji według systemu builda i bez wyjątków dla Netty lub ApiNity. Artefakty sources, javadoc i tests oraz nieobsługiwane typy pozostają odrzucane. Fixture Maven i 16 testów walidacji strukturalnej przeszły.
-
-ApiNity: 1458 testów bez błędów w końcowym przebiegu, 72 prywatne JAR-y, w tym warianty natywne Netty. Właściciel potwierdził instalację i działanie. Dedykowany test importu OpenAPI oraz retencji po użyciu Netty pozostaje bramką regresji. `spring-boot-loader` przeniesiono z głównego POM do scope test w pacos-core; 13 testów indeksów przeszło, biblioteka nie występuje w końcowym JAR ApiNity. Start przebudowanego engine pozostaje do sprawdzenia.
-
-MockServer: pierwszy clean verify V2 — 768 testów bez błędów, 6 prywatnych JAR-ów, w tym oryginalny WireMock Standalone. Aktywacja i uruchomienie serwera pozostają do sprawdzenia.
-
-### Generowanie katalogu prywatnego runtime platformy
-
-Katalog GA i odpowiadający mu katalog GAV są generowane w fazie generate-resources modułu pacos-config z rozwiązanego grafu Maven opisanego w
-build/private-runtime-pom.xml.template. Graf dziedziczy źródłowy pacos-bom; kontrakty współdzielone są odejmowane od zbioru prywatnego. Katalogi są sortowane i publikowane jako
-zasoby pacos-config, bez dodatkowego artefaktu Maven.
-
-Spring Boot pozostaje częścią runtime engine. Agregator spring-boot-starter nie jest wymagany przez zainstalowane pluginy; uruchomienie standalone pozostaje niezależne. Jakarta
-Annotation API jest jawnym wymaganiem lifecycle.
-
-Packaging odrzuca konflikt wersji prywatnej biblioteki platformowej. Runtime sprawdza nazwę archiwum i dostępne metadane Maven. Faza verify engine sprawdza obecność wymaganych
-archiwów w BOOT-INF/lib. Brak pom.properties oznacza walidację na podstawie nazwy, nie kryptograficzne potwierdzenie tożsamości.
-
-### Dependency version authority
-
-Spring Boot BOM manages its supported dependencies. PacOS BOM supplements it; overrides require a documented compatibility or security justification. Flyway and HSQLDB use the
-Spring Boot managed versions in both the platform and plugin parent. Exact GAV validation remains mandatory. Existing database migration compatibility must be verified before
-release.
-
-### Regression of generated runtime catalog
-
-Standard reactor: 3677 tests, 0 failures/errors, 27 skipped. Packaging fixtures passed; engine verification confirmed 47 private runtime artifacts. Opt-in diagnostic GC
-(`-XX:SoftRefLRUPolicyMSPerMB=0`): six-plugin coexistence reclaimed 12/12 retired loaders, including 6/6 while other plugins remained active; Proxy restart, unload retry, Vaadin
-metadata and window isolation passed. HTTP isolation 5/5 and Automation SPI 1/1 passed. Two historical partial-private JPA experiments still fail on CrudMethodMetadata visibility;
-this is not acceptance of that partial boundary.
-
-Default GC: five of six focused experiments retained only the final loader within the 30-second deadline. A separate Proxy run reproduced 1/4 retained. Heap graph analysis
-identified
-`ObjectMethods.OBJECTS_EQUALS -> DirectMethodHandle.asTypeSoftCache -> SoftReference -> DirectMethodHandle.type -> MethodType.ptypes -> ParameterBinding$BindingIdentifier -> PluginClassLoader`.
-Reverse traversal excluding Reference.referent found no strong root for that loader (70302 visited nodes). This is evidence for the sampled Proxy run, not a proof for every plugin
-or JVM. No production GC tuning or global cache eviction was introduced. Test-only host contract indexing and Proxy permission expectations were updated to match V2 and the current
-plugin API.
-
-Effective BOM comparison also identified Mockito core and JUnit Jupiter as the only remaining version overrides shared with Spring Boot. Removed both overrides (5.21.0 -> 5.24.0);
-reactor regression passed. Local database compatibility experiment created a temporary file database using HSQLDB 2.7.4 and Flyway 13.8.1, applied all 18 current core migrations,
-inserted a sentinel row, then reopened with HSQLDB 2.7.3 and Flyway 12.11.0. Validation, repair and migrate succeeded, no migrations were repeated, all 18 history entries and
-sentinel data were preserved. This covers the generated fixture, not every existing production database or plugin schema.
-
-Dependency upgrades are governed by [the mandatory dependency upgrade procedure](dependency-upgrade.md). Generated catalog differences, effective BOM alignment, historical plugin
-compatibility, persistence and isolation evidence are release gates.
+Plugins ship fewer duplicate libraries while retaining private framework state and dependency isolation. The platform controls the versions of its runtime libraries and must verify
+compatibility when upgrading them. Plugin authors remain responsible for releasing plugin-owned resources.

@@ -1,6 +1,8 @@
 # Migrating plugin workbenches to PacosWorkbench
 
-Issue [#129](https://github.com/pacos-dev/pacos/issues/129). Use the [public API guide](../../../docs/workbench.md), [editor migration guide](editor-workbench-migration-guide.md), [view preference guide](workbench-view-preferences.md) and repository skills. Workbench and relocated Search/EditorTabSheet APIs are unreleased SNAPSHOT contracts. No legacy layout migration, source/binary bridge or duplicate compatibility classes are required for these contracts. Unrelated published APIs are unchanged.
+Issue [#129](https://github.com/pacos-dev/pacos/issues/129). Use
+the [public API guide](../../../docs/workbench.md), [editor migration guide](editor-workbench-migration-guide.md), [view preference guide](workbench-view-preferences.md) and
+repository skills. Workbench layout preferences and editor state use separate contracts.
 
 ## 1. Inventory before changing code
 
