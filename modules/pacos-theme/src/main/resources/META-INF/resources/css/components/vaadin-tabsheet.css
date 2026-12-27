@@ -24,7 +24,7 @@ vaadin-tabsheet > vaadin-tabs[slot="tabs"] {
 vaadin-tabsheet > :is([slot="prefix"], [slot="suffix"]) {
     flex-shrink: 0;
     align-self: end;
-    margin-bottom: 0;
+    margin-bottom: 4px;
 }
 
 vaadin-tabsheet > vaadin-button:is([slot="prefix"], [slot="suffix"]) {

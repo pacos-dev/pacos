@@ -21,7 +21,7 @@
     flex: 0 0 38px;
     align-items: center;
     min-height: 0;
-    padding: 0;
+    padding: 4px 0;
     gap: 0;
     background: var(--pacos-background);
 }
@@ -40,7 +40,7 @@
     flex: 0 0 auto;
     align-items: center;
     padding: 0;
-    gap: 0;
+    gap: 3px;
 }
 
 .pacos-workbench-drop-zone {
@@ -79,23 +79,29 @@
 }
 
 .pacos-workbench-rail vaadin-button.pacos-workbench-rail-button {
-    width: 34px;
-    min-width: 34px;
-    height: 34px;
-    min-height: 34px;
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
+    min-height: 30px;
     padding: 0;
     margin: 0;
     border: 0;
+    border-radius: 7px;
     background: transparent;
     box-shadow: none;
     color: var(--pacos-color-secondary);
-    --vaadin-icon-size: 20px;
-    --vaadin-icon-visual-size: 20px;
+    --vaadin-icon-size: 18px;
+    --vaadin-icon-visual-size: 18px;
 }
 
-.pacos-workbench-rail vaadin-button.pacos-workbench-rail-button:hover,
-.pacos-workbench-rail vaadin-button.pacos-workbench-rail-button.active {
+.pacos-workbench-rail vaadin-button.pacos-workbench-rail-button:hover {
     background: var(--pacos-background-input);
+    color: var(--pacos-color-text);
+    --vaadin-button-text-color: var(--pacos-color-text);
+}
+
+.pacos-workbench-rail vaadin-button.pacos-workbench-rail-button.active {
+    background: var(--pacos-workbench-active-background);
     color: var(--pacos-color-text);
     --vaadin-button-text-color: var(--pacos-color-text);
 }
