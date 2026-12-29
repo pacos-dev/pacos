@@ -75,6 +75,10 @@ html{
     --vaadin-text-color-disabled: var(--pacos-color-disabled);
 
     --pacos-color-error: light-dark(#c62828, #ff7373);
+    --pacos-icon-blue: light-dark(#245cb8, #78aaff);
+    --pacos-icon-indigo: light-dark(#5145b8, #aaa4ff);
+    --pacos-icon-teal: light-dark(#08776f, #56d3c4);
+    --pacos-icon-green: light-dark(#237a45, #72dca0);
     --pacos-color-success: light-dark(#237a3b, #6bd88a);
     --pacos-color-info: light-dark(#0876a5, #70c9f2);
     --pacos-color-warning: light-dark(#ffa400, #f2c15c);
@@ -120,7 +124,6 @@ vaadin-select-value-button{
 ::part(input-field) {
     --aura-surface-color-solid: var(--pacos-background-input);
     box-sizing: border-box;
-    /*min-height: var(--pacos-field-min-height, var(--pacos-input-height));*/
 }
 
 /* The minimum follows the field's own size variant instead of overriding it.
@@ -325,6 +328,7 @@ vaadin-notification-card[theme~="success"]::part(overlay) {
 vaadin-context-menu-item {
     --pacos-context-menu-icon-size: 14px;
     --pacos-context-menu-icon-gap: 5px;
+    color: light-dark(#30343b, currentColor);
 }
 
 vaadin-context-menu-item > .menuitem {
@@ -366,11 +370,6 @@ vaadin-context-menu-item .short_cut {
     font-weight: 400;
     color: var(--pacos-color-secondary);
     white-space: nowrap;
-}
-
-/* Match the neutral desktop palette in light mode, retaining dark mode colors. */
-vaadin-context-menu-item {
-    color: light-dark(#30343b, currentColor);
 }
 
 vaadin-context-menu-item :is(vaadin-icon, svg) {
