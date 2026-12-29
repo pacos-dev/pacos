@@ -350,6 +350,43 @@ class IsolatedV2LifecycleIntegrationTest {
         }
     }
 
+    @Test
+    @EnabledIfSystemProperty(named = "pacos.test.v2.ai.jar", matches = ".+")
+    void whenCallUninstallAiThenClosePoolAndRemoveIsolatedResources() throws Exception {
+        previousDir = System.getProperty("workingDir");
+        System.setProperty("workingDir", temp.toString());
+        PluginDTO plugin = plugin("ai");
+        plugin.setVersion("0.1.0-SNAPSHOT");
+        Path archive = new PluginJar(plugin).getLibPath();
+        Files.createDirectories(archive.getParent());
+        Files.copy(Path.of(System.getProperty("pacos.test.v2.ai.jar")), archive);
+        try (GenericWebApplicationContext host = host()) {
+            PluginState state = new PluginState();
+            PluginLifecycle lifecycle = new PluginLifecycle(
+                    new SwaggerUIConfigReload(new SwaggerUiConfigProperties(), state), host, state);
+            PluginManager manager = new PluginManager(new PluginService(mock(PacosPluginRepository.class), state),
+                    state, lifecycle);
+            manager.initializePluginsOnApplicationReadyEvent();
+            installHostIndex(lifecycle);
+            manager.addPlugin(plugin);
+            assertTrue(manager.startPlugin(plugin).join());
+            assertEquals(1, resource().get(plugin).getSettingsTab().size());
+            assertEquals(1, PluginResource.getAllWindowConfig().size());
+            Path extraction = extractionDirectory(runtimeLoader(plugin));
+            Object runtime = ReflectionTestUtils.getField(resource().get(plugin), "runtime");
+            Object delegate = ReflectionTestUtils.getField(runtime, "delegate");
+            Object context = ReflectionTestUtils.getField(delegate, "context");
+            Object pool = context.getClass().getMethod("getBean", String.class).invoke(context, "aiDataSource");
+            assertEquals(false, pool.getClass().getMethod("isClosed").invoke(pool));
+            manager.uninstallPlugin(plugin).join();
+            assertEquals(true, pool.getClass().getMethod("isClosed").invoke(pool));
+            assertNull(resource().get(plugin));
+            assertTrue(PluginResource.getAllWindowConfig().isEmpty());
+            assertTrue(Files.notExists(extraction));
+            assertTrue(Files.exists(temp.resolve("module/ai/db/ai.db.properties")));
+        }
+    }
+
     private static PluginDTO plugin(String name) {
         PluginDTO plugin = new PluginDTO();
         plugin.setGroupId("org.pacos.plugin");

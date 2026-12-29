@@ -29,8 +29,8 @@ public class CredentialTypeRegistry {
                 List.of(field("token", "Token", CredentialFieldType.SECRET, true, true))));
         register(types, new CredentialTypeDefinition("api-key", "API Key", "API key used in a header or query parameter",
                 List.of(
-                        field("location", "Location", CredentialFieldType.TEXT, true, false),
-                        field("name", "Parameter name", CredentialFieldType.TEXT, true, false),
+                        field("location", "Location", CredentialFieldType.TEXT, false, false),
+                        field("name", "Parameter name", CredentialFieldType.TEXT, false, false),
                         field("value", "API key", CredentialFieldType.SECRET, true, true))));
         register(types, new CredentialTypeDefinition("oauth2-client", "OAuth2 Client", "OAuth2 client credentials",
                 List.of(
