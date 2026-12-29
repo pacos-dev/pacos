@@ -1,8 +1,5 @@
 package org.pacos.core.component.settings.view;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridSingleSelectionModel;
@@ -10,12 +7,16 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.treegrid.CollapseEvent;
 import com.vaadin.flow.component.treegrid.ExpandEvent;
 import com.vaadin.flow.data.provider.hierarchy.HierarchicalQuery;
+import java.util.ArrayList;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.pacos.base.component.setting.SettingTab;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -104,6 +105,19 @@ class MenuGridTest {
         assertTrue(grid.isExpanded(grid.getNodeByName("Parent")));
         assertTrue(grid.isExpanded(grid.getNodeByName("Child")));
         assertFalse(grid.selectTab("unknown"));
+    }
+
+    @Test
+    void whenSelectNestedTabThenDataProviderResolvesAncestors() {
+        MenuGrid grid = new MenuGrid(List.of(tab("target", "Target", "target", "Parent", "Child")));
+        grid.onFilterSet("target");
+        assertTrue(grid.selectTab("target"));
+        MenuNode target = grid.asSingleSelect().getValue();
+        MenuNode child = grid.getNodeByName("Child");
+        MenuNode parent = grid.getNodeByName("Parent");
+        assertEquals(child, grid.getDataProvider().getParent(target));
+        assertEquals(parent, grid.getDataProvider().getParent(child));
+        assertNull(grid.getDataProvider().getParent(parent));
     }
 
     @Test

@@ -1,5 +1,11 @@
 package org.pacos.core.component.settings.view;
 
+import com.vaadin.flow.component.grid.GridSingleSelectionModel;
+import com.vaadin.flow.component.grid.GridVariant;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.treegrid.TreeGrid;
+import com.vaadin.flow.data.provider.hierarchy.HierarchicalDataProvider;
+import com.vaadin.flow.data.provider.hierarchy.TreeDataProvider;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -22,21 +28,12 @@ import org.pacos.common.view.search.InMemorySearchProvider;
 import org.pacos.common.view.search.SearchBinding;
 import org.pacos.common.view.search.TreeGridSearchAdapter;
 
-import com.vaadin.flow.component.grid.GridSingleSelectionModel;
-import com.vaadin.flow.component.grid.GridVariant;
-import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.treegrid.TreeGrid;
-import com.vaadin.flow.data.provider.hierarchy.HierarchicalConfigurableFilterDataProvider;
-import com.vaadin.flow.data.provider.hierarchy.HierarchicalDataProvider;
-import com.vaadin.flow.data.provider.hierarchy.TreeDataProvider;
-import com.vaadin.flow.function.SerializablePredicate;
-
 /** Settings navigation backed by the common search binding. */
 public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
 
     private static final String TITLE_FIELD = "title";
     private final MenuData menuData;
-    private final HierarchicalConfigurableFilterDataProvider<MenuNode, Void, SearchVisibility<MenuSearchKey>> filterProvider;
+    private final TreeDataProvider<MenuNode> filterProvider;
     private final transient SearchBinding<MenuNode, MenuSearchKey> search;
     private final Set<String> modifiedTabs = new HashSet<>();
     private String lastHiddenTabId;
@@ -50,10 +47,7 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
         menuData = new MenuData(settingsTab);
         configureStyle();
         var column = addComponentHierarchyColumn(this::renderLabel).setSortable(false);
-        var baseProvider = new TreeDataProvider<>(menuData, HierarchicalDataProvider.HierarchyFormat.FLATTENED);
-        filterProvider = baseProvider.withConfigurableFilter(
-                (ignored, visibility) -> (SerializablePredicate<MenuNode>) node ->
-                        visibility == null || visibility.includes(MenuSearchKey.of(node)));
+        filterProvider = new TreeDataProvider<>(menuData, HierarchicalDataProvider.HierarchyFormat.FLATTENED);
         setDataProvider(filterProvider);
         addExpandListener(event -> selectToggledPage(event.isFromClient(), event.getItems()));
         addCollapseListener(event -> selectToggledPage(event.isFromClient(), event.getItems()));
@@ -91,12 +85,12 @@ public class MenuGrid extends TreeGrid<MenuNode> implements ColumnFilterEvent {
             if (selected != null && selected.entity() != null) {
                 lastHiddenTabId = selected.entity().getId();
             }
-            filterProvider.setFilter(visibility);
+            filterProvider.setFilter(node -> visibility.includes(MenuSearchKey.of(node)));
             deselectAll();
             return;
         }
 
-        filterProvider.setFilter(visibility);
+        filterProvider.setFilter(node -> visibility.includes(MenuSearchKey.of(node)));
         if (!searchDisposed && !visibility.filtered() && getSearchQuery().isBlank() && asSingleSelect().isEmpty()) {
             String previousTabId = lastHiddenTabId;
             lastHiddenTabId = null;
