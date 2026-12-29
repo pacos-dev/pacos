@@ -1,12 +1,13 @@
 package org.pacos.base.utils.component;
 
-import java.util.Map;
-import java.util.WeakHashMap;
-
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.server.VaadinSession;
+import com.vaadin.flow.server.VaadinSessionState;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * Provides a reusable utility for highlighting literal text inside a Vaadin component.
@@ -105,11 +106,25 @@ public final class TextHighlighter {
     }
 
     private static void executeHighlight(UI ui, Component target, HighlightState state) {
-        ui.getPage().executeJs(HIGHLIGHT_SCRIPT, target.getElement(), state.query, state.activeMatchIndex);
+        if (canExecuteJavaScript(ui)) {
+            ui.getPage().executeJs(HIGHLIGHT_SCRIPT, target.getElement(), state.query, state.activeMatchIndex);
+        }
     }
 
     private static void executeClear(UI ui, Component target) {
-        ui.getPage().executeJs(CLEAR_SCRIPT, target.getElement());
+        if (canExecuteJavaScript(ui)) {
+            ui.getPage().executeJs(CLEAR_SCRIPT, target.getElement());
+        }
+    }
+
+    /**
+     * Checks whether browser work can be queued under the owning session lock.
+     * Detached or closing sessions require only server-side state cleanup.
+     */
+    private static boolean canExecuteJavaScript(UI ui) {
+        VaadinSession session = ui.getSession();
+        return session != null && session.hasLock()
+                && session.getState() == VaadinSessionState.OPEN;
     }
 
     private static final class HighlightState {
