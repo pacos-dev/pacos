@@ -22,7 +22,7 @@
         <apache.commons.collection>4.5.0</apache.commons.collection>
         <jsoup.version>1.23.2</jsoup.version>
         <guava.version>33.8.0-jre</guava.version>
-        <variable.field.version>2.2</variable.field.version>
+        <variable.field.version>2.3</variable.field.version>
         <jupiter.version>6.0.1</jupiter.version>
 
         <wiremock.version>3.13.1</wiremock.version>
