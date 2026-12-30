@@ -1,5 +1,6 @@
 package org.pacos.core.component.session.service;
 
+import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.server.FutureAccess;
 import com.vaadin.flow.server.RequestHandler;
@@ -14,6 +15,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -27,6 +29,8 @@ import org.pacos.base.session.UserSession;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.base.window.manager.VariableManager;
 import org.pacos.base.window.manager.WindowManager;
+import org.pacos.core.component.menu.StatusBar;
+import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.settings.view.PanelSettings;
 import org.pacos.core.config.session.UserSessionService;
 import org.slf4j.Logger;
@@ -198,6 +202,62 @@ public class ServiceListener implements VaadinServiceInitListener {
         } finally {
             UI.setCurrent(previous);
         }
+    }
+
+    /** Refreshes desktop status bars without capturing plugin-owned objects in queued tasks. */
+    public static void refreshStatusBars() {
+        enqueueForSessions("refresh status bars", session -> {
+            UI previous = UI.getCurrent();
+            try {
+                session.getUIs().forEach(ui -> {
+                    UI.setCurrent(ui);
+                    StatusBar bar = ComponentUtil.getData(ui, StatusBar.class);
+                    if (bar != null) {
+                        bar.refresh();
+                    }
+                });
+            } finally {
+                UI.setCurrent(previous);
+            }
+        });
+    }
+
+    /** Schedules an invalidation only for the UI owning the extension subscription. */
+    public static void refreshStatusBar(UI target) {
+        enqueueForSessions("refresh status bar", session -> {
+            if (!session.getUIs().contains(target)) {
+                return;
+            }
+            UI previous = UI.getCurrent();
+            try {
+                UI.setCurrent(target);
+                StatusBar bar = ComponentUtil.getData(target, StatusBar.class);
+                if (bar != null) {
+                    bar.refresh();
+                }
+            } finally {
+                UI.setCurrent(previous);
+            }
+        });
+    }
+
+    /** Removes the activation's UI content before its runtime can be closed. */
+    public static void removeStatusBarExtensions(PluginDataLoader owner) {
+        UUID activation = owner.activationId();
+        awaitSessionCleanup("Plugin status bar did not detach before context shutdown", session -> {
+            UI previous = UI.getCurrent();
+            try {
+                session.getUIs().forEach(ui -> {
+                    UI.setCurrent(ui);
+                    StatusBar bar = ComponentUtil.getData(ui, StatusBar.class);
+                    if (bar != null) {
+                        bar.removeOwner(activation);
+                    }
+                });
+            } finally {
+                UI.setCurrent(previous);
+            }
+        });
     }
 
     public static void removePluginSettings(Set<SettingTab> tabs) {

@@ -1,5 +1,6 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
+import com.vaadin.flow.server.RequestHandler;
 import java.net.MalformedURLException;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -8,27 +9,26 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-import com.vaadin.flow.server.RequestHandler;
 import org.pacos.base.automation.AutomationExecutionListener;
 import org.pacos.base.automation.AutomationExtensions;
 import org.pacos.base.automation.AutomationPluginListener;
 import org.pacos.base.automation.ExecutableBlock;
 import org.pacos.base.component.setting.SettingTab;
+import org.pacos.base.component.statusbar.StatusBarExtension;
+import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.manager.PluginRequestHandler;
-import org.pacos.core.component.plugin.service.PluginResourceReader;
-import org.vaadin.addons.variablefield.provider.VariableProvider;
-
-import org.pacos.base.listener.PluginShutdownPreparation;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.pacos.core.component.plugin.manager.data.RequestMapping;
-import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
-import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
+import org.pacos.core.component.plugin.service.PluginResourceReader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
+import org.vaadin.addons.variablefield.provider.VariableProvider;
 
 /**
  * Owns the existing shared-Spring runtime and its ordered resource release.
@@ -52,7 +52,8 @@ public final class SpringPluginRuntime implements PluginRuntime {
                 new HashSet<>(context.getBeansOfType(WindowConfig.class).values()),
                 new HashSet<>(context.getBeansOfType(SettingTab.class).values()),
                 new HashSet<>(context.getBeansOfType(VariableProvider.class).values()),
-                discoverRequestHandlers());
+                discoverRequestHandlers(),
+                new HashSet<>(context.getBeansOfType(StatusBarExtension.class).values()));
     }
 
     private Set<RequestHandler> discoverRequestHandlers() {

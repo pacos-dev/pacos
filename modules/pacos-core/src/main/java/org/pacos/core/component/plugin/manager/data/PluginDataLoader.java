@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.pacos.base.component.setting.SettingTab;
+import org.pacos.base.component.statusbar.StatusBarExtension;
 import org.pacos.base.listener.PluginListener;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
@@ -36,6 +37,7 @@ public class PluginDataLoader implements PluginHttpEndpoint {
 
     private final Set<WindowConfig> windowConfigSet;
     private final Set<SettingTab> settingsTab;
+    private final Set<StatusBarExtension> statusBarExtensions;
     private final Set<VariableProvider> variableProviders;
 
     private final Set<RequestHandler> requestHandlers;
@@ -70,6 +72,7 @@ public class PluginDataLoader implements PluginHttpEndpoint {
         var extensions = runtime.discoverExtensions();
         this.windowConfigSet = extensions.windows();
         this.settingsTab = extensions.settings();
+        this.statusBarExtensions = extensions.statusBarExtensions();
         this.variableProviders = extensions.variables();
         this.requestHandlers = extensions.requestHandlers();
         this.legacyNotifications = new LegacyPluginNotifications(pacosContext);
@@ -94,6 +97,16 @@ public class PluginDataLoader implements PluginHttpEndpoint {
 
     public Set<RequestHandlerRegistration> getRequestHandlerRegistration() {
         return requestHandlerRegistration;
+    }
+
+    /** Returns status bar extensions owned by this activation while it accepts UI work. */
+    public Set<StatusBarExtension> getStatusBarExtensions() {
+        return windowsClosing ? Set.of() : statusBarExtensions;
+    }
+
+    /** Indicates whether this activation owns status bar extensions, including during shutdown. */
+    public boolean hasStatusBarExtensions() {
+        return !statusBarExtensions.isEmpty();
     }
 
     public Set<SettingTab> getSettingsTab() {

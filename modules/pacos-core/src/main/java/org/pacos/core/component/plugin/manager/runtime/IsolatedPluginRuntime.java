@@ -1,13 +1,12 @@
 package org.pacos.core.component.plugin.manager.runtime;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 
 import org.pacos.base.automation.AutomationExtensions;
 import org.pacos.base.automation.AutomationPluginListener;
@@ -49,7 +48,7 @@ final class IsolatedPluginRuntime implements InitializablePluginRuntime, PluginH
         }
         var resources = PluginResourceReader.readResourceList(jar);
         return resources.isEmpty() ? extensions : new PluginExtensions(extensions.windows(), extensions.settings(),
-                extensions.variables(), Set.of(new PluginRequestHandler(resources, loader)));
+                extensions.variables(), Set.of(new PluginRequestHandler(resources, loader)), extensions.statusBarExtensions());
     }
 
     @Override

@@ -163,6 +163,12 @@ public class PluginResource {
                 .collect(Collectors.toSet());
     }
 
+    /** Returns active runtime owners for desktop status bar discovery. */
+    public static Set<PluginDataLoader> getStatusBarOwners() {
+        return getAllData().stream().filter(data -> !data.getStatusBarExtensions().isEmpty())
+                .collect(Collectors.toSet());
+    }
+
     public static Set<WindowConfig> getAllWindowConfig() {
         return getAllData().stream().filter(data -> !data.isWindowShutdown())
                 .map(PluginDataLoader::getWindowConfigSet)

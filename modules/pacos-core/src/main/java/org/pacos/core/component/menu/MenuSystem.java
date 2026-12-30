@@ -14,9 +14,9 @@ import org.pacos.base.event.UISystem;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.utils.component.ButtonUtils;
 import org.pacos.base.utils.component.DivUtils;
-import org.pacos.core.component.variable.view.plugin.VariablePlugin;
 import org.pacos.core.component.registry.proxy.RegistryProxy;
 import org.pacos.core.component.registry.service.RegistryName;
+import org.pacos.core.component.variable.view.plugin.VariablePlugin;
 import org.pacos.core.system.event.OpenSystemInfoEvent;
 import org.pacos.core.system.event.OpenVariablePluginEvent;
 import org.pacos.core.system.event.ShowLogoutWindowEvent;
@@ -90,7 +90,7 @@ public class MenuSystem extends Div {
         uiSystem.subscribeOnAttached(this, ModuleEvent.UPDATE_AVAILABLE, e ->
                 getUI().ifPresent(ui -> ui.access(() -> refreshAboutButton(aboutButton, registry))));
 
-        Div actions = new Div(aboutButton, buttonUtils, userPanelButton, logoutButton);
+        Div actions = new Div(new StatusBar(userSession), aboutButton, buttonUtils, userPanelButton, logoutButton);
         actions.addClassName(PacosStyle.MENU_ACTIONS.getStyle());
         add(actions, userPanel);
         if (variablePlugin != null) {
