@@ -1,51 +1,57 @@
 package org.pacos.core.component.plugin.manager;
 
 import java.nio.file.Path;
-import java.util.Optional;
-import java.util.Map;
-import java.util.Set;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.pacos.base.automation.AutomationExecutionListener;
 import org.pacos.base.automation.AutomationExtensions;
 import org.pacos.base.automation.AutomationPluginListener;
 import org.pacos.base.automation.ExecutableBlock;
 import org.pacos.base.component.setting.SettingTab;
+import org.pacos.base.listener.PluginDependencyShutdownPreparation;
+import org.pacos.base.listener.PluginListener;
 import org.pacos.base.session.UserSession;
 import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
-import org.pacos.base.listener.PluginListener;
-import org.pacos.base.listener.PluginDependencyShutdownPreparation;
-import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
+import org.pacos.core.component.plugin.manager.runtime.PermissionDefinition;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivation;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivationListener;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivationShutdownPreparation;
-import org.pacos.core.component.plugin.manager.runtime.PermissionDefinition;
 import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
+import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
 import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
 import org.springframework.context.ApplicationContext;
 import org.vaadin.addons.variablefield.provider.VariableProvider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.times;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class PluginResourceTest {
 
@@ -314,6 +320,53 @@ class PluginResourceTest {
 
         assertNotEquals(provider.activationId(), replacement.activationId());
         verify(consumer).pluginInitialized(replacement.activationId(), extensions);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void whenAutomationConsumerStartsThenReplaySystemExtensionsBeforePlugins(boolean withBlock) {
+        ExecutableBlock<?> systemBlock = mock(ExecutableBlock.class);
+        var cleanup = mock(AutomationExecutionListener.class);
+        when(coreContext.getBeansOfType(AutomationExecutionListener.class)).thenReturn(Map.of("cleanup", cleanup));
+        if (withBlock) {
+            when(coreContext.getBeansOfType(ExecutableBlock.class)).thenReturn(Map.of("systemBlock", systemBlock));
+        }
+        var systemExtensions = new AutomationExtensions(withBlock ? List.of(systemBlock) : List.of(), List.of(cleanup));
+        var providerRuntime = contextFreeRuntime();
+        var providerExtensions = new AutomationExtensions(List.of(mock(ExecutableBlock.class)), List.of());
+        when(providerRuntime.discoverAutomationExtensions()).thenReturn(providerExtensions);
+        var provider = new PluginDataLoader(providerRuntime);
+        var providerPlugin = mock(PluginDTO.class);
+        pluginResource.add(providerPlugin, provider);
+        var consumerPlugin = mock(PluginDTO.class);
+        var consumerRuntime = contextFreeRuntime();
+        var firstListener = mock(AutomationPluginListener.class);
+        when(consumerRuntime.automationListeners()).thenReturn(Set.of(firstListener));
+        pluginResource.add(consumerPlugin, new PluginDataLoader(consumerRuntime));
+
+        var systemOwner = ArgumentCaptor.forClass(UUID.class);
+        var order = inOrder(firstListener);
+        order.verify(firstListener).pluginInitialized(systemOwner.capture(), eq(systemExtensions));
+        order.verify(firstListener).pluginInitialized(provider.activationId(), providerExtensions);
+        assertNotEquals(provider.activationId(), systemOwner.getValue());
+
+        pluginResource.remove(consumerPlugin);
+        var replacementListener = mock(AutomationPluginListener.class);
+        var replacementRuntime = contextFreeRuntime();
+        when(replacementRuntime.automationListeners()).thenReturn(Set.of(replacementListener));
+        pluginResource.add(consumerPlugin, new PluginDataLoader(replacementRuntime));
+        var replacementOrder = inOrder(replacementListener);
+        replacementOrder.verify(replacementListener).pluginInitialized(systemOwner.getValue(), systemExtensions);
+        replacementOrder.verify(replacementListener).pluginInitialized(provider.activationId(), providerExtensions);
+
+        pluginResource.prepareDependentsForShutdown(provider);
+        pluginResource.remove(providerPlugin);
+
+        verify(replacementListener).prepareForDependencyShutdown(provider.activationId());
+        verify(replacementListener).pluginRemoved(provider.activationId());
+        verify(replacementListener, never()).prepareForDependencyShutdown(systemOwner.getValue());
+        verify(replacementListener, never()).pluginRemoved(systemOwner.getValue());
+        verify(replacementListener, times(1)).pluginInitialized(systemOwner.getValue(), systemExtensions);
     }
 
     private static PluginRuntime contextFreeRuntime() {

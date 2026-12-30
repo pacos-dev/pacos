@@ -1,5 +1,6 @@
 package org.pacos.core.component.user.service;
 
+import lombok.AllArgsConstructor;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -22,8 +23,6 @@ import org.pacos.core.component.user.repository.UserRepository;
 import org.pacos.core.system.view.login.LoginForm;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import lombok.AllArgsConstructor;
 
 @Service
 @AllArgsConstructor
@@ -89,6 +88,12 @@ public class UserService {
 
     public boolean isValidCredentials(LoginForm loginForm) {
         return userCredentialsService.isValidCredentials(loginForm);
+    }
+
+    /** Loads the account's current variable selection for sessionless evaluation. */
+    public Optional<UserDTO> loadUserById(int userId) {
+        return userServiceRepository.findById(userId)
+                .map(user -> new UserDTO(user.getId(), user.getLogin(), user.getVariableCollectionId()));
     }
 
     public Optional<UserDTO> loadUserByLogin(String login) {
