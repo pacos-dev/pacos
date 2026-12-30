@@ -26,6 +26,16 @@ import static org.mockito.Mockito.when;
 class PluginExtensionRegistryTest {
 
     @Test
+    void whenRemoveStatusBarOwnerThenReleaseContentBeforeWindows() {
+        PluginDataLoader data = mock(PluginDataLoader.class);
+        when(data.hasStatusBarExtensions()).thenReturn(true);
+        try (MockedStatic<ServiceListener> listener = mockStatic(ServiceListener.class)) {
+            new PluginExtensionRegistry().notifyWindowsRemoved(data);
+            listener.verify(() -> ServiceListener.removeStatusBarExtensions(data));
+        }
+    }
+
+    @Test
     void whenRegisterThenEveryHandlerAndVariableProviderIsRegistered() {
         PluginDataLoader pluginData = mock(PluginDataLoader.class);
         RequestHandler handler = mock(RequestHandler.class);

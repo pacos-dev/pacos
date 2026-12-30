@@ -39,7 +39,7 @@ class ProcessVariableTest {
         //given
         String line = "Line without any variable ;)";
         //when
-        String result = new ProcessVariable().process((Collections.singletonList(ScopeDefinition.SYSTEM)), line, userDTO);
+        String result = processVariable.process((Collections.singletonList(ScopeDefinition.SYSTEM)), line, userDTO);
         //then
         assertEquals("Line without any variable ;)", result);
     }

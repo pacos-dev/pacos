@@ -4,16 +4,17 @@ import com.vaadin.flow.server.RequestHandler;
 import com.vaadin.flow.shared.Registration;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.MalformedURLException;
-import java.net.InetAddress;
-import java.net.ServerSocket;
 import java.net.BindException;
+import java.net.InetAddress;
+import java.net.MalformedURLException;
+import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -28,7 +29,11 @@ import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.stubbing.Answer;
+import org.pacos.base.automation.AutomationExecutionListener;
+import org.pacos.base.automation.AutomationExtensions;
+import org.pacos.base.automation.AutomationPluginListener;
 import org.pacos.base.component.setting.SettingTab;
 import org.pacos.base.component.tab.TabSheetStateStore;
 import org.pacos.base.component.workbench.WorkbenchStateStore;
@@ -42,14 +47,17 @@ import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
 import org.pacos.core.component.plugin.manager.data.PluginStatus;
 import org.pacos.core.component.plugin.manager.data.RequestHandlerRegistration;
+import org.pacos.core.component.plugin.manager.runtime.PluginExtensions;
+import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
 import org.pacos.core.component.plugin.manager.type.PluginStatusEnum;
 import org.pacos.core.component.plugin.service.PluginService;
 import org.pacos.core.component.session.service.ServiceListener;
+import org.springframework.beans.factory.DisposableBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
@@ -65,9 +73,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
@@ -909,6 +917,51 @@ class PluginLifecycleTest {
         verify(failed, never()).close();
         verify(successful).close();
         assertFalse(lifecycle.startPlugin(other).join());
+    }
+
+    @Test
+    void whenMainContextClosesThenPluginShutdownCanStillCallSystemCleanup() {
+        var destroyed = new AtomicBoolean();
+        var cleaned = new AtomicBoolean();
+        var plugin = createPlugin("1.0");
+        var cleanup = (AutomationExecutionListener) executionId -> {
+            assertFalse(destroyed.get());
+            cleaned.set(true);
+        };
+        try (var root = new GenericApplicationContext()) {
+            root.registerBean(AutomationExecutionListener.class, () -> cleanup);
+            root.registerBean(DisposableBean.class, () -> () -> destroyed.set(true));
+            root.refresh();
+            var state = new PluginState();
+            var ownerLifecycle = new PluginLifecycle(swaggerUIConfigReload, root, state);
+            root.addApplicationListener(event -> {
+                if (event instanceof ContextClosedEvent close) {
+                    ownerLifecycle.onPlatformClosing(close);
+                }
+            });
+            ownerLifecycle.initializeResources();
+            var resources = (PluginResource) ReflectionTestUtils.getField(ownerLifecycle, "pluginResource");
+            var consumer = mock(PluginRuntime.class);
+            var listener = mock(AutomationPluginListener.class);
+            when(consumer.automationListeners()).thenReturn(Set.of(listener));
+            when(consumer.discoverExtensions()).thenReturn(new PluginExtensions(Set.of(), Set.of(), Set.of(), Set.of()));
+            var registered = ArgumentCaptor.forClass(AutomationExtensions.class);
+            var data = new PluginDataLoader(consumer);
+            resources.add(plugin, data);
+            verify(listener).pluginInitialized(any(), registered.capture());
+            doAnswer(invocation -> {
+                registered.getValue().cleanupListeners().forEach(callback -> callback.executionTerminated("run"));
+                return null;
+            }).when(consumer).prepareForShutdown();
+            state.addPlugin(plugin);
+            state.setState(plugin, PluginStatusEnum.ON);
+
+            root.close();
+
+            assertEquals(PluginStatusEnum.OFF, state.getState(plugin));
+        }
+        assertTrue(cleaned.get());
+        assertTrue(destroyed.get());
     }
 
     @Test

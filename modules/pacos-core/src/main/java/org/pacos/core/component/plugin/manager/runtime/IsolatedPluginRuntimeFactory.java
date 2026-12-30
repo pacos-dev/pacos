@@ -14,6 +14,7 @@ import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.credential.CredentialService;
 import org.pacos.base.diagnostics.ClassLoaderDiagnostics;
 import org.pacos.base.security.SecretEncryptionService;
+import org.pacos.base.session.UserContextProvider;
 import org.pacos.base.variable.VariableProcessor;
 import org.pacos.core.component.credential.service.CredentialVaultService;
 import org.pacos.core.component.credential.service.PluginCredentialService;
@@ -91,6 +92,7 @@ public final class IsolatedPluginRuntimeFactory {
         }
     }
 
+    /** Exposes only explicitly supported host service contracts through isolated runtime facades. */
     Map<Class<?>, Object> exports(String pluginName) {
         Map<Class<?>, Object> services = new HashMap<>();
         if (available(CredentialVaultService.class)) {
@@ -106,6 +108,7 @@ public final class IsolatedPluginRuntimeFactory {
                     new PluginTabSheetStateStore(coreContext.getBean(TabSheetStateStore.class), pluginName));
         }
         export(services, VariableProcessor.class);
+        export(services, UserContextProvider.class);
         export(services, ClassLoaderDiagnostics.class);
         export(services, SecretEncryptionService.class);
         services.replaceAll((contract, service) ->

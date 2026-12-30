@@ -18,9 +18,9 @@ import org.pacos.base.window.config.WindowConfig;
 import org.pacos.core.component.plugin.dto.PluginDTO;
 import org.pacos.core.component.plugin.manager.data.PluginDataLoader;
 import org.pacos.core.component.plugin.manager.data.PluginJar;
-import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
 import org.pacos.core.component.plugin.manager.runtime.PermissionDefinition;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivation;
+import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
@@ -86,6 +86,7 @@ public class PluginResource {
 
     public PluginDataLoader add(PluginDTO plugin, PluginDataLoader pluginData) {
         var activation = activation(plugin, pluginData);
+        pluginData.notifyAutomationInitialized(coreData);
         Set<PermissionDefinition> permissions = permissionsForNotification(pluginData, coreData,
                 pluginDataMap.values());
         pluginDataMap.values().stream().filter(data -> !data.isWindowShutdown())
@@ -159,6 +160,12 @@ public class PluginResource {
                         return false;
                     }
                 })
+                .collect(Collectors.toSet());
+    }
+
+    /** Returns active runtime owners for desktop status bar discovery. */
+    public static Set<PluginDataLoader> getStatusBarOwners() {
+        return getAllData().stream().filter(data -> !data.getStatusBarExtensions().isEmpty())
                 .collect(Collectors.toSet());
     }
 

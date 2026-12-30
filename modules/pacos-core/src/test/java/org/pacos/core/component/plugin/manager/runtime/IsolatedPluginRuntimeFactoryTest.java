@@ -18,6 +18,8 @@ import org.pacos.base.component.workbench.WorkbenchStateStore;
 import org.pacos.base.credential.CredentialService;
 import org.pacos.base.diagnostics.ClassLoaderDiagnostics;
 import org.pacos.base.security.SecretEncryptionService;
+import org.pacos.base.session.UserContextProvider;
+import org.pacos.base.session.UserDTO;
 import org.pacos.base.variable.VariableProcessor;
 import org.pacos.core.component.credential.service.CredentialVaultService;
 import org.pacos.core.component.plugin.dto.PluginDTO;
@@ -147,6 +149,10 @@ class IsolatedPluginRuntimeFactoryTest {
         try (var host = new GenericApplicationContext()) {
             var credentials = mock(CredentialVaultService.class);
             var variables = mock(VariableProcessor.class);
+            UserContextProvider userContexts = mock(UserContextProvider.class);
+            UserDTO user = new UserDTO(1, "owner", 3);
+            when(userContexts.findUserContext(1)).thenReturn(Optional.of(user));
+            host.getBeanFactory().registerSingleton("userContexts", userContexts);
             var encryption = mock(SecretEncryptionService.class);
             var diagnostics = mock(ClassLoaderDiagnostics.class);
             host.getBeanFactory().registerSingleton("diagnostics", diagnostics);
@@ -155,10 +161,14 @@ class IsolatedPluginRuntimeFactoryTest {
             host.getBeanFactory().registerSingleton("encryption", encryption);
             host.refresh();
             var exports = new IsolatedPluginRuntimeFactory(host).exports("probe");
-            assertEquals(Set.of(CredentialService.class, VariableProcessor.class, SecretEncryptionService.class, ClassLoaderDiagnostics.class),
+            assertEquals(Set.of(CredentialService.class, VariableProcessor.class, UserContextProvider.class, SecretEncryptionService.class, ClassLoaderDiagnostics.class),
                     exports.keySet());
             assertNotSame(credentials, exports.get(CredentialService.class));
             assertNotSame(variables, exports.get(VariableProcessor.class));
+            assertNotSame(userContexts, exports.get(UserContextProvider.class));
+            UserContextProvider exported = (UserContextProvider) exports.get(UserContextProvider.class);
+            assertEquals(Optional.of(user), exported.findUserContext(1));
+            verify(userContexts).findUserContext(1);
             assertNotSame(encryption, exports.get(SecretEncryptionService.class));
             assertNotSame(diagnostics, exports.get(ClassLoaderDiagnostics.class));
             ((ClassLoaderDiagnostics) exports.get(ClassLoaderDiagnostics.class)).snapshot();

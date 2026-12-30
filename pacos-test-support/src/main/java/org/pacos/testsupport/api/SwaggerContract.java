@@ -51,6 +51,7 @@ public final class SwaggerContract {
             host.registerBean(RequestMappingHandlerAdapter.class);
             host.getEnvironment().setActiveProfiles("prod");
             host.registerBean(org.pacos.base.variable.VariableProcessor.class, () -> mock(org.pacos.base.variable.VariableProcessor.class));
+            host.registerBean(org.pacos.base.session.UserContextProvider.class, () -> mock(org.pacos.base.session.UserContextProvider.class));
             host.refresh();
             servlet.setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, host);
             var state = new PluginState();

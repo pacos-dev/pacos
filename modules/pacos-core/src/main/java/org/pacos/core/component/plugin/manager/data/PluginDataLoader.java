@@ -1,27 +1,27 @@
 package org.pacos.core.component.plugin.manager.data;
 
 import com.vaadin.flow.server.RequestHandler;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.List;
-import java.util.Map;
-
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 
 import org.pacos.base.component.setting.SettingTab;
+import org.pacos.base.component.statusbar.StatusBarExtension;
 import org.pacos.base.listener.PluginListener;
 import org.pacos.base.window.DesktopWindow;
 import org.pacos.base.window.config.WindowConfig;
-import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
 import org.pacos.core.component.plugin.manager.runtime.AutomationRuntimeNotifications;
 import org.pacos.core.component.plugin.manager.runtime.LegacyPluginNotifications;
 import org.pacos.core.component.plugin.manager.runtime.PermissionDefinition;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivation;
 import org.pacos.core.component.plugin.manager.runtime.PluginActivationListener;
 import org.pacos.core.component.plugin.manager.runtime.PluginHttpEndpoint;
+import org.pacos.core.component.plugin.manager.runtime.PluginRuntime;
 import org.pacos.core.component.plugin.manager.runtime.SpringPluginRuntime;
 import org.springframework.context.ApplicationContext;
 import org.vaadin.addons.variablefield.provider.VariableProvider;
@@ -37,6 +37,7 @@ public class PluginDataLoader implements PluginHttpEndpoint {
 
     private final Set<WindowConfig> windowConfigSet;
     private final Set<SettingTab> settingsTab;
+    private final Set<StatusBarExtension> statusBarExtensions;
     private final Set<VariableProvider> variableProviders;
 
     private final Set<RequestHandler> requestHandlers;
@@ -71,6 +72,7 @@ public class PluginDataLoader implements PluginHttpEndpoint {
         var extensions = runtime.discoverExtensions();
         this.windowConfigSet = extensions.windows();
         this.settingsTab = extensions.settings();
+        this.statusBarExtensions = extensions.statusBarExtensions();
         this.variableProviders = extensions.variables();
         this.requestHandlers = extensions.requestHandlers();
         this.legacyNotifications = new LegacyPluginNotifications(pacosContext);
@@ -95,6 +97,16 @@ public class PluginDataLoader implements PluginHttpEndpoint {
 
     public Set<RequestHandlerRegistration> getRequestHandlerRegistration() {
         return requestHandlerRegistration;
+    }
+
+    /** Returns status bar extensions owned by this activation while it accepts UI work. */
+    public Set<StatusBarExtension> getStatusBarExtensions() {
+        return windowsClosing ? Set.of() : statusBarExtensions;
+    }
+
+    /** Indicates whether this activation owns status bar extensions, including during shutdown. */
+    public boolean hasStatusBarExtensions() {
+        return !statusBarExtensions.isEmpty();
     }
 
     public Set<SettingTab> getSettingsTab() {
@@ -213,6 +225,11 @@ public class PluginDataLoader implements PluginHttpEndpoint {
 
     public void notifyInitialized(PluginDataLoader target) {
         legacyNotifications.initialized(target.legacyNotifications);
+        notifyAutomationInitialized(target);
+    }
+
+    /** Delivers automation extensions from the given owner, including the main application context. */
+    public void notifyAutomationInitialized(PluginDataLoader target) {
         automationNotifications.initialized(target.automationNotifications);
     }
 

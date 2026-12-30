@@ -18,6 +18,9 @@ public class PluginExtensionRegistry {
     private static final Logger LOG = LoggerFactory.getLogger(PluginExtensionRegistry.class);
 
     public void notifyWindowsRemoved(PluginDataLoader pluginData) {
+        if (pluginData.hasStatusBarExtensions()) {
+            ServiceListener.removeStatusBarExtensions(pluginData);
+        }
         ServiceListener.closePluginWindows(pluginData.getWindowConfigSet());
         ServiceListener.removePluginSettings(pluginData.getSettingsTab());
     }
@@ -28,6 +31,9 @@ public class PluginExtensionRegistry {
                     new RequestHandlerRegistration(ServiceListener.addRequestHandler(handler), handler));
         }
         ServiceListener.addVariableProviders(pluginData.getVariableProviders());
+        if (!pluginData.getStatusBarExtensions().isEmpty()) {
+            ServiceListener.refreshStatusBars();
+        }
     }
 
     public void unregister(PluginDataLoader pluginData) {
